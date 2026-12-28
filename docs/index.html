@@ -6840,7 +6840,7 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
 #planSvg g.crp.lock .crb{stroke:#b58cff}
 #planSvg g.crp .acb{fill:none;stroke:#3fd06a;stroke-opacity:.6;stroke-width:1;stroke-dasharray:2 4}
 #planSvg g.crp .crg{fill:#e2e5ed;stroke:#3fd06a;stroke-width:1.5}
-#planSvg g.scp .scb{fill:rgba(181,140,255,.06);stroke:#b58cff;stroke-width:1.2;stroke-dasharray:9 3 2 3}
+#planSvg g.scp .scb{fill:none;stroke:#b58cff;stroke-width:1.2;stroke-dasharray:9 3 2 3}
 #planSvg g.scp.ghost .scb{stroke-opacity:.65}
 #planSvg g.scp text{fill:#b58cff;stroke:none;font:11px Arial,sans-serif}
 .pbtn{width:100%;box-sizing:border-box;background:#ccd3e0;color:inherit;border:1px solid #a7b4ca;border-radius:3px;padding:2px 6px;font-size:12px;cursor:pointer;text-align:left}.pbtn:hover{border-color:#6aa6ff}
@@ -6931,6 +6931,9 @@ body.bw #planSvg .cur:not(.sel):not(.hv) path{stroke:#000}
 body.bw #planSvg .gpl path{stroke:#000}
 body.bw #planSvg .cmp .pl{stroke:#000}
 body.bw #dimSvg .dim:not(:hover) line,body.bw #dimSvg .dim:not(:hover) path{stroke:#000}body.bw #dimSvg .dim text{fill:#000}
+/* Nền trắng tuyệt đối #FFFFFF cho mọi view */
+#vp,#gl,#vec,.vwrap{background:#fff}
+#planSvg g.scp .scb{fill:none !important}
 
 &lt;/style&gt;
 &lt;/head&gt;
