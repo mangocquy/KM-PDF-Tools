@@ -7323,13 +7323,36 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     opening(id) { return this.openings.find((o) =&gt; o.id === id); },
     /* vị trí t (mm tính từ đầu a của tường) của điểm p chiếu lên tường */
     tOnWall(w, p) { const L = this.length(w); return ((p[0] - w.a[0]) * (w.b[0] - w.a[0]) + (p[1] - w.a[1]) * (w.b[1] - w.a[1])) / L; },
-    _openFits(o, t, ignoreId) { const w = this.wall(o.wall), L = this.length(w); if (o.w &gt; L - 1) return false; if (t - o.w / 2 &lt; -0.5 || t + o.w / 2 &gt; L + 0.5) return false; return !this.openings.some((x) =&gt; x.wall === o.wall &amp;&amp; x.id !== ignoreId &amp;&amp; Math.abs(x.t - t) &lt; (x.w + o.w) / 2 - 0.5); },
+    /* các đoạn của tường bị chiếm bởi chỗ giao với tường khác (cửa không được nằm đè lên): [[t0, t1], ...] tính từ đầu a, mm */
+    openZones(wallId) {
+      const w = this.wall(wallId); if (!w) return []; const L = this.length(w); if (L &lt; 1) return [];
+      const d1 = [w.b[0] - w.a[0], w.b[1] - w.a[1]], tw = this.group(w.grp).thickMm, out = [];
+      for (const x of this.walls) {
+        if (x.id === w.id || (x.base !== undefined &amp;&amp; w.base !== undefined &amp;&amp; x.base !== w.base)) continue;
+        const d2 = [x.b[0] - x.a[0], x.b[1] - x.a[1]], Lx = Math.hypot(d2[0], d2[1]); if (Lx &lt; 1) continue;
+        const den = d1[0] * d2[1] - d1[1] * d2[0], sin = Math.abs(den) / (L * Lx); if (sin &lt; 0.02) continue;
+        const qx = x.a[0] - w.a[0], qy = x.a[1] - w.a[1], tf = (qx * d2[1] - qy * d2[0]) / den, sf = (qx * d1[1] - qy * d1[0]) / den;
+        if (tf &lt; -1 / L || tf &gt; 1 + 1 / L || sf &lt; -1 / Lx || sf &gt; 1 + 1 / Lx) continue;
+        const tx = this.group(x.grp).thickMm, cos = Math.sqrt(Math.max(0, 1 - sin * sin)), half = Math.min(L, (tx / 2 + (tw / 2) * cos) / sin), tc = tf * L; out.push([tc - half, tc + half]);
+      }
+      return out;
+    },
+    _inZone(wallId, t0, t1) { return this.openZones(wallId).some((z) =&gt; t0 &lt; z[1] - 0.5 &amp;&amp; t1 &gt; z[0] + 0.5); },
+    /* cửa/cửa sổ nằm ngoài tường chủ hoặc đè lên chỗ giao tường: danh sách các ô cửa không còn &quot;cắt&quot; được tường */
+    badOpenings() { return this.openings.filter((o) =&gt; { const w = this.wall(o.wall); if (!w) return true; const L = this.length(w); return o.w &gt; L - 1 || o.t - o.w / 2 &lt; -0.5 || o.t + o.w / 2 &gt; L + 0.5 || this._inZone(o.wall, o.t - o.w / 2, o.t + o.w / 2); }); },
+    /* dời t về vị trí hợp lệ gần nhất (nằm trong tường, không đè chỗ giao); null nếu không có chỗ */
+    _nudgeT(o, t) {
+      const w = this.wall(o.wall), L = this.length(w), h = o.w / 2; let lo = [[h, L - h]];
+      for (const z of this.openZones(o.wall)) { const a = z[0] - h, b = z[1] + h, nx = []; for (const [p, q] of lo) { if (a &gt; p) nx.push([p, Math.min(q, a)]); if (b &lt; q) nx.push([Math.max(p, b), q]); } lo = nx.filter(([p, q]) =&gt; q &gt;= p); }
+      if (!lo.length) return null; let best = null, bd = Infinity; for (const [p, q] of lo) { const c = Math.max(p, Math.min(q, t)), d = Math.abs(c - t); if (d &lt; bd) { bd = d; best = c; } } return best;
+    },
+    _openFits(o, t, ignoreId) { const w = this.wall(o.wall), L = this.length(w); if (o.w &gt; L - 1) return false; if (t - o.w / 2 &lt; -0.5 || t + o.w / 2 &gt; L + 0.5) return false; if (this._inZone(o.wall, t - o.w / 2, t + o.w / 2)) return false; return !this.openings.some((x) =&gt; x.wall === o.wall &amp;&amp; x.id !== ignoreId &amp;&amp; Math.abs(x.t - t) &lt; (x.w + o.w) / 2 - 0.5); },
     addOpening(kind, wallId, t, props) {
       const w = this.wall(wallId); if (!w || !OPEN_DEF[kind]) return null; const d = OPEN_DEF[kind], L = this.length(w);
-      const o = Object.assign({ id: 0, kind, wall: wallId, t: 0, w: d.w, h: d.h, sill: d.sill, hand: 1, swing: 1, mark: &#39;&#39; }, props || {}); o.t = Math.max(o.w / 2, Math.min(L - o.w / 2, t));
+      const o = Object.assign({ id: 0, kind, wall: wallId, t: 0, w: d.w, h: d.h, sill: d.sill, hand: 1, swing: 1, mark: &#39;&#39; }, props || {}); o.t = Math.max(o.w / 2, Math.min(L - o.w / 2, t)); { const n = this._nudgeT(o, o.t); if (n === null) return null; o.t = n; }
       if (!this._openFits(o, o.t, 0)) return null; o.id = ++this.eseq.open; this.openings.push(o); return o;
     },
-    moveOpening(id, wallId, t) { const o = this.opening(id), w = this.wall(wallId); if (!o || !w) return false; const L = this.length(w), tt = Math.max(o.w / 2, Math.min(L - o.w / 2, t)), keep = o.wall; o.wall = wallId; if (!this._openFits(o, tt, id)) { o.wall = keep; return false; } o.t = tt; return true; },
+    moveOpening(id, wallId, t) { const o = this.opening(id), w = this.wall(wallId); if (!o || !w) return false; const L = this.length(w), keep = o.wall; o.wall = wallId; let tt = Math.max(o.w / 2, Math.min(L - o.w / 2, t)); const nz = this._nudgeT(o, tt); if (nz === null) { o.wall = keep; return false; } tt = nz; if (!this._openFits(o, tt, id)) { o.wall = keep; return false; } o.t = tt; return true; },
     setOpening(id, p) {
       const o = this.opening(id); if (!o) return false; const n = Object.assign({}, o); for (const k of [&#39;w&#39;, &#39;h&#39;, &#39;sill&#39;, &#39;t&#39;]) if (p[k] !== undefined) { n[k] = +p[k]; if (!(n[k] &gt;= 0) || ((k === &#39;w&#39; || k === &#39;h&#39;) &amp;&amp; !(n[k] &gt; 0))) return false; }
       for (const k of [&#39;hand&#39;, &#39;swing&#39;]) if (p[k] !== undefined) n[k] = +p[k] &lt; 0 ? -1 : 1; if (p.mark !== undefined) n.mark = String(p.mark);
@@ -8351,10 +8374,24 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function restore(json) { doc = MD.BimDoc.fromJSON(JSON.parse(json)); syncDefs(); S.sel = S.sel.filter((id) =&gt; doc.wall(id)); if (!doc.group(S.cur)) S.cur = doc.groups[0].id; if (S.gsel &amp;&amp; !doc.grid(S.gsel)) S.gsel = null; if (!doc.levels.some((l) =&gt; l.id === S.planLevel)) S.planLevel = doc.levels[0].id; if (S.lsel &amp;&amp; !doc.levels.some((l) =&gt; l.id === S.lsel)) S.lsel = null; if ((/^sec:/.test(S.view) &amp;&amp; !doc.section(+S.view.slice(4))) || (/^sheet:/.test(S.view) &amp;&amp; !doc.sheet(+S.view.slice(6)))) { S.view = &#39;plan&#39;; vecSync(); } if (S.vpSel &amp;&amp; !(curSheet() &amp;&amp; curSheet().views.some((v) =&gt; v.id === S.vpSel))) S.vpSel = null; if (S.esel &amp;&amp; !elemOf(S.esel)) S.esel = null; }
   function undo() { endDraft(); if (!S.undo.length) return; S.redo.push(snapshot()); restore(S.undo.pop()); changed(); }
   function redo() { endDraft(); if (!S.redo.length) return; S.undo.push(snapshot()); restore(S.redo.pop()); changed(); }
+  const badIdSet = () =&gt; new Set(doc.badOpenings().map((o) =&gt; o.id));
+  /* sau khi sửa tường: cửa đi/cửa sổ nào mới bị rơi ra ngoài tường (hoặc đè chỗ giao tường) thì báo lỗi kiểu Revit */
+  function guardOpenings(before) {
+    const nb = doc.badOpenings().filter((o) =&gt; !before.has(o.id)); if (!nb.length || document.getElementById(&#39;opWarn&#39;)) return;
+    const groups = {}; for (const o of nb) { const k = (o.kind === &#39;window&#39; ? &#39;Window&#39; : &#39;Door&#39;) + &#39; &#39; + Math.round(o.w) + &#39; x &#39; + Math.round(o.h) + &#39; mm&#39;; groups[k] = (groups[k] || 0) + 1; }
+    const msg = Object.keys(groups).map((k) =&gt; k + (groups[k] &gt; 1 ? &#39; (×&#39; + groups[k] + &#39;)&#39; : &#39;&#39;)).join(&#39;&lt;br&gt;&#39;);
+    const m = document.createElement(&#39;div&#39;); m.id = &#39;opWarn&#39;; m.className = &#39;modal&#39;;
+    m.innerHTML = &#39;&lt;div class=&quot;dlg&quot; style=&quot;min-width:0;width:430px&quot;&gt;&lt;div class=&quot;dh&quot;&gt;Warning - cannot be ignored&lt;/div&gt;&lt;div class=&quot;db&quot; style=&quot;display:block;padding:12px 14px&quot;&gt;&lt;div style=&quot;border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-size:12px;line-height:1.6;background:#fff&quot;&gt;&lt;b&gt;The door/window is not within the wall.&lt;/b&gt;&lt;br&gt;Instance(s) not cutting anything:&lt;br&gt;&#39; + msg + &#39;&lt;/div&gt;&lt;/div&gt;&lt;div class=&quot;df&quot;&gt;&lt;button class=&quot;btn&quot; data-op=&quot;del&quot;&gt;Delete Instance(s)&lt;/button&gt;&lt;button class=&quot;btn ghost&quot; data-op=&quot;cancel&quot;&gt;Cancel&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;&#39;;
+    document.body.appendChild(m);
+    const done = (del) =&gt; { m.remove(); if (del) { for (const o of nb) doc.removeOpening(o.id); S.sel = S.sel.slice(); changed(); toast(&#39;Deleted &#39; + nb.length + &#39; door/window instance(s) that were not within a wall.&#39;); } else if (S.undo.length) { restore(S.undo.pop()); changed(); toast(&#39;Change cancelled: the door/window would not be within the wall.&#39;, &#39;err&#39;); } };
+    m.addEventListener(&#39;click&#39;, (e) =&gt; { const b = e.target.closest(&#39;[data-op]&#39;); if (b) done(b.dataset.op === &#39;del&#39;); });
+    m.addEventListener(&#39;keydown&#39;, (e) =&gt; { e.stopPropagation(); if (e.key === &#39;Escape&#39;) done(false); });
+    m.tabIndex = -1; m.focus();
+  }
   function commit(fn) {
-    const pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn();
+    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn();
     if (pins) { const bad = doc.pinViolations(pins); if (bad.length) { restore(pre); S.undo.pop(); changed(); toast(&#39;The object is pinned and cannot be edited/deleted/moved. Unpin it first (Modify ▸ Unpin).&#39;, &#39;err&#39;); return; } }
-    changed();
+    changed(); guardOpenings(b0);
   }
   function changed() { rebuild(); renderAll(); }
   function toast(msg, kind) { const t = document.createElement(&#39;div&#39;); t.className = &#39;toast &#39; + (kind || &#39;&#39;); t.textContent = msg; $(&#39;#toasts&#39;).appendChild(t); setTimeout(() =&gt; t.remove(), 4200); }
@@ -8891,6 +8928,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
         html = &#39;&lt;svg&gt;&#39; + svg + &#39;&lt;/svg&gt;&#39; + lb; }
     }
     if (!html &amp;&amp; S.view === &#39;plan&#39; &amp;&amp; S.curP &amp;&amp; !S.tdEdit &amp;&amp; (DRAW_TOOLS.has(S.tool) || S.gdMv || (mv &amp;&amp; mv.moved))) html = previewDimsHtml(S.gdMv ? S.gripRef : (mv &amp;&amp; mv.moved ? mv.base : lineRef()), S.curP);
+    if (!html &amp;&amp; S.view === &#39;plan&#39; &amp;&amp; !S.tdEdit &amp;&amp; S.tool === &#39;select&#39;) { const ok = S.od ? S.od.id : (S.esel &amp;&amp; S.esel[0] === &#39;o&#39; ? +S.esel.slice(1) : null); if (ok) html = openingDimsHtml(doc.opening(ok)); }
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
   }
   const DRAW_TOOLS = new Set([&#39;wall&#39;, &#39;grid&#39;, &#39;mline&#39;, &#39;ref&#39;, &#39;railing&#39;, &#39;stair&#39;, &#39;sep&#39;, &#39;section&#39;, &#39;curtain&#39;, &#39;shaft&#39;, &#39;floor&#39;, &#39;column&#39;, &#39;comp&#39;, &#39;t3d&#39;, &#39;measure&#39;, &#39;face&#39;, &#39;dormer&#39;, &#39;mgroup&#39;, &#39;cgrid&#39;, &#39;cmull&#39;, &#39;move&#39;, &#39;copy&#39;].concat(Object.keys(NOTE_T)));
@@ -9129,6 +9167,37 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   /* ---------- Di chuyển / Sao chép / Dán ---------- */
   let mv = null; const WPROPS = [&#39;base&#39;, &#39;baseOff&#39;, &#39;top&#39;, &#39;topOff&#39;, &#39;h&#39;, &#39;loc&#39;, &#39;room&#39;, &#39;struct&#39;, &#39;comments&#39;, &#39;mark&#39;, &#39;phase&#39;, &#39;phaseDem&#39;];
   const near2 = (p, q) =&gt; Math.abs(p[0] - q[0]) &lt;= 2 &amp;&amp; Math.abs(p[1] - q[1]) &lt;= 2;
+  /* kéo cửa đi / cửa sổ dọc theo tường (và sang tường khác) trong mặt bằng */
+  function wallAtPoint(raw) {
+    let best = null; for (const w of doc.walls.filter(ph)) { const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], t = (raw[0] - w.a[0]) * u[0] + (raw[1] - w.a[1]) * u[1], dn = Math.abs(-(raw[0] - w.a[0]) * u[1] + (raw[1] - w.a[1]) * u[0]); if (t &gt; 0 &amp;&amp; t &lt; L &amp;&amp; dn &lt;= doc.group(w.grp).thickMm / 2 + 200 &amp;&amp; (!best || dn &lt; best.dn)) best = { w, t, dn }; }
+    return best;
+  }
+  function startOd(id, e) {
+    const o = doc.opening(id); if (!o) return; const raw = groundAt(e), hit = raw ? wallAtPoint(raw) : null; pushUndo();
+    S.od = { id, moved: false, b0: badIdSet(), off: hit &amp;&amp; hit.w.id === o.wall ? hit.t - o.t : 0 }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+  }
+  function updateOd(e) {
+    const d = S.od, o = d &amp;&amp; doc.opening(d.id), raw = groundAt(e); if (!o || !raw) return; const hit = wallAtPoint(raw); if (!hit) return;
+    let t = hit.t - (hit.w.id === o.wall ? d.off : 0); if (S.snapGrid) t = Math.round(t / S.gridMm) * S.gridMm;
+    if (hit.w.id === o.wall &amp;&amp; Math.abs(t - o.t) &lt; 0.5) return; if (doc.moveOpening(d.id, hit.w.id, t)) { d.moved = true; rebuild(); renderProps(); redraw(); }
+  }
+  function endOd(e) {
+    const d = S.od; S.od = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    if (!d.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(d.b0); } redraw();
+  }
+  /* kích thước tạm của cửa: khoảng cách hai bên tới vật cản gần nhất (đầu tường, chỗ giao tường, cửa khác) */
+  function openingDimsHtml(o) {
+    if (!o) return &#39;&#39;; const w = doc.wall(o.wall), g = doc.openingGeom(o); if (!w || !g) return &#39;&#39;; const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L];
+    const tl = o.t - o.w / 2, tr = o.t + o.w / 2; let lb = 0, rb = L;
+    for (const z of doc.openZones(w.id)) { if (z[1] &lt;= tl + 0.5) lb = Math.max(lb, z[1]); if (z[0] &gt;= tr - 0.5) rb = Math.min(rb, z[0]); }
+    for (const x of doc.openingsOf(w.id)) { if (x.id === o.id) continue; if (x.t + x.w / 2 &lt;= tl + 0.5) lb = Math.max(lb, x.t + x.w / 2); if (x.t - x.w / 2 &gt;= tr - 0.5) rb = Math.min(rb, x.t - x.w / 2); }
+    placeCamera(); const P = (t) =&gt; toScreen([w.a[0] + u[0] * t, w.a[1] + u[1] * t]), c0 = P(o.t), cn = toScreen([w.a[0] + u[0] * o.t + g.n[0] * 100, w.a[1] + u[1] * o.t + g.n[1] * 100]);
+    let nx = cn[0] - c0[0], ny = cn[1] - c0[1]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; const off = 40, f = (v) =&gt; v.toFixed(1);
+    let svg = &#39;&#39;, btn = &#39;&#39;; const seg = (t0, t1) =&gt; { if (t1 - t0 &lt; 1) return; const A = P(t0), B = P(t1), A2 = [A[0] + nx * off, A[1] + ny * off], B2 = [B[0] + nx * off, B[1] + ny * off], ln = (a, b, c) =&gt; &#39;&lt;line x1=&quot;&#39; + f(a[0]) + &#39;&quot; y1=&quot;&#39; + f(a[1]) + &#39;&quot; x2=&quot;&#39; + f(b[0]) + &#39;&quot; y2=&quot;&#39; + f(b[1]) + &#39;&quot; class=&quot;&#39; + c + &#39;&quot;/&gt;&#39;, dot = (a) =&gt; &#39;&lt;circle cx=&quot;&#39; + f(a[0]) + &#39;&quot; cy=&quot;&#39; + f(a[1]) + &#39;&quot; r=&quot;3&quot;/&gt;&#39;;
+      svg += ln(A, [A[0] + nx * (off + 6), A[1] + ny * (off + 6)], &#39;ext&#39;) + ln(B, [B[0] + nx * (off + 6), B[1] + ny * (off + 6)], &#39;ext&#39;) + ln(A2, B2, &#39;dl&#39;) + dot(A2) + dot(B2);
+      btn += &#39;&lt;button class=&quot;tdv ro&quot; style=&quot;left:&#39; + ((A2[0] + B2[0]) / 2).toFixed(0) + &#39;px;top:&#39; + ((A2[1] + B2[1]) / 2).toFixed(0) + &#39;px&quot;&gt;&#39; + tdFmt(t1 - t0) + &#39;&lt;/button&gt;&#39;; };
+    seg(lb, tl); seg(tr, rb); return svg || btn ? &#39;&lt;svg&gt;&#39; + svg + &#39;&lt;/svg&gt;&#39; + btn : &#39;&#39;;
+  }
   function startMove(base, copy, mode) {
     const selW = new Set(S.sel), ends = [], pts = [], g = S.gsel ? doc.grid(S.gsel) : null;
     for (const w of doc.walls.filter(ph)) if (selW.has(w.id)) { ends.push([w, &#39;a&#39;], [w, &#39;b&#39;]); pts.push(w.a.slice(), w.b.slice()); }
@@ -9532,7 +9601,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       S.curP = sn.p; S.snap = sn; if (S.draft) ghost(S.draft.last, S.curP); redraw(); return;
     }
     placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) =&gt; c.isMesh), false)[0], hitW = hh ? hh.object.userData.id : null, hitG = hh ? null : hitGrid(e);
-    selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    const hitO = S.view === &#39;plan&#39; &amp;&amp; S.tool === &#39;select&#39; ? hit2d(e) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO &amp;&amp; hitO[0] === &#39;o&#39; ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
   });
   /* ---------- quét chọn: trái→phải = chỉ chọn vật nằm trọn trong ô; phải→trái = chọn mọi vật chạm ô ---------- */
   let selBox = null; const sbEl = $(&#39;#selBox&#39;);
@@ -9561,14 +9630,14 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   for (const [el, end] of [[gripA, &#39;a&#39;], [gripB, &#39;b&#39;]]) {
     el.addEventListener(&#39;pointerdown&#39;, (e) =&gt; {
       const isG = !!S.gsel; if (e.button !== 0 || (!isG &amp;&amp; S.sel.length !== 1)) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
-      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG }; S.exclude = isG ? [] : list.map((x) =&gt; x[0].id); S.gripRef = w[end === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;].slice(); pushUndo();
+      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG, b0: badIdSet() }; S.exclude = isG ? [] : list.map((x) =&gt; x[0].id); S.gripRef = w[end === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;].slice(); pushUndo();
     });
     el.addEventListener(&#39;pointermove&#39;, (e) =&gt; {
       if (!gd || gd.end !== end) return; const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), other = gd.list[0][0][end === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;];
       if (MD.dist(other, sn.p) &lt; 1) return; gd.moved = true; S.gdMv = true; S.curP = sn.p; for (const [o, en] of gd.list) o[en] = sn.p.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
       const lb = $(&#39;#dimLbl&#39;), c = proj3(sn.p[0], sn.p[1], gd.isG ? 0 : doc.wallZ(gd.list[0][0]).z0); lb.hidden = false; lb.style.left = c[0] + &#39;px&#39;; lb.style.top = (c[1] - 6) + &#39;px&#39;; lb.textContent = fmtM(MD.dist(other, sn.p)); $(&#39;#stPos&#39;).textContent = &#39;X: &#39; + f2(sn.p[0] / 1000) + &#39;  Y: &#39; + f2(sn.p[1] / 1000);
     });
-    const done = (e) =&gt; { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $(&#39;#dimLbl&#39;).hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
+    const done = (e) =&gt; { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $(&#39;#dimLbl&#39;).hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(g.b0); } };
     el.addEventListener(&#39;pointerup&#39;, done); el.addEventListener(&#39;pointercancel&#39;, done);
   }
   /* ---------- kéo mũi tên lên/xuống để đổi cao độ đỉnh (▲) hoặc chân (▼) của tường ---------- */
@@ -9622,10 +9691,12 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   const alKey = (c) =&gt; c.t + c.id + &#39;:&#39; + c.i;
   function alignPick(e) { const l = alignList(e); if (!l.length) return null; return l[(S.alTab || 0) % l.length]; }
   canvas.addEventListener(&#39;pointermove&#39;, (e) =&gt; {
+    if (S.od &amp;&amp; !nav) { updateOd(e); return; }
     if (mv &amp;&amp; !nav) { updateMove(e); return; }
     if (S.tool === &#39;align&#39; &amp;&amp; view2or3() &amp;&amp; !nav) { const l = alignList(e), k = l.length ? alKey(l[0]) : &#39;&#39;; if (k !== S.alK) { S.alK = k; S.alTab = 0; } const h = l.length ? l[(S.alTab || 0) % l.length] : null; if ((h ? alKey(h) : &#39;&#39;) !== (S.alh ? alKey(S.alh) : &#39;&#39;)) { S.alh = h; redraw(); } }
     if (S.tool === &#39;paste&#39; &amp;&amp; S.clip &amp;&amp; !nav) { const raw = groundAt(e); if (raw) { S.curP = snapPlan(e, raw).p; previewPaste(S.curP); } }
     if (selBox &amp;&amp; !selBox.moved &amp;&amp; Math.hypot(e.clientX - selBox.x0, e.clientY - selBox.y0) &gt;= 5) selBox.moved = true;
+    if (selBox &amp;&amp; selBox.moved &amp;&amp; selBox.hitO &amp;&amp; !mv &amp;&amp; !S.od &amp;&amp; !selBox.noDrag) { const b = selBox, key = b.hitO; selBox = null; sbEl.hidden = true; if (S.esel !== key) setE(key); startOd(+key.slice(1), b.ev); updateOd(e); return; }
     if (selBox &amp;&amp; selBox.moved &amp;&amp; (selBox.hitW !== null || selBox.hitG !== null) &amp;&amp; !mv &amp;&amp; !selBox.noDrag) { // kéo từ trên vật thể → di chuyển (giữ Ctrl: sao chép)
       const b = selBox, ev = b.ev; selBox = null; sbEl.hidden = true;
       if (b.hitW !== null &amp;&amp; !S.sel.includes(b.hitW)) setSel([b.hitW]); else if (b.hitG !== null &amp;&amp; S.gsel !== b.hitG) selectGrid(b.hitG);
@@ -9658,7 +9729,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     if (S.tool === &#39;grid&#39; &amp;&amp; raw) { S.gripRef = S.gshape === &#39;line&#39; &amp;&amp; S.gp &amp;&amp; S.gp.length === 1 ? S.gp[0] : null; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; if (S.gp) previewGrid(); redraw(); }
     if (S.tool === &#39;wall&#39; &amp;&amp; raw) { const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; $(&#39;#stSnap&#39;).innerHTML = sn.kind === &#39;end&#39; ? &#39;&lt;b&gt;End point&lt;/b&gt;&#39; : sn.kind === &#39;line&#39; ? &#39;&lt;b&gt;Wall body&lt;/b&gt;&#39; : sn.kind === &#39;grid&#39; ? &#39;Grid&#39; : &#39;&#39;; if (S.draft) ghost(S.draft.last, S.curP); else if (S.sp) previewShape(); redraw(); }
   });
-  canvas.addEventListener(&#39;pointerup&#39;, (e) =&gt; { if (mv &amp;&amp; mv.mode === &#39;drag&#39;) { try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } finishMove(true); return; } if (selBox) { boxEnd(e); return; } if (!nav) return; const n = nav; nav = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } if (n.btn === 2 &amp;&amp; !n.moved) { openCtx(e); return; } if (n.btn === 2 &amp;&amp; !n.moved &amp;&amp; (S.draft || S.sp || S.gp || S.dr || mv)) endDraft(); });
+  canvas.addEventListener(&#39;pointerup&#39;, (e) =&gt; { if (S.od) { endOd(e); return; } if (mv &amp;&amp; mv.mode === &#39;drag&#39;) { try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } finishMove(true); return; } if (selBox) { boxEnd(e); return; } if (!nav) return; const n = nav; nav = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } if (n.btn === 2 &amp;&amp; !n.moved) { openCtx(e); return; } if (n.btn === 2 &amp;&amp; !n.moved &amp;&amp; (S.draft || S.sp || S.gp || S.dr || mv)) endDraft(); });
   canvas.addEventListener(&#39;dblclick&#39;, () =&gt; { if (S.draft) endDraft(); if (S.tool === &#39;select&#39; &amp;&amp; S.esel &amp;&amp; S.esel[0] === &#39;s&#39;) setView(&#39;sec:&#39; + S.esel.slice(1)); });
   canvas.addEventListener(&#39;wheel&#39;, (e) =&gt; {
     e.preventDefault(); const f = Math.exp(Math.max(-300, Math.min(300, e.deltaY)) * 0.0015); placeCamera();
@@ -10862,6 +10933,10 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
 &quot;Click each vertex, Enter or click the first vertex again to close&quot;:&quot;Bấm từng đỉnh, Enter hoặc bấm lại đỉnh đầu để khép&quot;,
 &quot;Lock horizontal/vertical when drawing. Off by default: free angle in 1° steps (hold Shift to lock 0°/90° temporarily)&quot;:&quot;Khoá ngang/dọc khi vẽ. Mặc định tắt: vẽ tự do, góc nhảy 1° (giữ Shift để khoá 0°/90° tạm thời)&quot;,
 &quot;Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°&quot;:&quot;Bấm điểm kế tiếp · gõ số (mm) + Enter để đặt đúng chiều dài · Enter / chuột phải / Esc để kết thúc · Góc nhảy mỗi 1° · Shift: khoá 0°/90°&quot;,
+&quot;Warning - cannot be ignored&quot;:&quot;Cảnh báo - không thể bỏ qua&quot;,
+&quot;The door/window is not within the wall.&quot;:&quot;Cửa đi/cửa sổ không nằm trong tường.&quot;,
+&quot;Instance(s) not cutting anything:&quot;:&quot;Các đối tượng không còn cắt vào tường:&quot;,
+&quot;Delete Instance(s)&quot;:&quot;Xoá đối tượng&quot;,
 &quot;Lock 0°/90°&quot;:&quot;Khoá 0°/90°&quot;,
 &quot;to horizontal&quot;:&quot;so với phương ngang&quot;,
 &quot;to vertical&quot;:&quot;so với phương dọc&quot;,

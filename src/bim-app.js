@@ -64,10 +64,24 @@
   function restore(json) { doc = MD.BimDoc.fromJSON(JSON.parse(json)); syncDefs(); S.sel = S.sel.filter((id) => doc.wall(id)); if (!doc.group(S.cur)) S.cur = doc.groups[0].id; if (S.gsel && !doc.grid(S.gsel)) S.gsel = null; if (!doc.levels.some((l) => l.id === S.planLevel)) S.planLevel = doc.levels[0].id; if (S.lsel && !doc.levels.some((l) => l.id === S.lsel)) S.lsel = null; if ((/^sec:/.test(S.view) && !doc.section(+S.view.slice(4))) || (/^sheet:/.test(S.view) && !doc.sheet(+S.view.slice(6)))) { S.view = 'plan'; vecSync(); } if (S.vpSel && !(curSheet() && curSheet().views.some((v) => v.id === S.vpSel))) S.vpSel = null; if (S.esel && !elemOf(S.esel)) S.esel = null; }
   function undo() { endDraft(); if (!S.undo.length) return; S.redo.push(snapshot()); restore(S.undo.pop()); changed(); }
   function redo() { endDraft(); if (!S.redo.length) return; S.undo.push(snapshot()); restore(S.redo.pop()); changed(); }
+  const badIdSet = () => new Set(doc.badOpenings().map((o) => o.id));
+  /* sau khi sửa tường: cửa đi/cửa sổ nào mới bị rơi ra ngoài tường (hoặc đè chỗ giao tường) thì báo lỗi kiểu Revit */
+  function guardOpenings(before) {
+    const nb = doc.badOpenings().filter((o) => !before.has(o.id)); if (!nb.length || document.getElementById('opWarn')) return;
+    const groups = {}; for (const o of nb) { const k = (o.kind === 'window' ? 'Window' : 'Door') + ' ' + Math.round(o.w) + ' x ' + Math.round(o.h) + ' mm'; groups[k] = (groups[k] || 0) + 1; }
+    const msg = Object.keys(groups).map((k) => k + (groups[k] > 1 ? ' (×' + groups[k] + ')' : '')).join('<br>');
+    const m = document.createElement('div'); m.id = 'opWarn'; m.className = 'modal';
+    m.innerHTML = '<div class="dlg" style="min-width:0;width:430px"><div class="dh">Warning - cannot be ignored</div><div class="db" style="display:block;padding:12px 14px"><div style="border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-size:12px;line-height:1.6;background:#fff"><b>The door/window is not within the wall.</b><br>Instance(s) not cutting anything:<br>' + msg + '</div></div><div class="df"><button class="btn" data-op="del">Delete Instance(s)</button><button class="btn ghost" data-op="cancel">Cancel</button></div></div>';
+    document.body.appendChild(m);
+    const done = (del) => { m.remove(); if (del) { for (const o of nb) doc.removeOpening(o.id); S.sel = S.sel.slice(); changed(); toast('Deleted ' + nb.length + ' door/window instance(s) that were not within a wall.'); } else if (S.undo.length) { restore(S.undo.pop()); changed(); toast('Change cancelled: the door/window would not be within the wall.', 'err'); } };
+    m.addEventListener('click', (e) => { const b = e.target.closest('[data-op]'); if (b) done(b.dataset.op === 'del'); });
+    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') done(false); });
+    m.tabIndex = -1; m.focus();
+  }
   function commit(fn) {
-    const pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn();
+    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn();
     if (pins) { const bad = doc.pinViolations(pins); if (bad.length) { restore(pre); S.undo.pop(); changed(); toast('The object is pinned and cannot be edited/deleted/moved. Unpin it first (Modify ▸ Unpin).', 'err'); return; } }
-    changed();
+    changed(); guardOpenings(b0);
   }
   function changed() { rebuild(); renderAll(); }
   function toast(msg, kind) { const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4200); }
@@ -604,6 +618,7 @@
         html = '<svg>' + svg + '</svg>' + lb; }
     }
     if (!html && S.view === 'plan' && S.curP && !S.tdEdit && (DRAW_TOOLS.has(S.tool) || S.gdMv || (mv && mv.moved))) html = previewDimsHtml(S.gdMv ? S.gripRef : (mv && mv.moved ? mv.base : lineRef()), S.curP);
+    if (!html && S.view === 'plan' && !S.tdEdit && S.tool === 'select') { const ok = S.od ? S.od.id : (S.esel && S.esel[0] === 'o' ? +S.esel.slice(1) : null); if (ok) html = openingDimsHtml(doc.opening(ok)); }
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
   }
   const DRAW_TOOLS = new Set(['wall', 'grid', 'mline', 'ref', 'railing', 'stair', 'sep', 'section', 'curtain', 'shaft', 'floor', 'column', 'comp', 't3d', 'measure', 'face', 'dormer', 'mgroup', 'cgrid', 'cmull', 'move', 'copy'].concat(Object.keys(NOTE_T)));
@@ -842,6 +857,37 @@
   /* ---------- Di chuyển / Sao chép / Dán ---------- */
   let mv = null; const WPROPS = ['base', 'baseOff', 'top', 'topOff', 'h', 'loc', 'room', 'struct', 'comments', 'mark', 'phase', 'phaseDem'];
   const near2 = (p, q) => Math.abs(p[0] - q[0]) <= 2 && Math.abs(p[1] - q[1]) <= 2;
+  /* kéo cửa đi / cửa sổ dọc theo tường (và sang tường khác) trong mặt bằng */
+  function wallAtPoint(raw) {
+    let best = null; for (const w of doc.walls.filter(ph)) { const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], t = (raw[0] - w.a[0]) * u[0] + (raw[1] - w.a[1]) * u[1], dn = Math.abs(-(raw[0] - w.a[0]) * u[1] + (raw[1] - w.a[1]) * u[0]); if (t > 0 && t < L && dn <= doc.group(w.grp).thickMm / 2 + 200 && (!best || dn < best.dn)) best = { w, t, dn }; }
+    return best;
+  }
+  function startOd(id, e) {
+    const o = doc.opening(id); if (!o) return; const raw = groundAt(e), hit = raw ? wallAtPoint(raw) : null; pushUndo();
+    S.od = { id, moved: false, b0: badIdSet(), off: hit && hit.w.id === o.wall ? hit.t - o.t : 0 }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+  }
+  function updateOd(e) {
+    const d = S.od, o = d && doc.opening(d.id), raw = groundAt(e); if (!o || !raw) return; const hit = wallAtPoint(raw); if (!hit) return;
+    let t = hit.t - (hit.w.id === o.wall ? d.off : 0); if (S.snapGrid) t = Math.round(t / S.gridMm) * S.gridMm;
+    if (hit.w.id === o.wall && Math.abs(t - o.t) < 0.5) return; if (doc.moveOpening(d.id, hit.w.id, t)) { d.moved = true; rebuild(); renderProps(); redraw(); }
+  }
+  function endOd(e) {
+    const d = S.od; S.od = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    if (!d.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(d.b0); } redraw();
+  }
+  /* kích thước tạm của cửa: khoảng cách hai bên tới vật cản gần nhất (đầu tường, chỗ giao tường, cửa khác) */
+  function openingDimsHtml(o) {
+    if (!o) return ''; const w = doc.wall(o.wall), g = doc.openingGeom(o); if (!w || !g) return ''; const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L];
+    const tl = o.t - o.w / 2, tr = o.t + o.w / 2; let lb = 0, rb = L;
+    for (const z of doc.openZones(w.id)) { if (z[1] <= tl + 0.5) lb = Math.max(lb, z[1]); if (z[0] >= tr - 0.5) rb = Math.min(rb, z[0]); }
+    for (const x of doc.openingsOf(w.id)) { if (x.id === o.id) continue; if (x.t + x.w / 2 <= tl + 0.5) lb = Math.max(lb, x.t + x.w / 2); if (x.t - x.w / 2 >= tr - 0.5) rb = Math.min(rb, x.t - x.w / 2); }
+    placeCamera(); const P = (t) => toScreen([w.a[0] + u[0] * t, w.a[1] + u[1] * t]), c0 = P(o.t), cn = toScreen([w.a[0] + u[0] * o.t + g.n[0] * 100, w.a[1] + u[1] * o.t + g.n[1] * 100]);
+    let nx = cn[0] - c0[0], ny = cn[1] - c0[1]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; const off = 40, f = (v) => v.toFixed(1);
+    let svg = '', btn = ''; const seg = (t0, t1) => { if (t1 - t0 < 1) return; const A = P(t0), B = P(t1), A2 = [A[0] + nx * off, A[1] + ny * off], B2 = [B[0] + nx * off, B[1] + ny * off], ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>';
+      svg += ln(A, [A[0] + nx * (off + 6), A[1] + ny * (off + 6)], 'ext') + ln(B, [B[0] + nx * (off + 6), B[1] + ny * (off + 6)], 'ext') + ln(A2, B2, 'dl') + dot(A2) + dot(B2);
+      btn += '<button class="tdv ro" style="left:' + ((A2[0] + B2[0]) / 2).toFixed(0) + 'px;top:' + ((A2[1] + B2[1]) / 2).toFixed(0) + 'px">' + tdFmt(t1 - t0) + '</button>'; };
+    seg(lb, tl); seg(tr, rb); return svg || btn ? '<svg>' + svg + '</svg>' + btn : '';
+  }
   function startMove(base, copy, mode) {
     const selW = new Set(S.sel), ends = [], pts = [], g = S.gsel ? doc.grid(S.gsel) : null;
     for (const w of doc.walls.filter(ph)) if (selW.has(w.id)) { ends.push([w, 'a'], [w, 'b']); pts.push(w.a.slice(), w.b.slice()); }
@@ -1245,7 +1291,7 @@
       S.curP = sn.p; S.snap = sn; if (S.draft) ghost(S.draft.last, S.curP); redraw(); return;
     }
     placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], hitW = hh ? hh.object.userData.id : null, hitG = hh ? null : hitGrid(e);
-    selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    const hitO = S.view === 'plan' && S.tool === 'select' ? hit2d(e) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
   });
   /* ---------- quét chọn: trái→phải = chỉ chọn vật nằm trọn trong ô; phải→trái = chọn mọi vật chạm ô ---------- */
   let selBox = null; const sbEl = $('#selBox');
@@ -1274,14 +1320,14 @@
   for (const [el, end] of [[gripA, 'a'], [gripB, 'b']]) {
     el.addEventListener('pointerdown', (e) => {
       const isG = !!S.gsel; if (e.button !== 0 || (!isG && S.sel.length !== 1)) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
-      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG }; S.exclude = isG ? [] : list.map((x) => x[0].id); S.gripRef = w[end === 'a' ? 'b' : 'a'].slice(); pushUndo();
+      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG, b0: badIdSet() }; S.exclude = isG ? [] : list.map((x) => x[0].id); S.gripRef = w[end === 'a' ? 'b' : 'a'].slice(); pushUndo();
     });
     el.addEventListener('pointermove', (e) => {
       if (!gd || gd.end !== end) return; const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), other = gd.list[0][0][end === 'a' ? 'b' : 'a'];
       if (MD.dist(other, sn.p) < 1) return; gd.moved = true; S.gdMv = true; S.curP = sn.p; for (const [o, en] of gd.list) o[en] = sn.p.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
       const lb = $('#dimLbl'), c = proj3(sn.p[0], sn.p[1], gd.isG ? 0 : doc.wallZ(gd.list[0][0]).z0); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = fmtM(MD.dist(other, sn.p)); $('#stPos').textContent = 'X: ' + f2(sn.p[0] / 1000) + '  Y: ' + f2(sn.p[1] / 1000);
     });
-    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
+    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(g.b0); } };
     el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done);
   }
   /* ---------- kéo mũi tên lên/xuống để đổi cao độ đỉnh (▲) hoặc chân (▼) của tường ---------- */
@@ -1335,10 +1381,12 @@
   const alKey = (c) => c.t + c.id + ':' + c.i;
   function alignPick(e) { const l = alignList(e); if (!l.length) return null; return l[(S.alTab || 0) % l.length]; }
   canvas.addEventListener('pointermove', (e) => {
+    if (S.od && !nav) { updateOd(e); return; }
     if (mv && !nav) { updateMove(e); return; }
     if (S.tool === 'align' && view2or3() && !nav) { const l = alignList(e), k = l.length ? alKey(l[0]) : ''; if (k !== S.alK) { S.alK = k; S.alTab = 0; } const h = l.length ? l[(S.alTab || 0) % l.length] : null; if ((h ? alKey(h) : '') !== (S.alh ? alKey(S.alh) : '')) { S.alh = h; redraw(); } }
     if (S.tool === 'paste' && S.clip && !nav) { const raw = groundAt(e); if (raw) { S.curP = snapPlan(e, raw).p; previewPaste(S.curP); } }
     if (selBox && !selBox.moved && Math.hypot(e.clientX - selBox.x0, e.clientY - selBox.y0) >= 5) selBox.moved = true;
+    if (selBox && selBox.moved && selBox.hitO && !mv && !S.od && !selBox.noDrag) { const b = selBox, key = b.hitO; selBox = null; sbEl.hidden = true; if (S.esel !== key) setE(key); startOd(+key.slice(1), b.ev); updateOd(e); return; }
     if (selBox && selBox.moved && (selBox.hitW !== null || selBox.hitG !== null) && !mv && !selBox.noDrag) { // kéo từ trên vật thể → di chuyển (giữ Ctrl: sao chép)
       const b = selBox, ev = b.ev; selBox = null; sbEl.hidden = true;
       if (b.hitW !== null && !S.sel.includes(b.hitW)) setSel([b.hitW]); else if (b.hitG !== null && S.gsel !== b.hitG) selectGrid(b.hitG);
@@ -1371,7 +1419,7 @@
     if (S.tool === 'grid' && raw) { S.gripRef = S.gshape === 'line' && S.gp && S.gp.length === 1 ? S.gp[0] : null; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; if (S.gp) previewGrid(); redraw(); }
     if (S.tool === 'wall' && raw) { const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; $('#stSnap').innerHTML = sn.kind === 'end' ? '<b>End point</b>' : sn.kind === 'line' ? '<b>Wall body</b>' : sn.kind === 'grid' ? 'Grid' : ''; if (S.draft) ghost(S.draft.last, S.curP); else if (S.sp) previewShape(); redraw(); }
   });
-  canvas.addEventListener('pointerup', (e) => { if (mv && mv.mode === 'drag') { try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } finishMove(true); return; } if (selBox) { boxEnd(e); return; } if (!nav) return; const n = nav; nav = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } if (n.btn === 2 && !n.moved) { openCtx(e); return; } if (n.btn === 2 && !n.moved && (S.draft || S.sp || S.gp || S.dr || mv)) endDraft(); });
+  canvas.addEventListener('pointerup', (e) => { if (S.od) { endOd(e); return; } if (mv && mv.mode === 'drag') { try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } finishMove(true); return; } if (selBox) { boxEnd(e); return; } if (!nav) return; const n = nav; nav = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } if (n.btn === 2 && !n.moved) { openCtx(e); return; } if (n.btn === 2 && !n.moved && (S.draft || S.sp || S.gp || S.dr || mv)) endDraft(); });
   canvas.addEventListener('dblclick', () => { if (S.draft) endDraft(); if (S.tool === 'select' && S.esel && S.esel[0] === 's') setView('sec:' + S.esel.slice(1)); });
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault(); const f = Math.exp(Math.max(-300, Math.min(300, e.deltaY)) * 0.0015); placeCamera();

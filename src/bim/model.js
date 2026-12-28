@@ -323,13 +323,36 @@
     opening(id) { return this.openings.find((o) => o.id === id); },
     /* vị trí t (mm tính từ đầu a của tường) của điểm p chiếu lên tường */
     tOnWall(w, p) { const L = this.length(w); return ((p[0] - w.a[0]) * (w.b[0] - w.a[0]) + (p[1] - w.a[1]) * (w.b[1] - w.a[1])) / L; },
-    _openFits(o, t, ignoreId) { const w = this.wall(o.wall), L = this.length(w); if (o.w > L - 1) return false; if (t - o.w / 2 < -0.5 || t + o.w / 2 > L + 0.5) return false; return !this.openings.some((x) => x.wall === o.wall && x.id !== ignoreId && Math.abs(x.t - t) < (x.w + o.w) / 2 - 0.5); },
+    /* các đoạn của tường bị chiếm bởi chỗ giao với tường khác (cửa không được nằm đè lên): [[t0, t1], ...] tính từ đầu a, mm */
+    openZones(wallId) {
+      const w = this.wall(wallId); if (!w) return []; const L = this.length(w); if (L < 1) return [];
+      const d1 = [w.b[0] - w.a[0], w.b[1] - w.a[1]], tw = this.group(w.grp).thickMm, out = [];
+      for (const x of this.walls) {
+        if (x.id === w.id || (x.base !== undefined && w.base !== undefined && x.base !== w.base)) continue;
+        const d2 = [x.b[0] - x.a[0], x.b[1] - x.a[1]], Lx = Math.hypot(d2[0], d2[1]); if (Lx < 1) continue;
+        const den = d1[0] * d2[1] - d1[1] * d2[0], sin = Math.abs(den) / (L * Lx); if (sin < 0.02) continue;
+        const qx = x.a[0] - w.a[0], qy = x.a[1] - w.a[1], tf = (qx * d2[1] - qy * d2[0]) / den, sf = (qx * d1[1] - qy * d1[0]) / den;
+        if (tf < -1 / L || tf > 1 + 1 / L || sf < -1 / Lx || sf > 1 + 1 / Lx) continue;
+        const tx = this.group(x.grp).thickMm, cos = Math.sqrt(Math.max(0, 1 - sin * sin)), half = Math.min(L, (tx / 2 + (tw / 2) * cos) / sin), tc = tf * L; out.push([tc - half, tc + half]);
+      }
+      return out;
+    },
+    _inZone(wallId, t0, t1) { return this.openZones(wallId).some((z) => t0 < z[1] - 0.5 && t1 > z[0] + 0.5); },
+    /* cửa/cửa sổ nằm ngoài tường chủ hoặc đè lên chỗ giao tường: danh sách các ô cửa không còn "cắt" được tường */
+    badOpenings() { return this.openings.filter((o) => { const w = this.wall(o.wall); if (!w) return true; const L = this.length(w); return o.w > L - 1 || o.t - o.w / 2 < -0.5 || o.t + o.w / 2 > L + 0.5 || this._inZone(o.wall, o.t - o.w / 2, o.t + o.w / 2); }); },
+    /* dời t về vị trí hợp lệ gần nhất (nằm trong tường, không đè chỗ giao); null nếu không có chỗ */
+    _nudgeT(o, t) {
+      const w = this.wall(o.wall), L = this.length(w), h = o.w / 2; let lo = [[h, L - h]];
+      for (const z of this.openZones(o.wall)) { const a = z[0] - h, b = z[1] + h, nx = []; for (const [p, q] of lo) { if (a > p) nx.push([p, Math.min(q, a)]); if (b < q) nx.push([Math.max(p, b), q]); } lo = nx.filter(([p, q]) => q >= p); }
+      if (!lo.length) return null; let best = null, bd = Infinity; for (const [p, q] of lo) { const c = Math.max(p, Math.min(q, t)), d = Math.abs(c - t); if (d < bd) { bd = d; best = c; } } return best;
+    },
+    _openFits(o, t, ignoreId) { const w = this.wall(o.wall), L = this.length(w); if (o.w > L - 1) return false; if (t - o.w / 2 < -0.5 || t + o.w / 2 > L + 0.5) return false; if (this._inZone(o.wall, t - o.w / 2, t + o.w / 2)) return false; return !this.openings.some((x) => x.wall === o.wall && x.id !== ignoreId && Math.abs(x.t - t) < (x.w + o.w) / 2 - 0.5); },
     addOpening(kind, wallId, t, props) {
       const w = this.wall(wallId); if (!w || !OPEN_DEF[kind]) return null; const d = OPEN_DEF[kind], L = this.length(w);
-      const o = Object.assign({ id: 0, kind, wall: wallId, t: 0, w: d.w, h: d.h, sill: d.sill, hand: 1, swing: 1, mark: '' }, props || {}); o.t = Math.max(o.w / 2, Math.min(L - o.w / 2, t));
+      const o = Object.assign({ id: 0, kind, wall: wallId, t: 0, w: d.w, h: d.h, sill: d.sill, hand: 1, swing: 1, mark: '' }, props || {}); o.t = Math.max(o.w / 2, Math.min(L - o.w / 2, t)); { const n = this._nudgeT(o, o.t); if (n === null) return null; o.t = n; }
       if (!this._openFits(o, o.t, 0)) return null; o.id = ++this.eseq.open; this.openings.push(o); return o;
     },
-    moveOpening(id, wallId, t) { const o = this.opening(id), w = this.wall(wallId); if (!o || !w) return false; const L = this.length(w), tt = Math.max(o.w / 2, Math.min(L - o.w / 2, t)), keep = o.wall; o.wall = wallId; if (!this._openFits(o, tt, id)) { o.wall = keep; return false; } o.t = tt; return true; },
+    moveOpening(id, wallId, t) { const o = this.opening(id), w = this.wall(wallId); if (!o || !w) return false; const L = this.length(w), keep = o.wall; o.wall = wallId; let tt = Math.max(o.w / 2, Math.min(L - o.w / 2, t)); const nz = this._nudgeT(o, tt); if (nz === null) { o.wall = keep; return false; } tt = nz; if (!this._openFits(o, tt, id)) { o.wall = keep; return false; } o.t = tt; return true; },
     setOpening(id, p) {
       const o = this.opening(id); if (!o) return false; const n = Object.assign({}, o); for (const k of ['w', 'h', 'sill', 't']) if (p[k] !== undefined) { n[k] = +p[k]; if (!(n[k] >= 0) || ((k === 'w' || k === 'h') && !(n[k] > 0))) return false; }
       for (const k of ['hand', 'swing']) if (p[k] !== undefined) n[k] = +p[k] < 0 ? -1 : 1; if (p.mark !== undefined) n.mark = String(p.mark);
