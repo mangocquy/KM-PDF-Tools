@@ -1012,7 +1012,7 @@
       let best = null, bd = tol; for (const q of ends) { const d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: 'end' };
       bd = tol; for (const w of segs) { const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best, kind: 'line' };
     }
-    if (ref) { const dx = p[0] - ref[0], dy = p[1] - ref[1], L = Math.hypot(dx, dy); if (L > 1e-6) { const a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) * Math.PI / 180; return { p: [ref[0] + Math.cos(a) * L, ref[1] + Math.sin(a) * L], kind: 'none' }; } }
+    if (ref) { const dx = p[0] - ref[0], dy = p[1] - ref[1], L = Math.hypot(dx, dy); if (L > 1e-6) { let ad = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); const n45 = Math.round(ad / 45) * 45, lpx = L / mmPerPx(raw), tolD = Math.max(1.5, Math.min(6, Math.atan(14 / Math.max(lpx, 1)) * 180 / Math.PI)); if (Math.abs(ad - n45) <= tolD) ad = n45; /* hút từ tính về 0/45/90/135... */ const a = ad * Math.PI / 180; return { p: [ref[0] + Math.cos(a) * L, ref[1] + Math.sin(a) * L], kind: 'none' }; } }
     if (S.snapGrid) return { p: [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g], kind: 'grid' };
     return { p, kind: 'none' };
   }
