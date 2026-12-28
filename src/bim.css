@@ -369,3 +369,4 @@ table.sch{background:#fff}table.sch th{background:#e3e7ef}table.sch th,table.sch
 ::placeholder{color:#555 !important}
 button:disabled,.bb.soon,.qb:disabled,[disabled]{opacity:.45}
 .side .btn,.side button.btn{height:auto !important;min-height:18px;line-height:14px;padding:2px 8px}
+.pt .pv.dis,.pt .dis{opacity:.5}.pt input:disabled,.pt select:disabled,.pt button:disabled{opacity:.5}

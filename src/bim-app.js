@@ -87,7 +87,7 @@
   scene.add(gridGroup);
   const wallsGroup = new T.Group(), ghostGroup = new T.Group(), gridsGroup = new T.Group(), knifeGroup = new T.Group(), scopeGroup = new T.Group(); scene.add(wallsGroup, ghostGroup, gridsGroup, knifeGroup); const scopeScene = new T.Scene(); scopeScene.add(scopeGroup);
   const V = { tx: 0, ty: 0, tz: 0, yaw: -0.65, pitch: 0.55, dist: 16, half: 7 };
-  const VIEWS = new Proxy({ '3d': '3D', plan: 'Plan', front: 'Front elevation', right: 'Right elevation', back: 'Rear elevation', left: 'Left elevation' }, { get: (t, k) => (k in t ? t[k] : /^sec:/.test(k) ? (doc.section(+k.slice(4)) || {}).name : /^sheet:/.test(k) ? (doc.sheet(+k.slice(6)) || {}).name : /^sch:/.test(k) ? (doc.schedule(+k.slice(4)) || {}).name : undefined) });
+  const VIEWS = new Proxy({ '3d': '3D', plan: 'Plan', front: 'Front elevation', right: 'Right elevation', back: 'Rear elevation', left: 'Left elevation' }, { get: (t, k) => (k === '3d' && doc && doc.viewProps && doc.viewProps['3d'] && doc.viewProps['3d'].name ? doc.viewProps['3d'].name : k in t ? t[k] : /^sec:/.test(k) ? (doc.section(+k.slice(4)) || {}).name : /^sheet:/.test(k) ? (doc.sheet(+k.slice(6)) || {}).name : /^sch:/.test(k) ? (doc.schedule(+k.slice(4)) || {}).name : undefined) });
   const ODIR = { plan: [[0, 100, 0], [0, 0, -1]], front: [[0, 0, 100], [0, 1, 0]], back: [[0, 0, -100], [0, 1, 0]], right: [[100, 0, 0], [0, 1, 0]], left: [[-100, 0, 0], [0, 1, 0]] };
   let dirty = true; const redraw = () => { dirty = true; };
   function size() { return [Math.max(1, vp.clientWidth), Math.max(1, vp.clientHeight)]; }
@@ -111,9 +111,14 @@
     let pl = [];
     if (S.view === 'plan') { const cr = doc.crop(S.planLevel); if (cr.on) { const r = doc.cropRect(S.planLevel); pl = [new T.Plane(new T.Vector3(1, 0, 0), -r[0] * MM), new T.Plane(new T.Vector3(-1, 0, 0), r[2] * MM), new T.Plane(new T.Vector3(0, 0, -1), -r[1] * MM), new T.Plane(new T.Vector3(0, 0, 1), r[3] * MM)]; } }
     else if (S.view === '3d') { const sb = doc.scope(doc.crop('3d').scope); if (sb) pl = [new T.Plane(new T.Vector3(1, 0, 0), -sb.x0 * MM), new T.Plane(new T.Vector3(-1, 0, 0), sb.x1 * MM), new T.Plane(new T.Vector3(0, 0, -1), -sb.y0 * MM), new T.Plane(new T.Vector3(0, 0, 1), sb.y1 * MM), new T.Plane(new T.Vector3(0, 1, 0), -(sb.z0 || 0) * MM), new T.Plane(new T.Vector3(0, -1, 0), ((sb.z0 || 0) + sb.h) * MM)]; }
+    if (S.view === '3d') {
+      const v3 = doc.viewProp('3d'), bx = (b) => [new T.Plane(new T.Vector3(1, 0, 0), -b.x0 * MM), new T.Plane(new T.Vector3(-1, 0, 0), b.x1 * MM), new T.Plane(new T.Vector3(0, 0, -1), -b.y0 * MM), new T.Plane(new T.Vector3(0, 0, 1), b.y1 * MM), new T.Plane(new T.Vector3(0, 1, 0), -b.z0 * MM), new T.Plane(new T.Vector3(0, -1, 0), b.z1 * MM)];
+      if (v3.sec && v3.sec.on) pl = pl.concat(bx(v3.sec));
+      if (v3.farOn && cam) { const d = new T.Vector3(); cam.getWorldDirection(d); pl.push(new T.Plane(d.clone().negate(), v3.farOff * MM + d.dot(cam.position))); }
+    }
     if (pl.length || (renderer.clippingPlanes && renderer.clippingPlanes.length)) renderer.clippingPlanes = pl;
   }
-  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); applyCropClip(); renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } updateOverlay(); }
+  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } updateOverlay(); }
   new ResizeObserver(resize).observe(vp);
 
   function bbox() {
@@ -1864,6 +1869,55 @@
     return psec('Type parameters (wall group)', prow('Group name', '<input type="text" class="gn" value="' + esc(g.name) + '">') + prow('Thickness (mm)', '<input type="number" class="gt" min="1" step="10" value="' + g.thickMm + '">') + prow('Height (mm)', '<input type="number" class="gh" min="1" step="50" value="' + g.heightMm + '">') + prow('Color', '<input type="color" class="gc" value="' + g.color + '">'), ' data-g="' + g.id + '"');
   }
   const vkey = () => (S.view === 'plan' ? 'plan' : S.view);
+  function props3d() {
+    const vp3 = doc.viewProp('3d'), sc = (k, opts, val, dis) => '<select data-v3="' + k + '"' + (dis ? ' disabled' : '') + '>' + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
+    const ck = (k, v, dis) => '<input type="checkbox" data-v3="' + k + '"' + (v ? ' checked' : '') + (dis ? ' disabled' : '') + '>', btn = (id, dis) => '<button class="pbtn" id="' + id + '"' + (dis ? ' disabled' : '') + '>Edit...</button>';
+    const cp = Math.cos(V.pitch), eye = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM), tgt = Math.round(V.ty / MM), nm = VIEWS['3d'];
+    return '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.cube + '</svg></div><div class="psel"><div class="pk">View type</div><b>3D View</b></div></div><div class="pcount">3D View: ' + esc(nm) + '</div>'
+      + psec('Graphics', prow('View Scale', sc('scale', [[20, '1 : 20'], [50, '1 : 50'], [100, '1 : 100'], [200, '1 : 200'], [500, '1 : 500']], vp3.scale)) + prow('Scale Value  1:', vp3.scale, 'ro dis')
+        + prow('Detail Level', sc('detail', [['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp3.detail)) + prow('Parts Visibility', sc('partsVis', [['orig', 'Show Original'], ['parts', 'Show Parts'], ['both', 'Show Both']], vp3.partsVis))
+        + prow('Visibility/Graphics Overrides', '<button class="pbtn" id="vvEdit">Edit...</button>') + prow('Graphic Display Options', btn('gdoEdit'))
+        + prow('Discipline', sc('discipline', [['Architecture', 'Architecture'], ['Structure', 'Structure'], ['Coordination', 'Coordination']], vp3.discipline)) + prow('Show Hidden Lines', sc('hiddenLines', [['disc', 'By Discipline'], ['none', 'None'], ['all', 'All']], vp3.hiddenLines))
+        + prow('Default Analysis Display Style', sc('analysis', [['none', 'None']], 'none')) + prow('Show Grids', btn('sgEdit')) + prow('Sun Path', ck('sun', false, true)))
+      + psec('Extents', prow('Crop View', ck('crop', false, true)) + prow('Crop Region Visible', ck('cropShow', false, true)) + prow('Annotation Crop', ck('annot', false, true))
+        + prow('Far Clip Active', ck('farOn', vp3.farOn)) + prow('Far Clip Offset', '<input type="number" data-v3="farOff" step="1000" min="1" value="' + vp3.farOff + '"' + (vp3.farOn ? '' : ' disabled') + '>')
+        + prow('Scope Box', '<select data-ex="scope3"><option value="0">None</option>' + doc.scopes.map((x) => '<option value="' + x.id + '"' + (x.id === doc.crop('3d').scope ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>')
+        + prow('Section Box', ck('secOn', !!(vp3.sec && vp3.sec.on)) + (vp3.sec && vp3.sec.on ? ' <button class="pbtn" id="secEdit">Edit...</button>' : '')))
+      + psec('Camera', prow('Rendering Settings', btn('rndEdit', true)) + prow('Locked Orientation', ck('lock', false, true)) + prow('Projection Mode', sc('proj', [['ortho', 'Orthographic'], ['persp', 'Perspective']], S.persp3d ? 'persp' : 'ortho'))
+        + prow('Eye Elevation', '<input type="number" id="camEye" data-v3="eye" step="100" value="' + eye + '">') + prow('Target Elevation', '<input type="number" id="camTgt" data-v3="tgt" step="100" value="' + tgt + '">') + prow('Camera Position', 'Adjusting', 'ro dis'))
+      + psec('Identity Data', prow('View Template', '&lt;None&gt;', 'ro') + prow('View Name', '<input type="text" data-v3="name" value="' + esc(nm) + '">') + prow('Dependency', 'Independent', 'ro dis') + prow('Title on Sheet', '<input type="text" data-v3="titleOnSheet" value="' + esc(vp3.titleOnSheet) + '">'))
+      + psec('Phasing', prow('Phase Filter', sc('phaseFilter', [['all', 'Show all'], ['new', 'New construction only'], ['exist', 'Existing only']], vp3.phaseFilter)) + prow('Phase', 'New Construction', 'ro'))
+      + psec('View to Sheet Positioning', prow('Saved Position', '&lt;None&gt;', 'ro') + prow('View Anchor', '', 'ro dis'));
+  }
+  function secDefault() { const b = bbox(), sp = (lo, hi) => { const m = (hi - lo) * 0.15; let a = lo + m, c = hi - m; if (c - a < 2000) { const mid = (lo + hi) / 2; a = mid - 1000; c = mid + 1000; } return [Math.round(a), Math.round(c)]; }, X = sp(b.x0, b.x1), Y = sp(b.y0, b.y1); return { on: true, x0: X[0], y0: Y[0], x1: X[1], y1: Y[1], z0: -500, z1: Math.round(b.hmax + 500) }; }
+  function openSecBox() {
+    const sb = doc.viewProp('3d').sec; if (!sb) return;
+    askForm('Section Box (mm)', [{ k: 'x0', label: 'Min X', value: sb.x0, step: 100 }, { k: 'x1', label: 'Max X', value: sb.x1, step: 100 }, { k: 'y0', label: 'Min Y', value: sb.y0, step: 100 }, { k: 'y1', label: 'Max Y', value: sb.y1, step: 100 }, { k: 'z0', label: 'Bottom elevation', value: sb.z0, step: 100 }, { k: 'z1', label: 'Top elevation', value: sb.z1, step: 100 }], (v) => {
+      if (!(v.x1 - v.x0 >= 200 && v.y1 - v.y0 >= 200 && v.z1 - v.z0 >= 200)) return toast('Section box too small (minimum 200 mm).', 'err');
+      commit(() => doc.setViewProp('3d', { sec: Object.assign({ on: true }, v) })); redraw(); renderProps();
+    });
+  }
+  function openGDO() {
+    askForm('Graphic Display Options', [{ k: 'style', label: 'Model display style', type: 'select', options: [['hidden', 'Hidden line'], ['wire', 'Wireframe'], ['shaded', 'Shaded'], ['consistent', 'Uniform color']], value: S.wire ? 'wire' : styleOf() }, { k: 'edges', label: 'Show edges', type: 'select', options: [['1', 'Yes'], ['0', 'No']], value: S.showEdges ? '1' : '0' }], (v) => {
+      S.showEdges = v.edges === '1'; if (v.style === 'wire') S.wire = true; else { S.wire = false; commit(() => doc.setViewProp(vkey(), { style: v.style })); } rebuild(); syncTools(); redraw(); renderProps();
+    });
+  }
+  function openShowGrids() {
+    askForm('Show Grids', [{ k: 'bg', label: 'Show background grid', type: 'select', options: [['1', 'Yes'], ['0', 'No']], value: S.showGrid ? '1' : '0' }, { k: 'step', label: 'Snap grid step (mm)', value: S.gridMm, step: 50 }], (v) => {
+      S.showGrid = v.bg === '1'; if (v.step >= 1) S.gridMm = v.step; rebuild(); syncTools(); redraw(); renderProps();
+    });
+  }
+  function apply3d(t) {
+    const k = t.dataset.v3, val = t.type === 'checkbox' ? t.checked : t.value;
+    if (k === 'proj') { S.persp3d = val === 'persp'; syncTools(); redraw(); return; }
+    if (k === 'eye') { const e = parseFloat(val); if (!Number.isFinite(e)) return renderProps(); V.pitch = Math.max(-1.45, Math.min(1.45, Math.asin(Math.max(-1, Math.min(1, (e * MM - V.ty) / V.dist))))); redraw(); return; }
+    if (k === 'tgt') { const e = parseFloat(val); if (!Number.isFinite(e)) return renderProps(); V.ty = e * MM; redraw(); return; }
+    if (k === 'name') { const n = String(val).trim(); if (!n) { toast('Empty view name.', 'err'); return renderProps(); } commit(() => doc.setViewProp('3d', { name: n })); renderAll(); return; }
+    if (k === 'secOn') { if (val) { commit(() => doc.setViewProp('3d', { sec: secDefault() })); redraw(); renderProps(); openSecBox(); } else { const sb = doc.viewProp('3d').sec; commit(() => doc.setViewProp('3d', { sec: sb ? Object.assign({}, sb, { on: false }) : null })); redraw(); renderProps(); } return; }
+    if (k === 'farOn') { commit(() => doc.setViewProp('3d', { farOn: !!val })); redraw(); renderProps(); return; }
+    if (k === 'farOff') { const v = parseFloat(val); if (!(v >= 1)) return renderProps(); commit(() => doc.setViewProp('3d', { farOff: v })); redraw(); return; }
+    commit(() => doc.setViewProp('3d', { [k]: k === 'scale' ? +val : val }));
+  }
   function applyViewProp(t) {
     const k = t.dataset.vp;
     if (k === 'showGrid' || k === 'showEdges') { S[k] = t.checked; rebuild(); syncTools(); redraw(); return; }
@@ -2144,6 +2198,7 @@
       const st = doc.stats(), plan = S.view === 'plan', vk = vkey(), vp = doc.viewProp(vk), lvN = doc.level(S.planLevel).name;
       const vsel = (k, opts, val) => '<select data-vp="' + k + '">' + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
       const vchk = (k, val) => '<input type="checkbox" data-vp="' + k + '"' + (val ? ' checked' : '') + '>';
+      if (S.view === '3d') h += props3d(); else
       h += '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS[S.view === '3d' ? 'cube' : plan ? 'plan' : 'elev'] + '</svg></div><div class="psel"><div class="pk">View direction</div><b>' + (plan ? 'Plan' : VIEWS[S.view]) + '</b></div></div>'
         + psec('Graphics', (S.view === '3d' ? prow('View scale', 'Not applicable to 3D', 'ro') : prow('View scale', vsel('scale', [[20, '1 : 20'], [50, '1 : 50'], [100, '1 : 100'], [200, '1 : 200'], [500, '1 : 500']], vp.scale)) + prow('Scale value  1:', vp.scale, 'ro'))
           + prow('Model display', vsel('style', [['hidden', 'Hidden line'], ['wire', 'Wireframe'], ['shaded', 'Shaded'], ['consistent', 'Uniform color']], styleOf())) + prow('Show / hide categories', '<button class="btn" id="vvEdit">Edit…</button>') + prow('Detail level', vsel('detail', [['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp.detail || 'medium'))
@@ -2302,6 +2357,7 @@
     if (t.dataset.sc) { const id = S.scsel, sb = doc.scope(id); if (!sb) return; const k = t.dataset.sc; let ok = true;
       commit(() => { if (k === 'name') ok = doc.renameScope(id, t.value); else if (k === 'h') ok = doc.setScopeH(id, t.value); else if (k === 'z0') ok = doc.setScopeZ(id, t.value, sb.h); else { const r = [sb.x0, sb.y0, sb.x1, sb.y1]; r[['x0', 'y0', 'x1', 'y1'].indexOf(k)] = parseFloat(t.value); ok = doc.setScopeRect(id, r); } });
       if (!ok) toast('Invalid value (duplicate name, height < 100 or box smaller than 200 mm).', 'err'); return; }
+    if (t.dataset.v3) { apply3d(t); return; }
     if (t.dataset.ex) { applyExtent(t); return; }
     if (t.dataset.vp) { applyViewProp(t); return; }
     if (t.dataset.vr2) { const lv = S.planLevel, o = doc.viewRange(lv); for (const el of $$('[data-vr2]', props)) { const [k, f] = el.dataset.vr2.split('.'); o[k][f] = f === 'off' ? (parseFloat(el.value) || 0) : (el.value === 'assoc' ? 'assoc' : +el.value); } const err = doc.vrError(lv, o); if (err) { $('#vrErr2').textContent = err; return; } commit(() => doc.setViewRange(lv, o)); return; }
@@ -2314,7 +2370,7 @@
     else if (c.contains('gt') || c.contains('gh')) { const v = parseFloat(String(t.value).replace(',', '.')); if (!(v > 0)) { t.value = c.contains('gt') ? doc.group(id).thickMm : doc.group(id).heightMm; return; } commit(() => doc.setGroup(id, c.contains('gt') ? { thickMm: v } : { heightMm: v })); if (doc.duplicateName(id)) toast('Group name "' + doc.group(id).name + '" duplicates another group. Use a different name to tell them apart.', 'err'); }
   });
   props.addEventListener('click', (e) => {
-    const t = e.target; if (t.id === 'vrEdit' || t.id === 'exVR') { openViewRange(); return; } if (t.id === 'exDC') { openDepthClip(); return; } if (t.id === 'exSC') { openScopes(); return; } if (t.id === 'scvv') { openScopeVis(S.scsel); return; } if (t.id === 'vvEdit') { openVV(); return; } if (t.id === 'addGrp') { let g; commit(() => { g = newGroupFrom(S.cur); }); S.cur = g.id; renderAll(); return; }
+    const t = e.target; if (t.id === 'vrEdit' || t.id === 'exVR') { openViewRange(); return; } if (t.id === 'exDC') { openDepthClip(); return; } if (t.id === 'exSC') { openScopes(); return; } if (t.id === 'scvv') { openScopeVis(S.scsel); return; } if (t.id === 'vvEdit') { openVV(); return; } if (t.id === 'gdoEdit') { openGDO(); return; } if (t.id === 'sgEdit') { openShowGrids(); return; } if (t.id === 'secEdit') { openSecBox(); return; } if (t.id === 'addGrp') { let g; commit(() => { g = newGroupFrom(S.cur); }); S.cur = g.id; renderAll(); return; }
     if (t.id === 'editType') return openWallType(+t.dataset.gid);
     if (t.id === 'selDel') return delSel();
     if (t.id === 'delGrp') { const id = S.cur; if (doc.groups.length <= 1) return toast('At least one wall group must remain', 'err'); if (doc.groupUsed(id)) return toast('This group still has walls; move the walls to another group before deleting', 'err'); commit(() => doc.removeGroup(id)); if (!doc.group(S.cur)) S.cur = doc.groups[0].id; renderAll(); return; }
