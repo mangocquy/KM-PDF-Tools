@@ -57,7 +57,10 @@
     /* hình học các lớp trên mặt bằng: fills (đa giác từng lớp) và lines (ranh giới giữa các lớp, đã cắt ở chỗ cửa) */
     layerGeom(w, single) {
       const g = this.group(w.grp), L = this.layersOf(g), T = g.thickMm, P = this.wallPolygon(w), lerp = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], fills = [], lines = [];
-      if ((L.length < 2 && !single) || !(T > 0)) return { fills, lines }; const len = this.length(w), u = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len], ops = this.openingsOf(w.id).map((o) => [o.t - o.w / 2, o.t + o.w / 2]).sort((x, y) => x[0] - y[0]);
+      if ((L.length < 2 && !single) || !(T > 0)) return { fills, lines };
+      if (w.bulge) { const F = this.arcFaces(w); if (!F) return { fills, lines }; const n = this.arcSteps(F), sg = F.rl > F.rr ? -1 : 1; let acc2 = 0; const ring = (r0, r1) => { const A = [], B = []; for (let i = 0; i <= n; i++) { A.push(this.arcPt(F, r0, i / n)); B.push(this.arcPt(F, r1, i / n)); } return A.concat(B.reverse()); };
+        for (let i = 0; i < L.length; i++) { const r0 = F.rl + sg * acc2, r1 = r0 + sg * L[i].thick; acc2 += L[i].thick; if (L[i].thick > 0) fills.push({ poly: ring(r0, r1), color: WMATS[L[i].mat] || '#b9a98f', mat: L[i].mat, i }); if (i < L.length - 1) { const pts = []; for (let k = 0; k <= n; k++) pts.push(this.arcPt(F, r1, k / n)); for (let k = 0; k < n; k++) lines.push([pts[k], pts[k + 1]]); } }
+        return { fills, lines }; } const len = this.length(w), u = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len], ops = this.openingsOf(w.id).map((o) => [o.t - o.w / 2, o.t + o.w / 2]).sort((x, y) => x[0] - y[0]);
       let acc = 0; for (let i = 0; i < L.length; i++) {
         const f0 = acc / T; acc += L[i].thick; const f1 = acc / T; if (L[i].thick > 0) fills.push({ poly: [lerp(P[0], P[3], f0), lerp(P[1], P[2], f0), lerp(P[1], P[2], f1), lerp(P[0], P[3], f1)], color: WMATS[L[i].mat] || '#b9a98f', mat: L[i].mat, i });
         if (i < L.length - 1 && f1 > 1e-6 && f1 < 1 - 1e-6) { const A = lerp(P[0], P[3], f1), B = lerp(P[1], P[2], f1), pr = (q) => (q[0] - w.a[0]) * u[0] + (q[1] - w.a[1]) * u[1], t0 = pr(A), t1 = pr(B), at = (t) => lerp(A, B, (t - t0) / ((t1 - t0) || 1)); let cur = t0; for (const [o0, o1] of ops) { if (o0 > cur + 0.5) lines.push([at(cur), at(Math.min(o0, t1))]); cur = Math.max(cur, o1); } if (t1 > cur + 0.5) lines.push([at(cur), B]); }
@@ -209,7 +212,7 @@
       return { a: P[r.e], b: P[(r.e + 1) % 4] };
     }
     addDim(o) {
-      if (!o || !o.refs || o.refs.length < 2 || !o.p) return null; const kind = ['aligned', 'linear', 'angular'].includes(o.kind) ? o.kind : 'aligned'; if (kind === 'angular' && o.refs.length !== 2) return null;
+      if (!o || !o.refs || !o.refs.length || !o.p || (o.refs.length < 2 && o.kind !== 'radial' && o.kind !== 'diameter')) return null; const kind = ['aligned', 'linear', 'angular', 'radial', 'diameter'].includes(o.kind) ? o.kind : 'aligned'; if (kind === 'angular' && o.refs.length !== 2) return null; if ((kind === 'radial' || kind === 'diameter') && o.refs.length !== 1) return null;
       const d = { id: ++this.dimSeq, kind, refs: o.refs.map((r) => Object.assign({}, r)), p: o.p.slice() }; if (o.n && o.n.length === 2) d.n = o.n.slice(); for (const k of ['tk', 'pre', 'suf', 'txt', 'eq']) if (o[k] !== undefined && o[k] !== '') d[k] = o[k];
       if (!this.dimGeom(d)) { this.dimSeq--; return null; } this.dims.push(d); return d;
     }
@@ -227,7 +230,7 @@
       }
       return refs;
     }
-    dimLabel(d, v, n) { if (d.txt && n <= 1) return d.txt; const b = d.kind === 'angular' ? v.toFixed(1) + '°' : String(Math.round(v)); return (d.pre || '') + (d.eq && n >= 2 ? 'EQ' : b) + (d.suf || ''); }
+    dimLabel(d, v, n) { if (d.txt && n <= 1) return d.txt; const b = d.kind === 'angular' ? v.toFixed(1) + '°' : d.kind === 'radial' ? 'R' + Math.round(v) : d.kind === 'diameter' ? 'Ø' + Math.round(v) : String(Math.round(v)); return (d.pre || '') + (d.eq && n >= 2 ? 'EQ' : b) + (d.suf || ''); }
     _angGeom(d) {
       const L1 = this.refLine(d.refs[0]), L2 = this.refLine(d.refs[1]); if (!L1 || !L2) return null; const d1 = [L1.b[0] - L1.a[0], L1.b[1] - L1.a[1]], d2 = [L2.b[0] - L2.a[0], L2.b[1] - L2.a[1]], den = d1[0] * d2[1] - d1[1] * d2[0], l1 = Math.hypot(d1[0], d1[1]), l2 = Math.hypot(d2[0], d2[1]);
       if (l1 < 1 || l2 < 1 || Math.abs(den) / (l1 * l2) < 0.01) return null;
@@ -237,7 +240,15 @@
       return { angular: true, O, r, a0, sw, value: ang * 180 / Math.PI, q1: [O[0] + r1[0] * r, O[1] + r1[1] * r], q2: [O[0] + r2[0] * r, O[1] + r2[1] * r], e1: nearestOnSeg([O[0] + r1[0] * r, O[1] + r1[1] * r], L1.a, L1.b), e2: nearestOnSeg([O[0] + r2[0] * r, O[1] + r2[1] * r], L2.a, L2.b), pts: [], segs: [] };
     }
     /* hình học kích thước: pts = các điểm trên đường kích thước (q) và chân đường gióng (e); segs = từng đoạn giữa 2 điểm liên tiếp; q1/q2/e1/e2/value = toàn chuỗi (tương thích cũ); null nếu tham chiếu mất hoặc chỉ còn 1 vị trí */
+    /* bán kính của mặt tường cong mà tham chiếu r nhắm tới (e 20 mặt trái, 21 tim, 22 mặt phải) */
+    arcRefR(r) { const w = r && r.t === 'w' ? this.wall(r.id) : null, F = w && this.arcFaces(w); if (!F) return null; return { F, r: r.e === 20 ? F.rl : r.e === 22 ? F.rr : F.rc }; }
+    _radGeom(d) {
+      const q = this.arcRefR(d.refs[0]); if (!q) return null; const O = q.F.c, v = [d.p[0] - O[0], d.p[1] - O[1]], l = Math.hypot(v[0], v[1]) || 1, u = [v[0] / l, v[1] / l], R = q.r; if (!(R > 1)) return null;
+      const Q = [O[0] + u[0] * R, O[1] + u[1] * R], Q2 = [O[0] - u[0] * R, O[1] - u[1] * R];
+      return { radial: true, diameter: d.kind === 'diameter', O, u, r: R, q1: d.kind === 'diameter' ? Q2 : O, q2: Q, e1: O, e2: Q, value: d.kind === 'diameter' ? 2 * R : R, pts: [], segs: [] };
+    }
     dimGeom(d) {
+      if (d.kind === 'radial' || d.kind === 'diameter') return this._radGeom(d);
       if (d.kind === 'angular') return this._angGeom(d);
       const Ls = d.refs.map((r) => this.refLine(r)); if (Ls.length < 2 || Ls.some((l) => !l)) return null; const mid = (L) => [(L.a[0] + L.b[0]) / 2, (L.a[1] + L.b[1]) / 2], M = Ls.map(mid); let items = [], u, n;
       if (d.kind === 'linear') {
@@ -259,7 +270,22 @@
       for (const [o, e] of list) o[e] = [p[0], p[1]]; return true;
     }
     setWallsGroup(ids, grp) { if (!this.group(grp)) return; for (const w of this.walls) if (ids.includes(w.id)) w.grp = grp; }
-    length(w) { return dist(w.a, w.b); }
+    /* ---- tường cong: lưu a, b và bulge = tan(góc quét / 4) (dấu + : ngược chiều kim đồng hồ). Tâm / bán kính / góc quét suy ra từ đó nên dời, xoay, copy tường vẫn đúng cung ---- */
+    arcInfo(w) {
+      const bu = w.bulge; if (!bu || !isFinite(bu)) return null; const c = dist(w.a, w.b); if (c < 1) return null;
+      const th = 4 * Math.atan(bu), r = c / (2 * Math.sin(Math.abs(th) / 2)), u = [(w.b[0] - w.a[0]) / c, (w.b[1] - w.a[1]) / c], h = (c / 2) / Math.tan(th / 2), C = [(w.a[0] + w.b[0]) / 2 - u[1] * h, (w.a[1] + w.b[1]) / 2 + u[0] * h];
+      return { c: C, r, a0: Math.atan2(w.a[1] - C[1], w.a[0] - C[0]), sw: th };
+    }
+    /* bán kính hai mặt (rl: mặt trái theo chiều a→b, rr: mặt phải) và tim của tường cong */
+    arcFaces(w) { const A = this.arcInfo(w); if (!A) return null; const { eL, eR } = this.edges(w), T = this.group(w.grp).thickMm, pL = A.sw > 0 ? A.r - eL : A.r + eL, pR = A.sw > 0 ? A.r - eR : A.r + eR; return Object.assign({ rl: pL, rr: pR, rc: (pL + pR) / 2, T }, A); }
+    arcPt(A, r, f) { const t = A.a0 + A.sw * f; return [A.c[0] + r * Math.cos(t), A.c[1] + r * Math.sin(t)]; }
+    arcSteps(A) { return Math.max(2, Math.ceil(Math.abs(A.sw) / (Math.PI / 90))); }
+    /* đầu tường cong có chung điểm với tường khác (để khỏi vẽ nét đầu tường, ví dụ chỗ nối hai nửa của hình tròn) */
+    capJoined(w, end) { const P = w[end]; return this.walls.some((o) => o !== w && (same(o.a, P) || same(o.b, P))); }
+    addArcWall(a, b, via, grp) { const bu = bulgeFrom(a, b, via); if (bu === null) return null; const w = this.addWall(a, b, grp); if (w) w.bulge = bu; return w; }
+    /* hình tròn = 2 nửa cung (bulge 1) nối nhau, không có đoạn thẳng nào */
+    addCircleWalls(c, r, a0, grp) { const p = [c[0] + r * Math.cos(a0), c[1] + r * Math.sin(a0)], q = [c[0] - r * Math.cos(a0), c[1] - r * Math.sin(a0)], w1 = this.addWall(p, q, grp), w2 = this.addWall(q, p, grp); if (w1) w1.bulge = 1; if (w2) w2.bulge = 1; return [w1, w2].filter(Boolean); }
+    length(w) { const A = w.bulge ? this.arcInfo(w) : null; return A ? A.r * Math.abs(A.sw) : dist(w.a, w.b); }
     /* thống kê */
     stats(ids) {
       const set = ids ? new Set(ids) : null; let len = 0, area = 0, vol = 0, n = 0;
@@ -268,6 +294,7 @@
     }
     /* ---- hình bao mặt bằng của tường: 4 góc [aL, bL, bR, aR]; chỗ hai tường gặp nhau ở đầu mút thì cắt vát (mitre) cho kín góc ---- */
     wallPolygon(w, useA, useB) {
+      if (w.bulge) { const F = this.arcFaces(w); if (F) { const n = this.arcSteps(F), P = [], Q = []; for (let i = 0; i <= n; i++) { P.push(this.arcPt(F, F.rl, i / n)); Q.push(this.arcPt(F, F.rr, i / n)); } return P.concat(Q.reverse()); } }
       const { eL, eR } = this.edges(w), L = this.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
       const aL = [w.a[0] + n[0] * eL, w.a[1] + n[1] * eL], aR = [w.a[0] + n[0] * eR, w.a[1] + n[1] * eR], bL = [w.b[0] + n[0] * eL, w.b[1] + n[1] * eL], bR = [w.b[0] + n[0] * eR, w.b[1] + n[1] * eR];
       const P = { aL, aR, bL, bR }, ja = useA === false ? null : this._join(w, 'a'), jb = useB === false ? null : this._join(w, 'b');
@@ -277,8 +304,8 @@
     }
     /* đầu mút end ('a'|'b') của w gặp đúng một tường khác ở đầu mút của nó → hai góc cắt vát; ngược lại null (cụt) */
     _join(w, end) {
-      const P = w[end], others = [];
-      for (const o of this.walls) { if (o === w) continue; if (same(o.a, P)) others.push({ o, dir: 'a' }); else if (same(o.b, P)) others.push({ o, dir: 'b' }); }
+      if (w.bulge) return null; const P = w[end], others = [];
+      for (const o of this.walls) { if (o === w || o.bulge) continue; if (same(o.a, P)) others.push({ o, dir: 'a' }); else if (same(o.b, P)) others.push({ o, dir: 'b' }); }
       if (others.length !== 1) return null;
       const o = others[0].o, oe = others[0].dir, far = oe === 'a' ? o.b : o.a, farW = end === 'a' ? w.b : w.a;
       const dA = norm([farW[0] - P[0], farW[1] - P[1]]), dB = norm([far[0] - P[0], far[1] - P[1]]);
@@ -339,9 +366,16 @@
   function arcPoints(a, b, c) {
     const d = 2 * (a[0] * (c[1] - b[1]) + c[0] * (b[1] - a[1]) + b[0] * (a[1] - c[1])); if (Math.abs(d) < 1e-6) return { points: [a, b], closed: false };
     const sq = (p) => p[0] * p[0] + p[1] * p[1], ux = (sq(a) * (c[1] - b[1]) + sq(c) * (b[1] - a[1]) + sq(b) * (a[1] - c[1])) / d, uy = (sq(a) * (b[0] - c[0]) + sq(c) * (a[0] - b[0]) + sq(b) * (c[0] - a[0])) / d, cen = [ux, uy], r = dist(cen, a);
-    const TP = 2 * Math.PI, nm = (x) => { x %= TP; return x < 0 ? x + TP : x; }, ang = (q) => Math.atan2(q[1] - cen[1], q[0] - cen[0]), ta = ang(a), ccw = nm(ang(b) - ta), mid = nm(ang(c) - ta), sweep = mid <= ccw ? ccw : -(TP - ccw), n = Math.max(2, Math.ceil(Math.abs(sweep) / (Math.PI / 18))), out = [];
+    const TP = 2 * Math.PI, nm = (x) => { x %= TP; return x < 0 ? x + TP : x; }, ang = (q) => Math.atan2(q[1] - cen[1], q[0] - cen[0]), ta = ang(a), ccw = nm(ang(b) - ta), mid = nm(ang(c) - ta), sweep = mid <= ccw ? ccw : -(TP - ccw), n = Math.max(2, Math.ceil(Math.abs(sweep) / (Math.PI / 90))), out = [];
     for (let i = 0; i <= n; i++) { const t = ta + sweep * i / n; out.push(i === n ? b : [cen[0] + r * Math.cos(t), cen[1] + r * Math.sin(t)]); } out[0] = a;
     return { points: out, closed: false };
+  }
+  /* bulge (tan của 1/4 góc quét) của cung đi từ a tới b qua điểm c nằm trên cung; null nếu 3 điểm thẳng hàng */
+  function bulgeFrom(a, b, c) {
+    const d = 2 * (a[0] * (c[1] - b[1]) + c[0] * (b[1] - a[1]) + b[0] * (a[1] - c[1])); if (Math.abs(d) < 1e-6) return null;
+    const sq = (p) => p[0] * p[0] + p[1] * p[1], cen = [(sq(a) * (c[1] - b[1]) + sq(c) * (b[1] - a[1]) + sq(b) * (a[1] - c[1])) / d, (sq(a) * (b[0] - c[0]) + sq(c) * (a[0] - b[0]) + sq(b) * (c[0] - a[0])) / d];
+    const TP = 2 * Math.PI, nm = (x) => { x %= TP; return x < 0 ? x + TP : x; }, ang = (q) => Math.atan2(q[1] - cen[1], q[0] - cen[0]), ta = ang(a), ccw = nm(ang(b) - ta), mid = nm(ang(c) - ta), sweep = mid <= ccw ? ccw : -(TP - ccw);
+    return Math.tan(sweep / 4);
   }
   function norm(v) { const L = Math.hypot(v[0], v[1]) || 1; return [v[0] / L, v[1] / L]; }
   function add(p, q) { return [p[0] + q[0], p[1] + q[1]]; }
@@ -385,7 +419,7 @@
     },
     _openFits(o, t, ignoreId) { const w = this.wall(o.wall), L = this.length(w); if (o.w > L - 1) return false; if (t - o.w / 2 < -0.5 || t + o.w / 2 > L + 0.5) return false; if (this._inZone(o.wall, t - o.w / 2, t + o.w / 2)) return false; return !this.openings.some((x) => x.wall === o.wall && x.id !== ignoreId && Math.abs(x.t - t) < (x.w + o.w) / 2 - 0.5); },
     addOpening(kind, wallId, t, props) {
-      const w = this.wall(wallId); if (!w || !OPEN_DEF[kind]) return null; const d = OPEN_DEF[kind], L = this.length(w);
+      const w = this.wall(wallId); if (!w || w.bulge || !OPEN_DEF[kind]) return null; const d = OPEN_DEF[kind], L = this.length(w);
       const o = Object.assign({ id: 0, kind, wall: wallId, t: 0, w: d.w, h: d.h, sill: d.sill, hand: 1, swing: 1, mark: '' }, props || {}); o.t = Math.max(o.w / 2, Math.min(L - o.w / 2, t)); { const n = this._nudgeT(o, o.t); if (n === null) return null; o.t = n; }
       if (!this._openFits(o, o.t, 0)) return null; o.id = ++this.eseq.open; this.openings.push(o); return o;
     },
@@ -819,7 +853,7 @@
     rotateWalls(ids, deg, c) { const ws = ids.map((i) => this.wall(i)).filter(Boolean); if (!ws.length) return false; c = c || this.wallsCenter(ids); const a = deg * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), R = (p) => [c[0] + (p[0] - c[0]) * co - (p[1] - c[1]) * si, c[1] + (p[0] - c[0]) * si + (p[1] - c[1]) * co]; for (const w of ws) { w.a = R(w.a); w.b = R(w.b); } return true; },
     mirrorWalls(ids, axis, c) {
       const ws = ids.map((i) => this.wall(i)).filter(Boolean); if (!ws.length) return false; c = c || this.wallsCenter(ids); const M = axis === 'h' ? (p) => [p[0], 2 * c[1] - p[1]] : (p) => [2 * c[0] - p[0], p[1]];
-      const set = new Set(ids); for (const w of ws) { w.a = M(w.a); w.b = M(w.b); if (w.loc === 'ext') w.loc = 'int'; else if (w.loc === 'int') w.loc = 'ext'; } for (const o of this.openings) if (set.has(o.wall)) { o.hand = -(o.hand || 1); }
+      const set = new Set(ids); for (const w of ws) { w.a = M(w.a); w.b = M(w.b); if (w.bulge) w.bulge = -w.bulge; if (w.loc === 'ext') w.loc = 'int'; else if (w.loc === 'int') w.loc = 'ext'; } for (const o of this.openings) if (set.has(o.wall)) { o.hand = -(o.hand || 1); }
       return true;
     },
     /* tách tường tại điểm p: trả về tường mới (phần sau) hoặc null nếu không hợp lệ */
@@ -852,7 +886,7 @@
     alignCands(lv, z, pref) {
       const out = [], face = pref !== 'center', push = (c) => { if (dist(c.a, c.b) > 1) out.push(c); };
       for (const w of this.walls) {
-        if (!this.planClass(w, lv, z)) continue; const L = this.length(w); if (L < 1) continue; const { eL, eR } = this.edges(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], off = (e) => ({ a: [w.a[0] + n[0] * e, w.a[1] + n[1] * e], b: [w.b[0] + n[0] * e, w.b[1] + n[1] * e] });
+        if (w.bulge || !this.planClass(w, lv, z)) continue; const L = this.length(w); if (L < 1) continue; const { eL, eR } = this.edges(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], off = (e) => ({ a: [w.a[0] + n[0] * e, w.a[1] + n[1] * e], b: [w.b[0] + n[0] * e, w.b[1] + n[1] * e] });
         if (face) { push(Object.assign({ t: 'w', id: w.id, i: 'L', kind: 'face' }, off(eL))); push(Object.assign({ t: 'w', id: w.id, i: 'R', kind: 'face' }, off(eR))); } else push({ t: 'w', id: w.id, i: 'C', kind: 'center', a: w.a.slice(), b: w.b.slice() });
       }
       for (const g of this.grids) if (g.kind !== 'arc') push({ t: 'g', id: g.id, i: 0, kind: 'grid', a: g.a.slice(), b: g.b.slice() });
@@ -963,7 +997,7 @@
     },
     /* sao chép tường (cùng cửa) qua phép biến đổi điểm fn; mirror=true thì đổi hướng bản lề cửa và ext/int */
     copyWallsXf(ids, fn, mirror) {
-      const map = new Map(), out = []; for (const id of ids) { const w = this.wall(id); if (!w) continue; const w2 = Object.assign({}, JSON.parse(JSON.stringify(w)), { id: this.nextId++, a: fn(w.a), b: fn(w.b) }); if (mirror) w2.loc = w.loc === 'ext' ? 'int' : w.loc === 'int' ? 'ext' : w.loc; this.walls.push(w2); map.set(id, w2.id); out.push(w2); }
+      const map = new Map(), out = []; for (const id of ids) { const w = this.wall(id); if (!w) continue; const w2 = Object.assign({}, JSON.parse(JSON.stringify(w)), { id: this.nextId++, a: fn(w.a), b: fn(w.b) }); if (mirror) { w2.loc = w.loc === 'ext' ? 'int' : w.loc === 'int' ? 'ext' : w.loc; if (w2.bulge) w2.bulge = -w2.bulge; } this.walls.push(w2); map.set(id, w2.id); out.push(w2); }
       for (const o of this.openings.slice()) if (map.has(o.wall)) this.openings.push(Object.assign({}, JSON.parse(JSON.stringify(o)), { id: (this.eseq.open = (this.eseq.open || 0) + 1), wall: map.get(o.wall), hand: mirror ? -(o.hand || 1) : o.hand }));
       return out;
     },
@@ -1140,6 +1174,6 @@
   BimDoc.flatFilterSegs = flatFilterSegs;
   BimDoc.outsideSegs3 = outsideSegs3;
   const SCHED_NAME = { rooms: 'Room schedule', areas: 'Area schedule', doors: 'Door schedule', windows: 'Window schedule', walls: 'Wall schedule', floors: 'Floor/ceiling/roof schedule', columns: 'Column schedule', stairs: 'Stair schedule' };
-  const api = { WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
+  const api = { WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).model = api;
 })(typeof self !== 'undefined' ? self : globalThis);

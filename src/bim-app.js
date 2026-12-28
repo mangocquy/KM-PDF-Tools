@@ -347,16 +347,19 @@
   const sameRef = (a, b) => a && b && a.t === b.t && a.id === b.id && (a.e || 0) === (b.e || 0);
   function dimCands() {
     const out = []; for (const w of doc.walls.filter(ph)) {
+      if (w.bulge) { const F = doc.arcFaces(w); if (F && (S.dkind === 'radial' || S.dkind === 'diameter')) { const n = Math.max(8, Math.ceil(Math.abs(F.sw) / (Math.PI / 36))); for (const [e, r] of [[20, F.rl], [21, F.rc], [22, F.rr]]) for (let i = 0; i < n; i++) out.push({ ref: { t: 'w', id: w.id, e }, a: doc.arcPt(F, r, i / n), b: doc.arcPt(F, r, (i + 1) / n) }); } continue; }
+      if (S.dkind === 'radial' || S.dkind === 'diameter') continue;
       const P = doc.wallPolygon(w); for (let i = 0; i < 4; i++) out.push({ ref: { t: 'w', id: w.id, e: i }, a: P[i], b: P[(i + 1) % 4] });
       const g = doc.group(w.grp), px = g.thickMm / (mmPerPx([w.a[0], w.a[1]]) || 1); if (S.view !== 'plan' || px < 8) continue; /* thu nhỏ: chỉ 2 mặt tường; phóng to: thêm tim tường + từng lớp */
       out.push({ ref: { t: 'w', id: w.id, e: 4 }, a: w.a, b: w.b });
       if (px >= 24) { const n = doc.layersOf(g).length; for (let i = 0; i < n - 1; i++) { const R = { t: 'w', id: w.id, e: 10 + i }, q = doc.refLine(R); if (q) out.push({ ref: R, a: q.a, b: q.b }); } }
     }
+    if (S.dkind === 'radial' || S.dkind === 'diameter') return out;
     for (const g of doc.grids) if (g.kind === 'line') out.push({ ref: { t: 'g', id: g.id }, a: g.a, b: g.b });
     if (S.dpick !== 'wall' && S.dkind !== 'angular') for (const o of doc.openings) { const w = doc.wall(o.wall); if (!w || !ph(w)) continue; for (const e of [0, 1, 2]) { const R = { t: 'o', id: o.id, e }, q = doc.refLine(R); if (q) out.push({ ref: R, a: q.a, b: q.b }); } }
     return out;
   }
-  const dimOpts = (refs, p) => ({ kind: S.dkind === 'angular' ? 'angular' : S.dkind === 'linear' ? 'linear' : 'aligned', refs, p, tk: S.dtk, eq: S.deq, n: S.dr && S.dr.n });
+  const dimOpts = (refs, p) => ({ kind: ['angular', 'linear', 'radial', 'diameter'].includes(S.dkind) ? S.dkind : 'aligned', refs, p, tk: S.dtk, eq: S.deq, n: S.dr && S.dr.n });
   function updateDimHover(e) {
     placeCamera(); const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 9;
     for (const c of dimCands()) { if (S.dpick === 'wall' && c.ref.t !== 'w') continue; const a = proj3(c.a[0], c.a[1], 0), b = proj3(c.b[0], c.b[1], 0), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); let d = Math.hypot(x - (a[0] + dx * u), y - (a[1] + dy * u)); const pref = S.dprefer === 'center' ? (c.ref.t === 'w' && c.ref.e === 4) : (c.ref.t === 'w' && (c.ref.e === 0 || c.ref.e === 2)); if (pref) d -= 3; if (c.ref.t === 'o' && c.ref.e !== 0) d += 2; if (d < bd) { bd = d; best = c.ref; } }
@@ -375,6 +378,12 @@
     const tick = (q, u, n) => { if (d.tk === 'dot') return '<circle cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" r="' + f(2.6 * K) + '"/>'; if (d.tk === 'arrow') return ''; const t = [(u[0] + n[0]) * 5 * K, (u[1] + n[1]) * 5 * K]; return ln([q[0] - t[0], q[1] - t[1]], [q[0] + t[0], q[1] + t[1]], 'tk'); };
     const arrow = (q, u, n, dir) => { const L = 9 * K, w = 2.6 * K, b = [q[0] + u[0] * L * dir, q[1] + u[1] * L * dir]; return '<polygon points="' + f(q[0]) + ',' + f(q[1]) + ' ' + f(b[0] + n[0] * w) + ',' + f(b[1] + n[1] * w) + ' ' + f(b[0] - n[0] * w) + ',' + f(b[1] - n[1] * w) + '"/>'; };
     const ext = (e, q) => ln(e, q, 'ext');
+    if (g.radial) {
+      const sO = sp2(g.O), sQ = sp2(g.q2), sS = sp2(g.q1), L2 = Math.hypot(sQ[0] - sS[0], sQ[1] - sS[1]) || 1, w = [(sQ[0] - sS[0]) / L2, (sQ[1] - sS[1]) / L2], nn = [-w[1], w[0]], k = 6 * K; let ang = Math.atan2(w[1], w[0]) * 180 / Math.PI; if (ang > 90 || ang < -90) ang += 180;
+      let h2 = head + ln(sS, sQ, 'hit') + ln(sS, sQ, 'dl') + ln([sO[0] - k, sO[1]], [sO[0] + k, sO[1]], 'dl') + ln([sO[0], sO[1] - k], [sO[0], sO[1] + k], 'dl') + arrow(sQ, w, nn, -1); if (g.diameter) h2 += arrow(sS, w, nn, 1);
+      const pp = sp2(d.p), outside = Math.hypot(pp[0] - sO[0], pp[1] - sO[1]) > Math.hypot(sQ[0] - sO[0], sQ[1] - sO[1]) + 2; if (outside && !g.diameter) h2 += ln(sQ, pp, 'ext');
+      const mx = (sS[0] + sQ[0]) / 2 - nn[0] * 9 * K, my = (sS[1] + sQ[1]) / 2 - nn[1] * 9 * K; return h2 + '<text transform="translate(' + f(mx) + ' ' + f(my) + ') rotate(' + f(ang) + ')" text-anchor="middle">' + esc(doc.dimLabel(d, g.value, 1)) + '</text></g>';
+    }
     if (g.angular) {
       const O = sp2(g.O), pts = []; for (let i = 0; i <= 24; i++) { const a = g.a0 + g.sw * i / 24; pts.push(sp2([g.O[0] + Math.cos(a) * g.r, g.O[1] + Math.sin(a) * g.r])); }
       const s1 = sp2(g.q1), s2 = sp2(g.q2), x1 = sp2(g.e1), x2 = sp2(g.e2), am = g.a0 + g.sw / 2, tp = sp2([g.O[0] + Math.cos(am) * g.r, g.O[1] + Math.sin(am) * g.r]), dv = [tp[0] - O[0], tp[1] - O[1]], dl = Math.hypot(dv[0], dv[1]) || 1;
@@ -506,6 +515,17 @@
     if (S.rprev && (S.tool === 'room' || S.tool === 'area')) h += '<g class="pw proj ghostok"><path class="pl" d="M' + S.rprev.map(sp2).map(fx).join('L') + 'Z"/></g>';
     if (S.tool === 'sep' && S.sp && S.curP) h += '<g class="sepl"><path d="M' + fx(sp2(S.sp)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
     return h + notesSvg();
+  }
+  /* tường cong trên mặt bằng: vẽ bằng cung SVG thật (lệnh A), không chia đoạn */
+  function arcPlanPath(w) {
+    const F = doc.arcFaces(w), f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), at = (r, t) => sp2(doc.arcPt(F, r, t)), C = sp2(F.c); if (!F) return null;
+    const p0 = at(F.rl, 0), pm = at(F.rl, 0.5), p1 = at(F.rl, 1), cr = (pm[0] - p0[0]) * (p1[1] - pm[1]) - (pm[1] - p0[1]) * (p1[0] - pm[0]), sw = cr > 0 ? 1 : 0, lg = Math.abs(F.sw) > Math.PI + 1e-6 ? 1 : 0;
+    const R = (r) => Math.hypot(at(r, 0)[0] - C[0], at(r, 0)[1] - C[1]), q0 = at(F.rr, 0), q1 = at(F.rr, 1), Rl = R(F.rl), Rr = R(F.rr);
+    const arcL = 'M' + f(p0) + 'A' + Rl.toFixed(1) + ' ' + Rl.toFixed(1) + ' 0 ' + lg + ' ' + sw + ' ' + f(p1), arcR = 'M' + f(q0) + 'A' + Rr.toFixed(1) + ' ' + Rr.toFixed(1) + ' 0 ' + lg + ' ' + sw + ' ' + f(q1);
+    const fill = 'M' + f(p0) + 'A' + Rl.toFixed(1) + ' ' + Rl.toFixed(1) + ' 0 ' + lg + ' ' + sw + ' ' + f(p1) + 'L' + f(q1) + 'A' + Rr.toFixed(1) + ' ' + Rr.toFixed(1) + ' 0 ' + lg + ' ' + (1 - sw) + ' ' + f(q0) + 'Z';
+    let line = arcL + arcR; if (!doc.capJoined(w, 'a')) line += 'M' + f(p0) + 'L' + f(q0); if (!doc.capJoined(w, 'b')) line += 'M' + f(p1) + 'L' + f(q1);
+    const k = 7, mark = '<path class="acm" d="M' + f([C[0] - k, C[1]]) + 'L' + f([C[0] + k, C[1]]) + 'M' + f([C[0], C[1] - k]) + 'L' + f([C[0], C[1] + k]) + '"/>';
+    return { fill, line, mark };
   }
   function planUnderlay() {
     const up = doc.viewProp('plan' + S.planLevel), b = +up.ulBase; if (!b || b === S.planLevel || !doc.level(b) || !vis('walls')) return '';
@@ -645,18 +665,18 @@
       items.sort((a, b) => rank[a[0]] - rank[b[0]]);
       const cm = new Map(items.map(([c0, w0]) => [w0.id, c0]));
       for (const [c, w] of items) {
-        const P = doc.wallPolygon(w).map(sp2), f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), cls = 'pw ' + c + (doc.demolished(w) ? ' dem' : '') + (S.sel.includes(w.id) ? ' sel' : '') + (S.hoverW === w.id ? ' hv' : '');
+        const arcW = w.bulge ? arcPlanPath(w) : null, P = doc.wallPolygon(w).map(sp2), f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), cls = 'pw ' + c + (doc.demolished(w) ? ' dem' : '') + (S.sel.includes(w.id) ? ' sel' : '') + (S.hoverW === w.id ? ' hv' : '');
         const raw = doc.wallPolygon(w), sg = [[raw[0], raw[1]], [raw[3], raw[2]]]; if (!doc.isJoined(w, 'b')) sg.push([raw[1], raw[2]]); if (!doc.isJoined(w, 'a')) sg.push([raw[0], raw[3]]); // hai mặt tường + đầu tường (chỉ khi không nối góc)
         const pv = doc.joinsOf('w' + w.id).filter((o) => o.key[0] === 'w' && cm.get(+o.key.slice(1)) === c).map((o) => ({ poly: doc.wallPolygon(doc.wall(+o.key.slice(1))), z0: -1e9, z1: 1e9 }));
         const kept = pv.length ? MD.outsideSegs3(sg.map(([u, v]) => [[u[0], u[1], 0], [v[0], v[1], 0]]), pv).map(([u, v]) => [u, v]) : sg; // tường giao/chồng nhau: bỏ nét nằm trong tường kia
-        const d = kept.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('');
+        const d = arcW ? arcW.line : kept.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('');
         let lay = ''; const dl = doc.viewProp(vkey()).detail || 'medium'; if (c === 'cut' && dl !== 'coarse') { // các lớp của tường (lớp hoàn thiện, lõi...) theo đúng độ dày; Mịn: thêm mẫu gạch vật liệu
           const lg = doc.layerGeom(w, dl === 'fine'); if (lg.lines.length || lg.fills.length) {
             if (styleOf() === 'shaded') for (const q of lg.fills) lay += '<path style="fill:' + q.color + ';fill-opacity:1;stroke:none" d="M' + q.poly.map(sp2).map(f).join('L') + 'Z"/>';
             if (dl === 'fine') { const mpp = mmPerPx([w.a[0], w.a[1]]); let hd = ''; for (const q of lg.fills) { const hp = MD.HATCH[q.mat]; if (!hp || hp[1] / mpp < 4) continue; for (const [u, v] of MD.hatchLines(q.poly, hp[0], hp[1])) hd += 'M' + f(sp2(u)) + 'L' + f(sp2(v)); } if (hd) lay += '<path class="pl ly" style="stroke-width:.6;opacity:.55" d="' + hd + '"/>'; }
             const ls = pv.length ? MD.outsideSegs3(lg.lines.map(([u, v]) => [[u[0], u[1], 0], [v[0], v[1], 0]]), pv).map(([u, v]) => [u, v]) : lg.lines; lay += '<path class="pl ly" style="stroke-width:1" d="' + ls.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('') + '"/>'; } }
         const ovm = (doc.viewProp(vkey()).ov || {})['w' + w.id], ovs = ovm ? ' style="--ovc:' + esc(ovm.color) + (ovm.w > 0 ? ';--ovw:' + ovm.w : '') + '"' : '';
-        h += '<g class="' + cls + (ovm ? ' ov' + (ovm.w > 0 ? ' ovw' : '') : '') + (w.pin ? ' pn' : '') + '"' + ovs + '>' + (c === 'cut' ? '<path class="pf"' + (styleOf() === 'shaded' ? ' style="fill:' + doc.group(w.grp).color + ';fill-opacity:1"' : '') + ' d="M' + P.map(f).join('L') + 'Z"/>' : '') + lay + '<path class="pl" d="' + d + '"/></g>';
+        h += '<g class="' + cls + (ovm ? ' ov' + (ovm.w > 0 ? ' ovw' : '') : '') + (w.pin ? ' pn' : '') + '"' + ovs + '>' + (c === 'cut' ? '<path class="pf"' + (styleOf() === 'shaded' ? ' style="fill:' + doc.group(w.grp).color + ';fill-opacity:1"' : '') + ' d="' + (arcW ? arcW.fill : 'M' + P.map(f).join('L') + 'Z') + '"/>' : '') + lay + '<path class="pl" d="' + d + '"/>' + (arcW && (S.sel.includes(w.id) || S.hoverW === w.id) ? arcW.mark : '') + '</g>';
       }
       { const dmv = doc.viewProp('plan').displayModel; h = '<g class="mdl' + (dmv === 'half' ? ' dm-half' : dmv === 'none' ? ' dm-none' : '') + '">' + h + modelPlanSvg(false) + '</g>'; } let hAnn = roomsText(); h += planOver(z);
       { const cr = doc.crop(S.planLevel); let defs = '';
@@ -675,7 +695,7 @@
   function updateTemp() {
     const el = $('#tdim'); if (!el || S.tdEdit) return; let html = '';
     if (S.view === 'plan' && S.tool === 'select' && S.sel.length === 1 && !S.draft && !mv && !S.gdMv) {
-      const w = doc.wall(S.sel[0]), z = doc.vrZ(S.planLevel), T = w && doc.planClass(w, S.planLevel, z) ? doc.tempDimsWall(w.id, S.planLevel, z) : null;
+      const w = doc.wall(S.sel[0]), z = doc.vrZ(S.planLevel), T = w && !w.bulge && doc.planClass(w, S.planLevel, z) ? doc.tempDimsWall(w.id, S.planLevel, z) : null;
       if (T) {
         placeCamera(); const sp = (q) => proj3(q[0], q[1], 0), mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], px = mmPerPx(mid), th = doc.group(w.grp).thickMm, e = doc.edges(w), ln = (a, b, c) => '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" class="' + (c || '') + '"/>', lab = (p, v, k, extra) => '<button class="tdv" data-td="' + k + '" ' + (extra || '') + ' style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + tdFmt(v) + '</button>';
         let svg = '', btn = ''; const off = (T.n[0] * (e.eL + px * 34)), offy = (T.n[1] * (e.eL + px * 34)); // đường kích thước chiều dài nằm phía mặt ngoài (+pháp tuyến)
@@ -755,10 +775,10 @@
     if (S.view === 'plan') {
       placeCamera(); if (vis('dims')) for (const d of doc.dims) h += dimSvg(d, S.dsel === d.id ? 'sel' : '');
       if (S.tool === 'dim') {
-        const cands = dimCands(), seg = (ref, c) => { const k = cands.find((x) => sameRef(x.ref, ref)); if (!k) return ''; const a = sp2(k.a), b = sp2(k.b); return '<line class="' + c + '" x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '"/>'; };
+        const cands = dimCands(), seg = (ref, c) => cands.filter((x) => sameRef(x.ref, ref)).map((k) => { const a = sp2(k.a), b = sp2(k.b); return '<line class="' + c + '" x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '"/>'; }).join('');
         const refs = S.dr ? S.dr.refs : []; for (const r of refs) h += seg(r, 'pk'); const wallHv = S.dpick === 'wall' && S.dkind !== 'angular' && S.dhover && S.dhover.t === 'w' && !(S.dr && S.dr.entire);
         if (wallHv) for (let i = 0; i < 4; i++) h += seg({ t: 'w', id: S.dhover.id, e: i }, 'hv'); else if (S.dhover && (S.dkind === 'angular' ? refs.length < 2 : !(S.dr && S.dr.entire)) && !refs.some((r) => sameRef(r, S.dhover))) h += seg(S.dhover, 'hv');
-        if (refs.length >= 2 && S.curRaw) h += dimSvg(dimOpts(refs, S.curRaw), 'prev');
+        if ((refs.length >= 2 || (refs.length === 1 && (S.dkind === 'radial' || S.dkind === 'diameter'))) && S.curRaw) h += dimSvg(dimOpts(refs, S.curRaw), 'prev');
       }
     }
     if (S.view === 'plan') { const cr = doc.crop(S.planLevel); if (cr.on && cr.annot && h) h = '<defs>' + clipEl('crpD', doc.annotRect(S.planLevel)) + '</defs><g clip-path="url(#crpD)">' + h + '</g>'; }
@@ -798,7 +818,13 @@
   }
   /* đầu tường đã nối với tường khác (góc vát / chữ T): bỏ nét ngang trên mặt đầu tường (đường chéo ở mặt trên và mặt dưới) — giống Revit */
   function seamEdges(eg, wid, z0) {
-    const w = doc.wall(wid); if (!w || !(doc.isJoined(w, 'a') || doc.isJoined(w, 'b'))) return eg;
+    const w = doc.wall(wid); if (w && w.bulge) { /* tường cong: bỏ mọi nét ở đầu tường đã nối với tường khác (nét đứng + nét ngang) */
+      const F = doc.arcFaces(w); if (!F) return eg; const caps = []; for (const [end, f] of [['a', 0], ['b', 1]]) if (doc.capJoined(w, end)) caps.push([doc.arcPt(F, F.rl, f), doc.arcPt(F, F.rr, f)]);
+      if (!caps.length) return eg; const nr = (p, q) => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1, A = eg.attributes.position, pos = []; let cut = 0;
+      for (let i = 0; i + 1 < A.count; i += 2) { const a = [A.getX(i) / MM, -A.getZ(i) / MM], b = [A.getX(i + 1) / MM, -A.getZ(i + 1) / MM]; if (caps.some(([p, q]) => (nr(a, p) || nr(a, q)) && (nr(b, p) || nr(b, q)))) { cut++; continue; } pos.push(A.getX(i), A.getY(i), A.getZ(i), A.getX(i + 1), A.getY(i + 1), A.getZ(i + 1)); }
+      if (!cut) return eg; eg.dispose(); const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g2;
+    }
+    if (!w || !(doc.isJoined(w, 'a') || doc.isJoined(w, 'b'))) return eg;
     const P = doc.wallPolygon(w), ends = []; if (doc.isJoined(w, 'a')) ends.push([P[3], P[0]]); if (doc.isJoined(w, 'b')) ends.push([P[1], P[2]]);
     const near = (p, q) => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1, A = eg.attributes.position, pos = []; let cut = 0;
     for (let i = 0; i + 1 < A.count; i += 2) {
@@ -1083,8 +1109,8 @@
   function shapePoints(shape, pts, cur) {
     const a = pts[0];
     if (shape === 'rect') return { points: [a, [cur[0], a[1]], cur, [a[0], cur[1]]], closed: true };
-    if (shape === 'polygon' || shape === 'circle') { const r = MD.dist(a, cur); if (r < 1) return null; return { points: ringPts(a, r, ang(a, cur), shape === 'circle' ? 36 : S.sides), closed: true }; }
-    if (shape === 'arc') return pts.length < 2 ? { points: [a, cur], closed: false } : arcPts(a, pts[1], cur);
+    if (shape === 'polygon' || shape === 'circle') { const r = MD.dist(a, cur); if (r < 1) return null; return { points: ringPts(a, r, ang(a, cur), shape === 'circle' ? 144 : S.sides), closed: true, circle: shape === 'circle' ? { c: a.slice(), r, a0: ang(a, cur) } : null }; }
+    if (shape === 'arc') { if (pts.length < 2) return { points: [a, cur], closed: false }; const sh = arcPts(a, pts[1], cur); sh.arc = { a: a.slice(), b: pts[1].slice(), via: cur.slice() }; return sh; }
     return null;
   }
   const shapeSegs = (sh) => { const out = [], n = sh.points.length; for (let i = 0; i < (sh.closed ? n : n - 1); i++) out.push([sh.points[i], sh.points[(i + 1) % n]]); return out; };
@@ -1094,7 +1120,15 @@
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let A = a, B = b; if (S.woff && L > 1) { const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; A = [a[0] + n[0] * S.woff, a[1] + n[1] * S.woff]; B = [b[0] + n[0] * S.woff, b[1] + n[1] * S.woff]; }
     const w = doc.addWall(A, B, S.cur); if (w) { if (S.wloc && S.wloc !== 'center') w.loc = S.wloc; if (S.wjoin === 'no') w.noJoin = true; } return w;
   }
-  function createShape(sh) { commit(() => { for (const [a, b] of shapeSegs(sh)) newWall(a, b); S.sel = []; }); }
+  function createShape(sh) {
+    commit(() => {
+      const fin = (w) => { if (w) { if (S.wloc && S.wloc !== 'center') w.loc = S.wloc; if (S.wjoin === 'no') w.noJoin = true; } };
+      if (sh.circle) for (const w of doc.addCircleWalls(sh.circle.c, sh.circle.r, sh.circle.a0, S.cur)) fin(w);
+      else if (sh.arc) fin(doc.addArcWall(sh.arc.a, sh.arc.b, sh.arc.via, S.cur));
+      else for (const [a, b] of shapeSegs(sh)) newWall(a, b);
+      S.sel = [];
+    });
+  }
   function shapeLabel() {
     if (mv && mv.moved) return 'Δ ' + fmtM(Math.hypot(mv.delta[0], mv.delta[1]));
     if (S.tool === 'grid' && S.gp && S.curP && S.gshape === 'line' && S.gp.length === 1) return fmtM(MD.dist(S.gp[0], S.curP));
@@ -1128,10 +1162,16 @@
     let ad = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); const n45 = Math.round(ad / 45) * 45, lpx = L / mmPerPx(raw), tolD = Math.max(2.5, Math.min(8, Math.atan(20 / Math.max(lpx, 1)) * 180 / Math.PI)); if (Math.abs(ad - n45) <= tolD) ad = n45;
     const a = ad * Math.PI / 180; return [Math.cos(a) * L, Math.sin(a) * L];
   }
+  /* điểm gần nhất trên tim tường (thẳng hoặc cong) */
+  function nearestOnWall(w, p) {
+    const A = w.bulge ? doc.arcInfo(w) : null; if (!A) return MD.nearestOnSeg(p, w.a, w.b); const TP = 2 * Math.PI, nm = (x) => ((x % TP) + TP) % TP, t = nm(Math.atan2(p[1] - A.c[1], p[0] - A.c[0]) - A.a0), f = A.sw > 0 ? t / A.sw : nm(-t) / -A.sw;
+    if (f >= 0 && f <= 1 && Math.hypot(p[0] - A.c[0], p[1] - A.c[1]) > 1e-6) return [A.c[0] + A.r * Math.cos(A.a0 + A.sw * f), A.c[1] + A.r * Math.sin(A.a0 + A.sw * f)];
+    return MD.dist(p, w.a) <= MD.dist(p, w.b) ? w.a.slice() : w.b.slice();
+  }
   function snapPlan(ev, raw) {
     if (ev.altKey) return { p: raw, kind: 'none' };
     const tol = 10 * mmPerPx(raw), ref = lineRef() || S.gripRef || null, ex = S.exclude || [], free = !(S.ortho !== !!ev.shiftKey), g = S.gridMm;
-    const segs = doc.walls.filter((w) => !ex.includes(w.id)).concat(doc.grids.filter((g) => g.kind === 'line')).concat(doc.refs.filter((r) => r.base === S.planLevel)), ends = []; for (const w of segs) ends.push(w.a, w.b); if (S.draft) ends.push(S.draft.first);
+    const segs = doc.walls.filter((w) => !ex.includes(w.id)).concat(doc.grids.filter((g) => g.kind === 'line')).concat(doc.refs.filter((r) => r.base === S.planLevel)), ends = [], cens = []; for (const w of segs) { ends.push(w.a, w.b); if (w.bulge) { const A = doc.arcInfo(w); if (A) cens.push(A.c); } } if (S.draft) ends.push(S.draft.first);
     let p = raw;
     if (ref && !free) {
       const dx = p[0] - ref[0], dy = p[1] - ref[1], horiz = Math.abs(dx) >= Math.abs(dy), dir = horiz ? [Math.sign(dx) || 1, 0] : [0, Math.sign(dy) || 1];
@@ -1149,9 +1189,10 @@
     }
     if (S.snapWall) {
       let best = null, bd = tol; for (const q of ends) { const d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: 'end' };
+      for (const q of cens) if (MD.dist(q, p) <= tol) return { p: q.slice(), kind: 'center' };
       /* chân đường vuông góc từ điểm gốc xuống tường khác: đoạn đang vẽ/kéo vuông góc 90° với tường đó */
       if (ref) { let pb = null, pd = tol * 1.5; for (const w of segs) { const L = MD.dist(w.a, w.b); if (L < 1) continue; const ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, t = (ref[0] - w.a[0]) * ux + (ref[1] - w.a[1]) * uy; if (t < -1 || t > L + 1) continue; const q = [w.a[0] + ux * t, w.a[1] + uy * t]; if (MD.dist(q, ref) < tol * 0.3) continue; const d = MD.dist(q, p); if (d <= pd) { pd = d; pb = q; } } if (pb) return { p: pb, kind: 'line' }; }
-      bd = tol; for (const w of segs) { const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best, kind: 'line' };
+      bd = tol; for (const w of segs) { const q = nearestOnWall(w, p), d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best, kind: 'line' };
     }
     if (ref) { const q = angRound(p[0] - ref[0], p[1] - ref[1], raw); if (q) return { p: [ref[0] + q[0], ref[1] + q[1]], kind: 'none' }; }
     if (S.snapGrid) return { p: [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g], kind: 'grid' };
@@ -1356,15 +1397,15 @@
     }
     if (S.tool === 'paste') { const raw = groundAt(e); if (!raw || !S.clip) return; pasteAt(snapPlan(e, raw).p); return; }
     if (S.tool === 'dim') {
-      if (S.view !== 'plan') return; const refs = S.dr ? S.dr.refs : [], ang = S.dkind === 'angular'; updateDimHover(e); const h = S.dhover;
-      const done = S.dr && (S.dr.entire || (ang && refs.length >= 2) || (refs.length >= 2 && (!h || refs.some((r) => sameRef(r, h)))));
+      if (S.view !== 'plan') return; const refs = S.dr ? S.dr.refs : [], ang = S.dkind === 'angular', rad = S.dkind === 'radial' || S.dkind === 'diameter'; updateDimHover(e); const h = S.dhover;
+      const done = S.dr && ((rad && refs.length >= 1) || S.dr.entire || (ang && refs.length >= 2) || (refs.length >= 2 && (!h || refs.some((r) => sameRef(r, h)))));
       if (!done) {
         if (!h || refs.some((r) => sameRef(r, h))) return; S.curRaw = groundAt(e);
-        if (S.dpick === 'wall' && !ang && h.t === 'w') { const rr = doc.wallDimRefs(h.id, { openings: S.dopen || 'centers', walls: S.dwalls !== false }); const w0 = doc.wall(h.id), L0 = doc.length(w0) || 1; S.dr = { refs: rr, entire: true, n: [(w0.b[0] - w0.a[0]) / L0, (w0.b[1] - w0.a[1]) / L0] }; } else S.dr = { refs: refs.concat([h]) };
+        if (S.dpick === 'wall' && !ang && !rad && h.t === 'w') { const rr = doc.wallDimRefs(h.id, { openings: S.dopen || 'centers', walls: S.dwalls !== false }); const w0 = doc.wall(h.id), L0 = doc.length(w0) || 1; S.dr = { refs: rr, entire: true, n: [(w0.b[0] - w0.a[0]) / L0, (w0.b[1] - w0.a[1]) / L0] }; } else S.dr = { refs: refs.concat([h]) };
         syncTools(); redraw(); return;
       }
       const raw = groundAt(e); if (!raw) return; pushUndo(); const d = doc.addDim(dimOpts(refs, raw));
-      S.dr = null; S.dhover = null; if (!d) { S.undo.pop(); toast(ang ? 'Cannot measure the angle: the two edges are parallel.' : 'Cannot measure: the edges coincide or the distance is 0.', 'err'); renderAll(); redraw(); return; } changed(); redraw(); return;
+      S.dr = null; S.dhover = null; if (!d) { S.undo.pop(); toast(rad ? 'Cannot measure: pick a curved wall.' : ang ? 'Cannot measure the angle: the two edges are parallel.' : 'Cannot measure: the edges coincide or the distance is 0.', 'err'); renderAll(); redraw(); return; } changed(); redraw(); return;
     }
     if (S.tool === 'grid') {
       if (S.gshape === 'pick') { placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0]; if (!hit) return toast('Click a wall to use its centerline as a grid.', 'err'); const w = doc.wall(hit.object.userData.id); commit(() => doc.addGrid({ a: w.a, b: w.b })); return; }
@@ -1404,7 +1445,7 @@
       for (const z of [zz.z0, zz.z1]) for (const c of poly) pts.push(proj3(c[0], c[1], z));
       const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]);
       if (window_) { if (Math.min(...xs) >= r[0] && Math.max(...xs) <= r[2] && Math.min(...ys) >= r[1] && Math.max(...ys) <= r[3]) out.push(w.id); continue; }
-      const E = []; for (let i = 0; i < 4; i++) { E.push([pts[i], pts[(i + 1) % 4]], [pts[4 + i], pts[4 + (i + 1) % 4]], [pts[i], pts[4 + i]]); }
+      const E = []; if (poly.length !== 4) { const n = poly.length; for (let i = 0; i < n; i++) E.push([pts[i], pts[(i + 1) % n]], [pts[n + i], pts[n + (i + 1) % n]]); } else for (let i = 0; i < 4; i++) { E.push([pts[i], pts[(i + 1) % 4]], [pts[4 + i], pts[4 + (i + 1) % 4]], [pts[i], pts[4 + i]]); }
       if (E.some(([p, q]) => segHitsRect(p, q, r))) out.push(w.id);
     }
     return out;
@@ -1500,7 +1541,7 @@
       else { placeCamera(); const b = camBasis(), s = 2 * V.half / h; V.tx += -b.r.x * dx * s + b.u.x * dy * s; V.ty += -b.r.y * dx * s + b.u.y * dy * s; V.tz += -b.r.z * dx * s + b.u.z * dy * s; if (S.view === 'plan') V.ty = 0; }
       redraw(); return;
     }
-    if (S.tool === 'dim') { updateDimHover(e); if (S.dr && S.dr.refs.length >= 2) { S.curRaw = groundAt(e); redraw(); } }
+    if (S.tool === 'dim') { updateDimHover(e); if (S.dr && (S.dr.refs.length >= 2 || ((S.dkind === 'radial' || S.dkind === 'diameter') && S.dr.refs.length >= 1))) { S.curRaw = groundAt(e); redraw(); } }
     updateHover(e); if ((S.tool === 'trim' && S.mp) || S.tool === 'split' || S.tool === 'splitg') { S.pvP = pointAt(e); redraw(); knife3d(); }
     if (S.tool === 'level' && S.view !== 'plan' && S.view !== '3d') { S.lghost = levelZ(e); redraw(); }
     if (S.tool === 'door' || S.tool === 'window') { S.og = wallUnder(e); const r = S.og; $('#stSnap').innerHTML = r ? '<b>Wall ' + r.w.id + '</b>' : ''; ghostOpening(); redraw(); }
@@ -1512,7 +1553,7 @@
     if ((S.tool === 'room' || S.tool === 'area') && S.view === 'plan') { const rw = groundAt(e); const pv = rw ? doc.faceAt(S.planLevel, rw, S.tool === 'room') : null; if (JSON.stringify(pv) !== JSON.stringify(S.rprev)) { S.rprev = pv; redraw(); } }
     const raw = groundAt(e); if (raw) $('#stPos').textContent = 'X: ' + f2(raw[0] / 1000) + '  Y: ' + f2(raw[1] / 1000);
     if (S.tool === 'grid' && raw) { S.gripRef = S.gshape === 'line' && S.gp && S.gp.length === 1 ? S.gp[0] : null; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; if (S.gp) previewGrid(); redraw(); }
-    if (S.tool === 'wall' && raw) { const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; $('#stSnap').innerHTML = sn.kind === 'end' ? '<b>End point</b>' : sn.kind === 'line' ? '<b>Wall body</b>' : sn.kind === 'grid' ? 'Grid' : ''; if (S.draft) ghost(S.draft.last, S.curP); else if (S.sp) previewShape(); redraw(); }
+    if (S.tool === 'wall' && raw) { const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; $('#stSnap').innerHTML = sn.kind === 'end' ? '<b>End point</b>' : sn.kind === 'center' ? '<b>Center</b>' : sn.kind === 'line' ? '<b>Wall body</b>' : sn.kind === 'grid' ? 'Grid' : ''; if (S.draft) ghost(S.draft.last, S.curP); else if (S.sp) previewShape(); redraw(); }
   });
   canvas.addEventListener('pointerup', (e) => { if (S.od) { endOd(e); return; } if (mv && mv.mode === 'drag') { try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } finishMove(true); return; } if (selBox) { boxEnd(e); return; } if (!nav) return; const n = nav; nav = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } if (n.btn === 2 && !n.moved) { openCtx(e); return; } if (n.btn === 2 && !n.moved && (S.draft || S.sp || S.gp || S.dr || mv)) endDraft(); });
   canvas.addEventListener('dblclick', () => { if (S.draft) endDraft(); if (S.tool === 'select' && S.esel && S.esel[0] === 's') setView('sec:' + S.esel.slice(1)); });
@@ -1904,8 +1945,8 @@
     dimL: { label: 'Linear', ico: 'dimLi', dkind: 'linear', title: 'Horizontal / vertical dimension between 2 edges, click the placement position' },
     dimAng: { label: 'Angle', ico: 'dimAn', dkind: 'angular', title: 'Angular dimension: click 2 non-parallel edges (wall faces), then click the position of the arc' },
     dimAng3: { label: 'Angle (points)', ico: 'dimAn3', cmd: 'nang', tool: 'nang', title: 'Measure an angle from 3 free points: vertex, then 2 points on the 2 edges' },
-    dimR: { label: 'Radius', ico: 'dimRa', cmd: 'nrad', tool: 'nrad', title: 'Radial dimension: center, then a point on the circle' },
-    dimD: { label: 'Diameter', ico: 'dimDi', cmd: 'ndia', tool: 'ndia', title: 'Diameter dimension: center, then a point on the circle' },
+    dimR: { label: 'Radial', ico: 'dimRa', dkind: 'radial', title: 'Radial dimension: click a curved wall (face or centerline), then click the position of the text' },
+    dimD: { label: 'Diameter', ico: 'dimDi', dkind: 'diameter', title: 'Diameter dimension: click a curved wall (face or centerline), then click the position of the text' },
     dimArc: { label: 'Arc length', ico: 'dimAr', cmd: 'narc', tool: 'narc', title: 'Arc length: center, start point, end point' },
     elevP: { label: 'Point elevation', ico: 'level', cmd: 'nelev', tool: 'nelev', title: 'Spot elevation at point' },
     coordP: { label: 'Point coordinates', ico: 'level', cmd: 'ncoord', tool: 'ncoord', title: 'Spot coordinate at point' },
@@ -2061,7 +2102,7 @@
           + '<label>Offset <input id="optOff" type="number" step="10" value="' + (S.woff || 0) + '"> mm</label><label>Radius <input disabled value="1000" size="5"></label>'
           + '<label>Join status <select id="optJoin">' + opt('yes', 'Allow', S.wjoin || 'yes') + opt('no', 'Not allowed', S.wjoin || 'yes') + '</select></label>';
       } else if (S.tool === 'dim') {
-        const op = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>', ang = S.dkind === 'angular';
+        const op = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>', ang = S.dkind === 'angular' || S.dkind === 'radial' || S.dkind === 'diameter';
         ob.innerHTML = lab + '<label>Type <select id="optDtk">' + op('diag', 'Diagonal 3 mm', S.dtk || 'diag') + op('arrow', 'Arrow filled 3 mm', S.dtk || 'diag') + op('dot', 'Dot', S.dtk || 'diag') + '</select></label>'
           + (ang ? '' : '<label>Pick <select id="optDpick">' + op('ref', 'Individual References', S.dpick || 'ref') + op('wall', 'Entire Walls', S.dpick || 'ref') + '</select></label>'
             + '<label>Prefer <select id="optDpref">' + op('face', 'Wall faces', S.dprefer || 'face') + op('center', 'Wall centerlines', S.dprefer || 'face') + '</select></label>'
@@ -2097,7 +2138,7 @@
     $('#hint').textContent = S.tool === 'move' ? 'MOVE' : S.tool === 'copy' ? 'COPY' : S.tool === 'paste' ? 'PASTE' : S.tool === 'dim' ? 'PLACE DIMENSION' : S.tool === 'wall' ? 'PLACE WALL' : S.tool === 'grid' ? 'PLACE GRID' : '';
     if (S.tool === 'move' || S.tool === 'copy') $('#stHint').textContent = (!hasSelection() ? 'Click the object to ' + (S.tool === 'move' ? 'move' : 'copy') : mv ? 'Click the destination point · Shift: lock axis · Alt: snapping off' : 'Click the origin point') + ' · Esc / right-click: cancel';
     if (S.tool === 'paste') $('#stHint').textContent = 'Click to paste (can paste many times) · Esc: done';
-    if (S.tool === 'dim') $('#stHint').textContent = (S.dr ? (S.dr.entire || S.dkind === 'angular' && S.dr.refs.length >= 2 ? 'Click the position of the dimension line' : S.dr.refs.length === 1 ? 'Click the next edge' : S.dkind === 'angular' ? 'Click the second edge' : 'Click more edges to extend the chain, or click an empty spot to place the dimension line (Enter)') : S.dpick === 'wall' ? 'Hover over a wall and click: its ends, openings and joining walls are dimensioned together' : S.dkind === 'angular' ? 'Click the first edge' : 'Hover over an edge (it highlights) and click to pick the first edge') + ' · Esc / right-click: cancel';
+    if (S.tool === 'dim') $('#stHint').textContent = (S.dr ? (S.dr.entire || S.dkind === 'radial' || S.dkind === 'diameter' || S.dkind === 'angular' && S.dr.refs.length >= 2 ? 'Click the position of the dimension line' : S.dr.refs.length === 1 ? 'Click the next edge' : S.dkind === 'angular' ? 'Click the second edge' : 'Click more edges to extend the chain, or click an empty spot to place the dimension line (Enter)') : S.dpick === 'wall' ? 'Hover over a wall and click: its ends, openings and joining walls are dimensioned together' : S.dkind === 'radial' || S.dkind === 'diameter' ? 'Hover over a curved wall and click on its face or centerline' : S.dkind === 'angular' ? 'Click the first edge' : 'Hover over an edge (it highlights) and click to pick the first edge') + ' · Esc / right-click: cancel';
     if (S.tool === 'door' || S.tool === 'window') $('#stHint').textContent = 'Hover over a wall (green mark = can place, red = not enough room), click to place · Space: flip hinge · Esc: done';
     if (S.tool === 'column') $('#stHint').textContent = 'Click to place a column (snaps like drawing walls) · Esc: done';
     if (S.tool === 'floor') $('#stHint').textContent = (S.fshape === 'rect' ? (S.fp ? 'Click the opposite corner' : 'Click the first corner of the floor') : S.fp ? 'Click the next vertices · Enter or click the first vertex again to close' : 'Click the first vertex of the floor') + ' · Esc: cancel';
@@ -2332,13 +2373,13 @@
       h += etype('Model group', 'group', esc(g.name)) + psec('Information', prow('Name', '<input type="text" data-gname value="' + esc(g.name) + '">') + prow('Number of objects', String(mem.length), 'ro') + Object.keys(cnt).map((c) => prow(NM[c] || c, String(cnt[c]), 'ro')).join(''))
         + psec('Move / Copy', prow('Δ X (mm)', '<input type="number" data-gd="gdx" step="100" value="' + S.gdx + '">') + prow('Δ Y (mm)', '<input type="number" data-gd="gdy" step="100" value="' + S.gdy + '">')) + '<div style="padding:6px 10px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn" data-gact="move">Move</button><button class="btn" data-gact="copy">Copy</button><button class="btn" data-gact="ungroup">Ungroup</button><button class="btn" data-gact="del">Delete whole group</button></div><p class="hintp">Alt+click a member to select the whole group.</p>';
     } else if (S.tool === 'dim') {
-      const kn = { aligned: 'Aligned', linear: 'Linear (horizontal / vertical)', angular: 'Angular' }[S.dkind] || 'Aligned', rn = S.dr ? S.dr.refs.length : 0;
-      h += dtype(kn.split(' ')[0]) + psec('Placing', prow('Kind', kn, 'ro') + prow('Pick', S.dkind === 'angular' ? 'Individual References' : S.dpick === 'wall' ? 'Entire Walls' : 'Individual References', 'ro') + prow('Selected', rn + ' edge(s)', 'ro') + prow('Number of dimensions', doc.dims.length, 'ro')) + '<p class="hintp">Individual References: click edge after edge (a chain), then click an empty spot (or Enter) to place the dimension line. Entire Walls: click a wall to dimension its ends, openings and joining walls at once. Prefer decides whether the wall face or the centerline wins when both are under the cursor. Angular: click 2 non-parallel edges.</p>';
+      const kn = { aligned: 'Aligned', linear: 'Linear (horizontal / vertical)', angular: 'Angular', radial: 'Radial', diameter: 'Diameter' }[S.dkind] || 'Aligned', rn = S.dr ? S.dr.refs.length : 0;
+      h += dtype(kn.split(' ')[0]) + psec('Placing', prow('Kind', kn, 'ro') + prow('Pick', S.dkind === 'angular' || S.dkind === 'radial' || S.dkind === 'diameter' ? 'Individual References' : S.dpick === 'wall' ? 'Entire Walls' : 'Individual References', 'ro') + prow('Selected', rn + ' edge(s)', 'ro') + prow('Number of dimensions', doc.dims.length, 'ro')) + '<p class="hintp">Individual References: click edge after edge (a chain), then click an empty spot (or Enter) to place the dimension line. Entire Walls: click a wall to dimension its ends, openings and joining walls at once. Prefer decides whether the wall face or the centerline wins when both are under the cursor. Angular: click 2 non-parallel edges.</p>';
     } else if (dx2) {
       const gm = doc.dimGeom(dx2);
-      const tkOpt = (v, l) => '<option value="' + v + '"' + ((dx2.tk || 'diag') === v ? ' selected' : '') + '>' + l + '</option>', refName = (r) => r.t === 'g' ? 'Grid ' + esc((doc.grid(r.id) || {}).name || '?') : r.t === 'o' ? 'Opening ' + r.id : 'Wall ' + r.id;
-      h += dtype(dx2.kind === 'linear' ? 'Linear' : dx2.kind === 'angular' ? 'Angular' : 'Aligned') + psec('Dimension', prow('Kind', dx2.kind === 'linear' ? 'Linear' : dx2.kind === 'angular' ? 'Angular' : 'Aligned', 'ro') + prow(dx2.kind === 'angular' ? 'Value (°)' : 'Total (mm)', gm ? (dx2.kind === 'angular' ? gm.value.toFixed(1) : Math.round(gm.value)) : '—', 'ro') + prow('Segments', gm && gm.segs ? gm.segs.length || 1 : '—', 'ro') + prow('References', dx2.refs.map(refName).join(' ↔ '), 'ro'))
-        + psec('Graphics', prow('Tick mark', '<select data-dp="tk">' + tkOpt('diag', 'Diagonal 3 mm') + tkOpt('arrow', 'Arrow filled 3 mm') + tkOpt('dot', 'Dot') + '</select>') + (dx2.kind === 'angular' ? '' : prow('Equality display', '<input type="checkbox" data-dp="eq"' + (dx2.eq ? ' checked' : '') + '>')))
+      const dkn = (k) => ({ linear: 'Linear', angular: 'Angular', radial: 'Radial', diameter: 'Diameter' }[k] || 'Aligned'), tkOpt = (v, l) => '<option value="' + v + '"' + ((dx2.tk || 'diag') === v ? ' selected' : '') + '>' + l + '</option>', refName = (r) => r.t === 'g' ? 'Grid ' + esc((doc.grid(r.id) || {}).name || '?') : r.t === 'o' ? 'Opening ' + r.id : 'Wall ' + r.id;
+      h += dtype(dkn(dx2.kind)) + psec('Dimension', prow('Kind', dkn(dx2.kind), 'ro') + prow(dx2.kind === 'angular' ? 'Value (°)' : dx2.kind === 'radial' ? 'Radius (mm)' : dx2.kind === 'diameter' ? 'Diameter (mm)' : 'Total (mm)', gm ? (dx2.kind === 'angular' ? gm.value.toFixed(1) : Math.round(gm.value)) : '—', 'ro') + prow('Segments', gm && gm.segs ? gm.segs.length || 1 : '—', 'ro') + prow('References', dx2.refs.map(refName).join(' ↔ '), 'ro'))
+        + psec('Graphics', prow('Tick mark', '<select data-dp="tk">' + tkOpt('diag', 'Diagonal 3 mm') + tkOpt('arrow', 'Arrow filled 3 mm') + tkOpt('dot', 'Dot') + '</select>') + (dx2.kind === 'angular' || dx2.kind === 'radial' || dx2.kind === 'diameter' ? '' : prow('Equality display', '<input type="checkbox" data-dp="eq"' + (dx2.eq ? ' checked' : '') + '>')))
         + psec('Text', prow('Prefix', '<input type="text" data-dp="pre" value="' + esc(dx2.pre || '') + '">') + prow('Suffix', '<input type="text" data-dp="suf" value="' + esc(dx2.suf || '') + '">') + (gm && gm.segs && gm.segs.length > 1 ? '' : prow('Replace with text', '<input type="text" data-dp="txt" value="' + esc(dx2.txt || '') + '">'))) + '<p class="hintp">Drag the dimension line to move it.</p>';
     } else if (S.tool === 'level') {
       h += '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.level + '</svg></div><div class="psel"><div class="pk">Level elevation</div><b>Placing</b></div></div>' + psec('Placing', prow('Next name', esc(doc.nextLevelName()), 'ro') + prow('Number of existing levels', doc.levels.length, 'ro')) + '<p class="hintp">Switch to Elevation, move the mouse to the required height and click. New levels are named Level 2, 3, 4… automatically. Select a level line to rename / change elevation; Delete to remove.</p>';
@@ -2475,6 +2516,8 @@
         h += joinSec('w' + one.id);
       }
       h += psec('Structure', prow('Structure', chk('struct', cm((w) => w.struct))) + prow('Structural function', ws.every((w) => w.struct) ? 'Load-bearing' : ws.some((w) => w.struct) ? 'multiple values' : 'Non-load-bearing', 'ro'));
+      const w1 = S.sel.length === 1 ? doc.wall(S.sel[0]) : null, A1 = w1 && w1.bulge ? doc.arcInfo(w1) : null;
+      if (A1) h += psec('Curved wall', prow('Shape', 'Arc (true curve)', 'ro') + prow('Radius (mm)', f2(A1.r), 'ro') + prow('Diameter (mm)', f2(A1.r * 2), 'ro') + prow('Sweep angle (°)', f2(Math.abs(A1.sw) * 180 / Math.PI), 'ro') + prow('Center X (mm)', f2(A1.c[0]), 'ro') + prow('Center Y (mm)', f2(A1.c[1]), 'ro'));
       h += psec('Dimension', prow('Length', fmtM(st.lengthMm), 'ro') + prow('Wall surface area', f2(st.areaM2) + ' m²', 'ro') + prow('Volume', f2(st.volM3) + ' m³', 'ro')
         + (one ? prow('Start point X (mm)', num('sx', one.a[0], false, 1)) + prow('Start point Y (mm)', num('sy', one.a[1], false, 1)) + prow('End point X (mm)', num('ex', one.b[0], false, 1)) + prow('End point Y (mm)', num('ey', one.b[1], false, 1)) : ''));
       h += psec('Identity Data', prow('Notes', txt('comments', cm((w) => w.comments))) + prow('Mark', txt('mark', cm((w) => w.mark))));

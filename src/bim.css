@@ -411,3 +411,5 @@ body.bw #planSvg .pw.sel .pl,body.bw #planSvg .pw.sel path.pl{stroke:#1f4fd0;str
 body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte .nsolid{fill:#000}body.bw #planSvg .nte rect.nl{stroke:#000}
 #planSvg .nte.sel .nrg,#planSvg .nte.hv .nrg{stroke:#6aa6ff;stroke-width:2}#planSvg .nte .ncl{stroke-width:1.4}
 .rp[data-pl] .stk{display:contents}
+
+#planSvg .acm{stroke:#e0623a;stroke-width:1.4;fill:none}#planSvg .pw.sel .acm,#planSvg .pw.hv .acm{stroke:#6aa6ff}

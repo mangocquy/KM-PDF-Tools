@@ -85,6 +85,7 @@
         const m = 24, ar = []; for (let i = 0; i <= m; i++) { const a = g.a0 + g.sw * i / m; ar.push([g.O[0] + Math.cos(a) * g.r, g.O[1] + Math.sin(a) * g.r]); } for (let i = 0; i < m; i++) add({ k: 'line', a: ar[i], b: ar[i + 1], lw: 'thin' });
         ext(g.e1, g.q1); ext(g.e2, g.q2); const am = g.a0 + g.sw / 2; add({ k: 'text', p: [g.O[0] + Math.cos(am) * (g.r + 1.6 * N), g.O[1] + Math.sin(am) * (g.r + 1.6 * N)], s: doc.dimLabel(d, g.value, 1), anchor: 'middle', rot: 0 }); continue;
       }
+      if (g.radial) { add({ k: 'line', a: g.q1, b: g.q2, lw: 'thin' }); const ex2 = [g.q2[0] + g.u[0] * 0, g.q2[1]]; const kx = 0.8 * N; add({ k: 'line', a: [g.O[0] - kx, g.O[1]], b: [g.O[0] + kx, g.O[1]], lw: 'thin' }); add({ k: 'line', a: [g.O[0], g.O[1] - kx], b: [g.O[0], g.O[1] + kx], lw: 'thin' }); txt(g.q1, g.q2, doc.dimLabel(d, g.value, 1), 1.6 * N); continue; }
       g.pts.forEach((p) => ext(p.e, p.q)); add({ k: 'line', a: g.q1, b: g.q2, lw: 'thin' });
       const L0 = Math.hypot(g.q2[0] - g.q1[0], g.q2[1] - g.q1[1]) || 1, u0 = [(g.q2[0] - g.q1[0]) / L0, (g.q2[1] - g.q1[1]) / L0], n0 = [-u0[1], u0[0]]; g.pts.forEach((p) => tkd(p.q, u0, n0));
       g.segs.forEach((sg) => txt(sg.a, sg.b, doc.dimLabel(d, sg.value, g.segs.length), 1.6 * N));
