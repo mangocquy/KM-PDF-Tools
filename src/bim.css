@@ -359,3 +359,13 @@ html,body{font-size:11px}
 .ptype{padding:3px 6px}.ptype .pico{width:36px;height:36px}
 .pt select{height:16px}.side.left{width:290px}
 #langBtn{font-size:10px;font-weight:700;width:28px;color:#2f4f86}
+/* ===== Tất cả chữ màu đen ===== */
+:root{--text:#000;--muted:#000}
+body,body *:not(svg):not(svg *){color:#000 !important}
+#vec{background:#fff}
+table.sch{background:#fff}table.sch th{background:#e3e7ef}table.sch th,table.sch td{border-color:#9aa5b8}
+#scModal input,#svModal select,.modal input,.modal select,.modal textarea{color:#000 !important;background:#fff}
+#hint{color:#000;text-shadow:0 1px 2px #fff}
+::placeholder{color:#555 !important}
+button:disabled,.bb.soon,.qb:disabled,[disabled]{opacity:.45}
+.side .btn,.side button.btn{height:auto !important;min-height:18px;line-height:14px;padding:2px 8px}
