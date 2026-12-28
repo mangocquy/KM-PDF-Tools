@@ -1019,6 +1019,8 @@
     }
     if (S.snapWall) {
       let best = null, bd = tol; for (const q of ends) { const d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: 'end' };
+      /* chân đường vuông góc từ điểm gốc xuống tường khác: đoạn đang vẽ/kéo vuông góc 90° với tường đó */
+      if (ref) { let pb = null, pd = tol * 1.5; for (const w of segs) { const L = MD.dist(w.a, w.b); if (L < 1) continue; const ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, t = (ref[0] - w.a[0]) * ux + (ref[1] - w.a[1]) * uy; if (t < -1 || t > L + 1) continue; const q = [w.a[0] + ux * t, w.a[1] + uy * t]; if (MD.dist(q, ref) < tol * 0.3) continue; const d = MD.dist(q, p); if (d <= pd) { pd = d; pb = q; } } if (pb) return { p: pb, kind: 'line' }; }
       bd = tol; for (const w of segs) { const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best, kind: 'line' };
     }
     if (ref) { const q = angRound(p[0] - ref[0], p[1] - ref[1], raw); if (q) return { p: [ref[0] + q[0], ref[1] + q[1]], kind: 'none' }; }

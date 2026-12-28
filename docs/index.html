@@ -9306,6 +9306,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     }
     if (S.snapWall) {
       let best = null, bd = tol; for (const q of ends) { const d = MD.dist(q, p); if (d &lt;= bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: &#39;end&#39; };
+      /* chân đường vuông góc từ điểm gốc xuống tường khác: đoạn đang vẽ/kéo vuông góc 90° với tường đó */
+      if (ref) { let pb = null, pd = tol * 1.5; for (const w of segs) { const L = MD.dist(w.a, w.b); if (L &lt; 1) continue; const ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, t = (ref[0] - w.a[0]) * ux + (ref[1] - w.a[1]) * uy; if (t &lt; -1 || t &gt; L + 1) continue; const q = [w.a[0] + ux * t, w.a[1] + uy * t]; if (MD.dist(q, ref) &lt; tol * 0.3) continue; const d = MD.dist(q, p); if (d &lt;= pd) { pd = d; pb = q; } } if (pb) return { p: pb, kind: &#39;line&#39; }; }
       bd = tol; for (const w of segs) { const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d &lt;= bd) { bd = d; best = q; } } if (best) return { p: best, kind: &#39;line&#39; };
     }
     if (ref) { const q = angRound(p[0] - ref[0], p[1] - ref[1], raw); if (q) return { p: [ref[0] + q[0], ref[1] + q[1]], kind: &#39;none&#39; }; }
