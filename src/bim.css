@@ -303,3 +303,4 @@ table.sch{border-collapse:collapse;width:100%;background:#fff}table.sch th,table
 .svt th,.svt td{border:1px solid #33425a;padding:3px 6px;font-size:12px;text-align:left}.svt th{background:#1c2536}
 #scModal input,#svModal select{color:#111;background:#fff}
 #planSvg g.scp.sel .scb{stroke:#4da3ff;stroke-width:2;fill:rgba(77,163,255,.08)}
+#planSvg g.scp.hv .scb{stroke:#22c7ff!important;stroke-width:2.6;fill:rgba(34,199,255,.1)}#planSvg g.crp.hv .crb,#planSvg g.crp.hv .acb{stroke:#22c7ff;stroke-width:2.2}

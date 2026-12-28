@@ -209,7 +209,7 @@
     for (const sb of doc.scopes) {
       if (!doc.scopeVisible(sb.id, '3d')) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, y1 = sb.h * MM, c = [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
-      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.scsel === sb.id ? 0x4da3ff : 0x3fd06a, dashSize: 0.6, gapSize: 0.4, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
+      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.hoverS === sb.id ? 0x22c7ff : S.scsel === sb.id ? 0x4da3ff : 0x3fd06a, dashSize: 0.6, gapSize: 0.4, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
     }
   }
   function rebuildGrids() {
@@ -278,16 +278,19 @@
     redraw();
   }
   function updateHover(e) {
-    let w = null, g = null, el = null;
+    let w = null, g = null, el = null, sc = 0, cr = '';
+    if (e && !nav && !selBox && !zd && !gd && S.tool === 'select') { sc = hitScope(e); const cg = cropGripAt(e); cr = cg ? cg.k + cg.e : ''; }
     if (e && !nav && !selBox && !zd && !gd && !cropOut(e)) {
       placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0];
       if (hit) { if (hit.object.userData.key) el = hit.object.userData.key; else w = hit.object.userData.id; } else g = hitGrid(e);
       { const k2 = S.view === 'plan' ? hit2d(e) : null; if (k2) { el = k2; w = null; g = null; } }
     }
-    if (w === S.hoverW && g === S.hoverG && el === S.hoverE) return; S.hoverW = w; S.hoverG = g; S.hoverE = el; applyHover();
+    if (sc && (w !== null || g !== null || el)) sc = 0; if (cr && cr[0] === 's') sc = S.scsel;
+    if (w === S.hoverW && g === S.hoverG && el === S.hoverE && sc === (S.hoverS || 0) && cr === (S.hoverC || '')) return;
+    const scChg = sc !== (S.hoverS || 0); S.hoverW = w; S.hoverG = g; S.hoverE = el; S.hoverS = sc; S.hoverC = cr; if (scChg && S.view === '3d') rebuildScopes(); applyHover();
     canvas.style.cursor = ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? 'pointer' : (S.tool === 'wall' || S.tool === 'grid' ? 'crosshair' : 'default');
   }
-  canvas.addEventListener('pointerleave', () => { if (S.hoverW !== null || S.hoverG !== null || S.hoverE) { S.hoverW = null; S.hoverG = null; S.hoverE = null; applyHover(); } });
+  canvas.addEventListener('pointerleave', () => { if (S.hoverW !== null || S.hoverG !== null || S.hoverE || S.hoverS) { S.hoverW = null; S.hoverG = null; S.hoverE = null; S.hoverS = 0; S.hoverC = ''; applyHover(); } });
   $('#bubbles').addEventListener('pointerover', (e) => { const b = e.target.closest('.bub'); if (b && S.tool === 'select') { S.hoverW = null; S.hoverG = +b.dataset.gid; applyHover(); } });
   $('#bubbles').addEventListener('pointerout', (e) => { if (e.target.closest('.bub') && S.hoverG !== null) { S.hoverG = null; applyHover(); } });
   function selectDim(id) { S.esel = null; S.lsel = null; S.sel = []; S.gsel = null; S.dsel = id; rebuild(); renderAll(); }
@@ -467,11 +470,11 @@
   const clipEl = (id, r) => { const q = scRect(r); return '<clipPath id="' + id + '"><rect x="' + q[0].toFixed(1) + '" y="' + q[1].toFixed(1) + '" width="' + (q[2] - q[0]).toFixed(1) + '" height="' + (q[3] - q[1]).toFixed(1) + '"/></clipPath>'; };
   function cropSvg(lv) {
     let h = '';
-    for (const sb of doc.scopes) { if (!doc.scopeVisible(sb.id, 'plan' + lv)) continue; const r = [sb.x0, sb.y0, sb.x1, sb.y1], q = scRect(r); h += '<g class="scp' + (S.scsel === sb.id ? ' sel' : '') + '">' + rectEl(r, 'scb') + '<text x="' + (q[0] + 6).toFixed(1) + '" y="' + (q[1] + 14).toFixed(1) + '">' + esc(sb.name) + '</text>'; if (S.scsel === sb.id) { const mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2; for (const [x, y] of [[q[0], my], [q[2], my], [mx, q[1]], [mx, q[3]]]) h += '<circle class="crg" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5"/>'; } h += '</g>'; }
+    for (const sb of doc.scopes) { if (!doc.scopeVisible(sb.id, 'plan' + lv)) continue; const r = [sb.x0, sb.y0, sb.x1, sb.y1], q = scRect(r); h += '<g class="scp' + (S.scsel === sb.id ? ' sel' : '') + (S.hoverS === sb.id ? ' hv' : '') + '">' + rectEl(r, 'scb') + '<text x="' + (q[0] + 6).toFixed(1) + '" y="' + (q[1] + 14).toFixed(1) + '">' + esc(sb.name) + '</text>'; if (S.scsel === sb.id) { const mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2; for (const [x, y] of [[q[0], my], [q[2], my], [mx, q[1]], [mx, q[3]]]) h += '<circle class="crg" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5"/>'; } h += '</g>'; }
     if (S.tool === 'scope' && S.scp && S.curP) h += '<g class="scp ghost">' + rectEl([S.scp[0], S.scp[1], S.curP[0], S.curP[1]], 'scb') + '</g>';
     const cr = doc.crop(lv);
     if (cr.on && cr.show) {
-      const r = doc.cropRect(lv), q = scRect(r), mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2; h += '<g class="crp' + (cr.scope ? ' lock' : '') + '">' + rectEl(r, 'crb');
+      const r = doc.cropRect(lv), q = scRect(r), mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2; h += '<g class="crp' + (cr.scope ? ' lock' : '') + (S.hoverC && S.hoverC[0] !== 's' ? ' hv' : '') + '">' + rectEl(r, 'crb');
       if (cr.annot) h += rectEl(doc.annotRect(lv), 'acb');
       if (!cr.scope) for (const [x, y] of [[q[0], my], [q[2], my], [mx, q[1]], [mx, q[3]]]) h += '<circle class="crg" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5"/>';
       h += '</g>';
