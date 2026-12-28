@@ -51,7 +51,7 @@
 
   /* ---------- trạng thái ---------- */
   let doc = new MD.BimDoc();
-  const S = { bw: true, hk: [], hst: 0, iso: null, sgap: 500, mirCopy: true, tk: null, msr: null, esel: null, hoverE: null, fshape: 'rect', fp: null, og: null, odef: { door: { w: 900, h: 2100, sill: 0 }, window: { w: 1200, h: 1200, sill: 900 } }, fdef: { thick: 150, off: 0 }, fsub: null, sdef: { w: 1100, riser: 170, h: 3000, form: 'straight', flip: 0 }, stp: null, rdef: { h: 900, t: 50 }, rp: null, sp: null, rprev: null, np: null, mp: null, cmp: { kind: 'bed', rot: 0 }, t3: { text: '3D Text', size: 400, thick: 80 }, mlp: null, rfp: null, showRefs: true, gp: null, mgs: null, jp: null, fhp: null, shname: 'Shaft', gdx: 3000, gdy: 0, shp: null, cup: null, owallop: false, offd: 500, arr: { mode: 'lin', n: 3, dx: 1000, dy: 0, ang: 90, cx: 0, cy: 0 }, cdef: { w: 400, d: 400, shape: 'rect', h: 3000 }, planLevel: 1, clip: null, dkind: 'aligned', dr: null, dsel: null, dhover: null, curRaw: null, persp3d: false, hoverW: null, hoverG: null, gshape: 'line', gp: null, gsel: null, shape: 'line', sides: 6, sp: null, chain: true, tool: 'select', sel: [], draft: null, view: '3d', thin: true, snapGrid: false, snapWall: true, ortho: true, showGrid: false, showEdges: true, wire: false, gridMm: 500, cur: null, undo: [], redo: [], num: '', curP: null, snap: null };
+  const S = { bw: true, hk: [], hst: 0, iso: null, sgap: 500, mirCopy: true, tk: null, msr: null, esel: null, hoverE: null, fshape: 'rect', fp: null, og: null, odef: { door: { w: 900, h: 2100, sill: 0 }, window: { w: 1200, h: 1200, sill: 900 } }, fdef: { thick: 150, off: 0 }, fsub: null, sdef: { w: 1100, riser: 170, h: 3000, form: 'straight', flip: 0 }, stp: null, rdef: { h: 900, t: 50 }, rp: null, sp: null, rprev: null, np: null, mp: null, cmp: { kind: 'bed', rot: 0 }, t3: { text: '3D Text', size: 400, thick: 80 }, mlp: null, rfp: null, showRefs: true, gp: null, mgs: null, jp: null, fhp: null, shname: 'Shaft', gdx: 3000, gdy: 0, shp: null, cup: null, owallop: false, offd: 500, arr: { mode: 'lin', n: 3, dx: 1000, dy: 0, ang: 90, cx: 0, cy: 0 }, cdef: { w: 400, d: 400, shape: 'rect', h: 3000 }, planLevel: 1, clip: null, dkind: 'aligned', dr: null, dsel: null, dhover: null, curRaw: null, persp3d: false, hoverW: null, hoverG: null, gshape: 'line', gp: null, gsel: null, shape: 'line', sides: 6, sp: null, chain: true, tool: 'select', sel: [], draft: null, view: '3d', thin: true, snapGrid: false, snapWall: true, ortho: false, showGrid: false, showEdges: true, wire: false, gridMm: 500, cur: null, undo: [], redo: [], num: '', curP: null, snap: null };
   S.cur = doc.groups[0].id;
   const snapshot = () => JSON.stringify(doc.toJSON());
   function pushUndo() { S.undo.push(snapshot()); if (S.undo.length > 80) S.undo.shift(); S.redo = []; }
@@ -943,7 +943,7 @@
   function toScreen(p) { placeCamera(); const v = new T.Vector3(p[0] * MM, 0, -p[1] * MM).project(cam), [w, h] = size(); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
   function snapPlan(ev, raw) {
     if (ev.altKey) return { p: raw, kind: 'none' };
-    const tol = 10 * mmPerPx(raw), ref = S.draft ? S.draft.last : (S.gripRef || null), ex = S.exclude || [], free = ev.shiftKey || !S.ortho, g = S.gridMm;
+    const tol = 10 * mmPerPx(raw), ref = S.draft ? S.draft.last : (S.gripRef || null), ex = S.exclude || [], free = !(S.ortho !== !!ev.shiftKey), g = S.gridMm;
     const segs = doc.walls.filter((w) => !ex.includes(w.id)).concat(doc.grids.filter((g) => g.kind === 'line')).concat(doc.refs.filter((r) => r.base === S.planLevel)), ends = []; for (const w of segs) ends.push(w.a, w.b); if (S.draft) ends.push(S.draft.first);
     let p = raw;
     if (ref && !free) {
@@ -964,6 +964,7 @@
       let best = null, bd = tol; for (const q of ends) { const d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: 'end' };
       bd = tol; for (const w of segs) { const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best, kind: 'line' };
     }
+    if (S.draft && ref) { const dx = p[0] - ref[0], dy = p[1] - ref[1], L = Math.hypot(dx, dy); if (L > 1e-6) { const a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) * Math.PI / 180; return { p: [ref[0] + Math.cos(a) * L, ref[1] + Math.sin(a) * L], kind: 'none' }; } }
     if (S.snapGrid) return { p: [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g], kind: 'grid' };
     return { p, kind: 'none' };
   }
@@ -1019,6 +1020,11 @@
     }, upH = () => { b.removeEventListener('pointermove', mvH); b.removeEventListener('pointerup', upH); b.removeEventListener('pointercancel', upH); if (pushed) { changed(); } };
     b.addEventListener('pointermove', mvH); b.addEventListener('pointerup', upH); b.addEventListener('pointercancel', upH);
   }
+  function angTxt(a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1]; if (Math.hypot(dx, dy) < 1) return '';
+    const t = Math.abs(Math.atan2(dy, dx) * 180 / Math.PI), h = Math.round(t > 90 ? 180 - t : t), v = 90 - h;
+    return '  ∠ ' + h + '° to horizontal · ' + v + '° to vertical';
+  }
   function updateOverlay() {
     updateScopeGrips();
     updatePlanSvg(); updateDims(); updateTemp(); const mk = $('#snapMark'), lb = $('#dimLbl');
@@ -1028,7 +1034,7 @@
     const gone = S.tool === 'select' && S.gsel ? doc.grid(S.gsel) : null, tgt = one || gone; updateBubbles();
     for (const [el, end] of [[gripA, 'a'], [gripB, 'b']]) { el.hidden = !tgt; if (tgt) { const c = proj3(tgt[end][0], tgt[end][1], one ? doc.wallZ(one).z0 : 0); el.style.left = c[0] + 'px'; el.style.top = c[1] + 'px'; } }
     if ((S.tool === 'wall' || S.tool === 'grid') && S.curP && S.snap) { const s = toScreen(S.curP); mk.hidden = false; mk.className = S.snap.kind === 'none' ? 'grid' : S.snap.kind; mk.style.left = s[0] + 'px'; mk.style.top = s[1] + 'px'; } else mk.hidden = true;
-    const sl = shapeLabel(); if (sl) { const c = toScreen(S.curP); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = sl; } else if (S.draft && S.curP) { const a = toScreen(S.draft.last), b = toScreen(S.curP); lb.hidden = false; lb.style.left = (a[0] + b[0]) / 2 + 'px'; lb.style.top = (a[1] + b[1]) / 2 + 'px'; lb.textContent = S.num ? 'Input: ' + S.num + ' mm' : fmtM(MD.dist(S.draft.last, S.curP)); } else lb.hidden = true;
+    const sl = shapeLabel(); if (sl) { const c = toScreen(S.curP); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = sl; } else if (S.draft && S.curP) { const a = toScreen(S.draft.last), b = toScreen(S.curP); lb.hidden = false; lb.style.left = (a[0] + b[0]) / 2 + 'px'; lb.style.top = (a[1] + b[1]) / 2 + 'px'; lb.textContent = S.num ? 'Input: ' + S.num + ' mm' : fmtM(MD.dist(S.draft.last, S.curP)) + angTxt(S.draft.last, S.curP); } else lb.hidden = true;
   }
 
   /* ---------- chuột / bàn phím trên khung nhìn ---------- */
@@ -1749,7 +1755,7 @@
       { label: 'View direction', btns: [{ label: '3D', ico: 'cube', cmd: 'v3d', view: '3d' }, { label: 'Plan', ico: 'plan', cmd: 'vplan', view: 'plan' }, G(Object.assign({}, I.vFront, { label: 'Elevation' }), 'elev')] },
       { label: 'Display', btns: [{ label: 'Fit', ico: 'fit', cmd: 'fit', title: 'Zoom to fit all (F)' }, { label: 'Grid', ico: 'grid', cmd: 'grid', tg: 'showGrid' }, { label: 'Edges', ico: 'edges', cmd: 'edges', tg: 'showEdges' }, { label: 'Wireframe', ico: 'wire', cmd: 'wire', tg: 'wire' }, { label: 'Hide/show', ico: 'edges', cmd: 'vv', title: 'Show / hide categories in the view (VV)' }, { label: 'View range', ico: 'plan', cmd: 'viewrange', title: 'View Range of the plan' }, { label: 'Perspective', ico: 'cube', cmd: 'persp', tg: 'persp3d', title: 'On: 3D perspective. Off: 3D orthographic (default)' }] },
       { label: 'Create', btns: [{ label: 'Sheet', ico: 'plan', cmd: 'newsheet', title: 'Create a new sheet (title block, place views on the sheet)' }, { label: 'Scope Box', ico: 'plan', cmd: 'scopetool', tool: 'scope', title: 'Scope Box: draw a rectangle with 2 clicks; assign it to a view in Properties ▸ Extents to crop the view to that box' }, { label: 'Section', ico: 'elev', cmd: 'sectiontool', tool: 'section', title: 'Draw a section line in Plan (2 clicks). Double-click the cut line to open the view.' }] },
-      { label: 'Snaps', btns: [{ label: 'Snap grid', ico: 'snapgrid', cmd: 'snapGrid', tg: 'snapGrid' }, { label: 'Snap walls', ico: 'snapwall', cmd: 'snapWall', tg: 'snapWall', title: 'Snap to the ends and body of drawn walls' }, { label: 'Horizontal/vertical', ico: 'ortho', cmd: 'ortho', tg: 'ortho', title: 'Lock horizontal/vertical when drawing (hold Shift to draw freely)' }, { html: '<div class="gsz"><label>Grid <select id="gridSel"><option value="100">100 mm</option><option value="250">250 mm</option><option value="500" selected>500 mm</option><option value="1000">1000 mm</option></select></label></div>' }] }
+      { label: 'Snaps', btns: [{ label: 'Snap grid', ico: 'snapgrid', cmd: 'snapGrid', tg: 'snapGrid' }, { label: 'Snap walls', ico: 'snapwall', cmd: 'snapWall', tg: 'snapWall', title: 'Snap to the ends and body of drawn walls' }, { label: 'Lock 0°/90°', ico: 'ortho', cmd: 'ortho', tg: 'ortho', title: 'Lock horizontal/vertical when drawing. Off by default: free angle in 1° steps (hold Shift to lock 0°/90° temporarily)' }, { html: '<div class="gsz"><label>Grid <select id="gridSel"><option value="100">100 mm</option><option value="250">250 mm</option><option value="500" selected>500 mm</option><option value="1000">1000 mm</option></select></label></div>' }] }
     ] },
     { id: 'mng', label: 'Manage', panels: [
       { label: 'Project', btns: [{ label: 'New', ico: 'new', cmd: 'new' }, { label: 'Open', ico: 'open', cmd: 'open' }, { label: 'Save', ico: 'save', cmd: 'save' }, { label: 'Export image', ico: 'image', cmd: 'png', title: 'Export the current view as an image (PNG)' }] },
