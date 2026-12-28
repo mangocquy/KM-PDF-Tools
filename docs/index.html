@@ -9546,7 +9546,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   for (const [el, end] of [[gripA, &#39;a&#39;], [gripB, &#39;b&#39;]]) {
     el.addEventListener(&#39;pointerdown&#39;, (e) =&gt; {
       const isG = !!S.gsel; if (e.button !== 0 || (!isG &amp;&amp; S.sel.length !== 1)) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
-      const list = isG ? [[doc.grid(S.gsel), end]] : doc.endpointGroup(S.sel[0], end), w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG }; S.exclude = isG ? [] : list.map((x) =&gt; x[0].id); S.gripRef = w[end === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;].slice(); pushUndo();
+      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG }; S.exclude = isG ? [] : list.map((x) =&gt; x[0].id); S.gripRef = w[end === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;].slice(); pushUndo();
     });
     el.addEventListener(&#39;pointermove&#39;, (e) =&gt; {
       if (!gd || gd.end !== end) return; const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), other = gd.list[0][0][end === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;];
