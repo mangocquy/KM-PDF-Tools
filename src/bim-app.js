@@ -30,6 +30,22 @@
     line: '<path d="M4 19L20 5"/><circle cx="4" cy="19" r="1.5" fill="currentColor"/><circle cx="20" cy="5" r="1.5" fill="currentColor"/>', rect: '<rect x="4" y="6" width="16" height="12"/>', polygon: '<path d="M12 3l8 6-3 11H7L4 9z"/>', circle: '<circle cx="12" cy="12" r="8"/>', arc: '<path d="M4 18A10 10 0 0 1 20 18"/>', lock: '<rect x="6" y="11" width="12" height="9" rx="1"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>', mirror: '<path d="M12 3v18" stroke-dasharray="3 2"/><path d="M8 7L3 12l5 5zM16 7l5 5-5 5z"/>', trim: '<path d="M4 20V10h10"/><path d="M20 4v10H10" />',
     pdf: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', dim: '<path d="M4 8v8M20 8v8M4 12h16"/><path d="M7 10l-3 2 3 2M17 10l3 2-3 2"/>', textn: '<path d="M6 6h12M12 6v13"/>'
   });
+  (function splitters() {
+    const cfg = [['splL', 'props', 1, 272], ['splR', 'browser', -1, 250]];
+    for (const [sid, pid, dir, def] of cfg) {
+      const sp = document.getElementById(sid), pn = document.getElementById(pid); if (!sp || !pn) continue;
+      let k = 'kmbim.w.' + pid; try { const w = +localStorage.getItem(k); if (w >= 180 && w <= 700) pn.style.width = w + 'px'; } catch (e) {}
+      const fire = () => window.dispatchEvent(new Event('resize'));
+      sp.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); sp.setPointerCapture(e.pointerId); sp.classList.add('on');
+        const x0 = e.clientX, w0 = pn.getBoundingClientRect().width;
+        const mv = (ev) => { const w = Math.max(180, Math.min(700, w0 + dir * (ev.clientX - x0))); pn.style.width = w + 'px'; fire(); };
+        const up = () => { sp.classList.remove('on'); sp.removeEventListener('pointermove', mv); sp.removeEventListener('pointerup', up); try { localStorage.setItem(k, String(Math.round(pn.getBoundingClientRect().width))); } catch (e) {} };
+        sp.addEventListener('pointermove', mv); sp.addEventListener('pointerup', up);
+      });
+      sp.addEventListener('dblclick', () => { pn.style.width = def + 'px'; try { localStorage.removeItem(k); } catch (e) {} fire(); });
+    }
+  })();
   function injectIcons(root) { for (const b of $$('[data-ico]', root)) { if (b.querySelector('svg')) continue; const k = b.dataset.ico, ci = window.KMIcons && window.KMIcons[k]; if (ci) b.insertAdjacentHTML('afterbegin', '<svg class="cic" viewBox="0 0 32 32" aria-hidden="true">' + ci + '</svg>'); else if (ICONS[k]) b.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k] + '</svg>'); } }
   injectIcons();
 

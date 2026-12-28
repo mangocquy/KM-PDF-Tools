@@ -310,3 +310,5 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
 #planSvg g.scp.sel .sga{fill:#4da3ff;stroke:#d9e3f2;stroke-width:1}
 .bb svg.cic{width:34px;height:34px;stroke:none;fill:none;stroke-width:1}.bb.big svg.cic{width:36px;height:36px}.bb svg.cic text{user-select:none}
 .bb:hover{background:#e6edf8}.bb.on{background:#d3e4fb;border-color:var(--accent)}
+.spl{flex:none;width:5px;margin:0 -2px;position:relative;z-index:5;cursor:col-resize;background:transparent}.spl:hover,.spl.on{background:#7aa7ea88}
+.side{scrollbar-width:thin;scrollbar-color:#a3afc5 transparent}.side::-webkit-scrollbar{width:7px}.side::-webkit-scrollbar-track{background:transparent}.side::-webkit-scrollbar-thumb{background:#a3afc5;border-radius:4px}.side::-webkit-scrollbar-thumb:hover{background:#7f8da8}

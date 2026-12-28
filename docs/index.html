@@ -6854,6 +6854,8 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
 #planSvg g.scp.sel .sga{fill:#4da3ff;stroke:#d9e3f2;stroke-width:1}
 .bb svg.cic{width:34px;height:34px;stroke:none;fill:none;stroke-width:1}.bb.big svg.cic{width:36px;height:36px}.bb svg.cic text{user-select:none}
 .bb:hover{background:#e6edf8}.bb.on{background:#d3e4fb;border-color:var(--accent)}
+.spl{flex:none;width:5px;margin:0 -2px;position:relative;z-index:5;cursor:col-resize;background:transparent}.spl:hover,.spl.on{background:#7aa7ea88}
+.side{scrollbar-width:thin;scrollbar-color:#a3afc5 transparent}.side::-webkit-scrollbar{width:7px}.side::-webkit-scrollbar-track{background:transparent}.side::-webkit-scrollbar-thumb{background:#a3afc5;border-radius:4px}.side::-webkit-scrollbar-thumb:hover{background:#7f8da8}
 
 &lt;/style&gt;
 &lt;/head&gt;
@@ -6875,7 +6877,7 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
   &lt;div class=&quot;ribbon&quot; id=&quot;ribbon&quot;&gt;&lt;/div&gt;
   &lt;div id=&quot;optbar&quot; hidden&gt;&lt;/div&gt;
   &lt;div class=&quot;main&quot;&gt;
-    &lt;aside id=&quot;props&quot; class=&quot;side left&quot;&gt;&lt;/aside&gt;
+    &lt;aside id=&quot;props&quot; class=&quot;side left&quot;&gt;&lt;/aside&gt;&lt;div class=&quot;spl&quot; id=&quot;splL&quot; title=&quot;Kéo trái/phải để đổi bề rộng bảng Thuộc tính (nhấp đúp: về mặc định)&quot;&gt;&lt;/div&gt;
     &lt;div class=&quot;vwrap&quot;&gt;&lt;nav id=&quot;vtabs&quot; class=&quot;vtabs&quot;&gt;&lt;/nav&gt;
     &lt;section class=&quot;vp&quot; id=&quot;vp&quot;&gt;
       &lt;canvas id=&quot;gl&quot; tabindex=&quot;0&quot;&gt;&lt;/canvas&gt;
@@ -6896,7 +6898,7 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
       &lt;div id=&quot;hint&quot;&gt;&lt;/div&gt;
     &lt;/section&gt;
     &lt;div id=&quot;vcb&quot; class=&quot;vcb&quot;&gt;&lt;/div&gt;&lt;/div&gt;
-    &lt;aside id=&quot;browser&quot; class=&quot;side right&quot;&gt;&lt;/aside&gt;
+    &lt;div class=&quot;spl&quot; id=&quot;splR&quot; title=&quot;Kéo trái/phải để đổi bề rộng bảng bên phải (nhấp đúp: về mặc định)&quot;&gt;&lt;/div&gt;&lt;aside id=&quot;browser&quot; class=&quot;side right&quot;&gt;&lt;/aside&gt;
   &lt;/div&gt;
   &lt;footer class=&quot;status&quot;&gt;&lt;span id=&quot;stHint&quot;&gt;&lt;/span&gt;&lt;span class=&quot;sp&quot;&gt;&lt;/span&gt;&lt;span id=&quot;stSnap&quot;&gt;&lt;/span&gt;&lt;span id=&quot;stPos&quot;&gt;X: – Y: –&lt;/span&gt;&lt;span id=&quot;stView&quot;&gt;3D&lt;/span&gt;&lt;/footer&gt;
   &lt;div id=&quot;toasts&quot;&gt;&lt;/div&gt;
@@ -8228,6 +8230,22 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     line: &#39;&lt;path d=&quot;M4 19L20 5&quot;/&gt;&lt;circle cx=&quot;4&quot; cy=&quot;19&quot; r=&quot;1.5&quot; fill=&quot;currentColor&quot;/&gt;&lt;circle cx=&quot;20&quot; cy=&quot;5&quot; r=&quot;1.5&quot; fill=&quot;currentColor&quot;/&gt;&#39;, rect: &#39;&lt;rect x=&quot;4&quot; y=&quot;6&quot; width=&quot;16&quot; height=&quot;12&quot;/&gt;&#39;, polygon: &#39;&lt;path d=&quot;M12 3l8 6-3 11H7L4 9z&quot;/&gt;&#39;, circle: &#39;&lt;circle cx=&quot;12&quot; cy=&quot;12&quot; r=&quot;8&quot;/&gt;&#39;, arc: &#39;&lt;path d=&quot;M4 18A10 10 0 0 1 20 18&quot;/&gt;&#39;, lock: &#39;&lt;rect x=&quot;6&quot; y=&quot;11&quot; width=&quot;12&quot; height=&quot;9&quot; rx=&quot;1&quot;/&gt;&lt;path d=&quot;M9 11V8a3 3 0 0 1 6 0v3&quot;/&gt;&#39;, mirror: &#39;&lt;path d=&quot;M12 3v18&quot; stroke-dasharray=&quot;3 2&quot;/&gt;&lt;path d=&quot;M8 7L3 12l5 5zM16 7l5 5-5 5z&quot;/&gt;&#39;, trim: &#39;&lt;path d=&quot;M4 20V10h10&quot;/&gt;&lt;path d=&quot;M20 4v10H10&quot; /&gt;&#39;,
     pdf: &#39;&lt;path d=&quot;M6 3h8l4 4v14H6z&quot;/&gt;&lt;path d=&quot;M14 3v4h4&quot;/&gt;&#39;, dim: &#39;&lt;path d=&quot;M4 8v8M20 8v8M4 12h16&quot;/&gt;&lt;path d=&quot;M7 10l-3 2 3 2M17 10l3 2-3 2&quot;/&gt;&#39;, textn: &#39;&lt;path d=&quot;M6 6h12M12 6v13&quot;/&gt;&#39;
   });
+  (function splitters() {
+    const cfg = [[&#39;splL&#39;, &#39;props&#39;, 1, 272], [&#39;splR&#39;, &#39;browser&#39;, -1, 250]];
+    for (const [sid, pid, dir, def] of cfg) {
+      const sp = document.getElementById(sid), pn = document.getElementById(pid); if (!sp || !pn) continue;
+      let k = &#39;kmbim.w.&#39; + pid; try { const w = +localStorage.getItem(k); if (w &gt;= 180 &amp;&amp; w &lt;= 700) pn.style.width = w + &#39;px&#39;; } catch (e) {}
+      const fire = () =&gt; window.dispatchEvent(new Event(&#39;resize&#39;));
+      sp.addEventListener(&#39;pointerdown&#39;, (e) =&gt; {
+        e.preventDefault(); sp.setPointerCapture(e.pointerId); sp.classList.add(&#39;on&#39;);
+        const x0 = e.clientX, w0 = pn.getBoundingClientRect().width;
+        const mv = (ev) =&gt; { const w = Math.max(180, Math.min(700, w0 + dir * (ev.clientX - x0))); pn.style.width = w + &#39;px&#39;; fire(); };
+        const up = () =&gt; { sp.classList.remove(&#39;on&#39;); sp.removeEventListener(&#39;pointermove&#39;, mv); sp.removeEventListener(&#39;pointerup&#39;, up); try { localStorage.setItem(k, String(Math.round(pn.getBoundingClientRect().width))); } catch (e) {} };
+        sp.addEventListener(&#39;pointermove&#39;, mv); sp.addEventListener(&#39;pointerup&#39;, up);
+      });
+      sp.addEventListener(&#39;dblclick&#39;, () =&gt; { pn.style.width = def + &#39;px&#39;; try { localStorage.removeItem(k); } catch (e) {} fire(); });
+    }
+  })();
   function injectIcons(root) { for (const b of $$(&#39;[data-ico]&#39;, root)) { if (b.querySelector(&#39;svg&#39;)) continue; const k = b.dataset.ico, ci = window.KMIcons &amp;&amp; window.KMIcons[k]; if (ci) b.insertAdjacentHTML(&#39;afterbegin&#39;, &#39;&lt;svg class=&quot;cic&quot; viewBox=&quot;0 0 32 32&quot; aria-hidden=&quot;true&quot;&gt;&#39; + ci + &#39;&lt;/svg&gt;&#39;); else if (ICONS[k]) b.insertAdjacentHTML(&#39;afterbegin&#39;, &#39;&lt;svg viewBox=&quot;0 0 24 24&quot; aria-hidden=&quot;true&quot;&gt;&#39; + ICONS[k] + &#39;&lt;/svg&gt;&#39;); } }
   injectIcons();
 
