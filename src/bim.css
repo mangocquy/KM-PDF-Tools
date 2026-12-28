@@ -347,3 +347,14 @@ html,body{font-size:11px}
 .pt button{height:18px}
 #browser input,#browser .bsearch{height:auto;padding-top:3px;padding-bottom:3px}
 .ribbon{height:100px;min-height:100px;max-height:100px}
+/* hàng đặc kiểu Revit */
+.pt td{padding:0 4px;height:17px;line-height:15px}
+.pt .pl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0;width:48%}
+.pt input[type=text],.pt input[type=number]{height:15px;line-height:13px;padding:0 3px;border-radius:2px}
+.pt select{height:15px;line-height:13px;padding:0 1px;border-radius:2px}
+.pt button,.pbtn{height:15px;line-height:12px;padding:0 6px;border-radius:2px}
+.pt input[type=checkbox]{width:11px;height:11px;vertical-align:middle}
+.pt input[type=color]{height:15px}
+.psec .ph{padding:1px 6px;line-height:15px}
+.ptype{padding:3px 6px}.ptype .pico{width:36px;height:36px}
+.pt select{height:16px}.side.left{width:290px}

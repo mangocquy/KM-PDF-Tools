@@ -31,7 +31,7 @@
     pdf: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>', dim: '<path d="M4 8v8M20 8v8M4 12h16"/><path d="M7 10l-3 2 3 2M17 10l3 2-3 2"/>', textn: '<path d="M6 6h12M12 6v13"/>'
   });
   (function splitters() {
-    const cfg = [['splL', 'props', 1, 260], ['splR', 'browser', -1, 250]];
+    const cfg = [['splL', 'props', 1, 290], ['splR', 'browser', -1, 250]];
     for (const [sid, pid, dir, def] of cfg) {
       const sp = document.getElementById(sid), pn = document.getElementById(pid); if (!sp || !pn) continue;
       let k = 'kmbim.w.' + pid; try { const w = +localStorage.getItem(k); if (w >= 180 && w <= 700) pn.style.width = w + 'px'; } catch (e) {}

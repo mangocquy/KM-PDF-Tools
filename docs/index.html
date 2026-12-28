@@ -6891,6 +6891,17 @@ html,body{font-size:11px}
 .pt button{height:18px}
 #browser input,#browser .bsearch{height:auto;padding-top:3px;padding-bottom:3px}
 .ribbon{height:100px;min-height:100px;max-height:100px}
+/* hàng đặc kiểu Revit */
+.pt td{padding:0 4px;height:17px;line-height:15px}
+.pt .pl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0;width:48%}
+.pt input[type=text],.pt input[type=number]{height:15px;line-height:13px;padding:0 3px;border-radius:2px}
+.pt select{height:15px;line-height:13px;padding:0 1px;border-radius:2px}
+.pt button,.pbtn{height:15px;line-height:12px;padding:0 6px;border-radius:2px}
+.pt input[type=checkbox]{width:11px;height:11px;vertical-align:middle}
+.pt input[type=color]{height:15px}
+.psec .ph{padding:1px 6px;line-height:15px}
+.ptype{padding:3px 6px}.ptype .pico{width:36px;height:36px}
+.pt select{height:16px}.side.left{width:290px}
 
 &lt;/style&gt;
 &lt;/head&gt;
@@ -8266,7 +8277,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     pdf: &#39;&lt;path d=&quot;M6 3h8l4 4v14H6z&quot;/&gt;&lt;path d=&quot;M14 3v4h4&quot;/&gt;&#39;, dim: &#39;&lt;path d=&quot;M4 8v8M20 8v8M4 12h16&quot;/&gt;&lt;path d=&quot;M7 10l-3 2 3 2M17 10l3 2-3 2&quot;/&gt;&#39;, textn: &#39;&lt;path d=&quot;M6 6h12M12 6v13&quot;/&gt;&#39;
   });
   (function splitters() {
-    const cfg = [[&#39;splL&#39;, &#39;props&#39;, 1, 260], [&#39;splR&#39;, &#39;browser&#39;, -1, 250]];
+    const cfg = [[&#39;splL&#39;, &#39;props&#39;, 1, 290], [&#39;splR&#39;, &#39;browser&#39;, -1, 250]];
     for (const [sid, pid, dir, def] of cfg) {
       const sp = document.getElementById(sid), pn = document.getElementById(pid); if (!sp || !pn) continue;
       let k = &#39;kmbim.w.&#39; + pid; try { const w = +localStorage.getItem(k); if (w &gt;= 180 &amp;&amp; w &lt;= 700) pn.style.width = w + &#39;px&#39;; } catch (e) {}
