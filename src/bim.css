@@ -370,3 +370,20 @@ table.sch{background:#fff}table.sch th{background:#e3e7ef}table.sch th,table.sch
 button:disabled,.bb.soon,.qb:disabled,[disabled]{opacity:.45}
 .side .btn,.side button.btn{height:auto !important;min-height:18px;line-height:14px;padding:2px 8px}
 .pt .pv.dis,.pt .dis{opacity:.5}.pt input:disabled,.pt select:disabled,.pt button:disabled{opacity:.5}
+/* ===== Chế độ đen trắng (mặc định): mặt bằng / mặt đứng / mặt cắt ===== */
+body.bw #planSvg .pw.cut .pf{fill:#fff;fill-opacity:1}
+body.bw #planSvg .pw.cut:not(.sel):not(.hv) .pl{stroke:#000}
+body.bw #planSvg path.ocov{fill:#fff}
+body.bw #planSvg .rmf{fill:#000 !important;fill-opacity:.06}
+body.bw #planSvg .arf{fill:#000;fill-opacity:.05;stroke:#000}
+body.bw #planSvg .sepl path{stroke:#000}
+body.bw #planSvg .lv:not(.sel):not(.ghost) line{stroke:#000}body.bw #planSvg .lv:not(.sel):not(.ghost) text{fill:#000}
+body.bw #planSvg g.sec:not(.sel):not(.hv) .sl{stroke:#000}body.bw #planSvg g.sec:not(.sel):not(.hv) .sa,body.bw #planSvg g.sec:not(.sel):not(.hv) text{fill:#000}
+body.bw #planSvg .nte:not(.sel):not(.hv) .nl{stroke:#000}body.bw #planSvg .nte .nd{fill:#000}body.bw #planSvg .nte text.nt{fill:#000}
+body.bw #planSvg .refl:not(.sel):not(.hv) path{stroke:#555}body.bw #planSvg .refl text{fill:#555}
+body.bw #planSvg .mln:not(.sel):not(.hv) path{stroke:#000}
+body.bw #planSvg .shf path{fill:rgba(0,0,0,.05);stroke:#000}
+body.bw #planSvg .cur:not(.sel):not(.hv) path{stroke:#000}
+body.bw #planSvg .gpl path{stroke:#000}
+body.bw #planSvg .cmp .pl{stroke:#000}
+body.bw #dimSvg .dim:not(:hover) line,body.bw #dimSvg .dim:not(:hover) path{stroke:#000}body.bw #dimSvg .dim text{fill:#000}

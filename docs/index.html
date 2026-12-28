@@ -6914,6 +6914,23 @@ table.sch{background:#fff}table.sch th{background:#e3e7ef}table.sch th,table.sch
 button:disabled,.bb.soon,.qb:disabled,[disabled]{opacity:.45}
 .side .btn,.side button.btn{height:auto !important;min-height:18px;line-height:14px;padding:2px 8px}
 .pt .pv.dis,.pt .dis{opacity:.5}.pt input:disabled,.pt select:disabled,.pt button:disabled{opacity:.5}
+/* ===== Chế độ đen trắng (mặc định): mặt bằng / mặt đứng / mặt cắt ===== */
+body.bw #planSvg .pw.cut .pf{fill:#fff;fill-opacity:1}
+body.bw #planSvg .pw.cut:not(.sel):not(.hv) .pl{stroke:#000}
+body.bw #planSvg path.ocov{fill:#fff}
+body.bw #planSvg .rmf{fill:#000 !important;fill-opacity:.06}
+body.bw #planSvg .arf{fill:#000;fill-opacity:.05;stroke:#000}
+body.bw #planSvg .sepl path{stroke:#000}
+body.bw #planSvg .lv:not(.sel):not(.ghost) line{stroke:#000}body.bw #planSvg .lv:not(.sel):not(.ghost) text{fill:#000}
+body.bw #planSvg g.sec:not(.sel):not(.hv) .sl{stroke:#000}body.bw #planSvg g.sec:not(.sel):not(.hv) .sa,body.bw #planSvg g.sec:not(.sel):not(.hv) text{fill:#000}
+body.bw #planSvg .nte:not(.sel):not(.hv) .nl{stroke:#000}body.bw #planSvg .nte .nd{fill:#000}body.bw #planSvg .nte text.nt{fill:#000}
+body.bw #planSvg .refl:not(.sel):not(.hv) path{stroke:#555}body.bw #planSvg .refl text{fill:#555}
+body.bw #planSvg .mln:not(.sel):not(.hv) path{stroke:#000}
+body.bw #planSvg .shf path{fill:rgba(0,0,0,.05);stroke:#000}
+body.bw #planSvg .cur:not(.sel):not(.hv) path{stroke:#000}
+body.bw #planSvg .gpl path{stroke:#000}
+body.bw #planSvg .cmp .pl{stroke:#000}
+body.bw #dimSvg .dim:not(:hover) line,body.bw #dimSvg .dim:not(:hover) path{stroke:#000}body.bw #dimSvg .dim text{fill:#000}
 
 &lt;/style&gt;
 &lt;/head&gt;
@@ -8311,7 +8328,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
 
   /* ---------- trạng thái ---------- */
   let doc = new MD.BimDoc();
-  const S = { hk: [], hst: 0, iso: null, sgap: 500, mirCopy: true, tk: null, msr: null, esel: null, hoverE: null, fshape: &#39;rect&#39;, fp: null, og: null, odef: { door: { w: 900, h: 2100, sill: 0 }, window: { w: 1200, h: 1200, sill: 900 } }, fdef: { thick: 150, off: 0 }, fsub: null, sdef: { w: 1100, riser: 170, h: 3000, form: &#39;straight&#39;, flip: 0 }, stp: null, rdef: { h: 900, t: 50 }, rp: null, sp: null, rprev: null, np: null, mp: null, cmp: { kind: &#39;bed&#39;, rot: 0 }, t3: { text: &#39;3D Text&#39;, size: 400, thick: 80 }, mlp: null, rfp: null, showRefs: true, gp: null, mgs: null, jp: null, fhp: null, shname: &#39;Shaft&#39;, gdx: 3000, gdy: 0, shp: null, cup: null, owallop: false, offd: 500, arr: { mode: &#39;lin&#39;, n: 3, dx: 1000, dy: 0, ang: 90, cx: 0, cy: 0 }, cdef: { w: 400, d: 400, shape: &#39;rect&#39;, h: 3000 }, planLevel: 1, clip: null, dkind: &#39;aligned&#39;, dr: null, dsel: null, dhover: null, curRaw: null, persp3d: false, hoverW: null, hoverG: null, gshape: &#39;line&#39;, gp: null, gsel: null, shape: &#39;line&#39;, sides: 6, sp: null, chain: true, tool: &#39;select&#39;, sel: [], draft: null, view: &#39;3d&#39;, thin: true, snapGrid: false, snapWall: true, ortho: true, showGrid: false, showEdges: true, wire: false, gridMm: 500, cur: null, undo: [], redo: [], num: &#39;&#39;, curP: null, snap: null };
+  const S = { bw: true, hk: [], hst: 0, iso: null, sgap: 500, mirCopy: true, tk: null, msr: null, esel: null, hoverE: null, fshape: &#39;rect&#39;, fp: null, og: null, odef: { door: { w: 900, h: 2100, sill: 0 }, window: { w: 1200, h: 1200, sill: 900 } }, fdef: { thick: 150, off: 0 }, fsub: null, sdef: { w: 1100, riser: 170, h: 3000, form: &#39;straight&#39;, flip: 0 }, stp: null, rdef: { h: 900, t: 50 }, rp: null, sp: null, rprev: null, np: null, mp: null, cmp: { kind: &#39;bed&#39;, rot: 0 }, t3: { text: &#39;3D Text&#39;, size: 400, thick: 80 }, mlp: null, rfp: null, showRefs: true, gp: null, mgs: null, jp: null, fhp: null, shname: &#39;Shaft&#39;, gdx: 3000, gdy: 0, shp: null, cup: null, owallop: false, offd: 500, arr: { mode: &#39;lin&#39;, n: 3, dx: 1000, dy: 0, ang: 90, cx: 0, cy: 0 }, cdef: { w: 400, d: 400, shape: &#39;rect&#39;, h: 3000 }, planLevel: 1, clip: null, dkind: &#39;aligned&#39;, dr: null, dsel: null, dhover: null, curRaw: null, persp3d: false, hoverW: null, hoverG: null, gshape: &#39;line&#39;, gp: null, gsel: null, shape: &#39;line&#39;, sides: 6, sp: null, chain: true, tool: &#39;select&#39;, sel: [], draft: null, view: &#39;3d&#39;, thin: true, snapGrid: false, snapWall: true, ortho: true, showGrid: false, showEdges: true, wire: false, gridMm: 500, cur: null, undo: [], redo: [], num: &#39;&#39;, curP: null, snap: null };
   S.cur = doc.groups[0].id;
   const snapshot = () =&gt; JSON.stringify(doc.toJSON());
   function pushUndo() { S.undo.push(snapshot()); if (S.undo.length &gt; 80) S.undo.shift(); S.redo = []; }
@@ -8338,7 +8355,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   try { renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); } catch (e) { renderer = null; }
   if (!renderer) { $(&#39;#noGl&#39;).hidden = false; }
   const scene = new T.Scene(); scene.background = new T.Color(0xffffff);
-  scene.add(new T.HemisphereLight(0xdfe8ff, 0x3a4252, 0.85)); const sun = new T.DirectionalLight(0xffffff, 0.85); sun.position.set(6, 12, 8); scene.add(sun);
+  const hemi = new T.HemisphereLight(0xdfe8ff, 0x3a4252, 0.85); scene.add(hemi); const sun = new T.DirectionalLight(0xffffff, 0.85); sun.position.set(6, 12, 8); scene.add(sun);
   const persp = new T.PerspectiveCamera(45, 1, 0.1, 3000), ortho = new T.OrthographicCamera(-1, 1, 1, -1, -500, 1500);
   let cam = persp;
   const gridGroup = new T.Group(); { const g1 = new T.GridHelper(400, 400, 0xe3e6ec, 0xeceef3), g2 = new T.GridHelper(400, 40, 0xc3c9d4, 0xc3c9d4); g2.position.y = 0.001; gridGroup.add(g1, g2);
@@ -8484,7 +8501,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function disposeGroup(g) { for (const c of g.children.slice()) { g.remove(c); c.traverse((o) =&gt; { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } }
   function prism(poly, hMm, color, opts) {
     const sh = new T.Shape(poly.map((p) =&gt; new T.Vector2(p[0] * MM, p[1] * MM))), geo = new T.ExtrudeGeometry(sh, { depth: hMm * MM, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
-    const mat = new T.MeshStandardMaterial(Object.assign({ color, roughness: 0.92, metalness: 0, wireframe: S.wire }, opts || {}));
+    const mat = new T.MeshStandardMaterial(Object.assign({ color: bwCol(color), roughness: 0.92, metalness: 0, wireframe: S.wire }, opts || {}));
     return { geo, mesh: new T.Mesh(geo, mat) };
   }
   /* ---------- lưới trục: đường nét đứt + bong bóng tên ở hai đầu ---------- */
@@ -8891,7 +8908,9 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   $(&#39;#dimSvg&#39;).addEventListener(&#39;pointerdown&#39;, (e) =&gt; { const g = e.target.closest(&#39;[data-did]&#39;); if (!g || e.button !== 0 || S.tool !== &#39;select&#39;) return; e.stopPropagation(); e.preventDefault(); selectDim(+g.dataset.did); });
   function selectGrid(id) { S.esel = null; S.lsel = null; S.sel = []; S.dsel = null; S.gsel = id; rebuild(); renderAll(); }
   const styleOf = () =&gt; (S.wire ? &#39;wire&#39; : (doc.viewProp(vkey()).style || (S.view === &#39;3d&#39; ? &#39;shaded&#39; : &#39;hidden&#39;)));
-  const edgeBase = () =&gt; { const s = styleOf(); return s === &#39;shaded&#39; || s === &#39;consistent&#39; ? 0x1b1f27 : 0x2a303b; };
+  const edgeBase = () =&gt; { if (S.bw) return 0x000000; const s = styleOf(); return s === &#39;shaded&#39; || s === &#39;consistent&#39; ? 0x1b1f27 : 0x2a303b; };
+  /* chế độ đen trắng: đổi màu vật liệu sang thang xám (giữ độ sáng tương đối) */
+  function bwCol(c) { if (!S.bw) return c; const k = new T.Color(c), l = 0.299 * k.r + 0.587 * k.g + 0.114 * k.b, g = Math.max(0.78, Math.min(1, 0.75 + 0.25 * l)); return new T.Color(g, g, g); }
   const CATS = [[&#39;walls&#39;, &#39;Wall&#39;], [&#39;floors&#39;, &#39;Floor&#39;], [&#39;columns&#39;, &#39;Column&#39;], [&#39;stairs&#39;, &#39;Stairs&#39;], [&#39;railings&#39;, &#39;Railing&#39;], [&#39;rooms&#39;, &#39;Room&#39;], [&#39;areas&#39;, &#39;Area&#39;], [&#39;notes&#39;, &#39;Annotate&#39;], [&#39;comps&#39;, &#39;Component&#39;], [&#39;shafts&#39;, &#39;Shaft&#39;], [&#39;unders&#39;, &#39;Image/CAD underlay&#39;], [&#39;curtains&#39;, &#39;Curtain wall&#39;], [&#39;mlines&#39;, &#39;Model line&#39;], [&#39;t3d&#39;, &#39;3D Text&#39;], [&#39;doors&#39;, &#39;Door&#39;], [&#39;windows&#39;, &#39;Window&#39;], [&#39;grids&#39;, &#39;Grid&#39;], [&#39;dims&#39;, &#39;Dimension&#39;], [&#39;levels&#39;, &#39;Elevation (Level)&#39;], [&#39;sections&#39;, &#39;Section&#39;]];
   const vis = (cat) =&gt; { const v = doc.viewProp(vkey()).vis; return !v || v[cat] !== false; };
   function bandGeo(shp, hMm, cuts) {
@@ -8904,7 +8923,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function solidMat(color) {
     const st = styleOf(), flat = S.view !== &#39;3d&#39;;
     if (st === &#39;wire&#39;) return flat ? new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : new T.MeshStandardMaterial({ color, wireframe: true });
-    const m = st === &#39;hidden&#39; ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: st === &#39;consistent&#39; ? 0xaeb6c4 : color, roughness: 0.92, metalness: 0 });
+    const m = st === &#39;hidden&#39; ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: st === &#39;consistent&#39; ? (S.bw ? 0xdcdcdc : 0xaeb6c4) : bwCol(color), roughness: 0.92, metalness: 0 });
     m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
   }
   /* mỗi khối: một mesh (để chọn / che nét khuất) + các cạnh; mud / eud: userData của mesh và của cạnh */
@@ -10096,6 +10115,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
 
   /* ---------- đồng bộ giao diện ---------- */
   function syncTools() {
+    document.body.classList.toggle(&#39;bw&#39;, !!S.bw);
+    { const w = !!S.bw; if (hemi.userData.bw !== w) { hemi.userData.bw = w; hemi.color.set(w ? 0xffffff : 0xdfe8ff); hemi.groundColor.set(w ? 0xbfbfbf : 0x3a4252); hemi.intensity = w ? 1.15 : 0.85; sun.intensity = w ? 0.55 : 0.85; dirty = true; } }
     if ((S.tool === &#39;grid&#39; &amp;&amp; S.view !== &#39;plan&#39;) || (S.tool === &#39;level&#39; &amp;&amp; (S.view === &#39;plan&#39; || S.view === &#39;3d&#39;))) { setTool(&#39;select&#39;); return; }
     for (const b of $$(&#39;[data-tool=grid]&#39;)) { b.disabled = S.view !== &#39;plan&#39;; b.title = S.view !== &#39;plan&#39; ? &#39;Grids can only be drawn in Plan&#39; : &#39;Draw grid (GR)&#39;; }
     for (const b of $$(&#39;[data-tool=level]&#39;)) { const off = S.view === &#39;plan&#39; || S.view === &#39;3d&#39;; b.disabled = off; b.title = off ? &#39;Elevation can only be drawn in Elevation / Section&#39; : &#39;Draw level elevations in Elevation (LL)&#39;; }
@@ -10158,8 +10179,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     });
   }
   function openGDO() {
-    askForm(&#39;Graphic Display Options&#39;, [{ k: &#39;style&#39;, label: &#39;Model display style&#39;, type: &#39;select&#39;, options: [[&#39;hidden&#39;, &#39;Hidden line&#39;], [&#39;wire&#39;, &#39;Wireframe&#39;], [&#39;shaded&#39;, &#39;Shaded&#39;], [&#39;consistent&#39;, &#39;Uniform color&#39;]], value: S.wire ? &#39;wire&#39; : styleOf() }, { k: &#39;edges&#39;, label: &#39;Show edges&#39;, type: &#39;select&#39;, options: [[&#39;1&#39;, &#39;Yes&#39;], [&#39;0&#39;, &#39;No&#39;]], value: S.showEdges ? &#39;1&#39; : &#39;0&#39; }], (v) =&gt; {
-      S.showEdges = v.edges === &#39;1&#39;; if (v.style === &#39;wire&#39;) S.wire = true; else { S.wire = false; commit(() =&gt; doc.setViewProp(vkey(), { style: v.style })); } rebuild(); syncTools(); redraw(); renderProps();
+    askForm(&#39;Graphic Display Options&#39;, [{ k: &#39;style&#39;, label: &#39;Model display style&#39;, type: &#39;select&#39;, options: [[&#39;hidden&#39;, &#39;Hidden line&#39;], [&#39;wire&#39;, &#39;Wireframe&#39;], [&#39;shaded&#39;, &#39;Shaded&#39;], [&#39;consistent&#39;, &#39;Uniform color&#39;]], value: S.wire ? &#39;wire&#39; : styleOf() }, { k: &#39;bw&#39;, label: &#39;Color mode&#39;, type: &#39;select&#39;, options: [[&#39;1&#39;, &#39;Black &amp; white&#39;], [&#39;0&#39;, &#39;Color&#39;]], value: S.bw ? &#39;1&#39; : &#39;0&#39; }, { k: &#39;edges&#39;, label: &#39;Show edges&#39;, type: &#39;select&#39;, options: [[&#39;1&#39;, &#39;Yes&#39;], [&#39;0&#39;, &#39;No&#39;]], value: S.showEdges ? &#39;1&#39; : &#39;0&#39; }], (v) =&gt; {
+      S.bw = v.bw === &#39;1&#39;; S.showEdges = v.edges === &#39;1&#39;; if (v.style === &#39;wire&#39;) S.wire = true; else { S.wire = false; commit(() =&gt; doc.setViewProp(vkey(), { style: v.style })); } rebuild(); syncTools(); redraw(); renderProps();
     });
   }
   function openShowGrids() {
