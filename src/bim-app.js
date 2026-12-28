@@ -580,7 +580,7 @@
   const tdFmt = (v) => (Math.round(v * 10) / 10).toFixed(1);
   function updateTemp() {
     const el = $('#tdim'); if (!el || S.tdEdit) return; let html = '';
-    if (S.view === 'plan' && S.tool === 'select' && S.sel.length === 1 && !S.draft && !mv) {
+    if (S.view === 'plan' && S.tool === 'select' && S.sel.length === 1 && !S.draft && !mv && !S.gdMv) {
       const w = doc.wall(S.sel[0]), z = doc.vrZ(S.planLevel), T = w && doc.planClass(w, S.planLevel, z) ? doc.tempDimsWall(w.id, S.planLevel, z) : null;
       if (T) {
         placeCamera(); const sp = (q) => proj3(q[0], q[1], 0), mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], px = mmPerPx(mid), th = doc.group(w.grp).thickMm, e = doc.edges(w), ln = (a, b, c) => '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" class="' + (c || '') + '"/>', lab = (p, v, k, extra) => '<button class="tdv" data-td="' + k + '" ' + (extra || '') + ' style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + tdFmt(v) + '</button>';
@@ -603,7 +603,7 @@
         seg(0, Math.max(0, t - g)); seg(Math.min(L, t + g), L);
         html = '<svg>' + svg + '</svg>' + lb; }
     }
-    if (!html && S.view === 'plan' && S.curP && !S.tdEdit && DRAW_TOOLS.has(S.tool)) html = previewDimsHtml(lineRef(), S.curP);
+    if (!html && S.view === 'plan' && S.curP && !S.tdEdit && (DRAW_TOOLS.has(S.tool) || S.gdMv || (mv && mv.moved))) html = previewDimsHtml(S.gdMv ? S.gripRef : (mv && mv.moved ? mv.base : lineRef()), S.curP);
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
   }
   const DRAW_TOOLS = new Set(['wall', 'grid', 'mline', 'ref', 'railing', 'stair', 'sep', 'section', 'curtain', 'shaft', 'floor', 'column', 'comp', 't3d', 'measure', 'face', 'dormer', 'mgroup', 'cgrid', 'cmull', 'move', 'copy'].concat(Object.keys(NOTE_T)));
@@ -623,7 +623,9 @@
     /* vật thể gần nhất (tường, lưới trục, mặt phẳng tham chiếu), bỏ các đoạn nối với điểm đầu đang vẽ */
     const lim = 400 * mmPerPx(p); let best = null, bd = lim;
     const segs = doc.walls.concat(doc.grids.filter((g) => g.kind === 'line')).concat(doc.refs.filter((r) => r.base === S.planLevel));
+    const exw = (S.exclude || []).concat(mv && mv.selW ? mv.selW : []);
     for (const w of segs) {
+      if (exw.includes(w.id) && doc.walls.includes(w)) continue;
       if (ref && (MD.dist(w.a, ref) < 1 || MD.dist(w.b, ref) < 1)) continue;
       const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d > 1 && d < bd) { bd = d; best = q; }
     }
@@ -865,6 +867,7 @@
     if (!free) {
       let best = null, bd = tol; for (const P of m.pts) for (const Q of m.targets) { const dd = Math.hypot(P[0] + d[0] - Q[0], P[1] + d[1] - Q[1]); if (dd <= bd) { bd = dd; best = [Q[0] - P[0], Q[1] - P[1]]; } }
       if (best) return best; if (S.snapGrid) return [Math.round(d[0] / g) * g, Math.round(d[1] / g) * g];
+      const q = angRound(d[0], d[1], raw); if (q) return q;
     }
     return d;
   }
@@ -989,6 +992,12 @@
     if (t === 'move' || t === 'copy') return S.emv ? S.emv.base : null; if (t === 'floor') return S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null;
     return null;
   }
+  /* góc nhảy 1° + hút từ tính về 0/45/90/135... (giữ nguyên chiều dài); trả về null nếu độ dài ~0 */
+  function angRound(dx, dy, raw) {
+    const L = Math.hypot(dx, dy); if (L < 1e-6) return null;
+    let ad = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); const n45 = Math.round(ad / 45) * 45, lpx = L / mmPerPx(raw), tolD = Math.max(2.5, Math.min(8, Math.atan(20 / Math.max(lpx, 1)) * 180 / Math.PI)); if (Math.abs(ad - n45) <= tolD) ad = n45;
+    const a = ad * Math.PI / 180; return [Math.cos(a) * L, Math.sin(a) * L];
+  }
   function snapPlan(ev, raw) {
     if (ev.altKey) return { p: raw, kind: 'none' };
     const tol = 10 * mmPerPx(raw), ref = lineRef() || S.gripRef || null, ex = S.exclude || [], free = !(S.ortho !== !!ev.shiftKey), g = S.gridMm;
@@ -1012,7 +1021,7 @@
       let best = null, bd = tol; for (const q of ends) { const d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: 'end' };
       bd = tol; for (const w of segs) { const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best, kind: 'line' };
     }
-    if (ref) { const dx = p[0] - ref[0], dy = p[1] - ref[1], L = Math.hypot(dx, dy); if (L > 1e-6) { let ad = Math.round(Math.atan2(dy, dx) * 180 / Math.PI); const n45 = Math.round(ad / 45) * 45, lpx = L / mmPerPx(raw), tolD = Math.max(2.5, Math.min(8, Math.atan(20 / Math.max(lpx, 1)) * 180 / Math.PI)); if (Math.abs(ad - n45) <= tolD) ad = n45; /* hút từ tính về 0/45/90/135... */ const a = ad * Math.PI / 180; return { p: [ref[0] + Math.cos(a) * L, ref[1] + Math.sin(a) * L], kind: 'none' }; } }
+    if (ref) { const q = angRound(p[0] - ref[0], p[1] - ref[1], raw); if (q) return { p: [ref[0] + q[0], ref[1] + q[1]], kind: 'none' }; }
     if (S.snapGrid) return { p: [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g], kind: 'grid' };
     return { p, kind: 'none' };
   }
@@ -1267,10 +1276,10 @@
     });
     el.addEventListener('pointermove', (e) => {
       if (!gd || gd.end !== end) return; const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), other = gd.list[0][0][end === 'a' ? 'b' : 'a'];
-      if (MD.dist(other, sn.p) < 1) return; gd.moved = true; for (const [o, en] of gd.list) o[en] = sn.p.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
+      if (MD.dist(other, sn.p) < 1) return; gd.moved = true; S.gdMv = true; S.curP = sn.p; for (const [o, en] of gd.list) o[en] = sn.p.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
       const lb = $('#dimLbl'), c = proj3(sn.p[0], sn.p[1], gd.isG ? 0 : doc.wallZ(gd.list[0][0]).z0); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = fmtM(MD.dist(other, sn.p)); $('#stPos').textContent = 'X: ' + f2(sn.p[0] / 1000) + '  Y: ' + f2(sn.p[1] / 1000);
     });
-    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
+    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
     el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done);
   }
   /* ---------- kéo mũi tên lên/xuống để đổi cao độ đỉnh (▲) hoặc chân (▼) của tường ---------- */
