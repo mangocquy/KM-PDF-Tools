@@ -224,7 +224,7 @@
   function disposeGroup(g) { for (const c of g.children.slice()) { g.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } }
   function prism(poly, hMm, color, opts) {
     const sh = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))), geo = new T.ExtrudeGeometry(sh, { depth: hMm * MM, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
-    const mat = S.bw ? new T.MeshBasicMaterial(Object.assign({ color: 0xffffff, wireframe: S.wire }, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: S.wire }, opts || {}));
+    const mat = S.bw ? new T.MeshBasicMaterial(Object.assign({ color: (opts && opts.transparent) ? 0xb8b8b8 : 0xffffff, wireframe: S.wire }, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: S.wire }, opts || {}));
     return { geo, mesh: new T.Mesh(geo, mat) };
   }
   /* ---------- lưới trục: đường nét đứt + bong bóng tên ở hai đầu ---------- */
@@ -603,7 +603,19 @@
         seg(0, Math.max(0, t - g)); seg(Math.min(L, t + g), L);
         html = '<svg>' + svg + '</svg>' + lb; }
     }
+    if (!html && S.view === 'plan' && S.curP && !S.tdEdit) { const r0 = lineRef(); if (r0 && MD.dist(r0, S.curP) > 1) html = angleArcHtml(r0, S.curP); }
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
+  }
+  /* cung góc kiểu Revit: đường ngang tham chiếu từ điểm đầu + cung + số độ */
+  function angleArcHtml(a, b) {
+    const A = toScreen(a), B = toScreen(b), len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 14) return '';
+    const th = Math.atan2(B[1] - A[1], B[0] - A[0]), r0 = B[0] >= A[0] ? 0 : Math.PI, r = Math.min(54, len * 0.6), d = ((th - r0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    const deg = Math.abs(d) * 180 / Math.PI, f = (v) => v.toFixed(1), P = (ang, rad) => [A[0] + Math.cos(ang) * rad, A[1] + Math.sin(ang) * rad];
+    const s0 = P(r0, r), s1 = P(th, r), tl = P(r0 + d / 2, r + 14), hx = A[0] + (r0 === 0 ? 1 : -1) * Math.max(r + 22, Math.min(len, 120));
+    const txt = (Math.abs(deg - Math.round(deg)) < 0.005 ? String(Math.round(deg)) : deg.toFixed(2)) + '°';
+    return '<svg><line x1="' + f(A[0]) + '" y1="' + f(A[1]) + '" x2="' + f(hx) + '" y2="' + f(A[1]) + '" class="aref"/>'
+      + (deg > 0.01 ? '<path class="aarc" d="M' + f(s0[0]) + ' ' + f(s0[1]) + ' A' + f(r) + ' ' + f(r) + ' 0 0 ' + (d > 0 ? 1 : 0) + ' ' + f(s1[0]) + ' ' + f(s1[1]) + '"/>' : '')
+      + '<text x="' + f(tl[0]) + '" y="' + f(tl[1]) + '" class="atxt" text-anchor="middle" dominant-baseline="middle">' + txt + '</text></svg>';
   }
   $('#tdim').addEventListener('click', (e) => {
     const b = e.target.closest('[data-td]'); if (!b || !S.sel.length) return; const k = b.dataset.td, id = S.sel[0];
@@ -720,7 +732,8 @@
       const g = doc.group(gid || S.cur), h = g.thickMm / 2;
       const L = MD.dist(a, b); if (L < 1) continue; const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-u[1], u[0]];
       const poly = [[a[0] + n[0] * h, a[1] + n[1] * h], [b[0] + n[0] * h, b[1] + n[1] * h], [b[0] - n[0] * h, b[1] - n[1] * h], [a[0] - n[0] * h, a[1] - n[1] * h]];
-      ghostGroup.add(prism(poly, g.heightMm, g.color, { transparent: true, opacity: 0.55 }).mesh);
+      const gm = prism(poly, g.heightMm, g.color, { transparent: true, opacity: 0.55 }).mesh; ghostGroup.add(gm);
+      const ge = new T.LineSegments(new T.EdgesGeometry(gm.geometry), new T.LineBasicMaterial({ color: S.bw ? 0x000000 : 0x2f6fdf })); ge.position.copy(gm.position); ge.rotation.copy(gm.rotation); ge.scale.copy(gm.scale); ghostGroup.add(ge);
     }
     redraw();
   }
@@ -941,9 +954,18 @@
   const view2or3 = () => S.view === 'plan' || S.view === '3d';
   function mmPerPx(p) { const [, h] = size(); if (cam === ortho) return (2 * V.half / h) / MM; const d = cam.position.distanceTo(new T.Vector3(p[0] * MM, 0, -p[1] * MM)); return (2 * d * Math.tan((persp.fov * Math.PI / 180) / 2) / h) / MM; }
   function toScreen(p) { placeCamera(); const v = new T.Vector3(p[0] * MM, 0, -p[1] * MM).project(cam), [w, h] = size(); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
+  /* điểm đầu đang chờ của mọi lệnh vẽ đoạn thẳng: dùng làm gốc để khóa góc/hiện góc */
+  function lineRef() {
+    if (S.draft) return S.draft.last; const t = S.tool;
+    if (t === 'grid') return S.gshape === 'line' && S.gp && S.gp.length === 1 ? S.gp[0] : null;
+    if (t === 'section') return S.secp || null; if (t === 'sep') return S.sp || null; if (t === 'railing') return S.rp || null; if (t === 'stair') return S.stp || null;
+    if (t === 'mline') return S.mlp || null; if (t === 'ref') return S.rfp || null; if (t === 'curtain') return S.cup || null; if (t === 'measure') return S.tk || null;
+    if (t === 'move' || t === 'copy') return S.emv ? S.emv.base : null; if (t === 'floor') return S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null;
+    return null;
+  }
   function snapPlan(ev, raw) {
     if (ev.altKey) return { p: raw, kind: 'none' };
-    const tol = 10 * mmPerPx(raw), ref = S.draft ? S.draft.last : (S.gripRef || null), ex = S.exclude || [], free = !(S.ortho !== !!ev.shiftKey), g = S.gridMm;
+    const tol = 10 * mmPerPx(raw), ref = lineRef() || S.gripRef || null, ex = S.exclude || [], free = !(S.ortho !== !!ev.shiftKey), g = S.gridMm;
     const segs = doc.walls.filter((w) => !ex.includes(w.id)).concat(doc.grids.filter((g) => g.kind === 'line')).concat(doc.refs.filter((r) => r.base === S.planLevel)), ends = []; for (const w of segs) ends.push(w.a, w.b); if (S.draft) ends.push(S.draft.first);
     let p = raw;
     if (ref && !free) {
@@ -964,7 +986,7 @@
       let best = null, bd = tol; for (const q of ends) { const d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: 'end' };
       bd = tol; for (const w of segs) { const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d <= bd) { bd = d; best = q; } } if (best) return { p: best, kind: 'line' };
     }
-    if (S.draft && ref) { const dx = p[0] - ref[0], dy = p[1] - ref[1], L = Math.hypot(dx, dy); if (L > 1e-6) { const a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) * Math.PI / 180; return { p: [ref[0] + Math.cos(a) * L, ref[1] + Math.sin(a) * L], kind: 'none' }; } }
+    if (ref) { const dx = p[0] - ref[0], dy = p[1] - ref[1], L = Math.hypot(dx, dy); if (L > 1e-6) { const a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) * Math.PI / 180; return { p: [ref[0] + Math.cos(a) * L, ref[1] + Math.sin(a) * L], kind: 'none' }; } }
     if (S.snapGrid) return { p: [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g], kind: 'grid' };
     return { p, kind: 'none' };
   }
@@ -1857,7 +1879,7 @@
     for (const b of $$('[data-gshape]')) b.classList.toggle('on', b.dataset.gshape === S.gshape);
     for (const b of $$('[data-shape]')) b.classList.toggle('on', b.dataset.shape === S.shape);
     for (const b of $$('[data-fshape]')) b.classList.toggle('on', b.dataset.fshape === S.fshape);
-    $('#stHint').textContent = S.tool === 'wall' && S.shape !== 'line' ? ({ rect: S.sp ? 'Click the opposite corner' : 'Click the first corner of the rectangle', polygon: S.sp ? 'Click a vertex (sets radius and direction)' : 'Click the polygon center (' + S.sides + ' sides)', circle: S.sp ? 'Click to choose the radius' : 'Click the circle center', arc: S.sp ? (S.sp.length === 1 ? 'Click the arc end point' : 'Click a point on the arc') : 'Click the arc start point' }[S.shape] + ' · Esc / right-click: cancel') : S.tool === 'wall' ? (S.draft ? 'Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Shift: free angle' : 'Click to set the wall start point · Alt: snapping off') : 'Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan';
+    $('#stHint').textContent = S.tool === 'wall' && S.shape !== 'line' ? ({ rect: S.sp ? 'Click the opposite corner' : 'Click the first corner of the rectangle', polygon: S.sp ? 'Click a vertex (sets radius and direction)' : 'Click the polygon center (' + S.sides + ' sides)', circle: S.sp ? 'Click to choose the radius' : 'Click the circle center', arc: S.sp ? (S.sp.length === 1 ? 'Click the arc end point' : 'Click a point on the arc') : 'Click the arc start point' }[S.shape] + ' · Esc / right-click: cancel') : S.tool === 'wall' ? (S.draft ? 'Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°' : 'Click to set the wall start point · Alt: snapping off') : 'Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan';
     $('#hint').textContent = S.tool === 'move' ? 'MOVE' : S.tool === 'copy' ? 'COPY' : S.tool === 'paste' ? 'PASTE' : S.tool === 'dim' ? 'PLACE DIMENSION' : S.tool === 'wall' ? 'PLACE WALL' : S.tool === 'grid' ? 'PLACE GRID' : '';
     if (S.tool === 'move' || S.tool === 'copy') $('#stHint').textContent = (!hasSelection() ? 'Click the object to ' + (S.tool === 'move' ? 'move' : 'copy') : mv ? 'Click the destination point · Shift: lock axis · Alt: snapping off' : 'Click the origin point') + ' · Esc / right-click: cancel';
     if (S.tool === 'paste') $('#stHint').textContent = 'Click to paste (can paste many times) · Esc: done';
@@ -2177,7 +2199,7 @@
     } else if (S.tool === 'wall') {
       const g = doc.group(S.cur);
       h += typeBar('curGrp', g.id) + psec('Constraints', prow('Base elevation', esc(doc.levels[0].name) + ' (' + doc.levels[0].elev + ' mm)', 'ro') + prow('Wall height', g.heightMm + ' mm', 'ro') + prow('Location line', 'Wall centerline', 'ro')) + typeRows(g)
-        + '<div class="pbtn"><button class="btn" id="addGrp">+ New group</button><button class="btn ghost" id="delGrp">Delete this group</button></div><p class="hintp">Group type name "Wall 220" auto-renumbers with thickness; if you type a name it stays unchanged. By default horizontal/vertical is locked; hold Shift to draw at any angle.</p>';
+        + '<div class="pbtn"><button class="btn" id="addGrp">+ New group</button><button class="btn ghost" id="delGrp">Delete this group</button></div><p class="hintp">Group type name "Wall 220" auto-renumbers with thickness; if you type a name it stays unchanged. Drawing is free with the angle snapping every 1°; hold Shift to lock 0°/90°.</p>';
     } else if (S.sel.length) {
       const ws = S.sel.map((id) => doc.wall(id)), st = doc.stats(S.sel), gs = Array.from(new Set(ws.map((w) => w.grp))), one = ws.length === 1 ? ws[0] : null, g = gs.length === 1 ? doc.group(gs[0]) : null;
       const cm = (f) => { const v = ws.map(f); return v.every((x) => x === v[0]) ? v[0] : undefined; }; // giá trị chung, nhiều giá trị khác nhau → undefined

@@ -6935,6 +6935,8 @@ body.bw #dimSvg .dim:not(:hover) line,body.bw #dimSvg .dim:not(:hover) path{stro
 #vp,#gl,#vec,.vwrap{background:#fff}
 #planSvg g.scp .scb{fill:none !important}
 
+#tdim line.aref{stroke:#8a8f99;stroke-width:1;stroke-dasharray:5 3}#tdim path.aarc{fill:none;stroke:#2f6fdf;stroke-width:1.2}#tdim text.atxt{fill:#1b4fd8;font:600 12px Arial,sans-serif;stroke:#fff;stroke-width:3px;paint-order:stroke}
+
 &lt;/style&gt;
 &lt;/head&gt;
 &lt;body&gt;
@@ -8504,7 +8506,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function disposeGroup(g) { for (const c of g.children.slice()) { g.remove(c); c.traverse((o) =&gt; { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } }
   function prism(poly, hMm, color, opts) {
     const sh = new T.Shape(poly.map((p) =&gt; new T.Vector2(p[0] * MM, p[1] * MM))), geo = new T.ExtrudeGeometry(sh, { depth: hMm * MM, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
-    const mat = S.bw ? new T.MeshBasicMaterial(Object.assign({ color: 0xffffff, wireframe: S.wire }, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: S.wire }, opts || {}));
+    const mat = S.bw ? new T.MeshBasicMaterial(Object.assign({ color: (opts &amp;&amp; opts.transparent) ? 0xb8b8b8 : 0xffffff, wireframe: S.wire }, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: S.wire }, opts || {}));
     return { geo, mesh: new T.Mesh(geo, mat) };
   }
   /* ---------- lưới trục: đường nét đứt + bong bóng tên ở hai đầu ---------- */
@@ -8883,7 +8885,19 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
         seg(0, Math.max(0, t - g)); seg(Math.min(L, t + g), L);
         html = &#39;&lt;svg&gt;&#39; + svg + &#39;&lt;/svg&gt;&#39; + lb; }
     }
+    if (!html &amp;&amp; S.view === &#39;plan&#39; &amp;&amp; S.curP &amp;&amp; !S.tdEdit) { const r0 = lineRef(); if (r0 &amp;&amp; MD.dist(r0, S.curP) &gt; 1) html = angleArcHtml(r0, S.curP); }
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
+  }
+  /* cung góc kiểu Revit: đường ngang tham chiếu từ điểm đầu + cung + số độ */
+  function angleArcHtml(a, b) {
+    const A = toScreen(a), B = toScreen(b), len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len &lt; 14) return &#39;&#39;;
+    const th = Math.atan2(B[1] - A[1], B[0] - A[0]), r0 = B[0] &gt;= A[0] ? 0 : Math.PI, r = Math.min(54, len * 0.6), d = ((th - r0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
+    const deg = Math.abs(d) * 180 / Math.PI, f = (v) =&gt; v.toFixed(1), P = (ang, rad) =&gt; [A[0] + Math.cos(ang) * rad, A[1] + Math.sin(ang) * rad];
+    const s0 = P(r0, r), s1 = P(th, r), tl = P(r0 + d / 2, r + 14), hx = A[0] + (r0 === 0 ? 1 : -1) * Math.max(r + 22, Math.min(len, 120));
+    const txt = (Math.abs(deg - Math.round(deg)) &lt; 0.005 ? String(Math.round(deg)) : deg.toFixed(2)) + &#39;°&#39;;
+    return &#39;&lt;svg&gt;&lt;line x1=&quot;&#39; + f(A[0]) + &#39;&quot; y1=&quot;&#39; + f(A[1]) + &#39;&quot; x2=&quot;&#39; + f(hx) + &#39;&quot; y2=&quot;&#39; + f(A[1]) + &#39;&quot; class=&quot;aref&quot;/&gt;&#39;
+      + (deg &gt; 0.01 ? &#39;&lt;path class=&quot;aarc&quot; d=&quot;M&#39; + f(s0[0]) + &#39; &#39; + f(s0[1]) + &#39; A&#39; + f(r) + &#39; &#39; + f(r) + &#39; 0 0 &#39; + (d &gt; 0 ? 1 : 0) + &#39; &#39; + f(s1[0]) + &#39; &#39; + f(s1[1]) + &#39;&quot;/&gt;&#39; : &#39;&#39;)
+      + &#39;&lt;text x=&quot;&#39; + f(tl[0]) + &#39;&quot; y=&quot;&#39; + f(tl[1]) + &#39;&quot; class=&quot;atxt&quot; text-anchor=&quot;middle&quot; dominant-baseline=&quot;middle&quot;&gt;&#39; + txt + &#39;&lt;/text&gt;&lt;/svg&gt;&#39;;
   }
   $(&#39;#tdim&#39;).addEventListener(&#39;click&#39;, (e) =&gt; {
     const b = e.target.closest(&#39;[data-td]&#39;); if (!b || !S.sel.length) return; const k = b.dataset.td, id = S.sel[0];
@@ -9000,7 +9014,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       const g = doc.group(gid || S.cur), h = g.thickMm / 2;
       const L = MD.dist(a, b); if (L &lt; 1) continue; const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-u[1], u[0]];
       const poly = [[a[0] + n[0] * h, a[1] + n[1] * h], [b[0] + n[0] * h, b[1] + n[1] * h], [b[0] - n[0] * h, b[1] - n[1] * h], [a[0] - n[0] * h, a[1] - n[1] * h]];
-      ghostGroup.add(prism(poly, g.heightMm, g.color, { transparent: true, opacity: 0.55 }).mesh);
+      const gm = prism(poly, g.heightMm, g.color, { transparent: true, opacity: 0.55 }).mesh; ghostGroup.add(gm);
+      const ge = new T.LineSegments(new T.EdgesGeometry(gm.geometry), new T.LineBasicMaterial({ color: S.bw ? 0x000000 : 0x2f6fdf })); ge.position.copy(gm.position); ge.rotation.copy(gm.rotation); ge.scale.copy(gm.scale); ghostGroup.add(ge);
     }
     redraw();
   }
@@ -9221,9 +9236,18 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   const view2or3 = () =&gt; S.view === &#39;plan&#39; || S.view === &#39;3d&#39;;
   function mmPerPx(p) { const [, h] = size(); if (cam === ortho) return (2 * V.half / h) / MM; const d = cam.position.distanceTo(new T.Vector3(p[0] * MM, 0, -p[1] * MM)); return (2 * d * Math.tan((persp.fov * Math.PI / 180) / 2) / h) / MM; }
   function toScreen(p) { placeCamera(); const v = new T.Vector3(p[0] * MM, 0, -p[1] * MM).project(cam), [w, h] = size(); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
+  /* điểm đầu đang chờ của mọi lệnh vẽ đoạn thẳng: dùng làm gốc để khóa góc/hiện góc */
+  function lineRef() {
+    if (S.draft) return S.draft.last; const t = S.tool;
+    if (t === &#39;grid&#39;) return S.gshape === &#39;line&#39; &amp;&amp; S.gp &amp;&amp; S.gp.length === 1 ? S.gp[0] : null;
+    if (t === &#39;section&#39;) return S.secp || null; if (t === &#39;sep&#39;) return S.sp || null; if (t === &#39;railing&#39;) return S.rp || null; if (t === &#39;stair&#39;) return S.stp || null;
+    if (t === &#39;mline&#39;) return S.mlp || null; if (t === &#39;ref&#39;) return S.rfp || null; if (t === &#39;curtain&#39;) return S.cup || null; if (t === &#39;measure&#39;) return S.tk || null;
+    if (t === &#39;move&#39; || t === &#39;copy&#39;) return S.emv ? S.emv.base : null; if (t === &#39;floor&#39;) return S.fp &amp;&amp; S.fshape === &#39;poly&#39; ? S.fp[S.fp.length - 1] : null;
+    return null;
+  }
   function snapPlan(ev, raw) {
     if (ev.altKey) return { p: raw, kind: &#39;none&#39; };
-    const tol = 10 * mmPerPx(raw), ref = S.draft ? S.draft.last : (S.gripRef || null), ex = S.exclude || [], free = !(S.ortho !== !!ev.shiftKey), g = S.gridMm;
+    const tol = 10 * mmPerPx(raw), ref = lineRef() || S.gripRef || null, ex = S.exclude || [], free = !(S.ortho !== !!ev.shiftKey), g = S.gridMm;
     const segs = doc.walls.filter((w) =&gt; !ex.includes(w.id)).concat(doc.grids.filter((g) =&gt; g.kind === &#39;line&#39;)).concat(doc.refs.filter((r) =&gt; r.base === S.planLevel)), ends = []; for (const w of segs) ends.push(w.a, w.b); if (S.draft) ends.push(S.draft.first);
     let p = raw;
     if (ref &amp;&amp; !free) {
@@ -9244,7 +9268,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       let best = null, bd = tol; for (const q of ends) { const d = MD.dist(q, p); if (d &lt;= bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: &#39;end&#39; };
       bd = tol; for (const w of segs) { const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d &lt;= bd) { bd = d; best = q; } } if (best) return { p: best, kind: &#39;line&#39; };
     }
-    if (S.draft &amp;&amp; ref) { const dx = p[0] - ref[0], dy = p[1] - ref[1], L = Math.hypot(dx, dy); if (L &gt; 1e-6) { const a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) * Math.PI / 180; return { p: [ref[0] + Math.cos(a) * L, ref[1] + Math.sin(a) * L], kind: &#39;none&#39; }; } }
+    if (ref) { const dx = p[0] - ref[0], dy = p[1] - ref[1], L = Math.hypot(dx, dy); if (L &gt; 1e-6) { const a = Math.round(Math.atan2(dy, dx) * 180 / Math.PI) * Math.PI / 180; return { p: [ref[0] + Math.cos(a) * L, ref[1] + Math.sin(a) * L], kind: &#39;none&#39; }; } }
     if (S.snapGrid) return { p: [Math.round(p[0] / g) * g, Math.round(p[1] / g) * g], kind: &#39;grid&#39; };
     return { p, kind: &#39;none&#39; };
   }
@@ -10137,7 +10161,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     for (const b of $$(&#39;[data-gshape]&#39;)) b.classList.toggle(&#39;on&#39;, b.dataset.gshape === S.gshape);
     for (const b of $$(&#39;[data-shape]&#39;)) b.classList.toggle(&#39;on&#39;, b.dataset.shape === S.shape);
     for (const b of $$(&#39;[data-fshape]&#39;)) b.classList.toggle(&#39;on&#39;, b.dataset.fshape === S.fshape);
-    $(&#39;#stHint&#39;).textContent = S.tool === &#39;wall&#39; &amp;&amp; S.shape !== &#39;line&#39; ? ({ rect: S.sp ? &#39;Click the opposite corner&#39; : &#39;Click the first corner of the rectangle&#39;, polygon: S.sp ? &#39;Click a vertex (sets radius and direction)&#39; : &#39;Click the polygon center (&#39; + S.sides + &#39; sides)&#39;, circle: S.sp ? &#39;Click to choose the radius&#39; : &#39;Click the circle center&#39;, arc: S.sp ? (S.sp.length === 1 ? &#39;Click the arc end point&#39; : &#39;Click a point on the arc&#39;) : &#39;Click the arc start point&#39; }[S.shape] + &#39; · Esc / right-click: cancel&#39;) : S.tool === &#39;wall&#39; ? (S.draft ? &#39;Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Shift: free angle&#39; : &#39;Click to set the wall start point · Alt: snapping off&#39;) : &#39;Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan&#39;;
+    $(&#39;#stHint&#39;).textContent = S.tool === &#39;wall&#39; &amp;&amp; S.shape !== &#39;line&#39; ? ({ rect: S.sp ? &#39;Click the opposite corner&#39; : &#39;Click the first corner of the rectangle&#39;, polygon: S.sp ? &#39;Click a vertex (sets radius and direction)&#39; : &#39;Click the polygon center (&#39; + S.sides + &#39; sides)&#39;, circle: S.sp ? &#39;Click to choose the radius&#39; : &#39;Click the circle center&#39;, arc: S.sp ? (S.sp.length === 1 ? &#39;Click the arc end point&#39; : &#39;Click a point on the arc&#39;) : &#39;Click the arc start point&#39; }[S.shape] + &#39; · Esc / right-click: cancel&#39;) : S.tool === &#39;wall&#39; ? (S.draft ? &#39;Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°&#39; : &#39;Click to set the wall start point · Alt: snapping off&#39;) : &#39;Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan&#39;;
     $(&#39;#hint&#39;).textContent = S.tool === &#39;move&#39; ? &#39;MOVE&#39; : S.tool === &#39;copy&#39; ? &#39;COPY&#39; : S.tool === &#39;paste&#39; ? &#39;PASTE&#39; : S.tool === &#39;dim&#39; ? &#39;PLACE DIMENSION&#39; : S.tool === &#39;wall&#39; ? &#39;PLACE WALL&#39; : S.tool === &#39;grid&#39; ? &#39;PLACE GRID&#39; : &#39;&#39;;
     if (S.tool === &#39;move&#39; || S.tool === &#39;copy&#39;) $(&#39;#stHint&#39;).textContent = (!hasSelection() ? &#39;Click the object to &#39; + (S.tool === &#39;move&#39; ? &#39;move&#39; : &#39;copy&#39;) : mv ? &#39;Click the destination point · Shift: lock axis · Alt: snapping off&#39; : &#39;Click the origin point&#39;) + &#39; · Esc / right-click: cancel&#39;;
     if (S.tool === &#39;paste&#39;) $(&#39;#stHint&#39;).textContent = &#39;Click to paste (can paste many times) · Esc: done&#39;;
@@ -10457,7 +10481,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     } else if (S.tool === &#39;wall&#39;) {
       const g = doc.group(S.cur);
       h += typeBar(&#39;curGrp&#39;, g.id) + psec(&#39;Constraints&#39;, prow(&#39;Base elevation&#39;, esc(doc.levels[0].name) + &#39; (&#39; + doc.levels[0].elev + &#39; mm)&#39;, &#39;ro&#39;) + prow(&#39;Wall height&#39;, g.heightMm + &#39; mm&#39;, &#39;ro&#39;) + prow(&#39;Location line&#39;, &#39;Wall centerline&#39;, &#39;ro&#39;)) + typeRows(g)
-        + &#39;&lt;div class=&quot;pbtn&quot;&gt;&lt;button class=&quot;btn&quot; id=&quot;addGrp&quot;&gt;+ New group&lt;/button&gt;&lt;button class=&quot;btn ghost&quot; id=&quot;delGrp&quot;&gt;Delete this group&lt;/button&gt;&lt;/div&gt;&lt;p class=&quot;hintp&quot;&gt;Group type name &quot;Wall 220&quot; auto-renumbers with thickness; if you type a name it stays unchanged. By default horizontal/vertical is locked; hold Shift to draw at any angle.&lt;/p&gt;&#39;;
+        + &#39;&lt;div class=&quot;pbtn&quot;&gt;&lt;button class=&quot;btn&quot; id=&quot;addGrp&quot;&gt;+ New group&lt;/button&gt;&lt;button class=&quot;btn ghost&quot; id=&quot;delGrp&quot;&gt;Delete this group&lt;/button&gt;&lt;/div&gt;&lt;p class=&quot;hintp&quot;&gt;Group type name &quot;Wall 220&quot; auto-renumbers with thickness; if you type a name it stays unchanged. Drawing is free with the angle snapping every 1°; hold Shift to lock 0°/90°.&lt;/p&gt;&#39;;
     } else if (S.sel.length) {
       const ws = S.sel.map((id) =&gt; doc.wall(id)), st = doc.stats(S.sel), gs = Array.from(new Set(ws.map((w) =&gt; w.grp))), one = ws.length === 1 ? ws[0] : null, g = gs.length === 1 ? doc.group(gs[0]) : null;
       const cm = (f) =&gt; { const v = ws.map(f); return v.every((x) =&gt; x === v[0]) ? v[0] : undefined; }; // giá trị chung, nhiều giá trị khác nhau → undefined
@@ -10683,13 +10707,12 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
 &quot;Click 2 opposite corners of the shaft rectangle; the shaft cuts the floor of the current level. Change the top level in properties to cut through several levels.&quot;:&quot;Bấm 2 điểm đối diện của hình chữ nhật giếng; giếng sẽ cắt sàn của tầng hiện tại. Đổi mức đỉnh trong thuộc tính để cắt qua nhiều tầng.&quot;,
 &quot;(GR) in the Architecture tab to start drawing. Scale, detail level, discipline and phase filter are stored per view (they do not affect the drawn lines yet).&quot;:&quot;(GR) ở thẻ Kiến trúc để bắt đầu vẽ. Tỷ lệ, mức chi tiết, bộ môn và bộ lọc giai đoạn được lưu theo từng view (chưa tác động nét vẽ).&quot;,
 &quot;not enough room. The door opens toward the side of the mouse. Space flips the hinge. After placing, select the door to edit its position and size.&quot;:&quot;là không đủ chỗ. Cửa đi mở về phía chuột đang nằm. Space đổi bên bản lề. Đặt xong, chọn cửa để sửa vị trí và kích thước.&quot;,
-&quot;auto-renumbers with thickness; if you type a name it stays unchanged. By default horizontal/vertical is locked; hold Shift to draw at any angle.&quot;:&quot;tự đổi số theo độ dày; tự gõ tên thì giữ nguyên. Mặc định khoá ngang/dọc, giữ Shift để vẽ tự do góc.&quot;,
+&quot;auto-renumbers with thickness; if you type a name it stays unchanged. Drawing is free with the angle snapping every 1°; hold Shift to lock 0°/90°.&quot;:&quot;tự đổi số theo độ dày; tự gõ tên thì giữ nguyên. Vẽ tự do, góc nhảy mỗi 1°; giữ Shift để khoá 0°/90°.&quot;,
 &quot;Walls that reference this level through Base Level / Top Level follow when the elevation changes. It can only be deleted when no wall uses it.&quot;:&quot;Tường tham chiếu tầng này theo Tầng chân / Tầng đỉnh sẽ đi theo khi đổi cao độ. Xóa chỉ được khi không còn tường nào dùng.&quot;,
 &quot;Click the stair foot point, then the end point of the run (upward direction). After placing, select the stair to link it to the top level.&quot;:&quot;Bấm điểm chân thang rồi điểm cuối vế (hướng đi lên). Sau khi đặt, chọn thang để nối với tầng đỉnh.&quot;,
 &quot;Click to place a column at the snap point. The column is placed on the level of the plan being viewed (or Level 1 when placed from 3D).&quot;:&quot;Bấm để đặt cột tại điểm bắt. Cột đặt trên tầng của mặt bằng đang xem (hoặc Tầng 1 khi đặt từ 3D).&quot;,
 &quot;Only placed in Plan. The reference is a wall face, wall end or grid. The value updates automatically when the wall or grid moves.&quot;:&quot;Chỉ đặt trong Mặt bằng. Tham chiếu là mặt tường, đầu tường hoặc lưới trục. Số đo tự cập nhật khi tường hoặc lưới trục dời.&quot;,
 &quot;Click a joined element: if it is joined to one other element it is unjoined at once, if to several click the element to unjoin.&quot;:&quot;Bấm một phần tử đã nối: nếu nối với một phần tử khác thì hủy ngay, nếu nối với nhiều thì bấm thêm phần tử cần hủy.&quot;,
-&quot;Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Shift: free angle&quot;:&quot;Bấm điểm tiếp theo · gõ số (mm) + Enter đặt đúng chiều dài · Enter / chuột phải / Esc kết thúc · Shift: tự do góc&quot;,
 &quot;Inserted page 1 of the PDF at paper size (1:1). Multiply Width/Height by the drawing scale (e.g. 100 for 1:100) in properties.&quot;:&quot;Đã chèn trang 1 của PDF theo khổ giấy (1:1). Nhân Rộng/Cao với tỷ lệ bản vẽ (vd 100 nếu 1:100) trong thuộc tính.&quot;,
 &quot;Click the first wall, then the second wall: both extend/trim to the centerline intersection (the end near the click moves).&quot;:&quot;Bấm tường thứ nhất, rồi tường thứ hai: cả hai kéo/cắt tới điểm giao tim (đầu mút gần chỗ bấm được dời).&quot;,
 &quot;The floor sits below the level (floor top = level elevation + offset). You can select walls forming a closed loop and click&quot;:&quot;Sàn nằm dưới mặt tầng (mặt trên sàn = cao độ tầng + lệch). Có thể chọn các tường tạo vòng kín rồi bấm&quot;,
@@ -10796,6 +10819,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
 &quot;Click 2 points to draw a reference line (used to align modeling).&quot;:&quot;Bấm 2 điểm vẽ đường tham chiếu (dùng để căn dựng hình).&quot;,
 &quot;Click each vertex, Enter or click the first vertex again to close&quot;:&quot;Bấm từng đỉnh, Enter hoặc bấm lại đỉnh đầu để khép&quot;,
 &quot;Lock horizontal/vertical when drawing. Off by default: free angle in 1° steps (hold Shift to lock 0°/90° temporarily)&quot;:&quot;Khoá ngang/dọc khi vẽ. Mặc định tắt: vẽ tự do, góc nhảy 1° (giữ Shift để khoá 0°/90° tạm thời)&quot;,
+&quot;Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°&quot;:&quot;Bấm điểm kế tiếp · gõ số (mm) + Enter để đặt đúng chiều dài · Enter / chuột phải / Esc để kết thúc · Góc nhảy mỗi 1° · Shift: khoá 0°/90°&quot;,
 &quot;Lock 0°/90°&quot;:&quot;Khoá 0°/90°&quot;,
 &quot;to horizontal&quot;:&quot;so với phương ngang&quot;,
 &quot;to vertical&quot;:&quot;so với phương dọc&quot;,

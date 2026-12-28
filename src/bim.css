@@ -390,3 +390,5 @@ body.bw #dimSvg .dim:not(:hover) line,body.bw #dimSvg .dim:not(:hover) path{stro
 /* Nền trắng tuyệt đối #FFFFFF cho mọi view */
 #vp,#gl,#vec,.vwrap{background:#fff}
 #planSvg g.scp .scb{fill:none !important}
+
+#tdim line.aref{stroke:#8a8f99;stroke-width:1;stroke-dasharray:5 3}#tdim path.aarc{fill:none;stroke:#2f6fdf;stroke-width:1.2}#tdim text.atxt{fill:#1b4fd8;font:600 12px Arial,sans-serif;stroke:#fff;stroke-width:3px;paint-order:stroke}
