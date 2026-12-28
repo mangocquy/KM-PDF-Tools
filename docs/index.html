@@ -9579,7 +9579,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function shapePoints(shape, pts, cur) {
     const a = pts[0];
     if (shape === &#39;rect&#39;) return { points: [a, [cur[0], a[1]], cur, [a[0], cur[1]]], closed: true };
-    if (shape === &#39;polygon&#39; || shape === &#39;circle&#39;) { const r = MD.dist(a, cur); if (r &lt; 1) return null; return { points: ringPts(a, r, ang(a, cur), shape === &#39;circle&#39; ? 144 : S.sides), closed: true, circle: shape === &#39;circle&#39; ? { c: a.slice(), r, a0: ang(a, cur) } : null }; }
+    if (shape === &#39;polygon&#39; || shape === &#39;circle&#39;) { const r = MD.dist(a, cur); if (r &lt; 1) return null; return { points: ringPts(a, r, ang(a, cur), shape === &#39;circle&#39; ? 144 : S.sides), closed: true, circle: shape === &#39;circle&#39; ? { c: a.slice(), r, a0: 0 } : null }; }
     if (shape === &#39;arc&#39;) { if (pts.length &lt; 2) return { points: [a, cur], closed: false }; const sh = arcPts(a, pts[1], cur); sh.arc = { a: a.slice(), b: pts[1].slice(), via: cur.slice() }; return sh; }
     return null;
   }
