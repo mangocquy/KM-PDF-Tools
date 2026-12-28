@@ -518,12 +518,14 @@
   }
   /* tường cong trên mặt bằng: vẽ bằng cung SVG thật (lệnh A), không chia đoạn */
   function arcPlanPath(w) {
-    const F = doc.arcFaces(w), f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), at = (r, t) => sp2(doc.arcPt(F, r, t)), C = sp2(F.c); if (!F) return null;
-    const p0 = at(F.rl, 0), pm = at(F.rl, 0.5), p1 = at(F.rl, 1), cr = (pm[0] - p0[0]) * (p1[1] - pm[1]) - (pm[1] - p0[1]) * (p1[0] - pm[0]), sw = cr > 0 ? 1 : 0, lg = Math.abs(F.sw) > Math.PI + 1e-6 ? 1 : 0;
-    const R = (r) => Math.hypot(at(r, 0)[0] - C[0], at(r, 0)[1] - C[1]), q0 = at(F.rr, 0), q1 = at(F.rr, 1), Rl = R(F.rl), Rr = R(F.rr);
-    const arcL = 'M' + f(p0) + 'A' + Rl.toFixed(1) + ' ' + Rl.toFixed(1) + ' 0 ' + lg + ' ' + sw + ' ' + f(p1), arcR = 'M' + f(q0) + 'A' + Rr.toFixed(1) + ' ' + Rr.toFixed(1) + ' 0 ' + lg + ' ' + sw + ' ' + f(q1);
-    const fill = 'M' + f(p0) + 'A' + Rl.toFixed(1) + ' ' + Rl.toFixed(1) + ' 0 ' + lg + ' ' + sw + ' ' + f(p1) + 'L' + f(q1) + 'A' + Rr.toFixed(1) + ' ' + Rr.toFixed(1) + ' 0 ' + lg + ' ' + (1 - sw) + ' ' + f(q0) + 'Z';
-    let line = arcL + arcR; if (!doc.capJoined(w, 'a')) line += 'M' + f(p0) + 'L' + f(q0); if (!doc.capJoined(w, 'b')) line += 'M' + f(p1) + 'L' + f(q1);
+    const F = doc.arcFaces(w); if (!F) return null; const f = (q) => q[0].toFixed(2) + ' ' + q[1].toFixed(2), at = (r, t) => sp2(doc.arcPt(F, r, t)), C = sp2(F.c);
+    const p0 = at(F.rl, 0), pm = at(F.rl, 0.5), p1 = at(F.rl, 1), cr = (pm[0] - p0[0]) * (p1[1] - pm[1]) - (pm[1] - p0[1]) * (p1[0] - pm[0]), sw = cr > 0 ? 1 : 0;
+    const R = (r) => Math.hypot(at(r, 0)[0] - C[0], at(r, 0)[1] - C[1]), n = Math.max(1, Math.ceil(Math.abs(F.sw) / (Math.PI / 3)) /* mỗi lệnh A ≤ 60°: nửa vòng tròn đi một lệnh A rất nhạy với sai số làm tròn, tâm cung bị lệch vài px */);
+    /* cung từ f=0→1 (hoặc 1→0 khi rev) ở bán kính r; không có lệnh M đầu */
+    const run = (r, rev) => { const Rr = R(r).toFixed(3); let d = ''; for (let i = 1; i <= n; i++) { const t = rev ? 1 - i / n : i / n; d += 'A' + Rr + ' ' + Rr + ' 0 0 ' + (rev ? 1 - sw : sw) + ' ' + f(at(r, t)); } return d; };
+    const q0 = at(F.rr, 0), q1 = at(F.rr, 1);
+    const fill = 'M' + f(p0) + run(F.rl, false) + 'L' + f(q1) + run(F.rr, true) + 'Z';
+    let line = 'M' + f(p0) + run(F.rl, false) + 'M' + f(q0) + run(F.rr, false); if (!doc.capJoined(w, 'a')) line += 'M' + f(p0) + 'L' + f(q0); if (!doc.capJoined(w, 'b')) line += 'M' + f(p1) + 'L' + f(q1);
     const k = 7, mark = '<path class="acm" d="M' + f([C[0] - k, C[1]]) + 'L' + f([C[0] + k, C[1]]) + 'M' + f([C[0], C[1] - k]) + 'L' + f([C[0], C[1] + k]) + '"/>';
     return { fill, line, mark };
   }

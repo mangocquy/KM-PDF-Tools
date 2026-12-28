@@ -8980,12 +8980,14 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   }
   /* tường cong trên mặt bằng: vẽ bằng cung SVG thật (lệnh A), không chia đoạn */
   function arcPlanPath(w) {
-    const F = doc.arcFaces(w), f = (q) =&gt; q[0].toFixed(1) + &#39; &#39; + q[1].toFixed(1), at = (r, t) =&gt; sp2(doc.arcPt(F, r, t)), C = sp2(F.c); if (!F) return null;
-    const p0 = at(F.rl, 0), pm = at(F.rl, 0.5), p1 = at(F.rl, 1), cr = (pm[0] - p0[0]) * (p1[1] - pm[1]) - (pm[1] - p0[1]) * (p1[0] - pm[0]), sw = cr &gt; 0 ? 1 : 0, lg = Math.abs(F.sw) &gt; Math.PI + 1e-6 ? 1 : 0;
-    const R = (r) =&gt; Math.hypot(at(r, 0)[0] - C[0], at(r, 0)[1] - C[1]), q0 = at(F.rr, 0), q1 = at(F.rr, 1), Rl = R(F.rl), Rr = R(F.rr);
-    const arcL = &#39;M&#39; + f(p0) + &#39;A&#39; + Rl.toFixed(1) + &#39; &#39; + Rl.toFixed(1) + &#39; 0 &#39; + lg + &#39; &#39; + sw + &#39; &#39; + f(p1), arcR = &#39;M&#39; + f(q0) + &#39;A&#39; + Rr.toFixed(1) + &#39; &#39; + Rr.toFixed(1) + &#39; 0 &#39; + lg + &#39; &#39; + sw + &#39; &#39; + f(q1);
-    const fill = &#39;M&#39; + f(p0) + &#39;A&#39; + Rl.toFixed(1) + &#39; &#39; + Rl.toFixed(1) + &#39; 0 &#39; + lg + &#39; &#39; + sw + &#39; &#39; + f(p1) + &#39;L&#39; + f(q1) + &#39;A&#39; + Rr.toFixed(1) + &#39; &#39; + Rr.toFixed(1) + &#39; 0 &#39; + lg + &#39; &#39; + (1 - sw) + &#39; &#39; + f(q0) + &#39;Z&#39;;
-    let line = arcL + arcR; if (!doc.capJoined(w, &#39;a&#39;)) line += &#39;M&#39; + f(p0) + &#39;L&#39; + f(q0); if (!doc.capJoined(w, &#39;b&#39;)) line += &#39;M&#39; + f(p1) + &#39;L&#39; + f(q1);
+    const F = doc.arcFaces(w); if (!F) return null; const f = (q) =&gt; q[0].toFixed(2) + &#39; &#39; + q[1].toFixed(2), at = (r, t) =&gt; sp2(doc.arcPt(F, r, t)), C = sp2(F.c);
+    const p0 = at(F.rl, 0), pm = at(F.rl, 0.5), p1 = at(F.rl, 1), cr = (pm[0] - p0[0]) * (p1[1] - pm[1]) - (pm[1] - p0[1]) * (p1[0] - pm[0]), sw = cr &gt; 0 ? 1 : 0;
+    const R = (r) =&gt; Math.hypot(at(r, 0)[0] - C[0], at(r, 0)[1] - C[1]), n = Math.max(1, Math.ceil(Math.abs(F.sw) / (Math.PI / 3)) /* mỗi lệnh A ≤ 60°: nửa vòng tròn đi một lệnh A rất nhạy với sai số làm tròn, tâm cung bị lệch vài px */);
+    /* cung từ f=0→1 (hoặc 1→0 khi rev) ở bán kính r; không có lệnh M đầu */
+    const run = (r, rev) =&gt; { const Rr = R(r).toFixed(3); let d = &#39;&#39;; for (let i = 1; i &lt;= n; i++) { const t = rev ? 1 - i / n : i / n; d += &#39;A&#39; + Rr + &#39; &#39; + Rr + &#39; 0 0 &#39; + (rev ? 1 - sw : sw) + &#39; &#39; + f(at(r, t)); } return d; };
+    const q0 = at(F.rr, 0), q1 = at(F.rr, 1);
+    const fill = &#39;M&#39; + f(p0) + run(F.rl, false) + &#39;L&#39; + f(q1) + run(F.rr, true) + &#39;Z&#39;;
+    let line = &#39;M&#39; + f(p0) + run(F.rl, false) + &#39;M&#39; + f(q0) + run(F.rr, false); if (!doc.capJoined(w, &#39;a&#39;)) line += &#39;M&#39; + f(p0) + &#39;L&#39; + f(q0); if (!doc.capJoined(w, &#39;b&#39;)) line += &#39;M&#39; + f(p1) + &#39;L&#39; + f(q1);
     const k = 7, mark = &#39;&lt;path class=&quot;acm&quot; d=&quot;M&#39; + f([C[0] - k, C[1]]) + &#39;L&#39; + f([C[0] + k, C[1]]) + &#39;M&#39; + f([C[0], C[1] - k]) + &#39;L&#39; + f([C[0], C[1] + k]) + &#39;&quot;/&gt;&#39;;
     return { fill, line, mark };
   }
