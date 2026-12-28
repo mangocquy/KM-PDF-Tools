@@ -432,6 +432,11 @@
     if (S.tool === 'sep' && S.sp && S.curP) h += '<g class="sepl"><path d="M' + fx(sp2(S.sp)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
     return h + notesSvg();
   }
+  function planUnderlay() {
+    const up = doc.viewProp('plan' + S.planLevel), b = +up.ulBase; if (!b || b === S.planLevel || !doc.level(b) || !vis('walls')) return '';
+    let d = ''; for (const w of doc.walls) { if (w.base !== b || !ph(w)) continue; d += 'M' + doc.wallPolygon(w).map(sp2).map(fx).join('L') + 'Z'; }
+    return d ? '<g class="ulw' + (up.ulDir === 'up' ? ' up' : '') + '"><path d="' + d + '"/></g>' : '';
+  }
   function planUnder(z) {
     let h = ''; if (!vis('floors')) return h;
     for (const f of doc.floors.filter(ph)) { let c = doc.classZ(doc.floorZ(f), S.planLevel, z); if (c === 'beyond') c = 'proj'; if (c) h += '<g class="pw ' + c + eCls('f' + f.id) + '"><path class="pl" d="M' + f.pts.map(sp2).map(fx).join('L') + 'Z"/></g>'; }
@@ -561,7 +566,7 @@
     if (S.view === 'plan') {
       placeCamera(); const z = doc.vrZ(S.planLevel), rank = { beyond: 0, proj: 1, cut: 2 }, items = [];
       if (vis('walls')) for (const w of doc.walls.filter(ph)) { const c = doc.planClass(w, S.planLevel, z); if (c) items.push([c, w]); }
-      h += planUnder(z) + roomsFill() + modelPlanSvg(true);
+      h += planUnderlay() + planUnder(z) + roomsFill() + modelPlanSvg(true);
       items.sort((a, b) => rank[a[0]] - rank[b[0]]);
       const cm = new Map(items.map(([c0, w0]) => [w0.id, c0]));
       for (const [c, w] of items) {
@@ -578,7 +583,7 @@
         const ovm = (doc.viewProp(vkey()).ov || {})['w' + w.id], ovs = ovm ? ' style="--ovc:' + esc(ovm.color) + (ovm.w > 0 ? ';--ovw:' + ovm.w : '') + '"' : '';
         h += '<g class="' + cls + (ovm ? ' ov' + (ovm.w > 0 ? ' ovw' : '') : '') + (w.pin ? ' pn' : '') + '"' + ovs + '>' + (c === 'cut' ? '<path class="pf"' + (styleOf() === 'shaded' ? ' style="fill:' + doc.group(w.grp).color + ';fill-opacity:1"' : '') + ' d="M' + P.map(f).join('L') + 'Z"/>' : '') + lay + '<path class="pl" d="' + d + '"/></g>';
       }
-      h += modelPlanSvg(false); let hAnn = roomsText(); h += planOver(z);
+      { const dmv = doc.viewProp('plan').displayModel; h = '<g class="mdl' + (dmv === 'half' ? ' dm-half' : dmv === 'none' ? ' dm-none' : '') + '">' + h + modelPlanSvg(false) + '</g>'; } let hAnn = roomsText(); h += planOver(z);
       { const cr = doc.crop(S.planLevel); let defs = '';
         if (cr.on) { defs += clipEl('crpM', doc.cropRect(S.planLevel)); h = '<g clip-path="url(#crpM)">' + h + '</g>'; if (cr.annot) { defs += clipEl('crpA', doc.annotRect(S.planLevel)); hAnn = '<g clip-path="url(#crpA)">' + hAnn + '</g>'; } }
         h = (defs ? '<defs>' + defs + '</defs>' : '') + h + hAnn + cropSvg(S.planLevel); }
@@ -2006,6 +2011,41 @@
       + psec('Phasing', prow('Phase Filter', sc('phaseFilter', [['all', 'Show all'], ['new', 'New construction only'], ['exist', 'Existing only']], vp3.phaseFilter)) + prow('Phase', 'New Construction', 'ro'))
       + psec('View to Sheet Positioning', prow('Saved Position', '&lt;None&gt;', 'ro') + prow('View Anchor', '', 'ro dis'));
   }
+
+  function propsView() {
+    const plan = S.view === 'plan', vk = vkey(), vp = doc.viewProp(vk), lvN = doc.level(S.planLevel).name, nm = plan ? lvN : VIEWS[S.view], up = doc.viewProp('plan' + S.planLevel);
+    const sc = (k, opts, val, dis) => '<select data-vp="' + k + '"' + (dis ? ' disabled' : '') + '>' + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
+    const ck = (k, v, dis) => '<input type="checkbox" data-vp="' + k + '"' + (v ? ' checked' : '') + (dis ? ' disabled' : '') + '>', btn = (id, dis) => '<button class="pbtn" id="' + id + '"' + (dis ? ' disabled' : '') + '>Edit...</button>';
+    const key = plan ? 'plan:' + S.planLevel : S.view, sh = doc.sheets.find((s) => s.views.some((v) => v.view === key));
+    const cr = doc.crop(S.planLevel), exc = (k, v, dis) => '<input type="checkbox" data-ex="' + k + '"' + (v ? ' checked' : '') + (dis ? ' disabled' : '') + '>', dcN = { none: 'No clip', line: 'Clip, with line', noline: 'Clip, no line' };
+    const ulB = +up.ulBase, ulUp = ulB && doc.level(ulB) ? doc.levels.filter((l) => l.elev > doc.level(ulB).elev).sort((x, y) => x.elev - y.elev)[0] : null;
+    let h = '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS[plan ? 'plan' : 'elev'] + '</svg></div><div class="psel"><div class="pk">' + (plan ? 'Floor Plan' : 'Elevation') + '</div><b>' + (plan ? 'Architectural Plan' : 'Building Elevation') + '</b></div></div><div class="pcount">' + (plan ? 'Floor Plan: ' : 'Elevation: ') + esc(nm) + '</div>';
+    h += psec('Graphics', prow('View Scale', sc('scale', [[20, '1 : 20'], [50, '1 : 50'], [100, '1 : 100'], [200, '1 : 200'], [500, '1 : 500']], vp.scale)) + prow('Scale Value  1:', vp.scale, 'ro dis')
+      + prow('Display Model', sc('displayModel', [['normal', 'Normal'], ['none', 'Do not display'], ['half', 'Halftone']], vp.displayModel)) + prow('Detail Level', sc('detail', [['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp.detail || 'medium'))
+      + prow('Parts Visibility', sc('partsVis', [['orig', 'Show Original'], ['parts', 'Show Parts'], ['both', 'Show Both']], vp.partsVis)) + prow('Detail Number', '<input type="text" data-vp="detailNum" value="' + esc(vp.detailNum) + '">')
+      + prow('Rotation on Sheet', sc('rot', [['none', 'None'], ['cw', '90° Clockwise'], ['ccw', '90° Counterclockwise']], vp.rot))
+      + prow('Visibility/Graphics Overrides', btn('vvEdit')) + prow('Graphic Display Options', btn('gdoEdit'))
+      + prow('Orientation', sc('orient', [['project', 'Project North'], ['true', 'True North']], vp.orient)) + (plan ? prow('Wall Join Display', sc('wjd', [['all', 'Clean all wall joins'], ['same', 'Clean same type wall joins']], vp.wjd)) : '')
+      + prow('Discipline', sc('discipline', [['Architecture', 'Architectural'], ['Structure', 'Structural'], ['Coordination', 'Coordination']], vp.discipline)) + prow('Show Hidden Lines', sc('hiddenLines', [['disc', 'By Discipline'], ['none', 'None'], ['all', 'All']], vp.hiddenLines))
+      + prow('Color Scheme Location', sc('csLoc', [['bg', 'Background'], ['fg', 'Foreground']], vp.csLoc)) + prow('Color Scheme', '&lt;none&gt;', 'ro dis') + prow('System Color Schemes', btn('csEdit', true))
+      + prow('Default Analysis Display Style', sc('analysis', [['none', 'None']], 'none', true)) + prow('Sun Path', ck('sun', vp.sun)) + prow('Show Grids', btn('sgEdit')));
+    if (plan) h += psec('Underlay', prow('Range: Base Level', sc('ulBase', [[0, 'None']].concat(doc.levels.filter((l) => l.id !== S.planLevel).map((l) => [l.id, l.name])), ulB)) + prow('Range: Top Level', ulB ? (ulUp ? esc(ulUp.name) : 'Unbounded') : 'None', 'ro dis') + prow('Underlay Orientation', sc('ulDir', [['down', 'Look down'], ['up', 'Look up']], up.ulDir, !ulB)));
+    if (plan) h += psec('Extents', prow('Crop View', exc('on', cr.on)) + prow('Crop Region Visible', exc('show', cr.show, !cr.on)) + prow('Annotation Crop', exc('annot', cr.annot, !cr.on))
+      + (cr.on && cr.annot ? prow('Annotation crop margin (mm)', '<input type="number" data-ex="am" min="0" step="50" value="' + cr.am + '">') : '')
+      + prow('View Range', btn('exVR')) + prow('Associated Level', esc(lvN), 'ro dis')
+      + prow('Scope Box', '<select data-ex="scope"><option value="0">None</option>' + doc.scopes.map((x) => '<option value="' + x.id + '"' + (x.id === cr.scope ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>')
+      + (doc.scopes.length ? prow('Manage scope boxes', btn('exSC')) : '') + prow('Depth Clipping', '<button class="pbtn" id="exDC">' + dcN[cr.dc] + (cr.dc !== 'none' ? ' · ' + cr.dcOff + ' mm' : '') + '</button>'));
+    else h += psec('Extents', prow('Crop View', ck('crop', false, true)) + prow('Crop Region Visible', ck('cropShow', false, true)) + prow('Annotation Crop', ck('annot', false, true)) + prow('Scope Box', 'Whole model', 'ro dis') + prow('Far Clip Active', ck('farOn', false, true)));
+    if (plan) {
+      const vr = doc.viewRange(S.planLevel), lo = (sel) => '<option value="assoc"' + (sel === 'assoc' ? ' selected' : '') + '>Associated level (' + esc(lvN) + ')</option>' + doc.levels.map((l) => '<option value="' + l.id + '"' + (String(sel) === String(l.id) ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.elev + ')</option>').join('');
+      const row = (t, k, hasLv) => prow(t, (hasLv ? '<select data-vr2="' + k + '.lv">' + lo(vr[k].lv) + '</select>' : '') + '<input type="number" data-vr2="' + k + '.off" step="50" value="' + vr[k].off + '" title="Offset (mm)">');
+      h += psec('View Range', row('Top', 'top', 1) + row('Section (Cut plane)', 'cut', 0) + row('Bottom', 'bot', 1) + row('View depth', 'depth', 1) + '<tr><td colspan="2" class="vrerr" id="vrErr2"></td></tr>');
+    }
+    h += psec('Identity Data', prow('View Template', '&lt;None&gt;', 'ro') + prow('View Name', plan ? '<input type="text" data-vp="name" value="' + esc(lvN) + '">' : esc(nm), plan ? '' : 'ro') + prow('Dependency', 'Independent', 'ro dis') + prow('Title on Sheet', '<input type="text" data-vp="titleOnSheet" value="' + esc(vp.titleOnSheet) + '">')
+      + prow('Sheet Collection', '&lt;None&gt;', 'ro dis') + prow('Sheet Number', sh ? esc(sh.number) : '---', 'ro dis') + prow('Sheet Name', sh ? esc(sh.name) : '---', 'ro dis') + prow('View notes', '<input type="text" data-vp="comments" value="' + esc(vp.comments) + '">'));
+    h += psec('Phasing', prow('Phase Filter', sc('phaseFilter', [['all', 'Show all'], ['new', 'New construction only'], ['exist', 'Existing only']], vp.phaseFilter)) + prow('Phase', 'New Construction', 'ro'));
+    return h;
+  }
   function secDefault() { const b = bbox(), sp = (lo, hi) => { const m = (hi - lo) * 0.15; let a = lo + m, c = hi - m; if (c - a < 2000) { const mid = (lo + hi) / 2; a = mid - 1000; c = mid + 1000; } return [Math.round(a), Math.round(c)]; }, X = sp(b.x0, b.x1), Y = sp(b.y0, b.y1); return { on: true, x0: X[0], y0: Y[0], x1: X[1], y1: Y[1], z0: -500, z1: Math.round(b.hmax + 500) }; }
   function openSecBox() {
     const sb = doc.viewProp('3d').sec; if (!sb) return;
@@ -2043,7 +2083,9 @@
     if (k === 'gridMm') { const v = parseFloat(t.value); if (v >= 1) S.gridMm = v; else t.value = S.gridMm; return; }
     if (k === 'level') { S.planLevel = +t.value; rebuild(); renderAll(); redraw(); return; }
     if (k === 'name') { const nm = t.value.trim(); if (!nm || doc.levels.some((l) => l.id !== S.planLevel && l.name === nm)) { toast('Empty or duplicate view name.', 'err'); return renderProps(); } commit(() => doc.renameLevel(S.planLevel, nm)); return; }
-    commit(() => doc.setViewProp(vkey(), { [k]: k === 'scale' ? +t.value : t.value }));
+    if (k === 'ulBase' || k === 'ulDir') { commit(() => doc.setViewProp('plan' + S.planLevel, { [k]: k === 'ulBase' ? +t.value : t.value })); redraw(); renderProps(); return; }
+    if (k === 'sun') { commit(() => doc.setViewProp(vkey(), { sun: t.checked })); return; }
+    commit(() => doc.setViewProp(vkey(), { [k]: k === 'scale' ? +t.value : t.value })); if (k === 'displayModel') redraw();
   }
   const etype = (name, ico, sub) => '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + (ICONS[ico] || ICONS.wall) + '</svg></div><div class="psel"><div class="pk">' + name + '</div><b>' + esc(sub || name) + '</b></div></div>';
   function applyElemProp(t) {
@@ -2315,32 +2357,7 @@
       const st = doc.stats(), plan = S.view === 'plan', vk = vkey(), vp = doc.viewProp(vk), lvN = doc.level(S.planLevel).name;
       const vsel = (k, opts, val) => '<select data-vp="' + k + '">' + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
       const vchk = (k, val) => '<input type="checkbox" data-vp="' + k + '"' + (val ? ' checked' : '') + '>';
-      if (S.view === '3d') h += props3d(); else
-      h += '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS[S.view === '3d' ? 'cube' : plan ? 'plan' : 'elev'] + '</svg></div><div class="psel"><div class="pk">View direction</div><b>' + (plan ? 'Plan' : VIEWS[S.view]) + '</b></div></div>'
-        + psec('Graphics', (S.view === '3d' ? prow('View scale', 'Not applicable to 3D', 'ro') : prow('View scale', vsel('scale', [[20, '1 : 20'], [50, '1 : 50'], [100, '1 : 100'], [200, '1 : 200'], [500, '1 : 500']], vp.scale)) + prow('Scale value  1:', vp.scale, 'ro'))
-          + prow('Model display', vsel('style', [['hidden', 'Hidden line'], ['wire', 'Wireframe'], ['shaded', 'Shaded'], ['consistent', 'Uniform color']], styleOf())) + prow('Show / hide categories', '<button class="btn" id="vvEdit">Edit…</button>') + prow('Detail level', vsel('detail', [['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp.detail || 'medium'))
-          + prow('Show background grid', vchk('showGrid', S.showGrid)) + prow('Show edges', vchk('showEdges', S.showEdges)) + prow('Snap grid step (mm)', '<input type="number" data-vp="gridMm" min="1" step="50" value="' + S.gridMm + '">')
-          + prow('Discipline', vsel('discipline', [['Architecture', 'Architecture'], ['Structure', 'Structure'], ['Coordination', 'Coordination']], vp.discipline)) + prow('Wall join display', 'Clean all joins', 'ro'))
-        + (plan ? psec('Underlay', prow('Range: Base Level', 'None', 'ro') + prow('Range: Top Level', 'Unlimited', 'ro') + prow('Underlay orientation', 'Looking down', 'ro')) : '')
-        + (plan ? (() => {
-          const cr = doc.crop(S.planLevel), exc = (k, v, dis) => '<input type="checkbox" data-ex="' + k + '"' + (v ? ' checked' : '') + (dis ? ' disabled' : '') + '>', dcN = { none: 'No clip', line: 'Clip, with line', noline: 'Clip, no line' };
-          return psec('Extents', prow('Crop View', exc('on', cr.on)) + prow('Crop Region Visible', exc('show', cr.show, !cr.on)) + prow('Annotation Crop', exc('annot', cr.annot, !cr.on))
-            + (cr.on && cr.annot ? prow('Annotation crop margin (mm)', '<input type="number" data-ex="am" min="0" step="50" value="' + cr.am + '">') : '')
-            + prow('View Range', '<button class="pbtn" id="exVR">Edit...</button>') + prow('Associated Level', esc(lvN), 'ro')
-            + prow('Scope Box', '<select data-ex="scope"><option value="0">None</option>' + doc.scopes.map((x) => '<option value="' + x.id + '"' + (x.id === cr.scope ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>')
-            + (doc.scopes.length ? prow('Manage scope boxes', '<button class="pbtn" id="exSC">Edit...</button>') : '')
-            + prow('Depth Clipping', '<button class="pbtn" id="exDC">' + dcN[cr.dc] + (cr.dc !== 'none' ? ' · ' + cr.dcOff + ' mm' : '') + '</button>'));
-        })() : '')
-        + (plan ? (() => {
-          const vr = doc.viewRange(S.planLevel), lo = (sel) => '<option value="assoc"' + (sel === 'assoc' ? ' selected' : '') + '>Associated level (' + esc(lvN) + ')</option>' + doc.levels.map((l) => '<option value="' + l.id + '"' + (String(sel) === String(l.id) ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.elev + ')</option>').join('');
-          const row = (t, k, hasLv) => prow(t, (hasLv ? '<select data-vr2="' + k + '.lv">' + lo(vr[k].lv) + '</select>' : '') + '<input type="number" data-vr2="' + k + '.off" step="50" value="' + vr[k].off + '" title="Offset (mm)">');
-          return psec('View Range', row('Top', 'top', 1) + row('Section (Cut plane)', 'cut', 0) + row('Bottom', 'bot', 1) + row('View depth', 'depth', 1) + '<tr><td colspan="2" class="vrerr" id="vrErr2"></td></tr>');
-        })() : '')
-        + psec('Display extents', (plan ? prow('Associated level', '<select data-vp="level">' + doc.levels.map((l) => '<option value="' + l.id + '"' + (l.id === S.planLevel ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.elev + ' mm)</option>').join('') + '</select>') : (S.view === '3d' ? prow('Scope Box', '<select data-ex="scope3"><option value="0">None (whole model)</option>' + doc.scopes.map((x) => '<option value="' + x.id + '"' + (x.id === doc.crop('3d').scope ? ' selected' : '') + '>' + esc(x.name) + ' (cao ' + x.h + ')</option>').join('') + '</select>') + prow('Manage scope boxes', '<button class="pbtn" id="exSC">Edit...</button>') : prow('Scope Box', 'Whole model', 'ro')) + prow('Depth clipping', 'No clip', 'ro')))
-        + psec('Identity Data', prow('View name', plan ? 'Plan' : esc(VIEWS[S.view]), 'ro') + prow('Dependent', 'Independent', 'ro') + prow('View notes', '<input type="text" data-vp="comments" value="' + esc(vp.comments) + '">'))
-        + psec('Phase', prow('Phase Filter', vsel('phaseFilter', [['all', 'Show all'], ['new', 'New construction only'], ['exist', 'Existing only']], vp.phaseFilter)) + prow('Phase', 'New construction', 'ro'))
-        + psec('Project', prow('Number of walls', st.count, 'ro') + prow('Total length', fmtM(st.lengthMm), 'ro') + prow('Total wall surface area', f2(st.areaM2) + ' m²', 'ro') + prow('Total volume', f2(st.volM3) + ' m³', 'ro'))
-        + '<p class="hintp">Select <b>Wall</b> (Hotkey WA or W) or <b>Grid</b> (GR) in the Architecture tab to start drawing. Scale, detail level, discipline and phase filter are stored per view (they do not affect the drawn lines yet).</p>';
+      if (S.view === '3d') h += props3d(); else h += propsView() + '<p class="hintp">Select <b>Wall</b> (Hotkey WA or W) or <b>Grid</b> (GR) in the Architecture tab to start drawing. Display Model, Underlay, View Range, Crop and Scope Box affect the drawing; the remaining properties are stored per view.</p>';
     }
     props.innerHTML = h;
   }

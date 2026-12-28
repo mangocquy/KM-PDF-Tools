@@ -397,3 +397,8 @@ body.bw #dimSvg .dim:not(:hover) line,body.bw #dimSvg .dim:not(:hover) path{stro
 body.bw #planSvg .pw.sel .pf,body.bw #planSvg .pw.cut.sel .pf{fill:#8aa4e0;fill-opacity:1;stroke:none}
 body.bw #planSvg .pw.sel .pl,body.bw #planSvg .pw.sel path.pl{stroke:#1f4fd0;stroke-width:calc(var(--lwc,1.5) * 1)}
 #tdim line.aclh{stroke:#fff;stroke-width:4;stroke-opacity:.85}#tdim line.acl{stroke:#00b8f0;stroke-width:1.8;stroke-dasharray:10 5}
+
+#planSvg .mdl.dm-half{opacity:.35}
+#planSvg .mdl.dm-none{display:none}
+#planSvg .ulw path{fill:none;stroke:#a8a8a8;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
+#planSvg .ulw.up path{stroke-dasharray:6 4}
