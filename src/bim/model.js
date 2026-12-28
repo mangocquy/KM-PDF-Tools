@@ -1115,6 +1115,25 @@
   function distPoly(p, P) { let m = Infinity; for (let i = 0; i < P.length; i++) m = Math.min(m, distSeg(p, P[i], P[(i + 1) % P.length])); return m; }
   function segT(a, b, c, d) { const r = [b[0] - a[0], b[1] - a[1]], q = [d[0] - c[0], d[1] - c[1]], den = r[0] * q[1] - r[1] * q[0]; if (Math.abs(den) < 1e-9) return null; const t = ((c[0] - a[0]) * q[1] - (c[1] - a[1]) * q[0]) / den, u = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den; return t > 0 && t < 1 && u >= 0 && u <= 1 ? t : null; }
   function polysOverlap(P, Q) { for (const p of P) if (ptInPoly(p, Q) && distPoly(p, Q) > 0.5) return true; for (const q of Q) if (ptInPoly(q, P) && distPoly(q, P) > 0.5) return true; for (let i = 0; i < P.length; i++) for (let j = 0; j < Q.length; j++) if (segT(P[i], P[(i + 1) % P.length], Q[j], Q[(j + 1) % Q.length]) !== null && segT(Q[j], Q[(j + 1) % Q.length], P[i], P[(i + 1) % P.length]) !== null) return true; const c = (X) => [X.reduce((a, q) => a + q[0], 0) / X.length, X.reduce((a, q) => a + q[1], 0) / X.length]; return ptInPoly(c(P), Q) || ptInPoly(c(Q), P); }
+
+  /* nét giao của khối `own` (lăng trụ poly,z0,z1) với các khối nối vols: đường đứng tại chỗ hai mặt đứng cắt nhau + đường ngang tại chỗ mặt ngang của khối này cắt mặt đứng của khối kia (và ngược lại).
+     Các nét này không thuộc cạnh riêng của khối nào (cạnh riêng nằm chìm trong khối kia) nên phải tính thêm. Mỗi cặp chỉ sinh một lần: chỉ khi ownKey < v.key. */
+  function clipEdgeToPoly(a, b, Q) {
+    const ts = [0, 1]; for (let j = 0; j < Q.length; j++) { const t = segT(a, b, Q[j], Q[(j + 1) % Q.length]); if (t !== null) ts.push(t); } ts.sort((x, y) => x - y); const out = [], at = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    for (let i = 0; i + 1 < ts.length; i++) { if (ts[i + 1] - ts[i] < 1e-7) continue; const m = at((ts[i] + ts[i + 1]) / 2); if (ptInPoly(m, Q) && distPoly(m, Q) > 0.5) out.push([at(ts[i]), at(ts[i + 1])]); }
+    return out;
+  }
+  function intersectSegs(P, z0, z1, vols, ownKey) {
+    const out = [];
+    for (const v of vols) {
+      if (v.key && ownKey && !(ownKey < v.key)) continue;
+      const lo = Math.max(z0, v.z0), hi = Math.min(z1, v.z1); if (hi - lo < 0.5) continue; const Q = v.poly;
+      for (let i = 0; i < P.length; i++) for (let j = 0; j < Q.length; j++) { const a = P[i], b = P[(i + 1) % P.length], t = segT(a, b, Q[j], Q[(j + 1) % Q.length]); if (t !== null) { const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; out.push([[x, y, lo], [x, y, hi]]); } }
+      for (const z of [z0, z1]) if (z > v.z0 + 0.5 && z < v.z1 - 0.5) for (let j = 0; j < Q.length; j++) for (const [a, b] of clipEdgeToPoly(Q[j], Q[(j + 1) % Q.length], P)) out.push([[a[0], a[1], z], [b[0], b[1], z]]);
+      for (const z of [v.z0, v.z1]) if (z > z0 + 0.5 && z < z1 - 0.5) for (let i = 0; i < P.length; i++) for (const [a, b] of clipEdgeToPoly(P[i], P[(i + 1) % P.length], Q)) out.push([[a[0], a[1], z], [b[0], b[1], z]]);
+    }
+    return out;
+  }
   /* cắt các đoạn 3D [[x,y,z],[x,y,z]] theo các khối lăng trụ vols; giữ lại phần nằm NGOÀI mọi khối (dùng để bỏ nét bên trong chỗ nối) */
   function outsideSegs3(segs, vols) {
     const out = [];
@@ -1166,7 +1185,7 @@
     /* các phần tử còn tồn tại đang nối với key: [{key, dominant}] (dominant = key được ưu tiên) */
     joinsOf(key) { const out = []; for (const j of this.joins) { const other = j.a === key ? j.b : j.b === key ? j.a : null; if (other && this.canJoinKey(other)) out.push({ key: other, dominant: j.a === key }); } return out; },
     /* các khối của các phần tử nối với key (để bỏ nét nằm trong chỗ nối) */
-    joinedVolumes(key) { const v = [], inc = key[0] !== 'f'; for (const o of this.joinsOf(key)) for (const q of this.keyVolumes(o.key)) v.push(inc && o.key[0] !== 'f' ? Object.assign({ incl: true }, q) : q); return v; },
+    joinedVolumes(key) { const v = [], inc = key[0] !== 'f'; for (const o of this.joinsOf(key)) for (const q of this.keyVolumes(o.key)) v.push(inc && o.key[0] !== 'f' ? Object.assign({ incl: true, key: o.key }, q) : Object.assign({ key: o.key }, q)); return v; },
   });
   /* bỏ các cạnh nằm giữa hai mảnh tường cùng phẳng (đường cắt quanh cửa): chỉ giữ đường bao thật */
   function flatFilterSegs(segs, vols, u) {
@@ -1188,8 +1207,8 @@
     return out;
   }
   BimDoc.flatFilterSegs = flatFilterSegs;
-  BimDoc.outsideSegs3 = outsideSegs3;
+  BimDoc.outsideSegs3 = outsideSegs3; BimDoc.intersectSegs = intersectSegs;
   const SCHED_NAME = { rooms: 'Room schedule', areas: 'Area schedule', doors: 'Door schedule', windows: 'Window schedule', walls: 'Wall schedule', floors: 'Floor/ceiling/roof schedule', columns: 'Column schedule', stairs: 'Stair schedule' };
-  const api = { WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
+  const api = { WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).model = api;
 })(typeof self !== 'undefined' ? self : globalThis);
