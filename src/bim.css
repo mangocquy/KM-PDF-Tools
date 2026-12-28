@@ -115,13 +115,14 @@ table.pt{width:100%;border-collapse:collapse}
 .bub.hv{border-color:#ffc94a;color:#ffd97a}
 #dimSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 #dimSvg line{stroke:#171c26;stroke-width:var(--lwd,1);fill:none}
+#dimSvg polyline.dl{stroke:#171c26;stroke-width:var(--lwd,1);fill:none}#dimSvg polyline.hit{stroke:transparent;stroke-width:12;fill:none;pointer-events:none}#dimSvg.pick polyline.hit{pointer-events:stroke;cursor:pointer}#dimSvg polygon,#dimSvg circle{fill:#171c26;stroke:none}
 #dimSvg .hit{stroke:transparent;stroke-width:12;pointer-events:none}
 #dimSvg.pick .hit{pointer-events:stroke;cursor:pointer}
 #dimSvg .ext{stroke-width:.7;opacity:.8}
 #dimSvg .tk{stroke-width:var(--lwt,1.6)}
 #dimSvg text{fill:#0c0f14;font-size:var(--fs,12px);paint-order:stroke;stroke:#e2e6ed;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 #dimSvg .dim.prev{opacity:.7}
-#dimSvg .dim.sel line:not(.hit),#dimSvg .dim.sel text{stroke:#6aa6ff;fill:#c2d8f4}
+#dimSvg .dim.sel polyline.dl{stroke:#6aa6ff}#dimSvg .dim.sel polygon,#dimSvg .dim.sel circle{fill:#6aa6ff}#dimSvg .dim.sel line:not(.hit),#dimSvg .dim.sel text{stroke:#6aa6ff;fill:#c2d8f4}
 #dimSvg .dim.sel text{stroke:#e2e6ed}
 #dimSvg.pick .dim:hover line:not(.hit){stroke:#ffc94a}
 #dimSvg.pick .dim:hover text{fill:#ffd97a}
@@ -386,7 +387,7 @@ body.bw #planSvg .shf path{fill:rgba(0,0,0,.05);stroke:#000}
 body.bw #planSvg .cur:not(.sel):not(.hv) path{stroke:#000}
 body.bw #planSvg .gpl path{stroke:#000}
 body.bw #planSvg .cmp .pl{stroke:#000}
-body.bw #dimSvg .dim:not(:hover) line:not(.hit),body.bw #dimSvg .dim:not(:hover) path{stroke:#000}body.bw #dimSvg .dim text{fill:#000}
+body.bw #dimSvg .dim:not(:hover) line:not(.hit),body.bw #dimSvg .dim:not(:hover) path,body.bw #dimSvg .dim:not(:hover) polyline.dl{stroke:#000}body.bw #dimSvg .dim:not(:hover) polygon,body.bw #dimSvg .dim:not(:hover) circle{fill:#000}body.bw #dimSvg .dim text{fill:#000}
 /* Nền trắng tuyệt đối #FFFFFF cho mọi view */
 #vp,#gl,#vec,.vwrap{background:#fff}
 #planSvg g.scp .scb{fill:none !important}

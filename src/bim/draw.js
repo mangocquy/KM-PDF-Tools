@@ -78,14 +78,16 @@
       add({ k: 'bubble', p: e, dir: ex(e, pts[1]), s: g.name || '' }); add({ k: 'bubble', p: e2, dir: ex(e2, pts[pts.length - 2]), s: g.name || '' });
     }
     if (vis('dims')) for (const d of doc.dims) {
-      const g = doc.dimGeom(d); if (!g) continue; const L = Math.hypot(g.q2[0] - g.q1[0], g.q2[1] - g.q1[1]) || 1, u = [(g.q2[0] - g.q1[0]) / L, (g.q2[1] - g.q1[1]) / L], n = [-u[1], u[0]], tk = 1.2 * N, ex = 1.5 * N;
-      const ext = (e, q) => { const dx = q[0] - e[0], dy = q[1] - e[1], l = Math.hypot(dx, dy) || 1; return [e[0] + dx / l * Math.min(l, 1.5 * N), e[1] + dy / l * Math.min(l, 1.5 * N)]; };
-      add({ k: 'line', a: ext(g.e1, g.q1), b: [g.q1[0] + (g.q1[0] - g.e1[0]) / (Math.hypot(g.q1[0] - g.e1[0], g.q1[1] - g.e1[1]) || 1) * ex, g.q1[1] + (g.q1[1] - g.e1[1]) / (Math.hypot(g.q1[0] - g.e1[0], g.q1[1] - g.e1[1]) || 1) * ex], lw: 'thin' });
-      add({ k: 'line', a: ext(g.e2, g.q2), b: [g.q2[0] + (g.q2[0] - g.e2[0]) / (Math.hypot(g.q2[0] - g.e2[0], g.q2[1] - g.e2[1]) || 1) * ex, g.q2[1] + (g.q2[1] - g.e2[1]) / (Math.hypot(g.q2[0] - g.e2[0], g.q2[1] - g.e2[1]) || 1) * ex], lw: 'thin' });
-      add({ k: 'line', a: g.q1, b: g.q2, lw: 'thin' });
-      for (const q of [g.q1, g.q2]) add({ k: 'line', a: [q[0] - (u[0] + n[0]) * tk, q[1] - (u[1] + n[1]) * tk], b: [q[0] + (u[0] + n[0]) * tk, q[1] + (u[1] + n[1]) * tk], lw: 'proj' });
-      let ang = Math.atan2(u[1], u[0]) * 180 / Math.PI; if (ang > 90 || ang < -90) ang += 180;
-      add({ k: 'text', p: [(g.q1[0] + g.q2[0]) / 2 + n[0] * 1.6 * N * (u[0] >= 0 || (u[0] === 0 && u[1] > 0) ? 1 : 1), (g.q1[1] + g.q2[1]) / 2 + n[1] * 1.6 * N], s: String(Math.round(g.value)), anchor: 'middle', rot: -ang });
+      const g = doc.dimGeom(d); if (!g) continue; const tkd = (q, u, n) => { if (d.tk === 'dot') add({ k: 'line', a: [q[0] - u[0] * 0.3 * N, q[1] - u[1] * 0.3 * N], b: [q[0] + u[0] * 0.3 * N, q[1] + u[1] * 0.3 * N], lw: 'proj' }); else add({ k: 'line', a: [q[0] - (u[0] + n[0]) * 1.2 * N, q[1] - (u[1] + n[1]) * 1.2 * N], b: [q[0] + (u[0] + n[0]) * 1.2 * N, q[1] + (u[1] + n[1]) * 1.2 * N], lw: 'proj' }); };
+      const ext = (e, q) => { const dx = q[0] - e[0], dy = q[1] - e[1], l = Math.hypot(dx, dy) || 1; add({ k: 'line', a: [e[0] + dx / l * Math.min(l, 1.5 * N), e[1] + dy / l * Math.min(l, 1.5 * N)], b: [q[0] + dx / l * 1.5 * N, q[1] + dy / l * 1.5 * N], lw: 'thin' }); };
+      const txt = (a, b, lab, off) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], n = [-u[1], u[0]]; let ang = Math.atan2(u[1], u[0]) * 180 / Math.PI; if (ang > 90 || ang < -90) ang += 180; add({ k: 'text', p: [(a[0] + b[0]) / 2 + n[0] * off, (a[1] + b[1]) / 2 + n[1] * off], s: lab, anchor: 'middle', rot: -ang }); };
+      if (g.angular) {
+        const m = 24, ar = []; for (let i = 0; i <= m; i++) { const a = g.a0 + g.sw * i / m; ar.push([g.O[0] + Math.cos(a) * g.r, g.O[1] + Math.sin(a) * g.r]); } for (let i = 0; i < m; i++) add({ k: 'line', a: ar[i], b: ar[i + 1], lw: 'thin' });
+        ext(g.e1, g.q1); ext(g.e2, g.q2); const am = g.a0 + g.sw / 2; add({ k: 'text', p: [g.O[0] + Math.cos(am) * (g.r + 1.6 * N), g.O[1] + Math.sin(am) * (g.r + 1.6 * N)], s: doc.dimLabel(d, g.value, 1), anchor: 'middle', rot: 0 }); continue;
+      }
+      g.pts.forEach((p) => ext(p.e, p.q)); add({ k: 'line', a: g.q1, b: g.q2, lw: 'thin' });
+      const L0 = Math.hypot(g.q2[0] - g.q1[0], g.q2[1] - g.q1[1]) || 1, u0 = [(g.q2[0] - g.q1[0]) / L0, (g.q2[1] - g.q1[1]) / L0], n0 = [-u0[1], u0[0]]; g.pts.forEach((p) => tkd(p.q, u0, n0));
+      g.segs.forEach((sg) => txt(sg.a, sg.b, doc.dimLabel(d, sg.value, g.segs.length), 1.6 * N));
     }
     return items;
   }
