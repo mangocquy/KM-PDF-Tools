@@ -105,15 +105,22 @@
   const ODIR = { plan: [[0, 100, 0], [0, 0, -1]], front: [[0, 0, 100], [0, 1, 0]], back: [[0, 0, -100], [0, 1, 0]], right: [[100, 0, 0], [0, 1, 0]], left: [[-100, 0, 0], [0, 1, 0]] };
   let dirty = true; const redraw = () => { dirty = true; };
   function size() { return [Math.max(1, vp.clientWidth), Math.max(1, vp.clientHeight)]; }
+  /* near/far bám sát mô hình: dải độ sâu hẹp thì nét cạnh nằm sát mặt không bị che chập chờn (z-fighting) → nét đứng không còn mất */
+  let depthBox = new T.Box3(), depthN = -1;
+  function fitDepth(c, px, py, pz) {
+    if (wallsGroup.children.length !== depthN) { depthN = wallsGroup.children.length; depthBox = new T.Box3().setFromObject(wallsGroup); }
+    if (depthBox.isEmpty()) { if (c.isOrthographicCamera) { c.near = -300; c.far = 600; } return; }
+    const ctr = depthBox.getCenter(new T.Vector3()), R = depthBox.getSize(new T.Vector3()).length() / 2 + 2, d = Math.hypot(px - ctr.x, py - ctr.y, pz - ctr.z); if (c.isOrthographicCamera) { c.near = d - R - 1; c.far = d + R + 1; } else { c.near = Math.max(0.05, d - R - 1); c.far = d + R * 4 + 20; }
+  }
   function placeCamera() {
     if (isVec()) return;
     const [w, h] = size(), asp = w / h;
     if (S.view === '3d') {
       const cp = Math.cos(V.pitch), px = V.tx + V.dist * cp * Math.sin(V.yaw), py = V.ty + V.dist * Math.sin(V.pitch), pz = V.tz + V.dist * cp * Math.cos(V.yaw);
-      if (S.persp3d) { persp.aspect = asp; persp.up.set(0, 1, 0); persp.position.set(px, py, pz); persp.lookAt(V.tx, V.ty, V.tz); persp.updateProjectionMatrix(); persp.updateMatrixWorld(); cam = persp; }
+      if (S.persp3d) { persp.aspect = asp; persp.up.set(0, 1, 0); persp.position.set(px, py, pz); persp.lookAt(V.tx, V.ty, V.tz); fitDepth(persp, px, py, pz); persp.updateProjectionMatrix(); persp.updateMatrixWorld(); cam = persp; }
       else { // 3D trực giao (mặc định, như Revit): cùng khung nhìn với phối cảnh tại tâm, không có điểm tụ
-        const half = V.dist * Math.tan((persp.fov * Math.PI / 180) / 2); ortho.left = -half * asp; ortho.right = half * asp; ortho.top = half; ortho.bottom = -half; ortho.near = -3000; ortho.far = 6000; ortho.up.set(0, 1, 0);
-        ortho.position.set(px, py, pz); ortho.lookAt(V.tx, V.ty, V.tz); ortho.updateProjectionMatrix(); ortho.updateMatrixWorld(); cam = ortho;
+        const half = V.dist * Math.tan((persp.fov * Math.PI / 180) / 2); ortho.left = -half * asp; ortho.right = half * asp; ortho.top = half; ortho.bottom = -half; ortho.up.set(0, 1, 0);
+        ortho.position.set(px, py, pz); fitDepth(ortho, px, py, pz); ortho.lookAt(V.tx, V.ty, V.tz); ortho.updateProjectionMatrix(); ortho.updateMatrixWorld(); cam = ortho;
       }
     } else {
       const [off, up] = ODIR[S.view]; ortho.near = -500; ortho.far = 1500; ortho.left = -V.half * asp; ortho.right = V.half * asp; ortho.top = V.half; ortho.bottom = -V.half; ortho.up.set(up[0], up[1], up[2]);
@@ -132,7 +139,38 @@
     }
     if (pl.length || (renderer.clippingPlanes && renderer.clippingPlanes.length)) renderer.clippingPlanes = pl;
   }
-  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } updateOverlay(); }
+
+  /* Crop View 3D (như Revit): khung chữ nhật nằm trên mặt phẳng nhìn, gắn với mô hình tại điểm neo → phóng to/thu nhỏ thì khung co giãn theo; cropOn: chỉ thấy phần trong khung; cropShow: hiện khung */
+  const crop3El = document.createElement('div'); crop3El.id = 'crop3d'; crop3El.style.cssText = 'position:absolute;display:none;border:1.5px solid #000;pointer-events:none;box-sizing:border-box;z-index:3'; vp.appendChild(crop3El);
+  function crop3Px() {
+    const v = doc.viewProp('3d'); if (S.view !== '3d' || !cam || !v.cropRect || !v.cropAnchor) return null; const [w, h] = size(), e = cam.matrixWorld.elements, r = new T.Vector3(e[0], e[1], e[2]), u = new T.Vector3(e[4], e[5], e[6]), a = new T.Vector3(v.cropAnchor[0], v.cropAnchor[1], v.cropAnchor[2]);
+    const pr = (du, dv) => { const q = a.clone().addScaledVector(r, du).addScaledVector(u, dv).project(cam); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h]; }, A = pr(v.cropRect[0], v.cropRect[3]), B = pr(v.cropRect[2], v.cropRect[1]); return [A[0], A[1], B[0], B[1]];
+  }
+  function crop3Default() {
+    placeCamera(); const bx = new T.Box3().setFromObject(wallsGroup); if (bx.isEmpty()) return { cropAnchor: [V.tx, V.ty, V.tz], cropRect: [-6, -4, 6, 4] };
+    const c = bx.getCenter(new T.Vector3()), e = cam.matrixWorld.elements, r = new T.Vector3(e[0], e[1], e[2]), u = new T.Vector3(e[4], e[5], e[6]); let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (const x of [bx.min.x, bx.max.x]) for (const y of [bx.min.y, bx.max.y]) for (const z of [bx.min.z, bx.max.z]) { const d = new T.Vector3(x, y, z).sub(c), a = d.dot(r), b = d.dot(u); u0 = Math.min(u0, a); u1 = Math.max(u1, a); v0 = Math.min(v0, b); v1 = Math.max(v1, b); }
+    const mx = (u1 - u0) * 0.06 + 0.3, my = (v1 - v0) * 0.06 + 0.3; return { cropAnchor: [c.x, c.y, c.z], cropRect: [u0 - mx, v0 - my, u1 + mx, v1 + my] };
+  }
+  function updateCrop3() {
+    const v = doc.viewProp('3d'), q = S.view === '3d' && v.cropShow ? crop3Px() : null; if (!q) { crop3El.style.display = 'none'; return; }
+    const cr = canvas.getBoundingClientRect(), pr = vp.getBoundingClientRect(); crop3El.style.display = 'block'; crop3El.style.left = (cr.left - pr.left + Math.min(q[0], q[2])) + 'px'; crop3El.style.top = (cr.top - pr.top + Math.min(q[1], q[3])) + 'px'; crop3El.style.width = Math.abs(q[2] - q[0]) + 'px'; crop3El.style.height = Math.abs(q[3] - q[1]) + 'px';
+  }
+  function crop3GripAt(e) {
+    if (S.view !== '3d' || S.tool !== 'select') return null; const v = doc.viewProp('3d'); if (!v.cropShow || !v.cropRect) return null; placeCamera(); const q = crop3Px(), rc = canvas.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top, tol = 7;
+    const x0 = Math.min(q[0], q[2]), x1 = Math.max(q[0], q[2]), y0 = Math.min(q[1], q[3]), y1 = Math.max(q[1], q[3]), inX = x >= x0 - tol && x <= x1 + tol, inY = y >= y0 - tol && y <= y1 + tol;
+    const c = [[Math.abs(x - x0), 'l', inY], [Math.abs(x - x1), 'r', inY], [Math.abs(y - y0), 't', inX], [Math.abs(y - y1), 'b', inX]].filter((t) => t[0] <= tol && t[2]).sort((a, b) => a[0] - b[0])[0]; return c ? { e: c[1] } : null;
+  }
+  function startCrop3Drag(g, e) {
+    try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    const v = doc.viewProp('3d'), r0 = v.cropRect.slice(), el = cam.matrixWorld.elements, rv = new T.Vector3(el[0], el[1], el[2]), a = new T.Vector3(v.cropAnchor[0], v.cropAnchor[1], v.cropAnchor[2]), pa = a.clone().project(cam), pb = a.clone().addScaledVector(rv, 1).project(cam), k = Math.max(1e-6, Math.abs(pb.x - pa.x) / 2 * size()[0]), sx = e.clientX, sy = e.clientY; let pushed = false;
+    const mv = (ev) => { const dx = (ev.clientX - sx) / k, dy = -(ev.clientY - sy) / k, r = r0.slice(); if (g.e === 'l') r[0] += dx; else if (g.e === 'r') r[2] += dx; else if (g.e === 't') r[3] += dy; else r[1] += dy; if (r[2] - r[0] < 0.3 || r[3] - r[1] < 0.3) return; if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; } doc.setViewProp('3d', { cropRect: r }); redraw(); };
+    const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); };
+    canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  }
+  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
+    if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
+    renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
   new ResizeObserver(resize).observe(vp);
 
   function bbox() {
@@ -817,7 +855,7 @@
     const st = styleOf(), flat = S.view !== '3d';
     if (st === 'wire') return flat ? new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : new T.MeshStandardMaterial({ color, wireframe: true });
     const m = (st === 'hidden' || S.bw) ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: st === 'consistent' ? (S.bw ? 0xdcdcdc : 0xaeb6c4) : bwCol(color), roughness: 0.92, metalness: 0 });
-    m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
+    m.polygonOffset = true; m.polygonOffsetFactor = 3; m.polygonOffsetUnits = 4; return m;
   }
   /* mỗi khối: một mesh (để chọn / che nét khuất) + các cạnh; mud / eud: userData của mesh và của cạnh */
   let joinVolCache = new Map();
@@ -1295,6 +1333,7 @@
     canvas.focus({ preventScroll: true }); const nb = e.button === 1 || e.button === 2 || (e.button === 0 && e.altKey);
     if (nb) { nav = { x: e.clientX, y: e.clientY, moved: false, mode: S.view === '3d' && !(e.button === 1 || e.shiftKey) ? 'orbit' : 'pan', btn: e.button }; canvas.setPointerCapture(e.pointerId); e.preventDefault(); return; }
     if (e.button !== 0) return;
+    { const g3 = crop3GripAt(e); if (g3) { startCrop3Drag(g3, e); e.preventDefault(); return; } }
     { const cg = cropGripAt(e); if (cg) { startCropDrag(cg, e); e.preventDefault(); return; } }
     if (S.tool === 'select' && (S.view === 'plan' || S.view === '3d')) {
       const hs = hitScope(e);
@@ -1564,6 +1603,7 @@
     if (S.tool === 'door' || S.tool === 'window') { S.og = wallUnder(e); const r = S.og; $('#stSnap').innerHTML = r ? '<b>Wall ' + r.w.id + '</b>' : ''; ghostOpening(); redraw(); }
     if ((S.tool === 'move' || S.tool === 'copy') && S.esel && S.view === 'plan') { const rw = groundAt(e); if (rw) { S.gripRef = S.emv ? S.emv.base : null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
     if (S.tool === 'scope') { const rw = groundAt(e); if (rw) { S.gripRef = null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
+    if (S.tool === 'select' && S.view === '3d' && !nav) { const g3 = crop3GripAt(e); if (g3) { canvas.style.cursor = g3.e === 'l' || g3.e === 'r' ? 'ew-resize' : 'ns-resize'; S.cr3 = true; } else if (S.cr3) { S.cr3 = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'select' && S.view === 'plan' && !nav && !S.crd) { const cg = cropGripAt(e); if (cg) { canvas.style.cursor = cg.e === 'l' || cg.e === 'r' ? 'ew-resize' : 'ns-resize'; S.crCur = true; } else if (S.crCur) { S.crCur = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'section') { const rw = groundAt(e); if (rw) { S.gripRef = S.secp || null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
     if ((S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
@@ -2189,7 +2229,7 @@
         + prow('Visibility/Graphics Overrides', '<button class="pbtn" id="vvEdit">Edit...</button>') + prow('Graphic Display Options', btn('gdoEdit'))
         + prow('Discipline', sc('discipline', [['Architecture', 'Architecture'], ['Structure', 'Structure'], ['Coordination', 'Coordination']], vp3.discipline)) + prow('Show Hidden Lines', sc('hiddenLines', [['disc', 'By Discipline'], ['none', 'None'], ['all', 'All']], vp3.hiddenLines))
         + prow('Default Analysis Display Style', sc('analysis', [['none', 'None']], 'none')) + prow('Show Grids', btn('sgEdit')) + prow('Sun Path', ck('sun', false, true)))
-      + psec('Extents', prow('Crop View', ck('crop', false, true)) + prow('Crop Region Visible', ck('cropShow', false, true)) + prow('Annotation Crop', ck('annot', false, true))
+      + psec('Extents', prow('Crop View', ck('crop', vp3.cropOn)) + prow('Crop Region Visible', ck('cropShow', vp3.cropShow)) + prow('Annotation Crop', ck('annot', false, true))
         + prow('Far Clip Active', ck('farOn', vp3.farOn)) + prow('Far Clip Offset', '<input type="number" data-v3="farOff" step="1000" min="1" value="' + vp3.farOff + '"' + (vp3.farOn ? '' : ' disabled') + '>')
         + prow('Scope Box', '<select data-ex="scope3"><option value="0">None</option>' + doc.scopes.map((x) => '<option value="' + x.id + '"' + (x.id === doc.crop('3d').scope ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>')
         + prow('Section Box', ck('secOn', !!(vp3.sec && vp3.sec.on)) + (vp3.sec && vp3.sec.on ? ' <button class="pbtn" id="secEdit">Edit...</button>' : '')))
@@ -2259,6 +2299,7 @@
     if (k === 'tgt') { const e = parseFloat(val); if (!Number.isFinite(e)) return renderProps(); V.ty = e * MM; redraw(); return; }
     if (k === 'name') { const n = String(val).trim(); if (!n) { toast('Empty view name.', 'err'); return renderProps(); } commit(() => doc.setViewProp('3d', { name: n })); renderAll(); return; }
     if (k === 'secOn') { if (val) { commit(() => doc.setViewProp('3d', { sec: secDefault() })); redraw(); renderProps(); openSecBox(); } else { const sb = doc.viewProp('3d').sec; commit(() => doc.setViewProp('3d', { sec: sb ? Object.assign({}, sb, { on: false }) : null })); redraw(); renderProps(); } return; }
+    if (k === 'crop' || k === 'cropShow') { const patch = { [k === 'crop' ? 'cropOn' : 'cropShow']: !!val }; if (!doc.viewProp('3d').cropRect) Object.assign(patch, crop3Default()); commit(() => doc.setViewProp('3d', patch)); redraw(); renderProps(); return; }
     if (k === 'farOn') { commit(() => doc.setViewProp('3d', { farOn: !!val })); redraw(); renderProps(); return; }
     if (k === 'farOff') { const v = parseFloat(val); if (!(v >= 1)) return renderProps(); commit(() => doc.setViewProp('3d', { farOff: v })); redraw(); return; }
     commit(() => doc.setViewProp('3d', { [k]: k === 'scale' ? +val : val }));
@@ -2732,6 +2773,6 @@
     document.body.appendChild(m); m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') m.remove(); });
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-sp]'); if (!b && e.target !== m) return; if (b && b.dataset.sp === 'fix') { let n = 0; commit(() => { n = doc.spellFix(); }); toast('Fixed ' + n + ' text(s).', 'ok'); renderAll(); } m.remove(); });
   };
-  window.__bim = { cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan };
+  window.__bim = { cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
