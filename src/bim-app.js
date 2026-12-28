@@ -1009,7 +1009,8 @@
     const single = S.sel.length === 1 && !g ? doc.wall(S.sel[0]) : (g && !S.sel.length && g.kind === 'line' ? g : null);
     if (single) { const L = MD.dist(single.a, single.b), u = [(single.b[0] - single.a[0]) / L, (single.b[1] - single.a[1]) / L]; n = [-u[1], u[0]]; c0 = single.a[0] * n[0] + single.a[1] * n[1]; cands = targets.map((q) => q[0] * n[0] + q[1] * n[1]); }
     if (!copy) pushUndo();
-    mv = { mode, copy, base, ends, gends, orig: ends.concat(gends).map(([o, e]) => o[e].slice()), pts, targets, n, c0, cands, delta: [0, 0], moved: false, selW: S.sel.slice(), selG: S.gsel };
+    const arc0 = new Map(); for (const [o] of ends) if (o.bulge) arc0.set(o, { a: o.a.slice(), b: o.b.slice(), bulge: o.bulge });
+    mv = { arc0, mode, copy, base, ends, gends, orig: ends.concat(gends).map(([o, e]) => o[e].slice()), pts, targets, n, c0, cands, delta: [0, 0], moved: false, selW: S.sel.slice(), selG: S.gsel };
     return mv;
   }
   function moveConstrain(d, e, raw) {
@@ -1028,9 +1029,14 @@
     return d;
   }
   function applyMoveLive(d) {
-    const m = mv, list = m.ends.concat(m.gends); const old = list.map(([o, e]) => o[e]);
-    list.forEach(([o, e], i) => { o[e] = [m.orig[i][0] + d[0], m.orig[i][1] + d[1]]; });
-    if (m.ends.some(([o]) => MD.dist(o.a, o.b) < 1)) { list.forEach(([o, e], i) => { o[e] = old[i]; }); return false; } // không cho tường co dưới 1 mm
+    const m = mv, list = m.ends.concat(m.gends); const old = list.map(([o, e]) => o[e]), oldB = [...m.arc0.keys()].map((o) => o.bulge);
+    const edit = [...m.arc0.keys()].some((o) => !m.ends.some(([q, e]) => q === o && e === 'a') || !m.ends.some(([q, e]) => q === o && e === 'b')); // chỉ kéo một đầu của tường cong: giữ tâm, đổi độ dài cung
+    if (edit) {
+      const ref = [...m.arc0.keys()][0], tgt = [m.orig[0][0] + d[0], m.orig[0][1] + d[1]], res = [];
+      for (const [o, e] of m.ends) { const sn = m.arc0.get(o) || m.arc0.get(ref), r = doc.arcRetarget(sn, m.arc0.has(o) ? e : 'a', tgt); if (!r) return false; res.push(r); }
+      m.ends.forEach(([o, e], i) => { o[e] = res[i].pt; if (m.arc0.has(o)) o.bulge = res[i].bulge; });
+    } else list.forEach(([o, e], i) => { o[e] = [m.orig[i][0] + d[0], m.orig[i][1] + d[1]]; });
+    if (m.ends.some(([o]) => MD.dist(o.a, o.b) < 1)) { list.forEach(([o, e], i) => { o[e] = old[i]; }); [...m.arc0.keys()].forEach((o, i) => { o.bulge = oldB[i]; }); return false; } // không cho tường co dưới 1 mm
     rebuild(); renderProps(); redraw(); return true;
   }
   function previewCopy(d, srcWalls, srcGrids) { ghostSegs(srcWalls.map((w) => [[w.a[0] + d[0], w.a[1] + d[1]], [w.b[0] + d[0], w.b[1] + d[1]], w.grp]), srcGrids.map((g) => doc.gridPoints(g).map((q) => [q[0] + d[0], q[1] + d[1]]))); }
@@ -1040,7 +1046,7 @@
     else if (applyMoveLive(d)) { m.delta = d; m.moved = Math.hypot(d[0], d[1]) >= 1; }
     S.curP = [m.base[0] + m.delta[0], m.base[1] + m.delta[1]]; redraw();
   }
-  function cancelMove() { if (!mv) return; const m = mv; mv = null; if (!m.copy) { m.ends.concat(m.gends).forEach(([o, e], i) => { o[e] = m.orig[i]; }); S.undo.pop(); } ghost(null); S.curP = null; rebuild(); renderAll(); }
+  function cancelMove() { if (!mv) return; const m = mv; mv = null; if (!m.copy) { m.ends.concat(m.gends).forEach(([o, e], i) => { o[e] = m.orig[i]; }); for (const [o, sn] of m.arc0) o.bulge = sn.bulge; S.undo.pop(); } ghost(null); S.curP = null; rebuild(); renderAll(); }
   function cloneObjects(walls, grids, d) {
     const nw = [], ng = [];
     for (const w of walls) { const c = doc.addWall([w.a[0] + d[0], w.a[1] + d[1]], [w.b[0] + d[0], w.b[1] + d[1]], w.grp); if (c) { for (const k of WPROPS) c[k] = w[k]; nw.push(c.id); } }
@@ -1049,7 +1055,7 @@
   }
   function finishMove(select) {
     const m = mv; if (!m) return; mv = null; ghost(null); S.curP = null;
-    if (!m.moved) { if (!m.copy) { m.ends.concat(m.gends).forEach(([o, e], i) => { o[e] = m.orig[i]; }); S.undo.pop(); } rebuild(); renderAll(); return; }
+    if (!m.moved) { if (!m.copy) { m.ends.concat(m.gends).forEach(([o, e], i) => { o[e] = m.orig[i]; }); for (const [o, sn] of m.arc0) o.bulge = sn.bulge; S.undo.pop(); } rebuild(); renderAll(); return; }
     if (m.copy) {
       pushUndo(); const r = cloneObjects(m.selW.map((id) => doc.wall(id)).filter(Boolean), m.selG ? [doc.grid(m.selG)] : [], m.delta);
       if (select !== false) { S.sel = r.nw; S.gsel = r.ng.length && !r.nw.length ? r.ng[0] : null; }
@@ -1456,11 +1462,11 @@
   for (const [el, end] of [[gripA, 'a'], [gripB, 'b']]) {
     el.addEventListener('pointerdown', (e) => {
       const isG = !!S.gsel; if (e.button !== 0 || (!isG && S.sel.length !== 1)) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
-      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG, b0: badIdSet() }; S.exclude = isG ? [] : list.map((x) => x[0].id); S.gripRef = w[end === 'a' ? 'b' : 'a'].slice(); pushUndo();
+      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG, b0: badIdSet(), snap: w.bulge ? { a: w.a.slice(), b: w.b.slice(), bulge: w.bulge } : null }; S.exclude = isG ? [] : list.map((x) => x[0].id); S.gripRef = w[end === 'a' ? 'b' : 'a'].slice(); pushUndo();
     });
     el.addEventListener('pointermove', (e) => {
       if (!gd || gd.end !== end) return; const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), other = gd.list[0][0][end === 'a' ? 'b' : 'a'];
-      if (MD.dist(other, sn.p) < 1) return; gd.moved = true; S.gdMv = true; S.curP = sn.p; for (const [o, en] of gd.list) o[en] = sn.p.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
+      if (MD.dist(other, sn.p) < 1) return; let ap = sn.p; if (gd.snap) { const r = doc.arcRetarget(gd.snap, end, sn.p); if (!r) return; ap = r.pt; gd.list[0][0].bulge = r.bulge; } /* tường cong: giữ tâm + bán kính, chỉ đổi độ dài cung */ gd.moved = true; S.gdMv = true; S.curP = ap; for (const [o, en] of gd.list) o[en] = ap.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
       const lb = $('#dimLbl'), c = proj3(sn.p[0], sn.p[1], gd.isG ? 0 : doc.wallZ(gd.list[0][0]).z0); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = fmtM(MD.dist(other, sn.p)); $('#stPos').textContent = 'X: ' + f2(sn.p[0] / 1000) + '  Y: ' + f2(sn.p[1] / 1000);
     });
     const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(g.b0); } };

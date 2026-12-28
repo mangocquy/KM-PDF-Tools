@@ -267,6 +267,9 @@
     endpointGroup(id, end) { const w = this.wall(id); if (!w) return []; const P = w[end], out = [[w, end]]; for (const o of this.walls) { if (o === w) continue; if (same(o.a, P)) out.push([o, 'a']); else if (same(o.b, P)) out.push([o, 'b']); } return out; }
     moveEndpoint(id, end, p) {
       const list = this.endpointGroup(id, end); for (const [o, e] of list) if (dist(o[e === 'a' ? 'b' : 'a'], p) < 1) return false;
+      const arcs = list.filter(([o]) => o.bulge); if (arcs.length) { /* điểm nối có tường cong: mọi đầu mút trượt trên đường tròn của tường cong đó */
+        const ref = arcs[0][0], res = new Map(); for (const [o, e] of list) { const sn = o.bulge ? { a: o.a, b: o.b, bulge: o.bulge } : { a: ref.a, b: ref.b, bulge: ref.bulge }; const r = o.bulge ? this.arcRetarget(sn, e, p) : (() => { const q = this.arcRetarget(sn, 'a', p); return q ? { pt: q.pt } : null; })(); if (!r) return false; res.set(o, r); }
+        for (const [o, e] of list) { const r = res.get(o); o[e] = r.pt; if (o.bulge) o.bulge = r.bulge; } return true; }
       for (const [o, e] of list) o[e] = [p[0], p[1]]; return true;
     }
     setWallsGroup(ids, grp) { if (!this.group(grp)) return; for (const w of this.walls) if (ids.includes(w.id)) w.grp = grp; }
@@ -278,6 +281,12 @@
     }
     /* bán kính hai mặt (rl: mặt trái theo chiều a→b, rr: mặt phải) và tim của tường cong */
     arcFaces(w) { const A = this.arcInfo(w); if (!A) return null; const { eL, eR } = this.edges(w), T = this.group(w.grp).thickMm, pL = A.sw > 0 ? A.r - eL : A.r + eL, pR = A.sw > 0 ? A.r - eR : A.r + eR; return Object.assign({ rl: pL, rr: pR, rc: (pL + pR) / 2, T }, A); }
+    /* sửa một đầu mút của tường cong: GIỮ NGUYÊN tâm và bán kính, đầu mút trượt trên đường tròn tới hướng của p, chiều cung giữ nguyên; trả {pt, bulge} hoặc null nếu cung quá ngắn / vòng kín */
+    arcRetarget(snap, end, p) {
+      const A = this.arcInfo(snap); if (!A) return null; const TP = 2 * Math.PI, sg = A.sw > 0 ? 1 : -1, t = Math.atan2(p[1] - A.c[1], p[0] - A.c[0]), a1 = A.a0 + A.sw;
+      const s0 = end === 'a' ? t : A.a0, s1 = end === 'a' ? a1 : t, sw = sg * ((((s1 - s0) * sg) % TP + TP) % TP); if (Math.abs(sw) < 0.01 || Math.abs(sw) > TP - 0.01) return null;
+      return { pt: [A.c[0] + A.r * Math.cos(t), A.c[1] + A.r * Math.sin(t)], bulge: Math.tan(sw / 4) };
+    }
     arcPt(A, r, f) { const t = A.a0 + A.sw * f; return [A.c[0] + r * Math.cos(t), A.c[1] + r * Math.sin(t)]; }
     arcSteps(A) { return Math.max(2, Math.ceil(Math.abs(A.sw) / (Math.PI / 90))); }
     /* đầu tường cong có chung điểm với tường khác (để khỏi vẽ nét đầu tường, ví dụ chỗ nối hai nửa của hình tròn) */

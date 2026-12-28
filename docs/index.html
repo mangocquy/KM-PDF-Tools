@@ -7283,6 +7283,9 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     endpointGroup(id, end) { const w = this.wall(id); if (!w) return []; const P = w[end], out = [[w, end]]; for (const o of this.walls) { if (o === w) continue; if (same(o.a, P)) out.push([o, &#39;a&#39;]); else if (same(o.b, P)) out.push([o, &#39;b&#39;]); } return out; }
     moveEndpoint(id, end, p) {
       const list = this.endpointGroup(id, end); for (const [o, e] of list) if (dist(o[e === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;], p) &lt; 1) return false;
+      const arcs = list.filter(([o]) =&gt; o.bulge); if (arcs.length) { /* điểm nối có tường cong: mọi đầu mút trượt trên đường tròn của tường cong đó */
+        const ref = arcs[0][0], res = new Map(); for (const [o, e] of list) { const sn = o.bulge ? { a: o.a, b: o.b, bulge: o.bulge } : { a: ref.a, b: ref.b, bulge: ref.bulge }; const r = o.bulge ? this.arcRetarget(sn, e, p) : (() =&gt; { const q = this.arcRetarget(sn, &#39;a&#39;, p); return q ? { pt: q.pt } : null; })(); if (!r) return false; res.set(o, r); }
+        for (const [o, e] of list) { const r = res.get(o); o[e] = r.pt; if (o.bulge) o.bulge = r.bulge; } return true; }
       for (const [o, e] of list) o[e] = [p[0], p[1]]; return true;
     }
     setWallsGroup(ids, grp) { if (!this.group(grp)) return; for (const w of this.walls) if (ids.includes(w.id)) w.grp = grp; }
@@ -7294,6 +7297,12 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     }
     /* bán kính hai mặt (rl: mặt trái theo chiều a→b, rr: mặt phải) và tim của tường cong */
     arcFaces(w) { const A = this.arcInfo(w); if (!A) return null; const { eL, eR } = this.edges(w), T = this.group(w.grp).thickMm, pL = A.sw &gt; 0 ? A.r - eL : A.r + eL, pR = A.sw &gt; 0 ? A.r - eR : A.r + eR; return Object.assign({ rl: pL, rr: pR, rc: (pL + pR) / 2, T }, A); }
+    /* sửa một đầu mút của tường cong: GIỮ NGUYÊN tâm và bán kính, đầu mút trượt trên đường tròn tới hướng của p, chiều cung giữ nguyên; trả {pt, bulge} hoặc null nếu cung quá ngắn / vòng kín */
+    arcRetarget(snap, end, p) {
+      const A = this.arcInfo(snap); if (!A) return null; const TP = 2 * Math.PI, sg = A.sw &gt; 0 ? 1 : -1, t = Math.atan2(p[1] - A.c[1], p[0] - A.c[0]), a1 = A.a0 + A.sw;
+      const s0 = end === &#39;a&#39; ? t : A.a0, s1 = end === &#39;a&#39; ? a1 : t, sw = sg * ((((s1 - s0) * sg) % TP + TP) % TP); if (Math.abs(sw) &lt; 0.01 || Math.abs(sw) &gt; TP - 0.01) return null;
+      return { pt: [A.c[0] + A.r * Math.cos(t), A.c[1] + A.r * Math.sin(t)], bulge: Math.tan(sw / 4) };
+    }
     arcPt(A, r, f) { const t = A.a0 + A.sw * f; return [A.c[0] + r * Math.cos(t), A.c[1] + r * Math.sin(t)]; }
     arcSteps(A) { return Math.max(2, Math.ceil(Math.abs(A.sw) / (Math.PI / 90))); }
     /* đầu tường cong có chung điểm với tường khác (để khỏi vẽ nét đầu tường, ví dụ chỗ nối hai nửa của hình tròn) */
@@ -9462,7 +9471,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const single = S.sel.length === 1 &amp;&amp; !g ? doc.wall(S.sel[0]) : (g &amp;&amp; !S.sel.length &amp;&amp; g.kind === &#39;line&#39; ? g : null);
     if (single) { const L = MD.dist(single.a, single.b), u = [(single.b[0] - single.a[0]) / L, (single.b[1] - single.a[1]) / L]; n = [-u[1], u[0]]; c0 = single.a[0] * n[0] + single.a[1] * n[1]; cands = targets.map((q) =&gt; q[0] * n[0] + q[1] * n[1]); }
     if (!copy) pushUndo();
-    mv = { mode, copy, base, ends, gends, orig: ends.concat(gends).map(([o, e]) =&gt; o[e].slice()), pts, targets, n, c0, cands, delta: [0, 0], moved: false, selW: S.sel.slice(), selG: S.gsel };
+    const arc0 = new Map(); for (const [o] of ends) if (o.bulge) arc0.set(o, { a: o.a.slice(), b: o.b.slice(), bulge: o.bulge });
+    mv = { arc0, mode, copy, base, ends, gends, orig: ends.concat(gends).map(([o, e]) =&gt; o[e].slice()), pts, targets, n, c0, cands, delta: [0, 0], moved: false, selW: S.sel.slice(), selG: S.gsel };
     return mv;
   }
   function moveConstrain(d, e, raw) {
@@ -9481,9 +9491,14 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     return d;
   }
   function applyMoveLive(d) {
-    const m = mv, list = m.ends.concat(m.gends); const old = list.map(([o, e]) =&gt; o[e]);
-    list.forEach(([o, e], i) =&gt; { o[e] = [m.orig[i][0] + d[0], m.orig[i][1] + d[1]]; });
-    if (m.ends.some(([o]) =&gt; MD.dist(o.a, o.b) &lt; 1)) { list.forEach(([o, e], i) =&gt; { o[e] = old[i]; }); return false; } // không cho tường co dưới 1 mm
+    const m = mv, list = m.ends.concat(m.gends); const old = list.map(([o, e]) =&gt; o[e]), oldB = [...m.arc0.keys()].map((o) =&gt; o.bulge);
+    const edit = [...m.arc0.keys()].some((o) =&gt; !m.ends.some(([q, e]) =&gt; q === o &amp;&amp; e === &#39;a&#39;) || !m.ends.some(([q, e]) =&gt; q === o &amp;&amp; e === &#39;b&#39;)); // chỉ kéo một đầu của tường cong: giữ tâm, đổi độ dài cung
+    if (edit) {
+      const ref = [...m.arc0.keys()][0], tgt = [m.orig[0][0] + d[0], m.orig[0][1] + d[1]], res = [];
+      for (const [o, e] of m.ends) { const sn = m.arc0.get(o) || m.arc0.get(ref), r = doc.arcRetarget(sn, m.arc0.has(o) ? e : &#39;a&#39;, tgt); if (!r) return false; res.push(r); }
+      m.ends.forEach(([o, e], i) =&gt; { o[e] = res[i].pt; if (m.arc0.has(o)) o.bulge = res[i].bulge; });
+    } else list.forEach(([o, e], i) =&gt; { o[e] = [m.orig[i][0] + d[0], m.orig[i][1] + d[1]]; });
+    if (m.ends.some(([o]) =&gt; MD.dist(o.a, o.b) &lt; 1)) { list.forEach(([o, e], i) =&gt; { o[e] = old[i]; }); [...m.arc0.keys()].forEach((o, i) =&gt; { o.bulge = oldB[i]; }); return false; } // không cho tường co dưới 1 mm
     rebuild(); renderProps(); redraw(); return true;
   }
   function previewCopy(d, srcWalls, srcGrids) { ghostSegs(srcWalls.map((w) =&gt; [[w.a[0] + d[0], w.a[1] + d[1]], [w.b[0] + d[0], w.b[1] + d[1]], w.grp]), srcGrids.map((g) =&gt; doc.gridPoints(g).map((q) =&gt; [q[0] + d[0], q[1] + d[1]]))); }
@@ -9493,7 +9508,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     else if (applyMoveLive(d)) { m.delta = d; m.moved = Math.hypot(d[0], d[1]) &gt;= 1; }
     S.curP = [m.base[0] + m.delta[0], m.base[1] + m.delta[1]]; redraw();
   }
-  function cancelMove() { if (!mv) return; const m = mv; mv = null; if (!m.copy) { m.ends.concat(m.gends).forEach(([o, e], i) =&gt; { o[e] = m.orig[i]; }); S.undo.pop(); } ghost(null); S.curP = null; rebuild(); renderAll(); }
+  function cancelMove() { if (!mv) return; const m = mv; mv = null; if (!m.copy) { m.ends.concat(m.gends).forEach(([o, e], i) =&gt; { o[e] = m.orig[i]; }); for (const [o, sn] of m.arc0) o.bulge = sn.bulge; S.undo.pop(); } ghost(null); S.curP = null; rebuild(); renderAll(); }
   function cloneObjects(walls, grids, d) {
     const nw = [], ng = [];
     for (const w of walls) { const c = doc.addWall([w.a[0] + d[0], w.a[1] + d[1]], [w.b[0] + d[0], w.b[1] + d[1]], w.grp); if (c) { for (const k of WPROPS) c[k] = w[k]; nw.push(c.id); } }
@@ -9502,7 +9517,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   }
   function finishMove(select) {
     const m = mv; if (!m) return; mv = null; ghost(null); S.curP = null;
-    if (!m.moved) { if (!m.copy) { m.ends.concat(m.gends).forEach(([o, e], i) =&gt; { o[e] = m.orig[i]; }); S.undo.pop(); } rebuild(); renderAll(); return; }
+    if (!m.moved) { if (!m.copy) { m.ends.concat(m.gends).forEach(([o, e], i) =&gt; { o[e] = m.orig[i]; }); for (const [o, sn] of m.arc0) o.bulge = sn.bulge; S.undo.pop(); } rebuild(); renderAll(); return; }
     if (m.copy) {
       pushUndo(); const r = cloneObjects(m.selW.map((id) =&gt; doc.wall(id)).filter(Boolean), m.selG ? [doc.grid(m.selG)] : [], m.delta);
       if (select !== false) { S.sel = r.nw; S.gsel = r.ng.length &amp;&amp; !r.nw.length ? r.ng[0] : null; }
@@ -9909,11 +9924,11 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   for (const [el, end] of [[gripA, &#39;a&#39;], [gripB, &#39;b&#39;]]) {
     el.addEventListener(&#39;pointerdown&#39;, (e) =&gt; {
       const isG = !!S.gsel; if (e.button !== 0 || (!isG &amp;&amp; S.sel.length !== 1)) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
-      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG, b0: badIdSet() }; S.exclude = isG ? [] : list.map((x) =&gt; x[0].id); S.gripRef = w[end === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;].slice(); pushUndo();
+      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG, b0: badIdSet(), snap: w.bulge ? { a: w.a.slice(), b: w.b.slice(), bulge: w.bulge } : null }; S.exclude = isG ? [] : list.map((x) =&gt; x[0].id); S.gripRef = w[end === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;].slice(); pushUndo();
     });
     el.addEventListener(&#39;pointermove&#39;, (e) =&gt; {
       if (!gd || gd.end !== end) return; const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), other = gd.list[0][0][end === &#39;a&#39; ? &#39;b&#39; : &#39;a&#39;];
-      if (MD.dist(other, sn.p) &lt; 1) return; gd.moved = true; S.gdMv = true; S.curP = sn.p; for (const [o, en] of gd.list) o[en] = sn.p.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
+      if (MD.dist(other, sn.p) &lt; 1) return; let ap = sn.p; if (gd.snap) { const r = doc.arcRetarget(gd.snap, end, sn.p); if (!r) return; ap = r.pt; gd.list[0][0].bulge = r.bulge; } /* tường cong: giữ tâm + bán kính, chỉ đổi độ dài cung */ gd.moved = true; S.gdMv = true; S.curP = ap; for (const [o, en] of gd.list) o[en] = ap.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
       const lb = $(&#39;#dimLbl&#39;), c = proj3(sn.p[0], sn.p[1], gd.isG ? 0 : doc.wallZ(gd.list[0][0]).z0); lb.hidden = false; lb.style.left = c[0] + &#39;px&#39;; lb.style.top = (c[1] - 6) + &#39;px&#39;; lb.textContent = fmtM(MD.dist(other, sn.p)); $(&#39;#stPos&#39;).textContent = &#39;X: &#39; + f2(sn.p[0] / 1000) + &#39;  Y: &#39; + f2(sn.p[1] / 1000);
     });
     const done = (e) =&gt; { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $(&#39;#dimLbl&#39;).hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(g.b0); } };
