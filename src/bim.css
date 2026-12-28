@@ -291,3 +291,14 @@ table.sch{border-collapse:collapse;width:100%;background:#fff}table.sch th,table
 #planSvg .trpv path{fill:rgba(80,220,140,.28);stroke:#46d68a;stroke-width:1.6;stroke-dasharray:5 3}#planSvg .trpv.bad path{fill:rgba(255,107,107,.2);stroke:#ff6b6b}
 #planSvg g.knife path{fill:none;stroke:#22c7ff;stroke-width:1.8;stroke-dasharray:6 3}#planSvg g.knife path.kg{fill:rgba(34,199,255,.2);stroke:none}#planSvg g.knife.bad path{stroke:#ff6b6b}#planSvg g.knife.bad path.kg{fill:rgba(255,107,107,.2)}
 #tdim .tdv.ro{pointer-events:none;cursor:default}
+
+#planSvg g.crp .crb{fill:none;stroke:#3fd06a;stroke-width:1.2;stroke-dasharray:7 4}
+#planSvg g.crp.lock .crb{stroke:#b58cff}
+#planSvg g.crp .acb{fill:none;stroke:#3fd06a;stroke-opacity:.6;stroke-width:1;stroke-dasharray:2 4}
+#planSvg g.crp .crg{fill:#0f1420;stroke:#3fd06a;stroke-width:1.5}
+#planSvg g.scp .scb{fill:rgba(181,140,255,.06);stroke:#b58cff;stroke-width:1.2;stroke-dasharray:9 3 2 3}
+#planSvg g.scp.ghost .scb{stroke-opacity:.65}
+#planSvg g.scp text{fill:#b58cff;stroke:none;font:11px Arial,sans-serif}
+.pbtn{width:100%;box-sizing:border-box;background:#1c2536;color:inherit;border:1px solid #33425a;border-radius:3px;padding:2px 6px;font-size:12px;cursor:pointer;text-align:left}.pbtn:hover{border-color:#6aa6ff}
+.svt th,.svt td{border:1px solid #33425a;padding:3px 6px;font-size:12px;text-align:left}.svt th{background:#1c2536}
+#scModal input,#svModal select{color:#111;background:#fff}

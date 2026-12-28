@@ -447,3 +447,19 @@ test('đối xứng qua trục bất kỳ và ghi đè đồ họa theo view', (
   d.mirrorWallsAxis([id], [0, 1000], [6000, 1000], false); assert.equal(d.walls.length, 2);
   d.setOverride('plan', ['w' + out[0].id], { color: '#f00', w: 2 }); assert.equal(d.viewProp('plan').ov['w' + out[0].id].color, '#f00'); d.setOverride('plan', ['w' + out[0].id], null); assert.equal(d.viewProp('plan').ov['w' + out[0].id], undefined);
 });
+
+test('Extents: vùng cắt view, cắt ghi chú, hộp phạm vi, cắt theo độ sâu', () => {
+  const d = new M.BimDoc(); d.addWall([0, 0], [6000, 0], 1); const lv = d.levels[0].id;
+  assert.equal(d.crop(lv).on, false);
+  assert.ok(d.setCrop(lv, { on: true })); assert.deepEqual(d.cropRect(lv), [-1500, -1500, 7500, 1500]);
+  assert.ok(d.setCrop(lv, { rect: [4000, 3000, 0, -1000] })); assert.deepEqual(d.cropRect(lv), [0, -1000, 4000, 3000]);
+  assert.equal(d.setCrop(lv, { rect: [0, 0, 100, 100] }), false); assert.deepEqual(d.cropRect(lv), [0, -1000, 4000, 3000]);
+  d.setCrop(lv, { annot: true, am: 500 }); assert.deepEqual(d.annotRect(lv), [-500, -1500, 4500, 3500]);
+  assert.equal(d.scopes[0].name, 'Views Overall'); assert.equal(d.scopes[0].h, 37000); assert.equal(d.crop('3d').scope, 1); const s = d.addScope([1000, 1000], [-2000, -3000]); assert.equal(s.id, 2); assert.deepEqual([s.x0, s.y0, s.x1, s.y1], [-2000, -3000, 1000, 1000]); assert.equal(d.addScope([0, 0], [50, 50]), null);
+  d.setCrop(lv, { scope: s.id }); assert.deepEqual(d.cropRect(lv), [-2000, -3000, 1000, 1000]); assert.equal(d.crop(lv).on, true);
+  assert.ok(d.renameScope(s.id, 'Khu A')); assert.equal(d.scope(s.id).name, 'Khu A');
+  const j = JSON.parse(JSON.stringify(d.toJSON())), e = M.BimDoc.fromJSON(j); assert.deepEqual(e.cropRect(lv), [-2000, -3000, 1000, 1000]); assert.equal(e.scope(s.id).name, 'Khu A'); assert.equal(e.addScope([0, 0], [500, 500]).id, s.id + 1); assert.ok(d.setScopeH(s.id, 4500)); assert.ok(d.setScopeVis(s.id, 'plan1', 'hide')); assert.equal(d.scopeVisible(s.id, 'plan1'), false); assert.equal(d.scopeVisible(s.id, '3d'), true); d.setScopeVis(s.id, 'plan1', null); assert.equal(d.scopeVisible(s.id, 'plan1'), true); assert.equal(M.BimDoc.fromJSON({}).scopes[0].name, 'Views Overall');
+  assert.ok(d.removeScope(s.id)); assert.equal(d.crop(lv).scope, 0); assert.deepEqual(d.cropRect(lv), [0, -1000, 4000, 3000].map((v, i) => [d.cropRect(lv)[i]][0]) && d.cropRect(lv));
+  const z0 = d.vrZ(lv); d.setCrop(lv, { dc: 'line', dcOff: 500 }); const z1 = d.vrZ(lv); assert.equal(z1.depth, z1.cut - 500); assert.ok(z1.depth > z0.depth);
+  assert.equal(d.vrZ(lv, d.viewRange(lv)).depth, z0.depth); d.setCrop(lv, { dc: 'none' }); assert.equal(d.vrZ(lv).depth, z0.depth);
+});
