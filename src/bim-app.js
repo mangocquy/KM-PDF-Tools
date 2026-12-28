@@ -611,7 +611,7 @@
         }
         for (const d of T.perp) { const q0 = sp(d.p0), q1 = sp(d.p1); svg += ln(q0, q1, 'dl') + '<circle cx="' + q0[0].toFixed(1) + '" cy="' + q0[1].toFixed(1) + '" r="3"/><circle cx="' + q1[0].toFixed(1) + '" cy="' + q1[1].toFixed(1) + '" r="3"/>'; btn += lab([(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2], d.value, 'gap', 'data-side="' + d.side + '"'); }
         const F = sp([mid[0] + T.n[0] * (e.eL + px * 14), mid[1] + T.n[1] * (e.eL + px * 14)]), ang = Math.atan2(sp([mid[0] + T.n[0] * 100, mid[1] + T.n[1] * 100])[1] - sp(mid)[1], sp([mid[0] + T.n[0] * 100, mid[1] + T.n[1] * 100])[0] - sp(mid)[0]) * 180 / Math.PI;
-        btn += '<button class="tdf" data-td="flip" title="Flip the wall\'s interior / exterior faces (the exterior is the side with the arrow)" style="left:' + F[0].toFixed(0) + 'px;top:' + F[1].toFixed(0) + 'px"><svg viewBox="-10 -10 20 20" width="18" height="18" style="transform:rotate(' + ang.toFixed(0) + 'deg)"><path d="M0 -8V8M-4 -4L0 -8L4 -4M-4 4L0 8L4 4" fill="none" stroke="#6aa6ff" stroke-width="1.8"/></svg></button>';
+        btn += '<button class="tdf" data-td="flip" title="Flip the wall\'s interior / exterior faces (the exterior is the side with the arrow)" style="left:' + F[0].toFixed(0) + 'px;top:' + F[1].toFixed(0) + 'px"><svg viewBox="-10 -10 20 20" width="18" height="18" style="transform:rotate(' + (ang + 90).toFixed(0) + 'deg)"><path d="M0 -8V8M-4 -4L0 -8L4 -4M-4 4L0 8L4 4" fill="none" stroke="#6aa6ff" stroke-width="1.8"/></svg></button>';
         html = '<svg>' + svg + '</svg>' + btn;
       }
     }
