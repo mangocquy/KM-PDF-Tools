@@ -481,12 +481,16 @@
   /* cạnh khung cắt gần con trỏ (≤7px): {k:'c'|'a', e:'l'|'r'|'t'|'b'}; 'c' = khung cắt view (không kéo được khi gắn hộp phạm vi), 'a' = khung cắt ghi chú (kéo để đổi lề) */
   /* chọn hộp phạm vi: bấm gần cạnh (≤7px) trong Mặt bằng hoặc 3D */
   function hitScope(e) {
-    if ((S.view !== 'plan' && S.view !== '3d') || S.tool !== 'select') return 0; placeCamera(); const rc = canvas.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top; let best = 0, bd = 7;
+    if ((S.view !== 'plan' && S.view !== '3d') || S.tool !== 'select') return 0; placeCamera(); const rc = canvas.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top; let best = 0, bd = 10;
     const seg = (a, b) => { const ab = [b[0] - a[0], b[1] - a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * ab[0] + (y - a[1]) * ab[1]) / L2)); return Math.hypot(x - a[0] - ab[0] * t, y - a[1] - ab[1] * t); };
     for (const sb of doc.scopes) {
       if (!doc.scopeVisible(sb.id, S.view === '3d' ? '3d' : 'plan' + S.planLevel)) continue; const zs = S.view === '3d' ? [0, sb.h] : [0], C = (z) => [[sb.x0, sb.y0], [sb.x1, sb.y0], [sb.x1, sb.y1], [sb.x0, sb.y1]].map((q) => proj3(q[0], q[1], z));
       for (const z of zs) { const c = C(z); for (let i = 0; i < 4; i++) { const d = seg(c[i], c[(i + 1) % 4]); if (d < bd) { bd = d; best = sb.id; } } }
       if (zs.length === 2) { const c0 = C(0), c1 = C(sb.h); for (let i = 0; i < 4; i++) { const d = seg(c0[i], c1[i]); if (d < bd) { bd = d; best = sb.id; } } }
+    }
+    if (!best && S.view === 'plan') { /* bấm vào trong hộp (không trúng tường/cấu kiện) → chọn hộp nhỏ nhất chứa điểm; bỏ qua hộp mặc định quá lớn */
+      const raw = groundAt(e); if (raw && !hit2d(e)) { setNdc(e); raycaster.setFromCamera(ndc, cam); const wh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0]; let ba = Infinity;
+        if (!wh) for (const sb of doc.scopes) { if (sb.x1 - sb.x0 > 50000 || !doc.scopeVisible(sb.id, 'plan' + S.planLevel) || !doc.inRect([sb.x0, sb.y0, sb.x1, sb.y1], raw)) continue; const a = (sb.x1 - sb.x0) * (sb.y1 - sb.y0); if (a < ba) { ba = a; best = sb.id; } } }
     }
     return best;
   }
