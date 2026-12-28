@@ -8886,8 +8886,32 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
         seg(0, Math.max(0, t - g)); seg(Math.min(L, t + g), L);
         html = &#39;&lt;svg&gt;&#39; + svg + &#39;&lt;/svg&gt;&#39; + lb; }
     }
-    if (!html &amp;&amp; S.view === &#39;plan&#39; &amp;&amp; S.curP &amp;&amp; !S.tdEdit) { const r0 = lineRef(); if (r0 &amp;&amp; MD.dist(r0, S.curP) &gt; 1) html = angleArcHtml(r0, S.curP); }
+    if (!html &amp;&amp; S.view === &#39;plan&#39; &amp;&amp; S.curP &amp;&amp; !S.tdEdit &amp;&amp; DRAW_TOOLS.has(S.tool)) html = previewDimsHtml(lineRef(), S.curP);
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
+  }
+  const DRAW_TOOLS = new Set([&#39;wall&#39;, &#39;grid&#39;, &#39;mline&#39;, &#39;ref&#39;, &#39;railing&#39;, &#39;stair&#39;, &#39;sep&#39;, &#39;section&#39;, &#39;curtain&#39;, &#39;shaft&#39;, &#39;floor&#39;, &#39;column&#39;, &#39;comp&#39;, &#39;t3d&#39;, &#39;measure&#39;, &#39;face&#39;, &#39;dormer&#39;, &#39;mgroup&#39;, &#39;cgrid&#39;, &#39;cmull&#39;, &#39;move&#39;, &#39;copy&#39;].concat(Object.keys(NOTE_T)));
+  /* kích thước tạm khi vẽ: chiều dài đoạn đang vẽ + khoảng cách từ con trỏ tới vật thể gần nhất */
+  function previewDimsHtml(ref, p) {
+    let svg = &#39;&#39;, btn = &#39;&#39;; const f = (v) =&gt; v.toFixed(1), ln = (a, b, c) =&gt; &#39;&lt;line x1=&quot;&#39; + f(a[0]) + &#39;&quot; y1=&quot;&#39; + f(a[1]) + &#39;&quot; x2=&quot;&#39; + f(b[0]) + &#39;&quot; y2=&quot;&#39; + f(b[1]) + &#39;&quot; class=&quot;&#39; + c + &#39;&quot;/&gt;&#39;, dot = (a) =&gt; &#39;&lt;circle cx=&quot;&#39; + f(a[0]) + &#39;&quot; cy=&quot;&#39; + f(a[1]) + &#39;&quot; r=&quot;3&quot;/&gt;&#39;, lab = (a, v) =&gt; &#39;&lt;button class=&quot;tdv ro&quot; style=&quot;left:&#39; + a[0].toFixed(0) + &#39;px;top:&#39; + a[1].toFixed(0) + &#39;px&quot;&gt;&#39; + tdFmt(v) + &#39;&lt;/button&gt;&#39;;
+    if (ref &amp;&amp; MD.dist(ref, p) &gt; 1) {
+      const arc = angleArcHtml(ref, p); svg += arc.replace(/^&lt;svg&gt;|&lt;\/svg&gt;$/g, &#39;&#39;);
+      const A = toScreen(ref), B = toScreen(p), len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (len &gt; 30) {
+        const ux = (B[0] - A[0]) / len, uy = (B[1] - A[1]) / len, rx = B[0] &gt;= A[0] ? 1 : -1; let nx = -uy, ny = ux; const dr = nx * rx; if (Math.abs(dr) &gt; 1e-3 ? dr &gt; 0 : ny &lt; 0) { nx = -nx; ny = -ny; }
+        const o = 34, A2 = [A[0] + nx * o, A[1] + ny * o], B2 = [B[0] + nx * o, B[1] + ny * o];
+        svg += ln(A, [A[0] + nx * (o + 6), A[1] + ny * (o + 6)], &#39;ext&#39;) + ln(B, [B[0] + nx * (o + 6), B[1] + ny * (o + 6)], &#39;ext&#39;) + ln(A2, B2, &#39;dl&#39;) + dot(A2) + dot(B2);
+        btn += lab([(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2], MD.dist(ref, p));
+      }
+    }
+    /* vật thể gần nhất (tường, lưới trục, mặt phẳng tham chiếu), bỏ các đoạn nối với điểm đầu đang vẽ */
+    const lim = 400 * mmPerPx(p); let best = null, bd = lim;
+    const segs = doc.walls.concat(doc.grids.filter((g) =&gt; g.kind === &#39;line&#39;)).concat(doc.refs.filter((r) =&gt; r.base === S.planLevel));
+    for (const w of segs) {
+      if (ref &amp;&amp; (MD.dist(w.a, ref) &lt; 1 || MD.dist(w.b, ref) &lt; 1)) continue;
+      const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(q, p); if (d &gt; 1 &amp;&amp; d &lt; bd) { bd = d; best = q; }
+    }
+    if (best) { const P = toScreen(p), Q = toScreen(best); svg += ln(P, Q, &#39;dl&#39;) + dot(P) + dot(Q); btn += lab([(P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2], bd); }
+    return svg || btn ? &#39;&lt;svg&gt;&#39; + svg + &#39;&lt;/svg&gt;&#39; + btn : &#39;&#39;;
   }
   /* cung góc kiểu Revit: đường ngang tham chiếu từ điểm đầu + cung + số độ */
   function angleArcHtml(a, b) {
@@ -9341,7 +9365,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const gone = S.tool === &#39;select&#39; &amp;&amp; S.gsel ? doc.grid(S.gsel) : null, tgt = one || gone; updateBubbles();
     for (const [el, end] of [[gripA, &#39;a&#39;], [gripB, &#39;b&#39;]]) { el.hidden = !tgt; if (tgt) { const c = proj3(tgt[end][0], tgt[end][1], one ? doc.wallZ(one).z0 : 0); el.style.left = c[0] + &#39;px&#39;; el.style.top = c[1] + &#39;px&#39;; } }
     if ((S.tool === &#39;wall&#39; || S.tool === &#39;grid&#39;) &amp;&amp; S.curP &amp;&amp; S.snap) { const s = toScreen(S.curP); mk.hidden = false; mk.className = S.snap.kind === &#39;none&#39; ? &#39;grid&#39; : S.snap.kind; mk.style.left = s[0] + &#39;px&#39;; mk.style.top = s[1] + &#39;px&#39;; } else mk.hidden = true;
-    const sl = shapeLabel(); if (sl) { const c = toScreen(S.curP); lb.hidden = false; lb.style.left = c[0] + &#39;px&#39;; lb.style.top = (c[1] - 6) + &#39;px&#39;; lb.textContent = sl; } else if (S.draft &amp;&amp; S.curP) { const a = toScreen(S.draft.last), b = toScreen(S.curP); lb.hidden = false; lb.style.left = (a[0] + b[0]) / 2 + &#39;px&#39;; lb.style.top = (a[1] + b[1]) / 2 + &#39;px&#39;; lb.textContent = S.num ? &#39;Input: &#39; + S.num + &#39; mm&#39; : fmtM(MD.dist(S.draft.last, S.curP)) + angTxt(S.draft.last, S.curP); } else lb.hidden = true;
+    const sl = shapeLabel(); if (sl) { const c = toScreen(S.curP); lb.hidden = false; lb.style.left = c[0] + &#39;px&#39;; lb.style.top = (c[1] - 6) + &#39;px&#39;; lb.textContent = sl; } else if (S.draft &amp;&amp; S.curP) { const b = toScreen(S.curP); lb.hidden = false; lb.style.left = (b[0] + 150) + &#39;px&#39;; lb.style.top = (b[1] + 30) + &#39;px&#39;; lb.textContent = S.num ? &#39;Input: &#39; + S.num + &#39; mm&#39; : (angTxt(S.draft.last, S.curP).trim() || fmtM(MD.dist(S.draft.last, S.curP))); } else lb.hidden = true;
   }
 
   /* ---------- chuột / bàn phím trên khung nhìn ---------- */
