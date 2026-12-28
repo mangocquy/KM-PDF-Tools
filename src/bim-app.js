@@ -61,11 +61,11 @@
   let renderer = null;
   try { renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); } catch (e) { renderer = null; }
   if (!renderer) { $('#noGl').hidden = false; }
-  const scene = new T.Scene(); scene.background = new T.Color(0x1a2130);
+  const scene = new T.Scene(); scene.background = new T.Color(0xffffff);
   scene.add(new T.HemisphereLight(0xdfe8ff, 0x3a4252, 0.85)); const sun = new T.DirectionalLight(0xffffff, 0.85); sun.position.set(6, 12, 8); scene.add(sun);
   const persp = new T.PerspectiveCamera(45, 1, 0.1, 3000), ortho = new T.OrthographicCamera(-1, 1, 1, -1, -500, 1500);
   let cam = persp;
-  const gridGroup = new T.Group(); { const g1 = new T.GridHelper(400, 400, 0x33405a, 0x283246), g2 = new T.GridHelper(400, 40, 0x4a5a7c, 0x4a5a7c); g2.position.y = 0.001; gridGroup.add(g1, g2);
+  const gridGroup = new T.Group(); { const g1 = new T.GridHelper(400, 400, 0xe3e6ec, 0xeceef3), g2 = new T.GridHelper(400, 40, 0xc3c9d4, 0xc3c9d4); g2.position.y = 0.001; gridGroup.add(g1, g2);
     const ax = new T.Group(), mk = (c, a, b) => { const g = new T.BufferGeometry().setFromPoints([new T.Vector3(...a), new T.Vector3(...b)]); return new T.Line(g, new T.LineBasicMaterial({ color: c })); };
     ax.add(mk(0xe5484d, [0, 0.002, 0], [3, 0.002, 0]), mk(0x46c37b, [0, 0.002, 0], [0, 0.002, -3]), mk(0x4c8dff, [0, 0, 0], [0, 3, 0])); gridGroup.add(ax); }
   scene.add(gridGroup);
@@ -177,13 +177,17 @@
     if (i < 0) { S.tabs.push({ view: S.view, lv: S.planLevel, cam: null, vv: null }); i = S.tabs.length - 1; } S.tab = i;
   }
   function tabLabel(t) { const base = VIEWS[t.view] || t.view; if (t.view !== 'plan') return base; const l = doc.levels.find((q) => q.id === t.lv); return base + (l ? ' – ' + l.name : ''); }
+  function pinPlanTab() { /* tab Mặt bằng luôn là tab đầu tiên và không đóng được */
+    const cur = S.tabs[S.tab]; let pl = S.tabs.filter((t) => t.view === 'plan'); if (!pl.length) pl = [{ view: 'plan', lv: S.planLevel || doc.levels[0].id, cam: null, vv: null }];
+    S.tabs = pl.slice(0, 1).concat(S.tabs.filter((t) => t.view !== 'plan' && !pl.slice(0, 1).includes(t))); const i = S.tabs.indexOf(cur); S.tab = i < 0 ? (S.view === 'plan' ? 0 : S.tab) : i;
+  }
   function renderTabs() {
-    const el = $('#vtabs'); if (!el) return;
-    el.innerHTML = S.tabs.map((t, i) => '<div class="vt' + (i === S.tab ? ' on' : '') + '" data-vt="' + i + '" title="' + esc(tabLabel(t)) + '"><span class="vtl">' + esc(tabLabel(t)) + '</span><span class="vtx" data-vtx="' + i + '" title="Đóng tab">×</span></div>').join('');
+    const el = $('#vtabs'); if (!el) return; pinPlanTab();
+    el.innerHTML = S.tabs.map((t, i) => '<div class="vt' + (i === S.tab ? ' on' : '') + '" data-vt="' + i + '" title="' + esc(tabLabel(t)) + '"><span class="vtl">' + esc(tabLabel(t)) + '</span>' + (i === 0 && t.view === 'plan' ? '<span class="vtp" title="Tab Mặt bằng cố định">🔒</span>' : '<span class="vtx" data-vtx="' + i + '" title="Đóng tab">×</span>') + '</div>').join('');
     const on = el.querySelector('.vt.on'); if (on && on.scrollIntoView) { const l = on.offsetLeft, r = l + on.offsetWidth; if (l < el.scrollLeft) el.scrollLeft = l; else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth; }
   }
   function closeTab(i) {
-    if (S.tabs.length <= 1) return toast('Phải giữ lại ít nhất một tab.', 'err'); tabSave(); const wasAct = i === S.tab, t = S.tabs[i]; S.tabs.splice(i, 1);
+    if (S.tabs.length <= 1 || (i === 0 && S.tabs[0].view === 'plan')) return toast('Tab Mặt bằng được cố định, không đóng được.', 'err'); tabSave(); const wasAct = i === S.tab, t = S.tabs[i]; S.tabs.splice(i, 1);
     if (!wasAct) { S.tab = S.tabs.indexOf(S.tabs.find((q) => q.view === S.view && (S.view !== 'plan' || q.lv === S.planLevel))); renderTabs(); return; }
     const n = S.tabs[Math.min(i, S.tabs.length - 1)]; S.tab = -1; setView(n.view, false, n.view === 'plan' ? n.lv : 0);
   }
@@ -606,7 +610,7 @@
   $('#dimSvg').addEventListener('pointerdown', (e) => { const g = e.target.closest('[data-did]'); if (!g || e.button !== 0 || S.tool !== 'select') return; e.stopPropagation(); e.preventDefault(); selectDim(+g.dataset.did); });
   function selectGrid(id) { S.esel = null; S.lsel = null; S.sel = []; S.dsel = null; S.gsel = id; rebuild(); renderAll(); }
   const styleOf = () => (S.wire ? 'wire' : (doc.viewProp(vkey()).style || (S.view === '3d' ? 'shaded' : 'hidden')));
-  const edgeBase = () => { const s = styleOf(); return s === 'shaded' || s === 'consistent' ? 0x1b1f27 : 0xeef2f8; };
+  const edgeBase = () => { const s = styleOf(); return s === 'shaded' || s === 'consistent' ? 0x1b1f27 : 0x2a303b; };
   const CATS = [['walls', 'Tường'], ['floors', 'Sàn'], ['columns', 'Cột'], ['stairs', 'Cầu thang'], ['railings', 'Lan can'], ['rooms', 'Phòng'], ['areas', 'Diện tích'], ['notes', 'Chú thích'], ['comps', 'Cấu kiện'], ['shafts', 'Giếng'], ['unders', 'Nền ảnh/CAD'], ['curtains', 'Hệ vách kính'], ['mlines', 'Đường mô hình'], ['t3d', 'Chữ 3D'], ['doors', 'Cửa đi'], ['windows', 'Cửa sổ'], ['grids', 'Lưới trục'], ['dims', 'Kích thước'], ['levels', 'Cao độ (Tầng)'], ['sections', 'Mặt cắt']];
   const vis = (cat) => { const v = doc.viewProp(vkey()).vis; return !v || v[cat] !== false; };
   function bandGeo(shp, hMm, cuts) {
@@ -619,7 +623,7 @@
   function solidMat(color) {
     const st = styleOf(), flat = S.view !== '3d';
     if (st === 'wire') return flat ? new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : new T.MeshStandardMaterial({ color, wireframe: true });
-    const m = st === 'hidden' ? new T.MeshBasicMaterial({ color: 0x1a2130 }) : new T.MeshStandardMaterial({ color: st === 'consistent' ? 0xaeb6c4 : color, roughness: 0.92, metalness: 0 });
+    const m = st === 'hidden' ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: st === 'consistent' ? 0xaeb6c4 : color, roughness: 0.92, metalness: 0 });
     m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
   }
   /* mỗi khối: một mesh (để chọn / che nét khuất) + các cạnh; mud / eud: userData của mesh và của cạnh */
@@ -1408,7 +1412,7 @@
     el.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
     el.addEventListener('wheel', (e) => { el.scrollLeft += e.deltaY; });
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); const t = e.target.closest('[data-vt]'); if (!t) return; const i = +t.dataset.vt;
-      showCtx(e.clientX, e.clientY, [{ label: 'Đóng', fn: () => closeTab(i) }, { label: 'Đóng các tab khác', off: S.tabs.length < 2, fn: () => { const q = S.tabs[i]; tabSave(); S.tabs = [q]; S.tab = 0; setView(q.view, false, q.view === 'plan' ? q.lv : 0); } }, { label: 'Đóng các tab bên phải', off: i >= S.tabs.length - 1, fn: () => { const q = S.tabs[S.tab]; S.tabs.splice(i + 1); if (S.tab > i) { S.tab = i; setView(S.tabs[i].view, false, S.tabs[i].view === 'plan' ? S.tabs[i].lv : 0); } else renderTabs(); } }]); });
+      showCtx(e.clientX, e.clientY, [{ label: 'Đóng', off: i === 0 && S.tabs[0].view === 'plan', fn: () => closeTab(i) }, { label: 'Đóng các tab khác', off: S.tabs.length < 2, fn: () => { const q = S.tabs[i]; tabSave(); S.tabs = S.tabs.filter((x, j) => j === i || (j === 0 && x.view === 'plan')); S.tab = S.tabs.indexOf(q); setView(q.view, false, q.view === 'plan' ? q.lv : 0); } }, { label: 'Đóng các tab bên phải', off: i >= S.tabs.length - 1, fn: () => { const q = S.tabs[S.tab]; S.tabs.splice(i + 1); if (S.tab > i) { S.tab = i; setView(S.tabs[i].view, false, S.tabs[i].view === 'plan' ? S.tabs[i].lv : 0); } else renderTabs(); } }]); });
   })();
   function selectMGroup(id) { S.esel = null; S.lsel = null; S.sel = []; S.gsel = null; S.dsel = null; S.mgs = id; rebuild(); renderAll(); }
   const memberOk = (k) => k[0] === 'w' ? !!doc.wall(+k.slice(1)) : !!elemOf(k);
