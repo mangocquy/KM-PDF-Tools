@@ -402,3 +402,11 @@ body.bw #planSvg .pw.sel .pl,body.bw #planSvg .pw.sel path.pl{stroke:#1f4fd0;str
 #planSvg .mdl.dm-none{display:none}
 #planSvg .ulw path{fill:none;stroke:#a8a8a8;stroke-width:1;vector-effect:non-scaling-stroke;pointer-events:none}
 #planSvg .ulw.up path{stroke-dasharray:6 4}
+
+.stk{display:flex;flex-direction:column;gap:1px;align-self:flex-start;padding-top:4px}
+.stk .bb{flex-direction:row;align-items:center;justify-content:flex-start;min-width:0;gap:6px;padding:3px 8px 3px 5px;font-size:11px;text-align:left;white-space:nowrap}
+.stk .bb svg{width:18px;height:18px}
+#planSvg .nte .nrg{fill:#fff;fill-opacity:.0;stroke:#ffd27a;stroke-width:1.1}#planSvg .nte .nrh{stroke-width:.8}#planSvg .nte .nsolid{fill:#ffd27a}
+body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte .nsolid{fill:#000}body.bw #planSvg .nte rect.nl{stroke:#000}
+#planSvg .nte.sel .nrg,#planSvg .nte.hv .nrg{stroke:#6aa6ff;stroke-width:2}#planSvg .nte .ncl{stroke-width:1.4}
+.rp[data-pl] .stk{display:contents}

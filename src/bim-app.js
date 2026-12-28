@@ -287,6 +287,16 @@
   }
   /* trong mặt bằng, cửa đi / cửa sổ chọn bằng hình 2D (vì khối cửa nằm dưới đoạn tường phía trên cửa) */
   const pinPoly = (p, pts) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const a = pts[i], b = pts[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  function noteHit(n, raw, tol) {
+    const ps = n.pts.length ? n.pts : [n.p], d2 = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+    if (ps.some((q) => d2(q, raw) <= tol)) return true;
+    if (['tag', 'spath', 'tread'].includes(n.kind) && d2(n.p, raw) <= tol * 4) return true;
+    const seg = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((raw[0] - a[0]) * dx + (raw[1] - a[1]) * dy) / L2)); return Math.hypot(raw[0] - a[0] - dx * u, raw[1] - a[1] - dy * u) <= tol; };
+    if (n.kind === 'dline' || n.kind === 'insul') return ps.length > 1 && seg(ps[0], ps[1]);
+    if (n.kind === 'region' || n.kind === 'cloud') { for (let i = 0; i < ps.length; i++) if (seg(ps[i], ps[(i + 1) % ps.length])) return true; return false; }
+    if (['symbol', 'dcomp', 'keynote', 'vref', 'legend'].includes(n.kind)) return d2(n.p, raw) <= tol * 3;
+    return false;
+  }
   function hit2d(e) {
     if (S.view !== 'plan') return null; const raw = groundAt(e); if (!raw) return null; if (cropOut(e)) return null; placeCamera();
     for (const o of doc.openings.filter(ph)) { if (!vis(o.kind === 'door' ? 'doors' : 'windows')) continue; const g = doc.openingGeom(o); if (!g) continue; const dx = (raw[0] - g.c[0]) * g.u[0] + (raw[1] - g.c[1]) * g.u[1], dy = (raw[0] - g.c[0]) * g.n[0] + (raw[1] - g.c[1]) * g.n[1], hi = Math.max(g.eL, g.eR) + 60, lo = Math.min(g.eL, g.eR) - 60; if (Math.abs(dx) <= o.w / 2 + 30 && dy >= (o.kind === 'door' ? lo - o.w : lo) && dy <= (o.kind === 'door' ? hi + o.w : hi)) { if (o.kind === 'door' || (dy >= lo && dy <= hi)) return 'o' + o.id; } }
@@ -300,7 +310,7 @@
       if (S.showRefs) for (const r of doc.refs) if (r.base === S.planLevel && seg(r.a, r.b) <= tol) return 'p' + r.id;
       if (vis('t3d')) for (const t of doc.texts3d) if (t.base === S.planLevel && pinPoly(raw, t3dOutline(t))) return 'x' + t.id;
       if (vis('comps')) for (const c of doc.comps) if (c.base === S.planLevel && pinPoly(raw, doc.compOutline(c))) return 'k' + c.id; }
-    if (vis('notes')) { const tol = mmPerPx(raw) * 12; for (const n of doc.notes) { if (n.base !== S.planLevel) continue; const ps = n.pts.length ? n.pts : [n.p]; if (ps.some((q) => Math.hypot(q[0] - raw[0], q[1] - raw[1]) <= tol) || (n.kind === 'tag' && Math.hypot(n.p[0] - raw[0], n.p[1] - raw[1]) <= tol * 4)) return 'n' + n.id; } }
+    if (vis('notes')) { const tol = mmPerPx(raw) * 12; for (const n of doc.notes) { if (n.base !== S.planLevel) continue; const ps = n.pts.length ? n.pts : [n.p]; if (noteHit(n, raw, tol)) return 'n' + n.id; } }
     if (vis('rooms')) for (const r of doc.rooms.filter(rmOn)) if (pin(raw, r.pts)) return 'm' + r.id;
     if (vis('areas')) for (const r of doc.areas.filter(rmOn)) if (pin(raw, r.pts)) return 'a' + r.id;
     { const tol = mmPerPx(raw) * 6; for (const s of doc.seps) { if (s.base !== S.planLevel) continue; const ab = [s.b[0] - s.a[0], s.b[1] - s.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1], t = Math.max(0, Math.min(1, ((raw[0] - s.a[0]) * ab[0] + (raw[1] - s.a[1]) * ab[1]) / (L2 || 1))); if (Math.hypot(raw[0] - s.a[0] - ab[0] * t, raw[1] - s.a[1] - ab[1] * t) <= tol) return 'q' + s.id; } }
@@ -369,7 +379,11 @@
   const fx = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1);
   const elemOf = (k) => (!k ? null : k[0] === 'f' ? doc.floor(+k.slice(1)) : k[0] === 'c' ? doc.column(+k.slice(1)) : k[0] === 't' ? doc.stair(+k.slice(1)) : k[0] === 'r' ? doc.railing(+k.slice(1)) : k[0] === 'm' ? doc.room(+k.slice(1)) : k[0] === 'a' ? doc.area(+k.slice(1)) : k[0] === 'q' ? doc.sep(+k.slice(1)) : k[0] === 'n' ? doc.note(+k.slice(1)) : k[0] === 'k' ? doc.comp(+k.slice(1)) : k[0] === 'g' ? doc.shaft(+k.slice(1)) : k[0] === 'u' ? doc.under(+k.slice(1)) : k[0] === 'v' ? doc.curtain(+k.slice(1)) : k[0] === 'l' ? doc.mline(+k.slice(1)) : k[0] === 'p' ? doc.refplane(+k.slice(1)) : k[0] === 'x' ? doc.t3d(+k.slice(1)) : k[0] === 'o' ? doc.opening(+k.slice(1)) : k[0] === 's' ? doc.section(+k.slice(1)) : null);
   const eCls = (k) => (S.esel === k ? ' sel' : '') + (S.hoverE === k ? ' hv' : '') + (() => { const E = elemOf(k); return E && doc.demolished(E) ? ' dem' : ''; })();
-  const NOTE_T = { ntext: ['text', 1], ntag: ['tag', 1], nelev: ['elev', 1], ncoord: ['coord', 1], nslope: ['slope', 1], nrad: ['rad', 2], ndia: ['dia', 2], nang: ['ang', 3], narc: ['arc', 3] };
+  const NOTE_T = { ntext: ['text', 1], ntag: ['tag', 1], nelev: ['elev', 1], ncoord: ['coord', 1], nslope: ['slope', 1], nrad: ['rad', 2], ndia: ['dia', 2], nang: ['ang', 3], narc: ['arc', 3],
+    ndline: ['dline', 2], ninsul: ['insul', 2], nsym: ['symbol', 1], ndcomp: ['dcomp', 1], nvref: ['vref', 1], nkey: ['keynote', 1], nlegend: ['legend', 1],
+    ntagmat: ['tag', 1], ntagroom: ['tag', 1], ntagarea: ['tag', 1], ntagmulti: ['tag', 1], ntread: ['tread', 1], nspath: ['spath', 1] };
+  const TAGMODE = { ntagmat: 'mat', ntagmulti: 'multi' }, TAGREQ = { ntagroom: 'm', ntagarea: 'a', ntread: 't', nspath: 't' }, POLY_N = { nregion: 'region', ncloud: 'cloud' };
+  S.nvar = null; S.rg = null;
   function noteSvg(n, cls) {
     const K = S.ann.fs / 12, f1 = (v) => v.toFixed(1), Pq = (p) => sp2(p), txt = (q, s, dx, dy, anc) => '<text class="nt" x="' + f1(q[0] + (dx || 0) * K) + '" y="' + f1(q[1] + (dy || 0) * K) + '" text-anchor="' + (anc || 'start') + '" style="font-size:' + f1(S.ann.fs * 0.5) + 'px">' + esc(s) + '</text>', ln = (a, b, c) => '<path class="' + (c || 'nl') + '" d="M' + fx(a) + 'L' + fx(b) + '"/>';
     const T = doc.noteText(n); let h = '';
@@ -383,10 +397,53 @@
       const a0 = Math.atan2(a[1] - c[1], a[0] - c[0]), a1 = Math.atan2(b[1] - c[1], b[0] - c[0]), d = ((a1 - a0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI, ra = Math.hypot(a[0] - c[0], a[1] - c[1]), rb = Math.hypot(b[0] - c[0], b[1] - c[1]), r = n.kind === 'arc' ? ra : Math.min(ra, rb) * 0.6, mid = a0 + d / 2;
       h = ln(Pq(c), Pq(a), 'nl dash') + ln(Pq(c), Pq(b), 'nl dash') + arc(c, r, a0, d) + txt(Pq([c[0] + r * 1.12 * Math.cos(mid), c[1] + r * 1.12 * Math.sin(mid)]), T, 0, 4, 'middle');
     }
+    else if (n.kind === 'dline') { if (n.pts.length < 2) return ''; h = '<path class="nl" d="M' + fx(Pq(n.pts[0])) + 'L' + fx(Pq(n.pts[1])) + '"/>'; }
+    else if (n.kind === 'insul') {
+      if (n.pts.length < 2) return ''; const a = n.pts[0], b = n.pts[1], Ln = Math.hypot(b[0] - a[0], b[1] - a[1]); if (Ln < 1) return '';
+      const u = [(b[0] - a[0]) / Ln, (b[1] - a[1]) / Ln], nn = [-u[1], u[0]], w = n.w || 100, r = w / 2, pitch = w * 0.9, N = Math.max(1, Math.floor(Ln / pitch)), pp = [];
+      for (let i = 0; i <= N * 16; i++) { const th = i / 16 * 2 * Math.PI, x = pitch * th / (2 * Math.PI) - r * Math.sin(th), y = -r * Math.cos(th); pp.push(Pq([a[0] + u[0] * x + nn[0] * y, a[1] + u[1] * x + nn[1] * y])); }
+      h = '<path class="nl" d="M' + pp.map(fx).join('L') + '"/>' + '<path class="nl" d="M' + fx(Pq([a[0] - nn[0] * r, a[1] - nn[1] * r])) + 'L' + fx(Pq([a[0] + nn[0] * r, a[1] + nn[1] * r])) + 'M' + fx(Pq([a[0] + u[0] * N * pitch - nn[0] * r, a[1] + u[1] * N * pitch - nn[1] * r])) + 'L' + fx(Pq([a[0] + u[0] * N * pitch + nn[0] * r, a[1] + u[1] * N * pitch + nn[1] * r])) + '"/>';
+    }
+    else if (n.kind === 'region') {
+      if (n.pts.length < 3) return ''; const P = n.pts.map(Pq), sp = mmPerPx(n.pts[0]) * 7 * K; let hd = ''; for (const [u, v] of MD.hatchLines(n.pts, 45, sp)) hd += 'M' + fx(Pq(u)) + 'L' + fx(Pq(v));
+      h = '<path class="nrg" d="M' + P.map(fx).join('L') + 'Z"/>' + (hd ? '<path class="nl nrh" d="' + hd + '"/>' : '');
+    }
+    else if (n.kind === 'cloud') {
+      if (n.pts.length < 3) return ''; const P = n.pts.map(Pq), sg = MD.shoelace(n.pts) > 0 ? 1 : -1, ar = 16 * K; let d = 'M' + fx(P[0]);
+      for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], Ln = Math.hypot(B[0] - A[0], B[1] - A[1]); if (Ln < 1) continue; const m = Math.max(1, Math.round(Ln / ar)), u = [(B[0] - A[0]) / Ln, (B[1] - A[1]) / Ln], nn = [u[1] * sg, -u[0] * sg], bl = Ln / m * 0.5; for (let k = 0; k < m; k++) { const s0 = Ln * k / m, s1 = Ln * (k + 1) / m, mid = (s0 + s1) / 2; d += 'Q' + fx([A[0] + u[0] * mid + nn[0] * bl * 1.3, A[1] + u[1] * mid + nn[1] * bl * 1.3]) + ' ' + fx([A[0] + u[0] * s1, A[1] + u[1] * s1]); } }
+      h = '<path class="nl ncl" d="' + d + 'Z"/>';
+    }
+    else if (n.kind === 'dcomp') {
+      const q = n.p, w = n.w || 50, hh = n.h || 100, c = [[q[0] - w / 2, q[1] - hh / 2], [q[0] + w / 2, q[1] - hh / 2], [q[0] + w / 2, q[1] + hh / 2], [q[0] - w / 2, q[1] + hh / 2]].map(Pq), body = 'M' + c.map(fx).join('L') + 'Z';
+      h = '<path class="nl' + (n.sym === 'steel' ? ' nsolid' : '') + '" d="' + body + (n.sym === 'timber' ? 'M' + fx(c[0]) + 'L' + fx(c[2]) + 'M' + fx(c[1]) + 'L' + fx(c[3]) : '') + '"/>' + (n.sym === 'block' ? '<circle class="nd" cx="' + f1((c[0][0] + c[2][0]) / 2) + '" cy="' + f1((c[0][1] + c[2][1]) / 2) + '" r="' + f1(Math.hypot(c[2][0] - c[0][0], c[2][1] - c[0][1]) * 0.08) + '"/>' : '');
+    }
+    else if (n.kind === 'symbol') {
+      const q = Pq(n.p), r = 14 * K;
+      if (n.sym === 'north') h = '<circle class="nl" cx="' + f1(q[0]) + '" cy="' + f1(q[1]) + '" r="' + f1(r) + '"/><path class="nl nsolid" d="M' + fx([q[0], q[1] - r * 1.5]) + 'L' + fx([q[0] - r * 0.45, q[1] + r * 0.7]) + 'L' + fx([q[0], q[1] + r * 0.25]) + 'L' + fx([q[0] + r * 0.45, q[1] + r * 0.7]) + 'Z"/>' + txt([q[0], q[1] - r * 1.65], 'N', 0, 0, 'middle');
+      else if (n.sym === 'cl') h = '<path class="nl dash" d="M' + fx([q[0] - r * 2.2, q[1]]) + 'L' + fx([q[0] + r * 2.2, q[1]]) + '"/>' + txt([q[0], q[1] - 4 * K], 'CL', 0, 0, 'middle');
+      else h = '<path class="nl" d="M' + fx([q[0], q[1] - r]) + 'L' + fx([q[0] + r * 0.9, q[1] + r * 0.6]) + 'L' + fx([q[0] - r * 0.9, q[1] + r * 0.6]) + 'Z"/>' + txt([q[0], q[1] + r * 0.3], n.text || '1', 0, 0, 'middle');
+    }
+    else if (n.kind === 'keynote' || n.kind === 'vref') {
+      const q = Pq(n.p), tx = (n.kind === 'vref' ? '↗ ' : '') + T, wpx = tx.length * S.ann.fs * 0.28 + 8 * K; h = '<path class="nl" d="M' + fx([q[0] - 3 * K, q[1] - 8 * K]) + 'L' + fx([q[0] + wpx, q[1] - 8 * K]) + 'L' + fx([q[0] + wpx, q[1] + 5 * K]) + 'L' + fx([q[0] - 3 * K, q[1] + 5 * K]) + 'Z"/>' + txt(q, tx, 0, 0, 'start');
+    }
+    else if (n.kind === 'spath') {
+      const s = doc.stair(+n.target.slice(1)); if (!s) return ''; const g = doc.stairGeom(s), pl = g.line.map(Pq), e1 = pl[pl.length - 1], e0 = pl[pl.length - 2], Ld = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]) || 1, u = [(e1[0] - e0[0]) / Ld, (e1[1] - e0[1]) / Ld], hd = 7 * K;
+      h = '<path class="nl" d="M' + pl.map(fx).join('L') + '"/><circle class="nd" cx="' + f1(pl[0][0]) + '" cy="' + f1(pl[0][1]) + '" r="' + f1(2.5 * K) + '"/><path class="nl nsolid" d="M' + fx(e1) + 'L' + fx([e1[0] - u[0] * hd + u[1] * hd * 0.4, e1[1] - u[1] * hd - u[0] * hd * 0.4]) + 'L' + fx([e1[0] - u[0] * hd - u[1] * hd * 0.4, e1[1] - u[1] * hd + u[0] * hd * 0.4]) + 'Z"/>' + txt(pl[0], T + ' ' + g.n, 4, -5, 'start');
+    }
+    else if (n.kind === 'tread') {
+      const s = doc.stair(+n.target.slice(1)); if (!s) return ''; const g = doc.stairGeom(s); if (g.form === 'ramp') return ''; let k = 0;
+      for (const st of g.steps) { if (st.landing) continue; k++; const c = st.poly.reduce((o, p) => [o[0] + p[0] / st.poly.length, o[1] + p[1] / st.poly.length], [0, 0]); h += txt(Pq(c), String(k), 0, 3, 'middle'); }
+    }
+    else if (n.kind === 'legend') {
+      const q = Pq(n.p), rs = doc.rooms.filter((r) => r.base === n.base), rh = 9 * K; h = txt(q, T, 0, 0, 'start');
+      rs.forEach((r, i) => { const y = q[1] + (i + 1) * rh; h += '<rect class="nl" x="' + f1(q[0]) + '" y="' + f1(y - 6 * K) + '" width="' + f1(9 * K) + '" height="' + f1(6.5 * K) + '" style="fill:' + esc(r.color) + '"/>' + txt([q[0], y], r.name + ' — ' + (doc.polyArea(r.pts) / 1e6).toFixed(1) + ' m²', 12, 0, 'start'); });
+      if (!rs.length) h += txt(q, '(no rooms on this level)', 0, rh, 'start');
+    }
     return '<g class="nte' + (cls || '') + '">' + h + '</g>';
   }
   function notesSvg() {
     let h = ''; if (vis('notes')) for (const n of doc.notes) if (n.base === S.planLevel) h += noteSvg(n, eCls('n' + n.id));
+    if (POLY_N[S.tool] && S.rg && S.rg.length && S.curP) h += noteSvg({ kind: S.rg.length + 1 < 3 ? 'dline' : POLY_N[S.tool], base: S.planLevel, pts: S.rg.concat([S.curP]), p: S.curP, text: '' }, ' ghostn');
     const NT = NOTE_T[S.tool]; if (NT && S.np && S.np.length && S.curP && NT[0] !== 'tag') { const need = NT[1], pts = S.np.concat([S.curP]); h += noteSvg({ kind: pts.length < need ? 'rad' : NT[0], base: S.planLevel, pts, p: S.curP, text: '' }, ' ghostn'); }
     return h;
   }
@@ -971,7 +1028,7 @@
       if (k === 'x') { const t = doc.t3d(id); if (!t) return false; if (copy) return doc.addText3d(sh(t.p), t.text, clone(t)); t.p = sh(t.p); return true; }
       if (k === 'l') { const m = doc.mline(id); if (!m) return false; if (copy) return doc.addMLine(sh(m.a), sh(m.b), clone(m)); m.a = sh(m.a); m.b = sh(m.b); return true; }
       if (k === 'p') { const r = doc.refplane(id); if (!r) return false; if (copy) return doc.addRef(sh(r.a), sh(r.b), r.name); r.a = sh(r.a); r.b = sh(r.b); return true; }
-      if (k === 'n') { const n = doc.note(id); if (!n) return false; if (copy) return doc.addNote(n.kind, { base: n.base, p: sh(n.p), pts: n.pts.map(sh), text: n.text, target: n.target }); n.p = sh(n.p); n.pts = n.pts.map(sh); return true; }
+      if (k === 'n') { const n = doc.note(id); if (!n) return false; if (copy) return doc.addNote(n.kind, Object.assign(JSON.parse(JSON.stringify(n)), { base: n.base, p: sh(n.p), pts: n.pts.map(sh) })); n.p = sh(n.p); n.pts = n.pts.map(sh); return true; }
       if (k === 'r') { const r = doc.railing(id); if (!r) return false; if (copy) return doc.addRailing(sh(r.a), sh(r.b), clone(r)); r.a = sh(r.a); r.b = sh(r.b); return true; }
       if (k === 't') { const s = doc.stair(id); if (!s) return false; if (copy) return doc.addStair(sh(s.a), sh(s.b), clone(s)); s.a = sh(s.a); s.b = sh(s.b); return true; }
       if (k === 'c') { const c = doc.column(id); if (!c) return false; if (copy) return doc.addColumn(sh(c.p), clone(c)); c.p = sh(c.p); return true; }
@@ -1092,6 +1149,7 @@
     if (mv) { cancelMove(); }
     if (S.dr) { S.dr = null; S.dhover = null; renderAll(); redraw(); }
     if (S.gp) { S.gp = null; S.gripRef = null; ghost(null); hideMarks(); renderAll(); }
+    if (S.rg) { S.rg = null; redraw(); }
     if (S.fp) { S.fp = null; S.gripRef = null; hideMarks(); renderAll(); redraw(); }
     if (!S.draft) return; const d = S.draft; S.draft = null; S.num = ''; if (!d.added) S.undo.pop(); // chưa vẽ đoạn nào thì bỏ bước hoàn tác thừa
     ghost(null); hideMarks(); renderAll();
@@ -1239,10 +1297,15 @@
     if (MT2.includes(S.tool)) { tool2Click(e); return; }
     if (NOTE_T[S.tool]) {
       if (S.view !== 'plan') return toast('Place annotations in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), [kind, need] = NOTE_T[S.tool];
-      if (kind === 'tag') { const key = hit2d(e) || S.hoverE || (S.hoverW ? 'w' + S.hoverW : null); if (!key || key[0] === 'n' || !doc.elemCenter(key)) return toast('Hover over the object to tag (door, wall, column, floor, room...).', 'err'); const off = mmPerPx(raw) * 36; commit(() => { doc.addNote('tag', { base: S.planLevel, target: key, p: [raw[0] + off, raw[1] - off] }); }); return; }
+      if (kind === 'tag' || kind === 'tread' || kind === 'spath') { let key = hit2d(e) || S.hoverE || (S.hoverW ? 'w' + S.hoverW : null); const rq = TAGREQ[S.tool]; if (!key || key[0] === 'w' || rq === 't') { const sa = doc.stairs.find((s) => s.base === S.planLevel && doc.stairGeom(s).steps.some((st) => pinPoly(raw, st.poly))); if (sa && (rq === 't' || !key)) key = 't' + sa.id; } if (!key || key[0] === 'n' || !doc.elemCenter(key) || (rq && key[0] !== rq)) return toast(rq === 'm' ? 'Hover over a room and click.' : rq === 'a' ? 'Hover over an area and click.' : rq === 't' ? 'Hover over a stair and click.' : 'Hover over the object to tag (door, wall, column, floor, room...).', 'err'); const off = mmPerPx(raw) * 36, c0 = doc.elemCenter(key); commit(() => { doc.addNote(kind, { base: S.planLevel, target: key, mode: TAGMODE[S.tool] || '', p: kind === 'tag' ? [raw[0] + off, raw[1] - off] : c0 }); }); return; }
       S.np = (S.np || []).concat([sn.p]);
-      if (S.np.length >= need) { const pts = S.np; S.np = null; let n; commit(() => { n = doc.addNote(kind, kind === 'text' || need === 1 ? { base: S.planLevel, p: pts[0] } : { base: S.planLevel, pts, p: pts[0] }); }); if (kind === 'text' && n) { const id = n.id; setTool('select'); S.esel = 'n' + id; renderAll(); renderProps(); } return; }
+      if (S.np.length >= need) { const pts = S.np; S.np = null; let n; commit(() => { const ex = S.nvar && S.nvar.tool === S.tool ? S.nvar.props : {}; n = doc.addNote(kind, Object.assign(kind === 'text' || need === 1 ? { base: S.planLevel, p: pts[0] } : { base: S.planLevel, pts, p: pts[0] }, kind === 'insul' ? { w: 100 } : {}, ex)); }); if (kind === 'text' && n) { const id = n.id; setTool('select'); S.esel = 'n' + id; renderAll(); renderProps(); } return; }
       redraw(); return;
+    }
+    if (POLY_N[S.tool]) {
+      if (S.view !== 'plan') return toast('Place annotations in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), kd = POLY_N[S.tool];
+      if (S.rg && S.rg.length >= 3) { const s0 = toScreen(S.rg[0]), s1 = toScreen(sn.p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { const pts = S.rg; S.rg = null; commit(() => { doc.addNote(kd, { base: S.planLevel, pts, p: pts[0] }); }); return; } }
+      S.rg = (S.rg || []).concat([sn.p]); redraw(); return;
     }
     if (S.tool === 'room' || S.tool === 'area') {
       if (S.view !== 'plan') return toast('Place in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; let r = null; commit(() => { r = S.tool === 'room' ? doc.addRoomAt(raw, S.planLevel) : doc.addAreaAt(raw, S.planLevel); }); if (!r) toast('No closed region found: check that the walls form a closed loop (or use Room Separator).', 'err'); return;
@@ -1423,7 +1486,7 @@
     if (S.tool === 'scope') { const rw = groundAt(e); if (rw) { S.gripRef = null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
     if (S.tool === 'select' && S.view === 'plan' && !nav && !S.crd) { const cg = cropGripAt(e); if (cg) { canvas.style.cursor = cg.e === 'l' || cg.e === 'r' ? 'ew-resize' : 'ns-resize'; S.crCur = true; } else if (S.crCur) { S.crCur = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'section') { const rw = groundAt(e); if (rw) { S.gripRef = S.secp || null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
-    if ((S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
+    if ((S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
     if ((S.tool === 'room' || S.tool === 'area') && S.view === 'plan') { const rw = groundAt(e); const pv = rw ? doc.faceAt(S.planLevel, rw, S.tool === 'room') : null; if (JSON.stringify(pv) !== JSON.stringify(S.rprev)) { S.rprev = pv; redraw(); } }
     const raw = groundAt(e); if (raw) $('#stPos').textContent = 'X: ' + f2(raw[0] / 1000) + '  Y: ' + f2(raw[1] / 1000);
     if (S.tool === 'grid' && raw) { S.gripRef = S.gshape === 'line' && S.gp && S.gp.length === 1 ? S.gp[0] : null; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; if (S.gp) previewGrid(); redraw(); }
@@ -1583,6 +1646,7 @@
     if (ctrl && (k === 'v' || k === 'V')) { e.preventDefault(); startPaste(); return; }
     if (ctrl) return;
     if (S.tool === 'mgroup' && k === 'Enter') { e.preventDefault(); CMD.mgmake(); return; }
+    if (POLY_N[S.tool] && S.rg && k === 'Enter') { e.preventDefault(); if (S.rg.length >= 3) { const pts = S.rg; S.rg = null; commit(() => { doc.addNote(POLY_N[S.tool], { base: S.planLevel, pts, p: pts[0] }); }); } return; }
     if (S.tool === 'floor' && S.fp && S.fshape === 'poly' && k === 'Enter') { e.preventDefault(); if (S.fp.length >= 3) { const pts = S.fp; S.fp = null; S.gripRef = null; finishFloor(pts); } return; }
     if (S.tool === 'align' && k === 'Tab') { e.preventDefault(); S.alTab = (S.alTab || 0) + 1; const l = S.alh ? [S.alh] : []; S.alK = null; redraw(); toast('Tab: hover again to select the next line.'); return; }
     if ((S.tool === 'door' || S.tool === 'window') && k === ' ') { e.preventDefault(); S.ohand = -(S.ohand || 1); redraw(); return; }
@@ -1611,7 +1675,7 @@
     window.pdfjsLib.GlobalWorkerOptions.workerSrc = L.worker; return window.pdfjsLib;
   }
   function pickFile(accept, cb) { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => { const f = i.files[0]; if (f) cb(f); }; i.click(); }
-  function setTool(t) { if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.mp = null; S.alr = null; S.alh = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = ['wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'; if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
+  function setTool(t) { if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = ['wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'; if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
   function createSimilarSel() {
     if (S.sel.length === 1 && doc.wall(S.sel[0])) { const w = doc.wall(S.sel[0]); S.cur = w.grp; setTool('wall'); toast('Create Similar: draw a wall of the same type "' + doc.group(w.grp).name + '".'); return; }
     const k = S.esel; if (k && k[0] === 'o') { const o = doc.openings.find((q) => q.id === +k.slice(1)); if (o) { setTool(o.kind === 'door' ? 'door' : 'window'); toast('Create Similar: place ' + (o.kind === 'door' ? 'door' : 'window') + '.'); return; } }
@@ -1837,6 +1901,15 @@
     room: [I.room, I.roomSep, I.roomTag], area: [I.area, I.areaB], open: [I.shaft, I.byFace, I.wallOp, I.vert, I.dormer], ref: [I.ref, I.wpShow],
     dim: [I.dimA, I.dimL, I.dimAng, I.dimR, I.dimD, I.dimArc], pt: [I.elevP, I.coordP, I.slopeP], mir: [I.mirV, I.mirH, { label: 'Mirror — pick axis', ico: 'mirror', cmd: 'mirpicktool', tool: 'mirpick', title: 'Select a wall first, then click the wall to use as the mirror axis' }, { label: 'Mirror — draw axis', ico: 'mirror', cmd: 'mirdrawtool', tool: 'mirdraw', title: 'Select a wall first, then click 2 points to draw the axis' }], join: [I.join, I.unjoin, I.jsw], elev: [I.vFront, I.vRight, I.vBack, I.vLeft], cpy: [I.cpy, I.clip, I.paste]
   };
+  Object.assign(ICONS, {
+    dline: '<path d="M4 19L20 5"/><circle cx="4" cy="19" r="1.4"/><circle cx="20" cy="5" r="1.4"/>', region: '<path d="M5 6h14v12H5z"/><path d="M5 14l6-8M5 18L15 6M9 18l10-12M15 18l4-5"/>', dcomp: '<rect x="6" y="4" width="12" height="16"/><path d="M6 4l12 16M18 4L6 20"/>',
+    cloud: '<path d="M6 18a3 3 0 0 1-1-5.8 4 4 0 0 1 7-2.2 4 4 0 0 1 6.4 3.2A2.8 2.8 0 0 1 18 18z"/>', insul: '<path d="M3 12c2-6 4-6 6 0s4 6 6 0 4-6 6 0"/><path d="M3 8v8M21 8v8"/>',
+    spell: '<path d="M3 17l4-10 4 10M4.5 13h5"/><path d="M13 15l3 3 6-7"/>', findrep: '<circle cx="10" cy="10" r="5"/><path d="M14 14l6 6M8 10h4"/>', tagall: '<path d="M3 12l7-7h6v6l-7 7z"/><path d="M12 19l8-8V5"/>',
+    tagmat: '<path d="M4 12l8-8h8v8l-8 8z"/><path d="M12 7l5 5M9 10l5 5"/>', tagmulti: '<path d="M4 12l8-8h8v8l-8 8z"/><path d="M14 8v4M12 10h4"/>', tagroom: '<rect x="4" y="6" width="16" height="12"/><path d="M8 12h8M12 9v6"/>',
+    tagarea: '<rect x="4" y="6" width="16" height="12" stroke-dasharray="3 2"/><path d="M8 12h8"/>', vref: '<path d="M6 4h8l4 4v12H6z"/><path d="M10 16l4-4M11 12h3v3"/>', tread: '<path d="M4 20h5v-5h5v-5h6V5"/><circle cx="7" cy="17" r="1"/><circle cx="12" cy="12" r="1"/>',
+    keynote: '<path d="M7 5h10l4 7-4 7H7l-4-7z"/><path d="M9 12h6"/>', legend: '<rect x="4" y="4" width="16" height="16"/><path d="M4 10h16M10 4v16"/>', symbol: '<circle cx="12" cy="12" r="8"/><path d="M12 5l3 9-3-2-3 2z"/>', spath: '<path d="M5 19L19 5"/><path d="M12 5h7v7"/>'
+  });
+  const KEYNOTES = [['03 30 00', 'Cast-in-place concrete'], ['04 20 00', 'Unit masonry'], ['05 12 00', 'Structural steel framing'], ['06 10 00', 'Rough carpentry'], ['07 21 00', 'Thermal insulation'], ['08 11 00', 'Metal doors and frames'], ['08 51 00', 'Metal windows'], ['09 29 00', 'Gypsum board'], ['09 30 00', 'Tiling'], ['09 91 00', 'Painting']];
   const G = (b, menu) => Object.assign({}, b, { menu });
   const RIB = [
     { id: 'arch', label: 'Architecture', panels: [
@@ -1856,7 +1929,17 @@
     ] },
     { id: 'insert', label: 'Insert', panels: [{ label: 'Input', btns: [{ label: 'Link PDF', ico: 'pdf', cmd: 'inspdf', title: 'Insert page 1 of a PDF as the plan underlay' }, { label: 'Link CAD', ico: 'mline', cmd: 'inscad', title: 'Insert a CAD underlay from a DXF file' }, { label: 'Image', ico: 'image', cmd: 'insimg', title: 'Insert an underlay image (PNG/JPG) into the plan' }] }] },
     { id: 'annot', label: 'Annotate', panels: [{ label: 'Select', btns: [{ label: 'Modify', ico: 'select', cmd: 'select', tool: 'select', big: true }] },
-      { label: 'Dimension', btns: [G(I.dimA, 'dim'), G(Object.assign({}, I.elevP, { label: 'Spot' }), 'pt')] }, { label: 'Detail', btns: [{ label: 'Text', ico: 'textn', cmd: 'ntext', tool: 'ntext', title: 'Place note text (TX)' }, { label: 'Tag', ico: 'tag', cmd: 'ntag', tool: 'ntag', title: 'Tag the object (TG)' }] }] },
+      { label: 'Dimension', btns: [Object.assign({}, I.dimA, { label: 'Aligned' }), Object.assign({}, I.dimL, { label: 'Linear' }), Object.assign({}, I.dimAng, { label: 'Angular' }), Object.assign({}, I.dimR, { label: 'Radial' }), Object.assign({}, I.dimD, { label: 'Diameter' }), Object.assign({}, I.dimArc, { label: 'Arc Length' }), Object.assign({}, I.elevP, { label: 'Spot Elevation' }), Object.assign({}, I.coordP, { label: 'Spot Coordinate' }), Object.assign({}, I.slopeP, { label: 'Spot Slope' })] },
+      { label: 'Detail', btns: [{ label: 'Detail Line', ico: 'dline', cmd: 'ndline', tool: 'ndline', title: 'Detail Line: 2D line that exists only in this view' }, { label: 'Region', ico: 'region', cmd: 'nregion', tool: 'nregion', title: 'Filled Region: closed boundary with a hatch pattern' }, { label: 'Component', ico: 'dcomp', cmd: 'ndcomp', tool: 'ndcomp', title: 'Detail Component: 2D detail block (timber, steel plate, concrete block)' }, { label: 'Revision Cloud', ico: 'cloud', cmd: 'ncloud', tool: 'ncloud', title: 'Revision Cloud: closed cloud outline around a changed area' }, { label: 'Insulation', ico: 'insul', cmd: 'ninsul', tool: 'ninsul', title: 'Insulation: batting symbol along a line' }] },
+      { label: 'Text', btns: [{ label: 'Text', ico: 'textn', cmd: 'ntext', tool: 'ntext', big: true, title: 'Place note text (TX)' }, { label: 'Check Spelling', ico: 'spell', cmd: 'nspell', title: 'Check spelling (basic): repeated words, double spaces, capitalization' }, { label: 'Find/ Replace', ico: 'findrep', cmd: 'nfind', title: 'Find / replace text in notes, room names and sheet names' }] },
+      { label: 'Tag', btns: [{ label: 'Tag by Category', ico: 'tag', cmd: 'ntag', tool: 'ntag', title: 'Tag by Category: tag a door, window, wall, column, floor, room... (TG)' }, { label: 'Tag All', ico: 'tagall', cmd: 'ntagall', title: 'Tag All Not Tagged: tag every object of the chosen categories in this view' },
+        { stack: [{ label: 'Multi-Category', ico: 'tagmulti', cmd: 'ntagmulti', tool: 'ntagmulti', title: 'Multi-Category Tag: tag any object with Category: Name' }, { label: 'Material Tag', ico: 'tagmat', cmd: 'ntagmat', tool: 'ntagmat', title: 'Material Tag: tag the material of a wall, floor or column' }] },
+        { stack: [{ label: 'Area Tag', ico: 'tagarea', cmd: 'ntagarea', tool: 'ntagarea', title: 'Area Tag: tag an area' }, { label: 'Room Tag', ico: 'tagroom', cmd: 'ntagroom', tool: 'ntagroom', title: 'Room Tag: tag a room (name and number)' }] },
+        { stack: [{ label: 'View Reference', ico: 'vref', cmd: 'nvref', title: 'View Reference: reference to another view / sheet' }, { label: 'Tread Number', ico: 'tread', cmd: 'ntread', tool: 'ntread', title: 'Tread Number: number the treads of a stair' }] }] },
+      { label: 'Keynote', btns: [{ label: 'Keynote', ico: 'keynote', cmd: 'nkey', big: true, title: 'Keynote: place a keynote (code + description) from the keynote list' }] },
+      { label: 'Color Fill', btns: [{ label: 'Color Fill Legend', ico: 'legend', cmd: 'nlegend', tool: 'nlegend', title: 'Color Fill Legend: list of rooms with their fill color and area' }] },
+      { label: 'Symbol', btns: [{ label: 'Symbol', ico: 'symbol', cmd: 'nsym', big: true, title: 'Symbol: north arrow, center line, revision triangle' }, { label: 'Stair Path', ico: 'spath', cmd: 'nspath', tool: 'nspath', title: 'Stair Path: arrow showing the up direction of a stair' }] }
+    ] },
     { id: 'mod', label: 'Modify', panels: [
       { label: 'Select', btns: [{ label: 'Modify', ico: 'select', cmd: 'select', tool: 'select', big: true, title: 'Modify / select objects (V)' }] },
       { label: 'Clipboard', btns: [{ label: 'Paste', ico: 'paste', cmd: 'paste', title: 'Paste (Ctrl+V)' }, { label: 'Cut', ico: 'cut', cmd: 'clipcut', title: 'Cut: copy to clipboard, then delete (Ctrl+X)' }, { label: 'Copy to clipboard', ico: 'copy', cmd: 'clipcopy', title: 'Copy to clipboard (Ctrl+C)' }, { label: 'Match Type', ico: 'match', cmd: 'mtypetool', tool: 'mtype', title: 'Match Type (MA): click the source object, then the objects of the same kind to change to the same type' }] },
@@ -1895,6 +1978,7 @@
   };
   function btnHtml(b) {
     if (b.html) return b.html;
+    if (b.stack) return '<div class="stk">' + b.stack.map(btnHtml).join('') + '</div>';
     const at = [b.cmd ? 'data-cmd="' + b.cmd + '"' : '', b.tool ? 'data-tool="' + b.tool + '"' : '', b.tg ? 'data-tg="' + b.tg + '"' : '', b.view ? 'data-view="' + b.view + '"' : '', b.shape ? 'data-shape="' + b.shape + '"' : '', b.gshape ? 'data-gshape="' + b.gshape + '"' : '', b.dkind ? 'data-dkind="' + b.dkind + '"' : '', b.fshape ? 'data-fshape="' + b.fshape + '"' : '', 'data-ico="' + b.ico + '"', b.soon ? 'disabled' : ''].filter(Boolean).join(' ');
     return '<button class="bb' + (b.big ? ' big' : '') + (b.soon ? ' soon' : '') + (b.tg ? ' tg' : '') + '" ' + at + ' title="' + esc(b.soon ? b.label + ' — coming soon' : (b.title || b.label)) + '"' + (b.menu ? ' data-menu="' + b.menu + '"' : '') + '>' + esc(b.label) + (b.menu ? '<i class="ar" title="More options">▾</i>' : '') + '</button>';
   }
@@ -1931,7 +2015,7 @@
   function showTab(id) { S.rt = id; for (const x of $$('.rt')) x.classList.toggle('on', x.dataset.rt === id); for (const x of $$('.rtab')) x.classList.toggle('on', x.dataset.rtab === id); }
   $('#rtabs').addEventListener('click', (e) => { const t = e.target.closest('.rt'); if (t) showTab(t.dataset.rt); });
   function syncRibbon() {
-    const mode = S.tool === 'wall' ? 'place' : S.tool === 'door' || S.tool === 'window' ? 'oplace' : S.tool === 'column' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || ['align', 'offset', 'split', 'trim', 'mtype', 'trimm', 'splitg', 'measure', 'mirpick', 'mirdraw', 'array', 'comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'joingeo', 'unjoingeo', 'jswitch'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? 'esel' : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
+    const mode = S.tool === 'wall' ? 'place' : S.tool === 'door' || S.tool === 'window' ? 'oplace' : S.tool === 'column' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['align', 'offset', 'split', 'trim', 'mtype', 'trimm', 'splitg', 'measure', 'mirpick', 'mirdraw', 'array', 'comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'joingeo', 'unjoingeo', 'jswitch'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? 'esel' : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
     if (mode !== S.ctx) {
       if (mode) { tab.hidden = false; tab.textContent = CTX[mode].label; pane.innerHTML = CTX[mode].panels.map(panelHtml).join(''); injectIcons(pane); if (!S.ctx && S.rt !== 'ctx') S.prevRt = S.rt; showTab('ctx'); }
       else { tab.hidden = true; if (S.rt === 'ctx') showTab(S.prevRt || 'arch'); }
@@ -2252,8 +2336,8 @@
     } else if (S.tool === 'align' || S.tool === 'offset' || S.tool === 'split' || S.tool === 'trim') {
       const HT = { align: 'Click the reference line (wall face, wall centerline, grid, reference plane, floor edge, column edge/center), then click the line to move so that it coincides. The two lines must be parallel. Tab: switch to next line; Multiple align: keep the reference line.', offset: 'Click a wall (on the side where the copy should be created). Distance from the box below.', split: 'Click on a wall where it should be split into two walls (not inside a door).', trim: 'Click the first wall, then the second wall: both extend/trim to the centerline intersection (the end near the click moves).' };
       h += etype('Edit wall', 'trim', { align: 'Align', offset: 'Offset', split: 'Split wall', trim: 'Cut / join corner' }[S.tool]) + (S.tool === 'offset' ? psec('Offset', prow('Distance (mm)', '<input type="number" data-offd="1" step="10" value="' + S.offd + '">')) : '') + '<p class="hintp">' + HT[S.tool] + ' Esc to finish.</p>';
-    } else if (NOTE_T[S.tool]) {
-      const HINT = { ntext: 'Click to place text, then edit the content in the properties panel.', ntag: 'Hover over a door, wall, column, floor, room... and click to place the tag (the leader is drawn automatically).', nelev: 'Click the point to annotate the elevation (taken from the floor surface below that point).', ncoord: 'Click the point to annotate the coordinates.', nslope: 'Click on a sloped roof / stair / ramp to annotate the slope.', nrad: 'Click the center, then a point on the circle.', ndia: 'Click the center, then a point on the circle.', nang: 'Click the corner vertex, then a point on the first edge, then the second edge.', narc: 'Click the center, arc start point, arc end point.' };
+    } else if (NOTE_T[S.tool] || POLY_N[S.tool]) {
+      const HINT = { ndline: 'Click 2 points to draw a detail line (a 2D line that exists only in this view).', ninsul: 'Click the start and end of the insulation run (batting symbol).', nregion: 'Click each corner of the filled region; click the first point (or Enter) to close.', ncloud: 'Click each corner of the revision cloud; click the first point (or Enter) to close.', nsym: 'Click to place the symbol.', ndcomp: 'Click to place the detail component.', nvref: 'Click to place the view reference.', nkey: 'Click to place the keynote.', nlegend: 'Click to place the room color legend (list of rooms with their color and area).', ntagmat: 'Hover over a wall, floor or column and click: the tag shows its material.', ntagroom: 'Hover over a room and click to place the room tag.', ntagarea: 'Hover over an area and click to place the area tag.', ntagmulti: 'Hover over any object and click: the tag shows Category: Name.', ntread: 'Click a stair to number its treads.', nspath: 'Click a stair to draw its up-direction path.', ntext: 'Click to place text, then edit the content in the properties panel.', ntag: 'Hover over a door, wall, column, floor, room... and click to place the tag (the leader is drawn automatically).', nelev: 'Click the point to annotate the elevation (taken from the floor surface below that point).', ncoord: 'Click the point to annotate the coordinates.', nslope: 'Click on a sloped roof / stair / ramp to annotate the slope.', nrad: 'Click the center, then a point on the circle.', ndia: 'Click the center, then a point on the circle.', nang: 'Click the corner vertex, then a point on the first edge, then the second edge.', narc: 'Click the center, arc start point, arc end point.' };
       h += etype('Annotate', 'textn', 'Placing') + psec('Placing', prow('Level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">' + HINT[S.tool] + ' Esc to finish.</p>';
     } else if (S.tool === 'room' || S.tool === 'area' || S.tool === 'sep') {
       h += etype(S.tool === 'room' ? 'Room' : S.tool === 'area' ? 'Area' : 'Room separation line', S.tool === 'room' ? 'room' : S.tool === 'area' ? 'area' : 'mline', 'Placing') + psec('Placing', prow('Level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">' + (S.tool === 'sep' ? 'Click 2 points to draw a room separation line (use when a room has no closed walls around it).' : 'Hover inside a closed region between walls (a preview outline shows) and click to create. ' + (S.tool === 'room' ? 'Rooms are inset from the wall edge and update automatically when walls change.' : 'Area is measured to the wall centerline.')) + '</p>';
@@ -2293,8 +2377,8 @@
       } else if (k === 'x') {
         h += etype('3D Text', 'text3d', E.text) + psec('Content', prow('Text', pt('text', E.text)) + prow('Text height (mm)', pn('size', E.size, 50)) + prow('Thickness (mm)', pn('thick', E.thick, 10)) + prow('Color', pc('color', E.color))) + psec('Position', prow('Level', ps('base', lvl, E.base)) + prow('Height offset (mm)', pn('baseOff', E.baseOff)) + prow('Rotate (degrees)', pn('rot', E.rot, 15)) + prow('X (mm)', pn('px', E.p[0], 1)) + prow('Y (mm)', pn('py', E.p[1], 1)));
       } else if (k === 'n') {
-        const NAMES = { text: 'Text', tag: 'Tag', elev: 'Point elevation', coord: 'Point coordinates', slope: 'Spot slope', rad: 'Radius', dia: 'Diameter', ang: 'Angle', arc: 'Arc length' };
-        h += etype(NAMES[E.kind], E.kind === 'text' ? 'textn' : E.kind === 'tag' ? 'tag' : 'dim', NAMES[E.kind] + ' ' + E.id) + psec('Content', (E.kind === 'text' ? prow('Text', '<input type="text" data-ep="text" value="' + esc(E.text) + '">') : E.kind === 'tag' ? prow('Attach to', E.target, 'ro') + prow('Custom text', '<input type="text" data-ep="text" placeholder="(automatic)" value="' + esc(E.text) + '">') : prow('Value (calculated)', esc(doc.noteText(E)), 'ro')) + prow('Level', ps('base', lvl, E.base)));
+        const NAMES = { text: 'Text', tag: 'Tag', elev: 'Point elevation', coord: 'Point coordinates', slope: 'Spot slope', rad: 'Radius', dia: 'Diameter', ang: 'Angle', arc: 'Arc length', dline: 'Detail line', insul: 'Insulation', region: 'Filled region', cloud: 'Revision cloud', dcomp: 'Detail component', symbol: 'Symbol', vref: 'View reference', keynote: 'Keynote', spath: 'Stair path', tread: 'Tread numbers', legend: 'Color fill legend' };
+        h += etype(NAMES[E.kind], E.kind === 'text' ? 'textn' : E.kind === 'tag' ? 'tag' : 'dim', NAMES[E.kind] + ' ' + E.id) + psec('Content', (['text', 'keynote', 'vref', 'legend'].includes(E.kind) ? prow('Text', '<input type="text" data-ep="text" value="' + esc(E.text) + '">') : E.kind === 'tag' ? prow('Attach to', E.target, 'ro') + prow('Custom text', '<input type="text" data-ep="text" placeholder="(automatic)" value="' + esc(E.text) + '">') : prow('Value (calculated)', esc(doc.noteText(E)), 'ro')) + prow('Level', ps('base', lvl, E.base)));
       } else if (k === 'q') {
         h += etype('Room separation line', 'mline', 'Split ' + E.id) + psec('Information', prow('Level', esc(doc.level(E.base).name), 'ro') + prow('Length (mm)', f2(MD.dist(E.a, E.b)), 'ro')) + '<p class="hintp">This line divides space when rooms are detected automatically. Press Delete to remove.</p>';
       } else if (k === 'm') {
@@ -2515,6 +2599,32 @@
     if (t.id === 'delGrp') { const id = S.cur; if (doc.groups.length <= 1) return toast('At least one wall group must remain', 'err'); if (doc.groupUsed(id)) return toast('This group still has walls; move the walls to another group before deleting', 'err'); commit(() => doc.removeGroup(id)); if (!doc.group(S.cur)) S.cur = doc.groups[0].id; renderAll(); return; }
   });
 
+
+  /* ---------- Annotate: lệnh bổ sung (giống tab Annotate của Revit) ---------- */
+  for (const k of ['ndline', 'ninsul', 'nregion', 'ncloud', 'ntagmat', 'ntagroom', 'ntagarea', 'ntagmulti', 'ntread', 'nspath', 'nlegend']) CMD[k] = () => setTool(k);
+  CMD.nsym = () => askForm('Symbol', [{ k: 'sym', label: 'Symbol', type: 'select', options: [['north', 'North arrow'], ['cl', 'Center line (CL)'], ['rev', 'Revision triangle']], value: 'north' }], (v) => { S.nvar = { tool: 'nsym', props: { sym: v.sym, text: v.sym === 'rev' ? '1' : '' } }; setTool('nsym'); });
+  CMD.ndcomp = () => askForm('Detail Component', [{ k: 'c', label: 'Component', type: 'select', options: [['t1', 'Timber 50 × 100'], ['t2', 'Timber 50 × 150'], ['s1', 'Steel plate 10 × 100'], ['b1', 'Concrete block 200 × 200']], value: 't1' }], (v) => { const D = { t1: ['timber', 50, 100], t2: ['timber', 50, 150], s1: ['steel', 10, 100], b1: ['block', 200, 200] }[v.c]; S.nvar = { tool: 'ndcomp', props: { sym: D[0], w: D[1], h: D[2] } }; setTool('ndcomp'); });
+  CMD.nkey = () => askForm('Keynote', [{ k: 'k', label: 'Keynote', type: 'select', options: KEYNOTES.map((x, i) => [i, x[0] + ' — ' + x[1]]), value: 0 }, { k: 'custom', label: 'Custom text (optional)', type: 'text', value: '' }], (v) => { const kn = KEYNOTES[+v.k] || KEYNOTES[0]; S.nvar = { tool: 'nkey', props: { text: v.custom.trim() || kn[0] + ' ' + kn[1] } }; setTool('nkey'); });
+  CMD.nvref = () => {
+    const opts = doc.levels.map((l) => ['plan:' + l.id, 'Plan – ' + l.name]).concat(['front', 'right', 'back', 'left'].map((k) => [k, VIEWS[k] || k]), doc.sections.map((s) => ['sec:' + s.id, s.name]));
+    askForm('View Reference', [{ k: 'v', label: 'Referenced view', type: 'select', options: opts, value: opts[0][0] }], (v) => { const sh = doc.sheets.find((s) => s.views.some((q) => q.view === v.v)), nm = (opts.find((o) => o[0] === v.v) || [0, v.v])[1]; S.nvar = { tool: 'nvref', props: { text: nm + ' / ' + (sh ? sh.number : '—') } }; setTool('nvref'); });
+  };
+  CMD.ntagall = () => {
+    if (S.view !== 'plan') return toast('Tag All works in Plan.', 'err');
+    askForm('Tag All Not Tagged', [{ k: 'c', label: 'Category', type: 'select', options: [['all', 'All categories'], ['o', 'Doors & windows'], ['w', 'Walls'], ['m', 'Rooms'], ['a', 'Areas'], ['c', 'Columns'], ['f', 'Floors'], ['t', 'Stairs']], value: 'o' }], (v) => { let n = 0; commit(() => { n = doc.tagAll(S.planLevel, v.c === 'all' ? ['o', 'w', 'm', 'a', 'c', 'f', 't'] : [v.c]); }); toast(n ? 'Added ' + n + ' tags.' : 'Nothing to tag: every object already has a tag.', n ? 'ok' : 'err'); });
+  };
+  CMD.nfind = () => askForm('Find / Replace', [{ k: 'q', label: 'Find', type: 'text', value: '' }, { k: 'r', label: 'Replace with', type: 'text', value: '' }, { k: 'cs', label: 'Match case', type: 'select', options: [['0', 'No'], ['1', 'Yes']], value: '0' }, { k: 'act', label: 'Action', type: 'select', options: [['find', 'Find (count)'], ['rep', 'Replace all']], value: 'find' }], (v) => {
+    if (!v.q) return toast('Enter the text to find.', 'err'); const cs = v.cs === '1';
+    if (v.act === 'find') { const r = doc.findText(v.q, cs); toast(r.length ? r.length + ' match(es): ' + r.slice(0, 4).map((x) => x.where + ' “' + x.text + '”').join('; ') + (r.length > 4 ? '…' : '') : 'No match found.', r.length ? 'ok' : 'err'); return; }
+    let n = 0; commit(() => { n = doc.replaceText(v.q, v.r, cs); }); toast(n ? 'Replaced ' + n + ' occurrence(s).' : 'No match found.', n ? 'ok' : 'err'); renderAll();
+  });
+  CMD.nspell = () => {
+    const iss = doc.spellIssues(); if (!iss.length) return toast('No problems found (basic check: repeated words, double spaces, capitalization, extra spaces).', 'ok');
+    const old = document.getElementById('spellModal'); if (old) old.remove(); const m = document.createElement('div'); m.id = 'spellModal'; m.className = 'modal';
+    m.innerHTML = '<div class="dlg" style="min-width:0;width:460px"><div class="dh">Check Spelling<button class="x" data-sp="x">✕</button></div><div class="db" style="display:block"><p style="font-size:12px;margin:0 0 6px">' + iss.length + ' problem(s) found (basic check, not a dictionary):</p><div style="max-height:260px;overflow:auto;font-size:12px">' + iss.slice(0, 40).map((x) => '<div style="padding:3px 0;border-bottom:1px solid #d9dee8"><b>' + esc(x.where) + '</b> — ' + esc(x.issue) + '<br><span style="color:#5c6780">“' + esc(x.text) + '”</span></div>').join('') + '</div></div><div class="df"><button class="btn" data-sp="fix">Fix all</button><button class="btn ghost" data-sp="x">Close</button></div></div>';
+    document.body.appendChild(m); m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') m.remove(); });
+    m.addEventListener('click', (e) => { const b = e.target.closest('[data-sp]'); if (!b && e.target !== m) return; if (b && b.dataset.sp === 'fix') { let n = 0; commit(() => { n = doc.spellFix(); }); toast('Fixed ' + n + ' text(s).', 'ok'); renderAll(); } m.remove(); });
+  };
   window.__bim = { cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();

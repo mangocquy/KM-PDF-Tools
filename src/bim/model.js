@@ -704,11 +704,64 @@
       if (k === 'w') { const w = this.wall(id); return w ? [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2] : null; }
       return null;
     },
+    /* ---- ghi chú nâng cao (tab Annotate): vật liệu / loại đối tượng, Tag All, Find-Replace, kiểm tra chính tả cơ bản ---- */
+    catOf(key) { const k = key[0], id = +key.slice(1); if (k === 'o') { const o = this.opening(id); return o ? (o.kind === 'door' ? 'Door' : 'Window') : '?'; } return { w: 'Wall', c: 'Column', f: 'Floor', t: 'Stairs', r: 'Railing', m: 'Room', a: 'Area' }[k] || '?'; },
+    matOf(key) {
+      const k = key[0], id = +key.slice(1);
+      if (k === 'w') { const w = this.wall(id); if (!w) return '?'; const L = this.layersOf(this.group(w.grp)), c = L.find((l) => l.struct) || L[0]; return c ? c.mat : 'No material'; }
+      const e = k === 'f' ? this.floor(id) : k === 'c' ? this.column(id) : null; if (e) return e.mat || 'No material';
+      return 'No material';
+    },
+    tagAll(base, cats) {
+      const done = new Set(this.notes.filter((n) => n.kind === 'tag' && n.base === base).map((n) => n.target)), keys = []; let cnt = 0;
+      if (cats.includes('o')) for (const o of this.openings) { const w = this.wall(o.wall); if (w && w.base === base) keys.push('o' + o.id); }
+      if (cats.includes('w')) for (const w of this.walls) if (w.base === base) keys.push('w' + w.id);
+      if (cats.includes('m')) for (const r of this.rooms) if (r.base === base) keys.push('m' + r.id);
+      if (cats.includes('a')) for (const r of this.areas) if (r.base === base) keys.push('a' + r.id);
+      if (cats.includes('c')) for (const c of this.columns) if (c.base === base) keys.push('c' + c.id);
+      if (cats.includes('f')) for (const f of this.floors) if (f.base === base) keys.push('f' + f.id);
+      if (cats.includes('t')) for (const t of this.stairs) if (t.base === base) keys.push('t' + t.id);
+      for (const k of keys) { if (done.has(k)) continue; const c = this.elemCenter(k); if (!c) continue; this.addNote('tag', { base, target: k, p: [c[0] + 400, c[1] - 400] }); cnt++; }
+      return cnt;
+    },
+    findText(q, cs) {
+      if (!q) return []; const m = (t) => (cs ? String(t).includes(q) : String(t).toLowerCase().includes(String(q).toLowerCase())), out = [];
+      for (const n of this.notes) if (n.text && m(n.text)) out.push({ where: 'Note ' + n.id + ' (' + n.kind + ')', text: n.text });
+      for (const r of this.rooms) if (m(r.name)) out.push({ where: 'Room ' + r.num, text: r.name });
+      for (const s of this.sheets) if (m(s.name)) out.push({ where: 'Sheet ' + s.number, text: s.name });
+      return out;
+    },
+    replaceText(q, r, cs) {
+      if (!q) return 0; const re = new RegExp(String(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), cs ? 'g' : 'gi'); let c = 0; const rep = (t) => String(t).replace(re, () => { c++; return r; });
+      for (const n of this.notes) if (n.text) n.text = rep(n.text);
+      for (const x of this.rooms) x.name = rep(x.name);
+      for (const s of this.sheets) s.name = rep(s.name);
+      return c;
+    },
+    spellIssues() {
+      const out = [], chk = (where, t) => { t = String(t || ''); if (!t.trim()) return; if (/ {2,}/.test(t)) out.push({ where, text: t, issue: 'Double space' }); if (/\b(\p{L}+)\s+\1\b/iu.test(t)) out.push({ where, text: t, issue: 'Repeated word' }); if (/^\p{Ll}/u.test(t.trim()) && t.trim().length > 3) out.push({ where, text: t, issue: 'Does not start with a capital letter' }); if (/\s$|^\s/.test(t)) out.push({ where, text: t, issue: 'Leading / trailing space' }); };
+      for (const n of this.notes) if (n.text) chk('Note ' + n.id, n.text);
+      for (const r of this.rooms) chk('Room ' + r.num, r.name);
+      for (const s of this.sheets) chk('Sheet ' + s.number, s.name);
+      return out;
+    },
+    spellFix() {
+      let c = 0; const fx = (t) => { const o = String(t); let v = o.replace(/ {2,}/g, ' ').trim().replace(/\b(\p{L}+)(\s+\1\b)+/giu, '$1'); if (/^\p{Ll}/u.test(v) && v.length > 3) v = v[0].toUpperCase() + v.slice(1); if (v !== o) c++; return v; };
+      for (const n of this.notes) if (n.text) n.text = fx(n.text);
+      for (const r of this.rooms) r.name = fx(r.name);
+      for (const s of this.sheets) s.name = fx(s.name);
+      return c;
+    },
     noteText(n) {
       const fm = (z) => (Math.abs(z) < 0.5 ? '±0.000' : (z > 0 ? '+' : '−') + (Math.abs(z) / 1000).toFixed(3));
       if (n.kind === 'text') return n.text;
+      if (['dline', 'region', 'cloud', 'insul', 'dcomp', 'symbol', 'vref', 'keynote'].includes(n.kind)) return n.text || '';
+      if (n.kind === 'spath') { const t = this.stair(+n.target.slice(1)); return t ? 'UP' : '?'; }
+      if (n.kind === 'tread') return '';
+      if (n.kind === 'legend') return n.text || 'Room legend';
       if (n.kind === 'tag') {
-        if (n.text) return n.text; const id = +n.target.slice(1), k = n.target[0];
+        if (n.text) return n.text; if (n.mode === 'mat') return this.matOf(n.target); if (n.mode === 'multi') return this.catOf(n.target) + ': ' + this.noteText({ kind: 'tag', target: n.target });
+        const id = +n.target.slice(1), k = n.target[0];
         if (k === 'o') { const o = this.opening(id); if (!o) return '?'; const t = this.typeOf(o.kind, o.type); return o.mark || (t ? t.name : (o.kind === 'door' ? 'Door ' : 'Window ') + o.id); }
         if (k === 'w') { const w = this.wall(id); return w ? this.group(w.grp).name : '?'; }
         if (k === 'm') { const r = this.room(id); return r ? r.name + ' ' + r.num : '?'; }
