@@ -196,7 +196,13 @@
     refLine(r) {
       if (!r) return null;
       if (r.t === 'g') { const g = this.grid(r.id); return g ? { a: g.a, b: g.b } : null; }
-      const w = this.wall(r.id); if (!w) return null; const P = this.wallPolygon(w); return { a: P[r.e], b: P[(r.e + 1) % 4] };
+      const w = this.wall(r.id); if (!w) return null; const P = this.wallPolygon(w);
+      if (r.e === 4) return { a: w.a, b: w.b }; /* đường tim tường */
+      if (r.e >= 10) { /* ranh giới giữa các lớp cấu tạo: sau lớp thứ e-10 */
+        const g = this.group(w.grp), L = this.layersOf(g), T = g.thickMm; let acc = 0; for (let i = 0; i <= r.e - 10 && i < L.length; i++) acc += L[i].thick; const f = acc / T; if (!(f > 0 && f < 1)) return null;
+        const lp = (a, b) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]; return { a: lp(P[0], P[3]), b: lp(P[1], P[2]) };
+      }
+      return { a: P[r.e], b: P[(r.e + 1) % 4] };
     }
     addDim(o) { if (!o || !o.refs || o.refs.length !== 2) return null; const d = { id: ++this.dimSeq, kind: o.kind === 'linear' ? 'linear' : 'aligned', refs: o.refs.map((r) => Object.assign({}, r)), p: o.p.slice() }; if (!this.dimGeom(d)) { this.dimSeq--; return null; } this.dims.push(d); return d; }
     dim(id) { return this.dims.find((d) => d.id === id) || null; }

@@ -319,7 +319,7 @@
   function updateHover(e) {
     let w = null, g = null, el = null, sc = 0, cr = '';
     if (e && !nav && !selBox && !zd && !gd && S.tool === 'select') { sc = hitScope(e); const cg = cropGripAt(e); cr = cg ? cg.k + cg.e : ''; }
-    if (e && !nav && !selBox && !zd && !gd && !cropOut(e)) {
+    if (e && !nav && !selBox && !zd && !gd && !cropOut(e) && S.tool !== 'dim') {
       placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0];
       if (hit) { if (hit.object.userData.key) el = hit.object.userData.key; else w = hit.object.userData.id; } else g = hitGrid(e);
       { const k2 = S.view === 'plan' ? hit2d(e) : null; if (k2) { el = k2; w = null; g = null; } }
@@ -336,7 +336,12 @@
   /* ---------- kích thước (annotate): chọn cạnh tham chiếu — rê chuột vào cạnh nào cạnh đó sáng lên ---------- */
   const sameRef = (a, b) => a && b && a.t === b.t && a.id === b.id && (a.e || 0) === (b.e || 0);
   function dimCands() {
-    const out = []; for (const w of doc.walls.filter(ph)) { const P = doc.wallPolygon(w); for (let i = 0; i < 4; i++) out.push({ ref: { t: 'w', id: w.id, e: i }, a: P[i], b: P[(i + 1) % 4] }); }
+    const out = []; for (const w of doc.walls.filter(ph)) {
+      const P = doc.wallPolygon(w); for (let i = 0; i < 4; i++) out.push({ ref: { t: 'w', id: w.id, e: i }, a: P[i], b: P[(i + 1) % 4] });
+      const g = doc.group(w.grp), px = g.thickMm / (mmPerPx([w.a[0], w.a[1]]) || 1); if (S.view !== 'plan' || px < 8) continue; /* thu nhỏ: chỉ 2 mặt tường; phóng to: thêm tim tường + từng lớp */
+      out.push({ ref: { t: 'w', id: w.id, e: 4 }, a: w.a, b: w.b });
+      if (px >= 24) { const n = doc.layersOf(g).length; for (let i = 0; i < n - 1; i++) { const R = { t: 'w', id: w.id, e: 10 + i }, q = doc.refLine(R); if (q) out.push({ ref: R, a: q.a, b: q.b }); } }
+    }
     for (const g of doc.grids) if (g.kind === 'line') out.push({ ref: { t: 'g', id: g.id }, a: g.a, b: g.b }); return out;
   }
   function updateDimHover(e) {
