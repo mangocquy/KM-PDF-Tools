@@ -613,7 +613,9 @@
     const deg = Math.abs(d) * 180 / Math.PI, f = (v) => v.toFixed(1), P = (ang, rad) => [A[0] + Math.cos(ang) * rad, A[1] + Math.sin(ang) * rad];
     const s0 = P(r0, r), s1 = P(th, r), tl = P(r0 + d / 2, r + 14), hx = A[0] + (r0 === 0 ? 1 : -1) * Math.max(r + 22, Math.min(len, 120));
     const txt = (Math.abs(deg - Math.round(deg)) < 0.005 ? String(Math.round(deg)) : deg.toFixed(2)) + '°';
-    return '<svg><line x1="' + f(A[0]) + '" y1="' + f(A[1]) + '" x2="' + f(hx) + '" y2="' + f(A[1]) + '" class="aref"/>'
+    const wa = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, m45 = ((wa % 45) + 45) % 45, on45 = Math.min(m45, 45 - m45) < 0.05, ux = Math.cos(th), uy = Math.sin(th), K = 4000;
+    const cl = on45 ? '<line x1="' + f(A[0] - ux * K) + '" y1="' + f(A[1] - uy * K) + '" x2="' + f(A[0] + ux * K) + '" y2="' + f(A[1] + uy * K) + '" class="acl"/>' : '';
+    return '<svg>' + cl + '<line x1="' + f(A[0]) + '" y1="' + f(A[1]) + '" x2="' + f(hx) + '" y2="' + f(A[1]) + '" class="aref"/>'
       + (deg > 0.01 ? '<path class="aarc" d="M' + f(s0[0]) + ' ' + f(s0[1]) + ' A' + f(r) + ' ' + f(r) + ' 0 0 ' + (d > 0 ? 1 : 0) + ' ' + f(s1[0]) + ' ' + f(s1[1]) + '"/>' : '')
       + '<text x="' + f(tl[0]) + '" y="' + f(tl[1]) + '" class="atxt" text-anchor="middle" dominant-baseline="middle">' + txt + '</text></svg>';
   }

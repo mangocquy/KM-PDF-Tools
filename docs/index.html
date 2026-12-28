@@ -6936,6 +6936,7 @@ body.bw #dimSvg .dim:not(:hover) line,body.bw #dimSvg .dim:not(:hover) path{stro
 #planSvg g.scp .scb{fill:none !important}
 
 #tdim line.aref{stroke:#8a8f99;stroke-width:1;stroke-dasharray:5 3}#tdim path.aarc{fill:none;stroke:#2f6fdf;stroke-width:1.2}#tdim text.atxt{fill:#1b4fd8;font:600 12px Arial,sans-serif;stroke:#fff;stroke-width:3px;paint-order:stroke}
+#tdim line.acl{stroke:#19c3f0;stroke-width:1.2;stroke-dasharray:9 5}
 
 &lt;/style&gt;
 &lt;/head&gt;
@@ -8895,7 +8896,9 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const deg = Math.abs(d) * 180 / Math.PI, f = (v) =&gt; v.toFixed(1), P = (ang, rad) =&gt; [A[0] + Math.cos(ang) * rad, A[1] + Math.sin(ang) * rad];
     const s0 = P(r0, r), s1 = P(th, r), tl = P(r0 + d / 2, r + 14), hx = A[0] + (r0 === 0 ? 1 : -1) * Math.max(r + 22, Math.min(len, 120));
     const txt = (Math.abs(deg - Math.round(deg)) &lt; 0.005 ? String(Math.round(deg)) : deg.toFixed(2)) + &#39;°&#39;;
-    return &#39;&lt;svg&gt;&lt;line x1=&quot;&#39; + f(A[0]) + &#39;&quot; y1=&quot;&#39; + f(A[1]) + &#39;&quot; x2=&quot;&#39; + f(hx) + &#39;&quot; y2=&quot;&#39; + f(A[1]) + &#39;&quot; class=&quot;aref&quot;/&gt;&#39;
+    const wa = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI, m45 = ((wa % 45) + 45) % 45, on45 = Math.min(m45, 45 - m45) &lt; 0.05, ux = Math.cos(th), uy = Math.sin(th), K = 4000;
+    const cl = on45 ? &#39;&lt;line x1=&quot;&#39; + f(A[0] - ux * K) + &#39;&quot; y1=&quot;&#39; + f(A[1] - uy * K) + &#39;&quot; x2=&quot;&#39; + f(A[0] + ux * K) + &#39;&quot; y2=&quot;&#39; + f(A[1] + uy * K) + &#39;&quot; class=&quot;acl&quot;/&gt;&#39; : &#39;&#39;;
+    return &#39;&lt;svg&gt;&#39; + cl + &#39;&lt;line x1=&quot;&#39; + f(A[0]) + &#39;&quot; y1=&quot;&#39; + f(A[1]) + &#39;&quot; x2=&quot;&#39; + f(hx) + &#39;&quot; y2=&quot;&#39; + f(A[1]) + &#39;&quot; class=&quot;aref&quot;/&gt;&#39;
       + (deg &gt; 0.01 ? &#39;&lt;path class=&quot;aarc&quot; d=&quot;M&#39; + f(s0[0]) + &#39; &#39; + f(s0[1]) + &#39; A&#39; + f(r) + &#39; &#39; + f(r) + &#39; 0 0 &#39; + (d &gt; 0 ? 1 : 0) + &#39; &#39; + f(s1[0]) + &#39; &#39; + f(s1[1]) + &#39;&quot;/&gt;&#39; : &#39;&#39;)
       + &#39;&lt;text x=&quot;&#39; + f(tl[0]) + &#39;&quot; y=&quot;&#39; + f(tl[1]) + &#39;&quot; class=&quot;atxt&quot; text-anchor=&quot;middle&quot; dominant-baseline=&quot;middle&quot;&gt;&#39; + txt + &#39;&lt;/text&gt;&lt;/svg&gt;&#39;;
   }
