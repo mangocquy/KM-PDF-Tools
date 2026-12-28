@@ -304,3 +304,7 @@ table.sch{border-collapse:collapse;width:100%;background:#fff}table.sch th,table
 #scModal input,#svModal select{color:#111;background:#fff}
 #planSvg g.scp.sel .scb{stroke:#4da3ff;stroke-width:2;fill:rgba(77,163,255,.08)}
 #planSvg g.scp.hv .scb{stroke:#22c7ff!important;stroke-width:2.6;fill:rgba(34,199,255,.1)}#planSvg g.crp.hv .crb,#planSvg g.crp.hv .acb{stroke:#22c7ff;stroke-width:2.2}
+#scgrips{position:absolute;inset:0;pointer-events:none;z-index:6}
+.scg{position:absolute;width:26px;height:20px;margin:-10px 0 0 -13px;border-radius:10px;background:#16263a;border:1.5px solid #4da3ff;color:#7cc0ff;font-size:15px;line-height:17px;text-align:center;cursor:grab;pointer-events:auto;user-select:none}
+.scg:hover{background:#22c7ff;color:#06121d;border-color:#22c7ff}
+#planSvg g.scp.sel .sga{fill:#4da3ff;stroke:#0c1522;stroke-width:1}

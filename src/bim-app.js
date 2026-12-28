@@ -94,7 +94,7 @@
   function applyCropClip() { /* vùng cắt view: GL (lưới, nền) cũng bị cắt theo khung */
     let pl = [];
     if (S.view === 'plan') { const cr = doc.crop(S.planLevel); if (cr.on) { const r = doc.cropRect(S.planLevel); pl = [new T.Plane(new T.Vector3(1, 0, 0), -r[0] * MM), new T.Plane(new T.Vector3(-1, 0, 0), r[2] * MM), new T.Plane(new T.Vector3(0, 0, -1), -r[1] * MM), new T.Plane(new T.Vector3(0, 0, 1), r[3] * MM)]; } }
-    else if (S.view === '3d') { const sb = doc.scope(doc.crop('3d').scope); if (sb) pl = [new T.Plane(new T.Vector3(1, 0, 0), -sb.x0 * MM), new T.Plane(new T.Vector3(-1, 0, 0), sb.x1 * MM), new T.Plane(new T.Vector3(0, 0, -1), -sb.y0 * MM), new T.Plane(new T.Vector3(0, 0, 1), sb.y1 * MM), new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Plane(new T.Vector3(0, -1, 0), sb.h * MM)]; }
+    else if (S.view === '3d') { const sb = doc.scope(doc.crop('3d').scope); if (sb) pl = [new T.Plane(new T.Vector3(1, 0, 0), -sb.x0 * MM), new T.Plane(new T.Vector3(-1, 0, 0), sb.x1 * MM), new T.Plane(new T.Vector3(0, 0, -1), -sb.y0 * MM), new T.Plane(new T.Vector3(0, 0, 1), sb.y1 * MM), new T.Plane(new T.Vector3(0, 1, 0), -(sb.z0 || 0) * MM), new T.Plane(new T.Vector3(0, -1, 0), ((sb.z0 || 0) + sb.h) * MM)]; }
     if (pl.length || (renderer.clippingPlanes && renderer.clippingPlanes.length)) renderer.clippingPlanes = pl;
   }
   function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); applyCropClip(); renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } updateOverlay(); }
@@ -207,7 +207,7 @@
   function rebuildScopes() { /* hộp phạm vi hiện trong 3D bằng khung nét đứt xanh lá */
     disposeGroup(scopeGroup);
     for (const sb of doc.scopes) {
-      if (!doc.scopeVisible(sb.id, '3d')) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, y1 = sb.h * MM, c = [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
+      if (!doc.scopeVisible(sb.id, '3d')) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, yb = (sb.z0 || 0) * MM, y1 = ((sb.z0 || 0) + sb.h) * MM, c = [[x0, yb, z0], [x1, yb, z0], [x1, yb, z1], [x0, yb, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
       const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.hoverS === sb.id ? 0x22c7ff : S.scsel === sb.id ? 0x4da3ff : 0x3fd06a, dashSize: 0.6, gapSize: 0.4, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
     }
@@ -470,7 +470,7 @@
   const clipEl = (id, r) => { const q = scRect(r); return '<clipPath id="' + id + '"><rect x="' + q[0].toFixed(1) + '" y="' + q[1].toFixed(1) + '" width="' + (q[2] - q[0]).toFixed(1) + '" height="' + (q[3] - q[1]).toFixed(1) + '"/></clipPath>'; };
   function cropSvg(lv) {
     let h = '';
-    for (const sb of doc.scopes) { if (!doc.scopeVisible(sb.id, 'plan' + lv)) continue; const r = [sb.x0, sb.y0, sb.x1, sb.y1], q = scRect(r); h += '<g class="scp' + (S.scsel === sb.id ? ' sel' : '') + (S.hoverS === sb.id ? ' hv' : '') + '">' + rectEl(r, 'scb') + '<text x="' + (q[0] + 6).toFixed(1) + '" y="' + (q[1] + 14).toFixed(1) + '">' + esc(sb.name) + '</text>'; if (S.scsel === sb.id) { const mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2; for (const [x, y] of [[q[0], my], [q[2], my], [mx, q[1]], [mx, q[3]]]) h += '<circle class="crg" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="5"/>'; } h += '</g>'; }
+    for (const sb of doc.scopes) { if (!doc.scopeVisible(sb.id, 'plan' + lv)) continue; const r = [sb.x0, sb.y0, sb.x1, sb.y1], q = scRect(r); h += '<g class="scp' + (S.scsel === sb.id ? ' sel' : '') + (S.hoverS === sb.id ? ' hv' : '') + '">' + rectEl(r, 'scb') + '<text x="' + (q[0] + 6).toFixed(1) + '" y="' + (q[1] + 14).toFixed(1) + '">' + esc(sb.name) + '</text>'; if (S.scsel === sb.id) { const mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2; for (const [x, y, dx, dy] of [[q[0], my, -1, 0], [q[2], my, 1, 0], [mx, q[1], 0, -1], [mx, q[3], 0, 1]]) { const ax = x + dx * 4, ay = y + dy * 4, f = (u, v) => (ax + dx * u - dy * v).toFixed(1) + ' ' + (ay + dy * u + dx * v).toFixed(1); h += '<path class="sga" d="M' + f(7, 0) + 'L' + f(-4, 7) + 'L' + f(-4, -7) + 'Z"/>'; } } h += '</g>'; }
     if (S.tool === 'scope' && S.scp && S.curP) h += '<g class="scp ghost">' + rectEl([S.scp[0], S.scp[1], S.curP[0], S.curP[1]], 'scb') + '</g>';
     const cr = doc.crop(lv);
     if (cr.on && cr.show) {
@@ -487,9 +487,9 @@
     if ((S.view !== 'plan' && S.view !== '3d') || S.tool !== 'select') return 0; placeCamera(); const rc = canvas.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top; let best = 0, bd = 10;
     const seg = (a, b) => { const ab = [b[0] - a[0], b[1] - a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * ab[0] + (y - a[1]) * ab[1]) / L2)); return Math.hypot(x - a[0] - ab[0] * t, y - a[1] - ab[1] * t); };
     for (const sb of doc.scopes) {
-      if (!doc.scopeVisible(sb.id, S.view === '3d' ? '3d' : 'plan' + S.planLevel)) continue; const zs = S.view === '3d' ? [0, sb.h] : [0], C = (z) => [[sb.x0, sb.y0], [sb.x1, sb.y0], [sb.x1, sb.y1], [sb.x0, sb.y1]].map((q) => proj3(q[0], q[1], z));
+      if (!doc.scopeVisible(sb.id, S.view === '3d' ? '3d' : 'plan' + S.planLevel)) continue; const zb = sb.z0 || 0, zs = S.view === '3d' ? [zb, zb + sb.h] : [0], C = (z) => [[sb.x0, sb.y0], [sb.x1, sb.y0], [sb.x1, sb.y1], [sb.x0, sb.y1]].map((q) => proj3(q[0], q[1], z));
       for (const z of zs) { const c = C(z); for (let i = 0; i < 4; i++) { const d = seg(c[i], c[(i + 1) % 4]); if (d < bd) { bd = d; best = sb.id; } } }
-      if (zs.length === 2) { const c0 = C(0), c1 = C(sb.h); for (let i = 0; i < 4; i++) { const d = seg(c0[i], c1[i]); if (d < bd) { bd = d; best = sb.id; } } }
+      if (zs.length === 2) { const c0 = C(zb), c1 = C(zb + sb.h); for (let i = 0; i < 4; i++) { const d = seg(c0[i], c1[i]); if (d < bd) { bd = d; best = sb.id; } } }
     }
     if (!best && S.view === 'plan') { /* bấm vào trong hộp (không trúng tường/cấu kiện) → chọn hộp nhỏ nhất chứa điểm; bỏ qua hộp mặc định quá lớn */
       const raw = groundAt(e); if (raw && !hit2d(e)) { setNdc(e); raycaster.setFromCamera(ndc, cam); const wh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0]; let ba = Infinity;
@@ -965,7 +965,35 @@
 
   /* ---------- lớp phủ: dấu bắt điểm, nhãn kích thước ---------- */
   function hideMarks() { $('#snapMark').hidden = true; $('#dimLbl').hidden = true; }
+  /* mũi tên kéo ở giữa 6 mặt hộp phạm vi trong 3D: ↔ dọc trục X / Y / Z (đỉnh, đáy) */
+  const FACES = [['x0', 0, 0], ['x1', 0, 1], ['y0', 1, 0], ['y1', 1, 1], ['zt', 2, 1], ['zb', 2, 0]];
+  const faceC = (sb, k) => { const zb = sb.z0 || 0, c = [(sb.x0 + sb.x1) / 2, (sb.y0 + sb.y1) / 2, zb + sb.h / 2]; if (k === 'x0') c[0] = sb.x0; else if (k === 'x1') c[0] = sb.x1; else if (k === 'y0') c[1] = sb.y0; else if (k === 'y1') c[1] = sb.y1; else if (k === 'zt') c[2] = zb + sb.h; else c[2] = zb; return c; };
+  let scgHost = null;
+  function updateScopeGrips() {
+    const sb = S.scsel && S.tool === 'select' && S.view === '3d' ? doc.scope(S.scsel) : null;
+    if (!sb) { if (scgHost) scgHost.hidden = true; return; }
+    if (!scgHost) { scgHost = document.createElement('div'); scgHost.id = 'scgrips'; $('#gripA').parentNode.appendChild(scgHost); for (const [k] of FACES) { const b = document.createElement('div'); b.className = 'scg'; b.dataset.face = k; b.textContent = '⟷'; scgHost.appendChild(b); } scgHost.addEventListener('pointerdown', startScopeFace); }
+    scgHost.hidden = false; placeCamera();
+    for (const b of scgHost.children) {
+      const k = b.dataset.face, ax = FACES.find((f) => f[0] === k)[1], c = faceC(sb, k), p0 = proj3(c[0], c[1], c[2]), d = [0, 0, 0]; d[ax] = 1000; const p1 = proj3(c[0] + d[0], c[1] + d[1], c[2] + d[2]);
+      b.style.left = p0[0] + 'px'; b.style.top = p0[1] + 'px'; b.style.transform = 'rotate(' + (Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * 180 / Math.PI).toFixed(1) + 'deg)';
+    }
+  }
+  function startScopeFace(e) {
+    const b = e.target.closest('.scg'); if (!b || e.button !== 0) return; const sb = doc.scope(S.scsel); if (!sb) return; e.stopPropagation(); e.preventDefault();
+    const k = b.dataset.face, ax = FACES.find((f) => f[0] === k)[1], c = faceC(sb, k); placeCamera(); const d = [0, 0, 0]; d[ax] = 1000; const p0 = proj3(c[0], c[1], c[2]), p1 = proj3(c[0] + d[0], c[1] + d[1], c[2] + d[2]), dir = [p1[0] - p0[0], p1[1] - p0[1]], L2 = dir[0] * dir[0] + dir[1] * dir[1] || 1;
+    const o = { x0: sb.x0, y0: sb.y0, x1: sb.x1, y1: sb.y1, z0: sb.z0 || 0, h: sb.h }, sx = e.clientX, sy = e.clientY; let pushed = false; b.setPointerCapture(e.pointerId);
+    const mvH = (ev) => {
+      const t = Math.round(((ev.clientX - sx) * dir[0] + (ev.clientY - sy) * dir[1]) / L2 * 1000 / 100) * 100; if (!pushed && t === 0) return; if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; }
+      const r = [o.x0, o.y0, o.x1, o.y1]; let ok = true;
+      if (k === 'x0') r[0] = o.x0 + t; else if (k === 'x1') r[2] = o.x1 + t; else if (k === 'y0') r[1] = o.y0 + t; else if (k === 'y1') r[3] = o.y1 + t;
+      if (k[0] === 'x' || k[0] === 'y') { if (!doc.setScopeRect(sb.id, r)) ok = false; } else if (k === 'zt') ok = doc.setScopeZ(sb.id, o.z0, o.h + t); else ok = doc.setScopeZ(sb.id, o.z0 + t, o.h - t);
+      if (ok) { rebuildScopes(); redraw(); }
+    }, upH = () => { b.removeEventListener('pointermove', mvH); b.removeEventListener('pointerup', upH); b.removeEventListener('pointercancel', upH); if (pushed) { changed(); } };
+    b.addEventListener('pointermove', mvH); b.addEventListener('pointerup', upH); b.addEventListener('pointercancel', upH);
+  }
   function updateOverlay() {
+    updateScopeGrips();
     updatePlanSvg(); updateDims(); updateTemp(); const mk = $('#snapMark'), lb = $('#dimLbl');
     const one = S.tool === 'select' && S.sel.length === 1 ? doc.wall(S.sel[0]) : null;
     const zT = $('#zgripT'), zB = $('#zgripB'), zw = one && S.view !== 'plan' ? one : null; zT.hidden = zB.hidden = !zw;
@@ -1926,7 +1954,7 @@
     if (isSheet()) { renderSheetProps(); return; }
     if (S.scsel && S.tool === 'select' && doc.scope(S.scsel)) {
       const sb = doc.scope(S.scsel), ni = (k, v, st) => '<input type="number" data-sc="' + k + '" step="' + (st || 100) + '" value="' + v + '">';
-      $('#props').innerHTML = etype('Hộp phạm vi', 'plan', 'Scope Boxes (1)') + psec('Phạm vi (Extents)', prow('Hiển thị view (Views Visible)', '<button class="pbtn" id="scvv">Sửa...</button>') + prow('Chiều cao (mm)', ni('h', sb.h)))
+      $('#props').innerHTML = etype('Hộp phạm vi', 'plan', 'Scope Boxes (1)') + psec('Phạm vi (Extents)', prow('Hiển thị view (Views Visible)', '<button class="pbtn" id="scvv">Sửa...</button>') + prow('Cao độ chân (mm)', ni('z0', sb.z0 || 0)) + prow('Chiều cao (mm)', ni('h', sb.h)))
         + psec('Vị trí & kích thước (mm)', prow('X nhỏ nhất', ni('x0', sb.x0)) + prow('Y nhỏ nhất', ni('y0', sb.y0)) + prow('X lớn nhất', ni('x1', sb.x1)) + prow('Y lớn nhất', ni('y1', sb.y1)) + prow('Rộng × dài', ((sb.x1 - sb.x0) / 1000).toFixed(2) + ' × ' + ((sb.y1 - sb.y0) / 1000).toFixed(2) + ' m', 'ro'))
         + psec('Dữ liệu nhận dạng', prow('Tên', '<input type="text" data-sc="name" value="' + esc(sb.name) + '">')) + '<p class="hintp">Kéo chấm ở giữa mỗi cạnh trong Mặt bằng để đổi cỡ hộp. Del: xóa hộp. Esc: bỏ chọn.</p>';
       return;
@@ -2248,7 +2276,7 @@
     if (t.dataset.fd) { const v = parseFloat(t.value); if (Number.isFinite(v) && (t.dataset.fd !== 'thick' || v > 0)) S.fdef[t.dataset.fd] = v; return; }
     if (t.dataset.ep) { applyElemProp(t); return; }
     if (t.dataset.sc) { const id = S.scsel, sb = doc.scope(id); if (!sb) return; const k = t.dataset.sc; let ok = true;
-      commit(() => { if (k === 'name') ok = doc.renameScope(id, t.value); else if (k === 'h') ok = doc.setScopeH(id, t.value); else { const r = [sb.x0, sb.y0, sb.x1, sb.y1]; r[['x0', 'y0', 'x1', 'y1'].indexOf(k)] = parseFloat(t.value); ok = doc.setScopeRect(id, r); } });
+      commit(() => { if (k === 'name') ok = doc.renameScope(id, t.value); else if (k === 'h') ok = doc.setScopeH(id, t.value); else if (k === 'z0') ok = doc.setScopeZ(id, t.value, sb.h); else { const r = [sb.x0, sb.y0, sb.x1, sb.y1]; r[['x0', 'y0', 'x1', 'y1'].indexOf(k)] = parseFloat(t.value); ok = doc.setScopeRect(id, r); } });
       if (!ok) toast('Giá trị không hợp lệ (trùng tên, cao < 100 hoặc hộp nhỏ hơn 200 mm).', 'err'); return; }
     if (t.dataset.ex) { applyExtent(t); return; }
     if (t.dataset.vp) { applyViewProp(t); return; }

@@ -6848,6 +6848,10 @@ table.sch{border-collapse:collapse;width:100%;background:#fff}table.sch th,table
 #scModal input,#svModal select{color:#111;background:#fff}
 #planSvg g.scp.sel .scb{stroke:#4da3ff;stroke-width:2;fill:rgba(77,163,255,.08)}
 #planSvg g.scp.hv .scb{stroke:#22c7ff!important;stroke-width:2.6;fill:rgba(34,199,255,.1)}#planSvg g.crp.hv .crb,#planSvg g.crp.hv .acb{stroke:#22c7ff;stroke-width:2.2}
+#scgrips{position:absolute;inset:0;pointer-events:none;z-index:6}
+.scg{position:absolute;width:26px;height:20px;margin:-10px 0 0 -13px;border-radius:10px;background:#16263a;border:1.5px solid #4da3ff;color:#7cc0ff;font-size:15px;line-height:17px;text-align:center;cursor:grab;pointer-events:auto;user-select:none}
+.scg:hover{background:#22c7ff;color:#06121d;border-color:#22c7ff}
+#planSvg g.scp.sel .sga{fill:#4da3ff;stroke:#0c1522;stroke-width:1}
 
 &lt;/style&gt;
 &lt;/head&gt;
@@ -6932,7 +6936,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   const WALL_FN = { ext: &#39;Ngoại thất&#39;, int: &#39;Nội thất&#39;, found: &#39;Móng&#39;, retain: &#39;Tường chắn&#39;, soffit: &#39;Diềm mái&#39;, core: &#39;Lõi - giếng&#39; };
   const WALL_DEF = () =&gt; ({ base: 1, baseOff: 0, top: &#39;unc&#39;, topOff: 0, h: null, loc: &#39;center&#39;, room: true, struct: false, comments: &#39;&#39;, mark: &#39;&#39;, phase: &#39;new&#39;, phaseDem: &#39;none&#39; });
   class BimDoc {
-    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = &#39;Dự án BIM&#39;; this.levels = [{ id: 1, name: &#39;Tầng 1&#39;, elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { &#39;3d&#39;: { scope: 1 } }; this.scopes = [{ id: 1, name: &#39;Views Overall&#39;, x0: -30000, y0: -30000, x1: 90000, y1: 60000, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
+    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = &#39;Dự án BIM&#39;; this.levels = [{ id: 1, name: &#39;Tầng 1&#39;, elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { &#39;3d&#39;: { scope: 1 } }; this.scopes = [{ id: 1, name: &#39;Views Overall&#39;, x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
     level(id) { return this.levels.find((l) =&gt; l.id === id) || this.levels[0]; }
     /* cao độ chân/đỉnh thực của tường (mm): chân = mức + lệch chân; đỉnh = chiều cao tự do hoặc mức đỉnh + lệch đỉnh */
     wallZ(w) {
@@ -7056,10 +7060,11 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     inRect(r, p) { return p[0] &gt;= r[0] &amp;&amp; p[0] &lt;= r[2] &amp;&amp; p[1] &gt;= r[1] &amp;&amp; p[1] &lt;= r[3]; }
     addScope(a, b, name) {
       const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]); if (x1 - x0 &lt; 200 || y1 - y0 &lt; 200) return null;
-      const id = ++this.scopeSeq, s = { id, name: name || &#39;Hộp phạm vi &#39; + id, x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1), h: 3000, vis: {} }; this.scopes.push(s); return s;
+      const id = ++this.scopeSeq, s = { id, name: name || &#39;Hộp phạm vi &#39; + id, x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1), z0: 0, h: 3000, vis: {} }; this.scopes.push(s); return s;
     }
     removeScope(id) { const n = this.scopes.length; this.scopes = this.scopes.filter((s) =&gt; s.id !== id); for (const k of Object.keys(this.crops)) if (this.crops[k].scope === id) { this.crops[k] = Object.assign({}, this.crops[k], { scope: 0, rect: null }); } return n !== this.scopes.length; }
     setScopeRect(id, r) { const sb = this.scope(id); if (!sb) return false; r = r.map(Number); if (r.some((v) =&gt; !Number.isFinite(v))) return false; const q = [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])]; if (q[2] - q[0] &lt; 200 || q[3] - q[1] &lt; 200) return false; [sb.x0, sb.y0, sb.x1, sb.y1] = q.map(Math.round); return true; }
+    setScopeZ(id, z0, h) { const sb = this.scope(id); z0 = +z0; h = +h; if (!sb || !Number.isFinite(z0) || !(h &gt;= 100)) return false; sb.z0 = Math.round(z0); sb.h = Math.round(h); return true; }
     setScopeH(id, h) { const s = this.scope(id); h = +h; if (!s || !(h &gt;= 100)) return false; s.h = Math.round(h); return true; }
     /* &#39;show&#39; | &#39;hide&#39; | undefined: ghi đè hiển thị hộp trong từng view (khóa view: &#39;3d&#39;, &#39;plan&#39;+tầng, &#39;front&#39;..., &#39;sec:id&#39;) */
     setScopeVis(id, viewKey, ov) { const s = this.scope(id); if (!s) return false; if (ov === &#39;show&#39; || ov === &#39;hide&#39;) s.vis[viewKey] = ov; else delete s.vis[viewKey]; return true; }
@@ -7188,7 +7193,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       d.groups = (data.groups &amp;&amp; data.groups.length ? data.groups : d.groups).map((g) =&gt; JSON.parse(JSON.stringify(g))); if (data.levels &amp;&amp; data.levels.length) d.levels = data.levels.map((l) =&gt; Object.assign({}, l)); d.walls = (data.walls || []).map((w) =&gt; Object.assign(WALL_DEF(), w, { a: w.a.slice(), b: w.b.slice() }));
       d.nextId = data.nextId || (d.walls.reduce((m, w) =&gt; Math.max(m, w.id), 0) + 1); d.groupSeq = data.groupSeq || d.groups.reduce((m, g) =&gt; Math.max(m, g.id), 0); d.presetsV = data.presetsV || 0; if (d.presetsV &lt; PRESET_V) { d.addPresets(); d.presetsV = PRESET_V; } d.name = data.name || d.name;
       d.grids = (data.grids || []).map((g) =&gt; Object.assign({ bub: [false, true] }, g)); d.gridSeq = data.gridSeq || d.grids.reduce((m, g) =&gt; Math.max(m, g.id), 0);
-      d.viewRanges = JSON.parse(JSON.stringify(data.viewRanges || {})); d.crops = JSON.parse(JSON.stringify(data.crops || {})); if (data.scopes) d.scopes = JSON.parse(JSON.stringify(data.scopes)); for (const sb of d.scopes) { if (!(sb.h &gt; 0)) sb.h = 3000; if (!sb.vis) sb.vis = {}; } if (!d.crops[&#39;3d&#39;]) d.crops[&#39;3d&#39;] = { scope: d.scopes.length ? d.scopes[0].id : 0 }; d.scopeSeq = data.scopeSeq || d.scopes.reduce((m, x) =&gt; Math.max(m, x.id), 0); d.viewProps = JSON.parse(JSON.stringify(data.viewProps || {}));
+      d.viewRanges = JSON.parse(JSON.stringify(data.viewRanges || {})); d.crops = JSON.parse(JSON.stringify(data.crops || {})); if (data.scopes) d.scopes = JSON.parse(JSON.stringify(data.scopes)); for (const sb of d.scopes) { if (!(sb.h &gt; 0)) sb.h = 3000; if (!Number.isFinite(sb.z0)) sb.z0 = 0; if (!sb.vis) sb.vis = {}; } if (!d.crops[&#39;3d&#39;]) d.crops[&#39;3d&#39;] = { scope: d.scopes.length ? d.scopes[0].id : 0 }; d.scopeSeq = data.scopeSeq || d.scopes.reduce((m, x) =&gt; Math.max(m, x.id), 0); d.viewProps = JSON.parse(JSON.stringify(data.viewProps || {}));
       d.dims = (data.dims || []).map((x) =&gt; JSON.parse(JSON.stringify(x))); d.dimSeq = data.dimSeq || d.dims.reduce((m, x) =&gt; Math.max(m, x.id), 0);
       if (data.types) { const dt = defaultTypes(); for (const c of Object.keys(dt)) d.types[c] = (data.types[c] &amp;&amp; data.types[c].length ? data.types[c] : dt[c]).map((t) =&gt; ({ id: t.id, name: t.name, p: Object.assign({}, t.p) })); }
       d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of [&#39;rooms&#39;, &#39;areas&#39;, &#39;seps&#39;, &#39;schedules&#39;, &#39;notes&#39;, &#39;comps&#39;, &#39;mlines&#39;, &#39;refs&#39;, &#39;texts3d&#39;, &#39;shafts&#39;, &#39;curtains&#39;, &#39;unders&#39;, &#39;mgroups&#39;, &#39;joins&#39;, &#39;joinOff&#39;]) d[k] = JSON.parse(JSON.stringify(data[k] || [])); for (const u of d.unders) if (u.kind === &#39;cad&#39;) d.fitUnder(u); for (const k of [&#39;openings&#39;, &#39;floors&#39;, &#39;columns&#39;, &#39;sections&#39;, &#39;sheets&#39;]) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
@@ -8247,7 +8252,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function applyCropClip() { /* vùng cắt view: GL (lưới, nền) cũng bị cắt theo khung */
     let pl = [];
     if (S.view === &#39;plan&#39;) { const cr = doc.crop(S.planLevel); if (cr.on) { const r = doc.cropRect(S.planLevel); pl = [new T.Plane(new T.Vector3(1, 0, 0), -r[0] * MM), new T.Plane(new T.Vector3(-1, 0, 0), r[2] * MM), new T.Plane(new T.Vector3(0, 0, -1), -r[1] * MM), new T.Plane(new T.Vector3(0, 0, 1), r[3] * MM)]; } }
-    else if (S.view === &#39;3d&#39;) { const sb = doc.scope(doc.crop(&#39;3d&#39;).scope); if (sb) pl = [new T.Plane(new T.Vector3(1, 0, 0), -sb.x0 * MM), new T.Plane(new T.Vector3(-1, 0, 0), sb.x1 * MM), new T.Plane(new T.Vector3(0, 0, -1), -sb.y0 * MM), new T.Plane(new T.Vector3(0, 0, 1), sb.y1 * MM), new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Plane(new T.Vector3(0, -1, 0), sb.h * MM)]; }
+    else if (S.view === &#39;3d&#39;) { const sb = doc.scope(doc.crop(&#39;3d&#39;).scope); if (sb) pl = [new T.Plane(new T.Vector3(1, 0, 0), -sb.x0 * MM), new T.Plane(new T.Vector3(-1, 0, 0), sb.x1 * MM), new T.Plane(new T.Vector3(0, 0, -1), -sb.y0 * MM), new T.Plane(new T.Vector3(0, 0, 1), sb.y1 * MM), new T.Plane(new T.Vector3(0, 1, 0), -(sb.z0 || 0) * MM), new T.Plane(new T.Vector3(0, -1, 0), ((sb.z0 || 0) + sb.h) * MM)]; }
     if (pl.length || (renderer.clippingPlanes &amp;&amp; renderer.clippingPlanes.length)) renderer.clippingPlanes = pl;
   }
   function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); applyCropClip(); renderer.render(scene, cam); if (S.view === &#39;3d&#39; &amp;&amp; scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } updateOverlay(); }
@@ -8360,7 +8365,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function rebuildScopes() { /* hộp phạm vi hiện trong 3D bằng khung nét đứt xanh lá */
     disposeGroup(scopeGroup);
     for (const sb of doc.scopes) {
-      if (!doc.scopeVisible(sb.id, &#39;3d&#39;)) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, y1 = sb.h * MM, c = [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
+      if (!doc.scopeVisible(sb.id, &#39;3d&#39;)) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, yb = (sb.z0 || 0) * MM, y1 = ((sb.z0 || 0) + sb.h) * MM, c = [[x0, yb, z0], [x1, yb, z0], [x1, yb, z1], [x0, yb, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
       const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.hoverS === sb.id ? 0x22c7ff : S.scsel === sb.id ? 0x4da3ff : 0x3fd06a, dashSize: 0.6, gapSize: 0.4, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
     }
@@ -8623,7 +8628,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   const clipEl = (id, r) =&gt; { const q = scRect(r); return &#39;&lt;clipPath id=&quot;&#39; + id + &#39;&quot;&gt;&lt;rect x=&quot;&#39; + q[0].toFixed(1) + &#39;&quot; y=&quot;&#39; + q[1].toFixed(1) + &#39;&quot; width=&quot;&#39; + (q[2] - q[0]).toFixed(1) + &#39;&quot; height=&quot;&#39; + (q[3] - q[1]).toFixed(1) + &#39;&quot;/&gt;&lt;/clipPath&gt;&#39;; };
   function cropSvg(lv) {
     let h = &#39;&#39;;
-    for (const sb of doc.scopes) { if (!doc.scopeVisible(sb.id, &#39;plan&#39; + lv)) continue; const r = [sb.x0, sb.y0, sb.x1, sb.y1], q = scRect(r); h += &#39;&lt;g class=&quot;scp&#39; + (S.scsel === sb.id ? &#39; sel&#39; : &#39;&#39;) + (S.hoverS === sb.id ? &#39; hv&#39; : &#39;&#39;) + &#39;&quot;&gt;&#39; + rectEl(r, &#39;scb&#39;) + &#39;&lt;text x=&quot;&#39; + (q[0] + 6).toFixed(1) + &#39;&quot; y=&quot;&#39; + (q[1] + 14).toFixed(1) + &#39;&quot;&gt;&#39; + esc(sb.name) + &#39;&lt;/text&gt;&#39;; if (S.scsel === sb.id) { const mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2; for (const [x, y] of [[q[0], my], [q[2], my], [mx, q[1]], [mx, q[3]]]) h += &#39;&lt;circle class=&quot;crg&quot; cx=&quot;&#39; + x.toFixed(1) + &#39;&quot; cy=&quot;&#39; + y.toFixed(1) + &#39;&quot; r=&quot;5&quot;/&gt;&#39;; } h += &#39;&lt;/g&gt;&#39;; }
+    for (const sb of doc.scopes) { if (!doc.scopeVisible(sb.id, &#39;plan&#39; + lv)) continue; const r = [sb.x0, sb.y0, sb.x1, sb.y1], q = scRect(r); h += &#39;&lt;g class=&quot;scp&#39; + (S.scsel === sb.id ? &#39; sel&#39; : &#39;&#39;) + (S.hoverS === sb.id ? &#39; hv&#39; : &#39;&#39;) + &#39;&quot;&gt;&#39; + rectEl(r, &#39;scb&#39;) + &#39;&lt;text x=&quot;&#39; + (q[0] + 6).toFixed(1) + &#39;&quot; y=&quot;&#39; + (q[1] + 14).toFixed(1) + &#39;&quot;&gt;&#39; + esc(sb.name) + &#39;&lt;/text&gt;&#39;; if (S.scsel === sb.id) { const mx = (q[0] + q[2]) / 2, my = (q[1] + q[3]) / 2; for (const [x, y, dx, dy] of [[q[0], my, -1, 0], [q[2], my, 1, 0], [mx, q[1], 0, -1], [mx, q[3], 0, 1]]) { const ax = x + dx * 4, ay = y + dy * 4, f = (u, v) =&gt; (ax + dx * u - dy * v).toFixed(1) + &#39; &#39; + (ay + dy * u + dx * v).toFixed(1); h += &#39;&lt;path class=&quot;sga&quot; d=&quot;M&#39; + f(7, 0) + &#39;L&#39; + f(-4, 7) + &#39;L&#39; + f(-4, -7) + &#39;Z&quot;/&gt;&#39;; } } h += &#39;&lt;/g&gt;&#39;; }
     if (S.tool === &#39;scope&#39; &amp;&amp; S.scp &amp;&amp; S.curP) h += &#39;&lt;g class=&quot;scp ghost&quot;&gt;&#39; + rectEl([S.scp[0], S.scp[1], S.curP[0], S.curP[1]], &#39;scb&#39;) + &#39;&lt;/g&gt;&#39;;
     const cr = doc.crop(lv);
     if (cr.on &amp;&amp; cr.show) {
@@ -8640,9 +8645,9 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     if ((S.view !== &#39;plan&#39; &amp;&amp; S.view !== &#39;3d&#39;) || S.tool !== &#39;select&#39;) return 0; placeCamera(); const rc = canvas.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top; let best = 0, bd = 10;
     const seg = (a, b) =&gt; { const ab = [b[0] - a[0], b[1] - a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * ab[0] + (y - a[1]) * ab[1]) / L2)); return Math.hypot(x - a[0] - ab[0] * t, y - a[1] - ab[1] * t); };
     for (const sb of doc.scopes) {
-      if (!doc.scopeVisible(sb.id, S.view === &#39;3d&#39; ? &#39;3d&#39; : &#39;plan&#39; + S.planLevel)) continue; const zs = S.view === &#39;3d&#39; ? [0, sb.h] : [0], C = (z) =&gt; [[sb.x0, sb.y0], [sb.x1, sb.y0], [sb.x1, sb.y1], [sb.x0, sb.y1]].map((q) =&gt; proj3(q[0], q[1], z));
+      if (!doc.scopeVisible(sb.id, S.view === &#39;3d&#39; ? &#39;3d&#39; : &#39;plan&#39; + S.planLevel)) continue; const zb = sb.z0 || 0, zs = S.view === &#39;3d&#39; ? [zb, zb + sb.h] : [0], C = (z) =&gt; [[sb.x0, sb.y0], [sb.x1, sb.y0], [sb.x1, sb.y1], [sb.x0, sb.y1]].map((q) =&gt; proj3(q[0], q[1], z));
       for (const z of zs) { const c = C(z); for (let i = 0; i &lt; 4; i++) { const d = seg(c[i], c[(i + 1) % 4]); if (d &lt; bd) { bd = d; best = sb.id; } } }
-      if (zs.length === 2) { const c0 = C(0), c1 = C(sb.h); for (let i = 0; i &lt; 4; i++) { const d = seg(c0[i], c1[i]); if (d &lt; bd) { bd = d; best = sb.id; } } }
+      if (zs.length === 2) { const c0 = C(zb), c1 = C(zb + sb.h); for (let i = 0; i &lt; 4; i++) { const d = seg(c0[i], c1[i]); if (d &lt; bd) { bd = d; best = sb.id; } } }
     }
     if (!best &amp;&amp; S.view === &#39;plan&#39;) { /* bấm vào trong hộp (không trúng tường/cấu kiện) → chọn hộp nhỏ nhất chứa điểm; bỏ qua hộp mặc định quá lớn */
       const raw = groundAt(e); if (raw &amp;&amp; !hit2d(e)) { setNdc(e); raycaster.setFromCamera(ndc, cam); const wh = raycaster.intersectObjects(wallsGroup.children.filter((c) =&gt; c.isMesh), false)[0]; let ba = Infinity;
@@ -9118,7 +9123,35 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
 
   /* ---------- lớp phủ: dấu bắt điểm, nhãn kích thước ---------- */
   function hideMarks() { $(&#39;#snapMark&#39;).hidden = true; $(&#39;#dimLbl&#39;).hidden = true; }
+  /* mũi tên kéo ở giữa 6 mặt hộp phạm vi trong 3D: ↔ dọc trục X / Y / Z (đỉnh, đáy) */
+  const FACES = [[&#39;x0&#39;, 0, 0], [&#39;x1&#39;, 0, 1], [&#39;y0&#39;, 1, 0], [&#39;y1&#39;, 1, 1], [&#39;zt&#39;, 2, 1], [&#39;zb&#39;, 2, 0]];
+  const faceC = (sb, k) =&gt; { const zb = sb.z0 || 0, c = [(sb.x0 + sb.x1) / 2, (sb.y0 + sb.y1) / 2, zb + sb.h / 2]; if (k === &#39;x0&#39;) c[0] = sb.x0; else if (k === &#39;x1&#39;) c[0] = sb.x1; else if (k === &#39;y0&#39;) c[1] = sb.y0; else if (k === &#39;y1&#39;) c[1] = sb.y1; else if (k === &#39;zt&#39;) c[2] = zb + sb.h; else c[2] = zb; return c; };
+  let scgHost = null;
+  function updateScopeGrips() {
+    const sb = S.scsel &amp;&amp; S.tool === &#39;select&#39; &amp;&amp; S.view === &#39;3d&#39; ? doc.scope(S.scsel) : null;
+    if (!sb) { if (scgHost) scgHost.hidden = true; return; }
+    if (!scgHost) { scgHost = document.createElement(&#39;div&#39;); scgHost.id = &#39;scgrips&#39;; $(&#39;#gripA&#39;).parentNode.appendChild(scgHost); for (const [k] of FACES) { const b = document.createElement(&#39;div&#39;); b.className = &#39;scg&#39;; b.dataset.face = k; b.textContent = &#39;⟷&#39;; scgHost.appendChild(b); } scgHost.addEventListener(&#39;pointerdown&#39;, startScopeFace); }
+    scgHost.hidden = false; placeCamera();
+    for (const b of scgHost.children) {
+      const k = b.dataset.face, ax = FACES.find((f) =&gt; f[0] === k)[1], c = faceC(sb, k), p0 = proj3(c[0], c[1], c[2]), d = [0, 0, 0]; d[ax] = 1000; const p1 = proj3(c[0] + d[0], c[1] + d[1], c[2] + d[2]);
+      b.style.left = p0[0] + &#39;px&#39;; b.style.top = p0[1] + &#39;px&#39;; b.style.transform = &#39;rotate(&#39; + (Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * 180 / Math.PI).toFixed(1) + &#39;deg)&#39;;
+    }
+  }
+  function startScopeFace(e) {
+    const b = e.target.closest(&#39;.scg&#39;); if (!b || e.button !== 0) return; const sb = doc.scope(S.scsel); if (!sb) return; e.stopPropagation(); e.preventDefault();
+    const k = b.dataset.face, ax = FACES.find((f) =&gt; f[0] === k)[1], c = faceC(sb, k); placeCamera(); const d = [0, 0, 0]; d[ax] = 1000; const p0 = proj3(c[0], c[1], c[2]), p1 = proj3(c[0] + d[0], c[1] + d[1], c[2] + d[2]), dir = [p1[0] - p0[0], p1[1] - p0[1]], L2 = dir[0] * dir[0] + dir[1] * dir[1] || 1;
+    const o = { x0: sb.x0, y0: sb.y0, x1: sb.x1, y1: sb.y1, z0: sb.z0 || 0, h: sb.h }, sx = e.clientX, sy = e.clientY; let pushed = false; b.setPointerCapture(e.pointerId);
+    const mvH = (ev) =&gt; {
+      const t = Math.round(((ev.clientX - sx) * dir[0] + (ev.clientY - sy) * dir[1]) / L2 * 1000 / 100) * 100; if (!pushed &amp;&amp; t === 0) return; if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; }
+      const r = [o.x0, o.y0, o.x1, o.y1]; let ok = true;
+      if (k === &#39;x0&#39;) r[0] = o.x0 + t; else if (k === &#39;x1&#39;) r[2] = o.x1 + t; else if (k === &#39;y0&#39;) r[1] = o.y0 + t; else if (k === &#39;y1&#39;) r[3] = o.y1 + t;
+      if (k[0] === &#39;x&#39; || k[0] === &#39;y&#39;) { if (!doc.setScopeRect(sb.id, r)) ok = false; } else if (k === &#39;zt&#39;) ok = doc.setScopeZ(sb.id, o.z0, o.h + t); else ok = doc.setScopeZ(sb.id, o.z0 + t, o.h - t);
+      if (ok) { rebuildScopes(); redraw(); }
+    }, upH = () =&gt; { b.removeEventListener(&#39;pointermove&#39;, mvH); b.removeEventListener(&#39;pointerup&#39;, upH); b.removeEventListener(&#39;pointercancel&#39;, upH); if (pushed) { changed(); } };
+    b.addEventListener(&#39;pointermove&#39;, mvH); b.addEventListener(&#39;pointerup&#39;, upH); b.addEventListener(&#39;pointercancel&#39;, upH);
+  }
   function updateOverlay() {
+    updateScopeGrips();
     updatePlanSvg(); updateDims(); updateTemp(); const mk = $(&#39;#snapMark&#39;), lb = $(&#39;#dimLbl&#39;);
     const one = S.tool === &#39;select&#39; &amp;&amp; S.sel.length === 1 ? doc.wall(S.sel[0]) : null;
     const zT = $(&#39;#zgripT&#39;), zB = $(&#39;#zgripB&#39;), zw = one &amp;&amp; S.view !== &#39;plan&#39; ? one : null; zT.hidden = zB.hidden = !zw;
@@ -10079,7 +10112,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     if (isSheet()) { renderSheetProps(); return; }
     if (S.scsel &amp;&amp; S.tool === &#39;select&#39; &amp;&amp; doc.scope(S.scsel)) {
       const sb = doc.scope(S.scsel), ni = (k, v, st) =&gt; &#39;&lt;input type=&quot;number&quot; data-sc=&quot;&#39; + k + &#39;&quot; step=&quot;&#39; + (st || 100) + &#39;&quot; value=&quot;&#39; + v + &#39;&quot;&gt;&#39;;
-      $(&#39;#props&#39;).innerHTML = etype(&#39;Hộp phạm vi&#39;, &#39;plan&#39;, &#39;Scope Boxes (1)&#39;) + psec(&#39;Phạm vi (Extents)&#39;, prow(&#39;Hiển thị view (Views Visible)&#39;, &#39;&lt;button class=&quot;pbtn&quot; id=&quot;scvv&quot;&gt;Sửa...&lt;/button&gt;&#39;) + prow(&#39;Chiều cao (mm)&#39;, ni(&#39;h&#39;, sb.h)))
+      $(&#39;#props&#39;).innerHTML = etype(&#39;Hộp phạm vi&#39;, &#39;plan&#39;, &#39;Scope Boxes (1)&#39;) + psec(&#39;Phạm vi (Extents)&#39;, prow(&#39;Hiển thị view (Views Visible)&#39;, &#39;&lt;button class=&quot;pbtn&quot; id=&quot;scvv&quot;&gt;Sửa...&lt;/button&gt;&#39;) + prow(&#39;Cao độ chân (mm)&#39;, ni(&#39;z0&#39;, sb.z0 || 0)) + prow(&#39;Chiều cao (mm)&#39;, ni(&#39;h&#39;, sb.h)))
         + psec(&#39;Vị trí &amp; kích thước (mm)&#39;, prow(&#39;X nhỏ nhất&#39;, ni(&#39;x0&#39;, sb.x0)) + prow(&#39;Y nhỏ nhất&#39;, ni(&#39;y0&#39;, sb.y0)) + prow(&#39;X lớn nhất&#39;, ni(&#39;x1&#39;, sb.x1)) + prow(&#39;Y lớn nhất&#39;, ni(&#39;y1&#39;, sb.y1)) + prow(&#39;Rộng × dài&#39;, ((sb.x1 - sb.x0) / 1000).toFixed(2) + &#39; × &#39; + ((sb.y1 - sb.y0) / 1000).toFixed(2) + &#39; m&#39;, &#39;ro&#39;))
         + psec(&#39;Dữ liệu nhận dạng&#39;, prow(&#39;Tên&#39;, &#39;&lt;input type=&quot;text&quot; data-sc=&quot;name&quot; value=&quot;&#39; + esc(sb.name) + &#39;&quot;&gt;&#39;)) + &#39;&lt;p class=&quot;hintp&quot;&gt;Kéo chấm ở giữa mỗi cạnh trong Mặt bằng để đổi cỡ hộp. Del: xóa hộp. Esc: bỏ chọn.&lt;/p&gt;&#39;;
       return;
@@ -10401,7 +10434,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     if (t.dataset.fd) { const v = parseFloat(t.value); if (Number.isFinite(v) &amp;&amp; (t.dataset.fd !== &#39;thick&#39; || v &gt; 0)) S.fdef[t.dataset.fd] = v; return; }
     if (t.dataset.ep) { applyElemProp(t); return; }
     if (t.dataset.sc) { const id = S.scsel, sb = doc.scope(id); if (!sb) return; const k = t.dataset.sc; let ok = true;
-      commit(() =&gt; { if (k === &#39;name&#39;) ok = doc.renameScope(id, t.value); else if (k === &#39;h&#39;) ok = doc.setScopeH(id, t.value); else { const r = [sb.x0, sb.y0, sb.x1, sb.y1]; r[[&#39;x0&#39;, &#39;y0&#39;, &#39;x1&#39;, &#39;y1&#39;].indexOf(k)] = parseFloat(t.value); ok = doc.setScopeRect(id, r); } });
+      commit(() =&gt; { if (k === &#39;name&#39;) ok = doc.renameScope(id, t.value); else if (k === &#39;h&#39;) ok = doc.setScopeH(id, t.value); else if (k === &#39;z0&#39;) ok = doc.setScopeZ(id, t.value, sb.h); else { const r = [sb.x0, sb.y0, sb.x1, sb.y1]; r[[&#39;x0&#39;, &#39;y0&#39;, &#39;x1&#39;, &#39;y1&#39;].indexOf(k)] = parseFloat(t.value); ok = doc.setScopeRect(id, r); } });
       if (!ok) toast(&#39;Giá trị không hợp lệ (trùng tên, cao &lt; 100 hoặc hộp nhỏ hơn 200 mm).&#39;, &#39;err&#39;); return; }
     if (t.dataset.ex) { applyExtent(t); return; }
     if (t.dataset.vp) { applyViewProp(t); return; }
