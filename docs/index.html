@@ -6937,6 +6937,9 @@ body.bw #dimSvg .dim:not(:hover) line,body.bw #dimSvg .dim:not(:hover) path{stro
 
 #tdim line.aref{stroke:#8a8f99;stroke-width:1;stroke-dasharray:5 3}#tdim path.aarc{fill:none;stroke:#2f6fdf;stroke-width:1.2}#tdim text.atxt{fill:#1b4fd8;font:600 12px Arial,sans-serif;stroke:#fff;stroke-width:3px;paint-order:stroke}
 #tdim line.acl{stroke:#19c3f0;stroke-width:1.2;stroke-dasharray:9 5}
+/* đối tượng đang chọn: tô khối xanh (kể cả khi chế độ đen trắng); điểm đầu/cuối vẫn nằm ở tâm tường */
+body.bw #planSvg .pw.sel .pf,body.bw #planSvg .pw.cut.sel .pf{fill:#8aa4e0;fill-opacity:1;stroke:none}
+body.bw #planSvg .pw.sel .pl,body.bw #planSvg .pw.sel path.pl{stroke:#1f4fd0;stroke-width:calc(var(--lwc,1.5) * 1)}
 
 &lt;/style&gt;
 &lt;/head&gt;
