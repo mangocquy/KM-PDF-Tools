@@ -308,3 +308,5 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
 .scg{position:absolute;width:26px;height:20px;margin:-10px 0 0 -13px;border-radius:10px;background:#cbd9eb;border:1.5px solid #4da3ff;color:#7cc0ff;font-size:15px;line-height:17px;text-align:center;cursor:grab;pointer-events:auto;user-select:none}
 .scg:hover{background:#22c7ff;color:#d5e6f6;border-color:#22c7ff}
 #planSvg g.scp.sel .sga{fill:#4da3ff;stroke:#d9e3f2;stroke-width:1}
+.bb svg.cic{width:34px;height:34px;stroke:none;fill:none;stroke-width:1}.bb.big svg.cic{width:36px;height:36px}.bb svg.cic text{user-select:none}
+.bb:hover{background:#e6edf8}.bb.on{background:#d3e4fb;border-color:var(--accent)}
