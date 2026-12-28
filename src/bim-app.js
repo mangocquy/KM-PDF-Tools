@@ -712,6 +712,15 @@
         html = '<svg>' + svg + '</svg>' + btn;
       }
     }
+    if (S.view === 'plan' && S.tool === 'select' && S.sel.length === 1 && !S.draft && !mv && !S.gdMv) { /* tường cong: bán kính tạm + nút mũi tên đổi mặt trong/ngoài */
+      const w = doc.wall(S.sel[0]), F = w && w.bulge ? doc.arcFaces(w) : null; if (F) {
+        placeCamera(); const sp = (q) => proj3(q[0], q[1], 0), C = sp(F.c), q = F.sw > 0 ? 0.3 : 0.3, Pr = sp(doc.arcPt(F, F.r, q)), px = mmPerPx(F.c), ln = (a, b, c) => '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" class="' + c + '"/>';
+        const svg = ln(C, Pr, 'dl') + '<circle cx="' + C[0].toFixed(1) + '" cy="' + C[1].toFixed(1) + '" r="3"/><circle cx="' + Pr[0].toFixed(1) + '" cy="' + Pr[1].toFixed(1) + '" r="3"/>', lm = [(C[0] + Pr[0]) / 2, (C[1] + Pr[1]) / 2];
+        const rOut = Math.max(F.rl, F.rr) + px * 14, Bp = sp(doc.arcPt(F, rOut, 0.5)), Bq = sp(doc.arcPt(F, rOut + 100, 0.5)), ang = Math.atan2(Bq[1] - Bp[1], Bq[0] - Bp[0]) * 180 / Math.PI;
+        html = '<svg>' + svg + '</svg><button class="tdv" data-td="rad" title="Radius (click to edit)" style="left:' + lm[0].toFixed(0) + 'px;top:' + lm[1].toFixed(0) + 'px">' + tdFmt(F.r) + '</button>'
+          + '<button class="tdf" data-td="flip" title="Flip the wall\'s interior / exterior faces" style="left:' + Bp[0].toFixed(0) + 'px;top:' + Bp[1].toFixed(0) + 'px"><svg viewBox="-10 -10 20 20" width="18" height="18" style="transform:rotate(' + (ang + 90).toFixed(0) + 'deg)"><path d="M0 -8V8M-4 -4L0 -8L4 -4M-4 4L0 8L4 4" fill="none" stroke="#6aa6ff" stroke-width="1.8"/></svg></button>';
+      }
+    }
     if ((S.tool === 'split' || S.tool === 'splitg') && S.hoverW !== null && S.pvP && (S.view === 'plan' || S.view === '3d') && !S.tdEdit) { /* kích thước tạm chạy theo đường cắt: từ đầu a và đến đầu b */
       const w = doc.wall(S.hoverW); if (w) { placeCamera(); const L = doc.length(w), t = doc.tOnWall(w, S.pvP), g = S.tool === 'splitg' ? S.sgap / 2 : 0, u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], E = doc.edges(w), mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], px = mmPerPx(mid), z0 = S.view === '3d' ? doc.wallZ(w).z0 : 0, d0 = E.eL + px * 26;
         const P = (tt, d) => proj3(w.a[0] + u[0] * tt + n[0] * d, w.a[1] + u[1] * tt + n[1] * d, z0), ln = (p, q, c) => '<line x1="' + p[0].toFixed(1) + '" y1="' + p[1].toFixed(1) + '" x2="' + q[0].toFixed(1) + '" y2="' + q[1].toFixed(1) + '" class="' + c + '"/>', dot = (p) => '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3"/>';
@@ -767,7 +776,7 @@
     if (k === 'flip') { commit(() => doc.flipWall(id)); toast('Flipped the interior / exterior sides of the wall.'); return; }
     const old = b.textContent; S.tdEdit = true; b.outerHTML = '<span class="tdv ed" style="left:' + b.style.left + ';top:' + b.style.top + '"><input type="text" value="' + parseFloat(old) + '" data-k="' + k + '" data-side="' + (b.dataset.side || '') + '"></span>';
     const inp = $('#tdim input'); inp.focus(); inp.select();
-    const end = (apply) => { if (!S.tdEdit) return; const v = parseFloat(String(inp.value).replace(',', '.')); S.tdEdit = false; tdLast = null; if (apply && v >= 0 && isFinite(v)) { const side = +inp.dataset.side, z = doc.vrZ(S.planLevel); let ok = false; const run = () => { ok = k === 'len' ? doc.setWallLength(id, v) : doc.setWallGap(id, side, v, S.planLevel, z); return ok; }; const snap = snapshot(); const t = run(); restore(snap); if (t) { commit(run); S.sel = []; renderAll(); } else toast('Cannot modify: the wall would shrink, the door no longer fits or the value is invalid.', 'err'); } redraw(); };
+    const end = (apply) => { if (!S.tdEdit) return; const v = parseFloat(String(inp.value).replace(',', '.')); S.tdEdit = false; tdLast = null; if (apply && v >= 0 && isFinite(v)) { const side = +inp.dataset.side, z = doc.vrZ(S.planLevel); let ok = false; const run = () => { ok = k === 'rad' ? doc.setArcRadius(id, v) : k === 'len' ? doc.setWallLength(id, v) : doc.setWallGap(id, side, v, S.planLevel, z); return ok; }; const snap = snapshot(); const t = run(); restore(snap); if (t) { commit(run); if (k !== 'rad') S.sel = []; renderAll(); } else toast('Cannot modify: the wall would shrink, the door no longer fits or the value is invalid.', 'err'); } redraw(); };
     inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); end(true); } else if (ev.key === 'Escape') { ev.preventDefault(); end(false); } });
     inp.addEventListener('blur', () => end(false));
   });

@@ -287,6 +287,13 @@
       const s0 = end === 'a' ? t : A.a0, s1 = end === 'a' ? a1 : t, sw = sg * ((((s1 - s0) * sg) % TP + TP) % TP); if (Math.abs(sw) < 0.01 || Math.abs(sw) > TP - 0.01) return null;
       return { pt: [A.c[0] + A.r * Math.cos(t), A.c[1] + A.r * Math.sin(t)], bulge: Math.tan(sw / 4) };
     }
+    /* đổi bán kính tường cong: giữ tâm, giữ góc quét; mọi cung cùng tâm + cùng bán kính (ví dụ nửa kia của hình tròn) đổi theo để hình tròn vẫn kín */
+    setArcRadius(id, R) {
+      const w = this.wall(id), A = w && this.arcInfo(w); if (!A || !(R >= 1) || !isFinite(R)) return false; const pts = (o, k) => { const q = o[k]; return Math.atan2(q[1] - A.c[1], q[0] - A.c[0]); };
+      const grp = this.walls.filter((o) => { const B = o.bulge ? this.arcInfo(o) : null; return B && dist(B.c, A.c) < 1 && Math.abs(B.r - A.r) < 1; });
+      const upd = grp.map((o) => { const a0 = pts(o, 'a'), a1 = pts(o, 'b'); return [o, [A.c[0] + R * Math.cos(a0), A.c[1] + R * Math.sin(a0)], [A.c[0] + R * Math.cos(a1), A.c[1] + R * Math.sin(a1)]]; });
+      for (const [o, a, b] of upd) { o.a = a; o.b = b; } return true;
+    }
     arcPt(A, r, f) { const t = A.a0 + A.sw * f; return [A.c[0] + r * Math.cos(t), A.c[1] + r * Math.sin(t)]; }
     arcSteps(A) { return Math.max(2, Math.ceil(Math.abs(A.sw) / (Math.PI / 90))); }
     /* đầu tường cong có chung điểm với tường khác (để khỏi vẽ nét đầu tường, ví dụ chỗ nối hai nửa của hình tròn) */
@@ -1001,7 +1008,7 @@
     /* ghi đè đồ họa theo view: ov = {color, w} hoặc null để xóa */
     setOverride(viewKey, keys, ov) { const vp = this.viewProps[viewKey] = Object.assign({}, this.viewProps[viewKey]); const m = Object.assign({}, vp.ov); for (const k of keys) { if (ov) m[k] = { color: ov.color, w: ov.w || 0 }; else delete m[k]; } vp.ov = m; return true; },
     flipWall(id) {
-      const w = this.wall(id); if (!w) return false; const L = this.length(w); [w.a, w.b] = [w.b, w.a]; const ja = w.jA, jb = w.jB; delete w.jA; delete w.jB; if (jb) w.jA = jb; if (ja) w.jB = ja;
+      const w = this.wall(id); if (!w) return false; const L = this.length(w); [w.a, w.b] = [w.b, w.a]; if (w.bulge) w.bulge = -w.bulge; const ja = w.jA, jb = w.jB; delete w.jA; delete w.jB; if (jb) w.jA = jb; if (ja) w.jB = ja;
       for (const o of this.openingsOf(id)) { o.t = L - o.t; o.hand = -(o.hand || 1); o.swing = -(o.swing || 1); } return true;
     },
     /* sao chép tường (cùng cửa) qua phép biến đổi điểm fn; mirror=true thì đổi hướng bản lề cửa và ext/int */
