@@ -9428,7 +9428,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
     if (on &amp;&amp; mesh.material.emissive) mesh.material.emissive = new T.Color(0x1c4a9a); wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === &#39;wire&#39; &amp;&amp; S.view !== &#39;3d&#39;) em.depthTest = false;
-    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud &amp;&amp; (eud.ekey || (eud.wid ? &#39;w&#39; + eud.wid : null)), z0, { poly, z0, z1 }); if (eud &amp;&amp; eud.wid) eg1 = seamEdges(eg1, eud.wid, z0); const ed = new T.LineSegments(eg1, em); ed.visible = S.showEdges || S.view !== &#39;3d&#39;; Object.assign(ed.userData, eud); ed.position.y = z0 * MM; wallsGroup.add(ed); return mesh;
+    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud &amp;&amp; (eud.ekey || (eud.wid ? &#39;w&#39; + eud.wid : null)), z0, { poly, z0, z1 }); if (eud &amp;&amp; eud.wid) eg1 = seamEdges(eg1, eud.wid, z0); const ed = new T.LineSegments(eg1, em); ed.visible = S.showEdges || S.view !== &#39;3d&#39;; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
   }
   function rebuild() {
     doc.syncFloors(); joinVolCache = new Map();
@@ -11309,7 +11309,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     document.body.appendChild(m); m.addEventListener(&#39;keydown&#39;, (e) =&gt; { e.stopPropagation(); if (e.key === &#39;Escape&#39;) m.remove(); });
     m.addEventListener(&#39;click&#39;, (e) =&gt; { const b = e.target.closest(&#39;[data-sp]&#39;); if (!b &amp;&amp; e.target !== m) return; if (b &amp;&amp; b.dataset.sp === &#39;fix&#39;) { let n = 0; commit(() =&gt; { n = doc.spellFix(); }); toast(&#39;Fixed &#39; + n + &#39; text(s).&#39;, &#39;ok&#39;); renderAll(); } m.remove(); });
   };
-  window.__bim = { cropGripAt, scRect, proj3, dimCands, doc: () =&gt; doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d };
+  window.__bim = { cropGripAt, scRect, proj3, dimCands, doc: () =&gt; doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () =&gt; cam };
   buildRibbon(); renderAll(); resize(); setView(&#39;plan&#39;); fit(); rebuild(); loop();
 })();
 &lt;/script&gt;
