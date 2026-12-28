@@ -413,3 +413,15 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .rp[data-pl] .stk{display:contents}
 
 #planSvg .acm{stroke:#e0623a;stroke-width:1.4;fill:none}#planSvg .pw.sel .acm,#planSvg .pw.hv .acm{stroke:#6aa6ff}
+
+/* Modify kiểu Revit: panel chỉ biểu tượng, lưới 3 hàng */
+.rp.ico .rb{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);gap:1px 2px;align-content:start;padding-top:3px}
+.rp.ico .bb{flex-direction:row;justify-content:center;min-width:0;padding:4px;gap:0;font-size:0}
+.rp.ico .bb svg{width:22px;height:22px}
+.rp.ico .gsz{align-self:center;font-size:11px;padding-left:4px;white-space:nowrap}
+.stk .bb.ic{font-size:0;gap:0;padding:4px}.stk .bb.ic svg{width:20px;height:20px}
+.rp.ico .bb{padding:3px}.rp.ico .bb svg,.rp.ico .bb svg.cic{width:20px;height:20px}.stk .bb.ic{padding:3px}.stk .bb.ic svg,.stk .bb.ic svg.cic{width:18px;height:18px}
+.rtab .bb.big{white-space:nowrap}
+.rp.ico .bb{padding:2px}.rp.ico .bb svg,.rp.ico .bb svg.cic{width:18px;height:18px}.stk .bb.ic{padding:2px}.stk .bb.ic svg,.stk .bb.ic svg.cic{width:18px;height:18px}.rp.ico .rb{padding-top:2px}.stk{padding-top:2px}
+.stk .bb{padding-top:1px;padding-bottom:1px}.stk .bb.ic{padding:2px}
+.rp.ico .gsz{height:24px;display:flex;align-items:center;padding:0 0 0 4px}.rp.ico .gsz label{display:flex;align-items:center;gap:4px}.rp.ico .gsz input{height:18px}
