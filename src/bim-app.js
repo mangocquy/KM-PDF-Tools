@@ -862,7 +862,7 @@
   function joinEdges(eg, key, z0, own) {
     if (!key || !doc.joins.length) return eg; let vols = joinVolCache.get(key); if (!vols) { vols = doc.joinedVolumes(key); joinVolCache.set(key, vols); } if (!vols.length) return eg;
     const P = eg.attributes.position, segs = []; for (let i = 0; i + 1 < P.count; i += 2) segs.push([[P.getX(i) / MM, -P.getZ(i) / MM, P.getY(i) / MM + z0], [P.getX(i + 1) / MM, -P.getZ(i + 1) / MM, P.getY(i + 1) / MM + z0]]);
-    const keep = MD.outsideSegs3(segs, vols), pos = []; if (own) for (const sg of MD.outsideSegs3(MD.intersectSegs(own.poly, own.z0, own.z1, vols, key), vols)) keep.push(sg); for (const [a, b] of keep) pos.push(a[0] * MM, (a[2] - z0) * MM, -a[1] * MM, b[0] * MM, (b[2] - z0) * MM, -b[1] * MM);
+    const keep = MD.outsideSegs3(segs, vols), pos = []; if (own) for (const sg of MD.outsideSegs3(MD.intersectSegs(own.poly, own.z0, own.z1, vols, key), vols.map((v) => Object.assign({}, v, { incl: false })))) keep.push(sg); for (const [a, b] of keep) pos.push(a[0] * MM, (a[2] - z0) * MM, -a[1] * MM, b[0] * MM, (b[2] - z0) * MM, -b[1] * MM);
     eg.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g;
   }
   /* đầu tường đã nối với tường khác (góc vát / chữ T): bỏ nét ngang trên mặt đầu tường (đường chéo ở mặt trên và mặt dưới) — giống Revit */
