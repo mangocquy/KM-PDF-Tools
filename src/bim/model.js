@@ -154,6 +154,7 @@
       const id = ++this.scopeSeq, s = { id, name: name || 'Hộp phạm vi ' + id, x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1), h: 3000, vis: {} }; this.scopes.push(s); return s;
     }
     removeScope(id) { const n = this.scopes.length; this.scopes = this.scopes.filter((s) => s.id !== id); for (const k of Object.keys(this.crops)) if (this.crops[k].scope === id) { this.crops[k] = Object.assign({}, this.crops[k], { scope: 0, rect: null }); } return n !== this.scopes.length; }
+    setScopeRect(id, r) { const sb = this.scope(id); if (!sb) return false; r = r.map(Number); if (r.some((v) => !Number.isFinite(v))) return false; const q = [Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3])]; if (q[2] - q[0] < 200 || q[3] - q[1] < 200) return false; [sb.x0, sb.y0, sb.x1, sb.y1] = q.map(Math.round); return true; }
     setScopeH(id, h) { const s = this.scope(id); h = +h; if (!s || !(h >= 100)) return false; s.h = Math.round(h); return true; }
     /* 'show' | 'hide' | undefined: ghi đè hiển thị hộp trong từng view (khóa view: '3d', 'plan'+tầng, 'front'..., 'sec:id') */
     setScopeVis(id, viewKey, ov) { const s = this.scope(id); if (!s) return false; if (ov === 'show' || ov === 'hide') s.vis[viewKey] = ov; else delete s.vis[viewKey]; return true; }
