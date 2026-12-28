@@ -11,7 +11,7 @@ function room() {
 test('mặt đứng trước: có mặt tường, kính cửa sổ, đường cao độ', () => {
   const d = room(), s = D.render(d, { kind: 'elev', name: 'front' });
   assert.ok(s.items.filter((i) => i.k === 'poly').length >= 4);
-  assert.ok(s.items.some((i) => i.k === 'text' && /Tầng 1/.test(i.s)));
+  assert.ok(s.items.some((i) => i.k === 'text' && /Level 1/.test(i.s)));
   assert.ok(Math.abs((s.bounds.maxU - s.bounds.minU) - 6220 - 1600 - 5500) < 800 || s.bounds.maxU > s.bounds.minU + 6000);
   const svg = D.toSvg(s, 100); assert.ok(svg.svg.startsWith('<svg') && svg.w > 50);
 });

@@ -9,29 +9,30 @@
 <body>
 <div id="app">
   <header class="qa">
-    <div class="ttl"><b>BIM tool 3D</b><span id="docName">Dự án BIM</span></div>
-    <button class="qb" data-cmd="open" data-ico="open" title="Mở dự án (.json)"></button>
-    <button class="qb" data-cmd="save" data-ico="save" title="Lưu dự án (.json)"></button>
+    <div class="ttl"><b>BIM tool 3D</b><span id="docName">BIM Project</span></div>
+    <button class="qb" data-cmd="open" data-ico="open" title="Open project (.json)"></button>
+    <button class="qb" data-cmd="save" data-ico="save" title="Save project (.json)"></button>
     <span class="qsep"></span>
-    <button class="qb" data-cmd="undo" data-ico="undo" title="Hoàn tác (Ctrl+Z)"></button>
-    <button class="qb" data-cmd="redo" data-ico="redo" title="Làm lại (Ctrl+Y)"></button>
+    <button class="qb" data-cmd="undo" data-ico="undo" title="Undo (Ctrl+Z)"></button>
+    <button class="qb" data-cmd="redo" data-ico="redo" title="Redo (Ctrl+Y)"></button>
     <span class="qsep"></span>
-    <button class="qb" data-cmd="thin" data-ico="thin" title="Độ dày nét (TL): bật để thấy nét đậm/nhạt theo loại; tắt = nét mảnh đồng đều"></button>
-    <button class="qb" data-cmd="grid" data-tg="showGrid" data-ico="grid" title="Hiện / tắt lưới nền"></button>
-    <button class="qb" data-cmd="v3d" data-ico="cube" title="Hướng nhìn 3D mặc định"></button>
+    <button class="qb" data-cmd="thin" data-ico="thin" title="Line weight (TL): on shows bold/light lines by category; off = uniform thin lines"></button>
+    <button class="qb" data-cmd="grid" data-tg="showGrid" data-ico="grid" title="Show / hide background grid"></button>
+    <button class="qb" data-cmd="lang" id="langBtn" title="Language: English / Tiếng Việt">EN</button>
+    <button class="qb" data-cmd="v3d" data-ico="cube" title="Default 3D view direction"></button>
     <input type="file" id="fileIn" accept=".json,application/json" hidden>
   </header>
   <nav class="rtabs" id="rtabs" role="tablist"></nav>
   <div class="ribbon" id="ribbon"></div>
   <div id="optbar" hidden></div>
   <div class="main">
-    <aside id="props" class="side left"></aside><div class="spl" id="splL" title="Kéo trái/phải để đổi bề rộng bảng Thuộc tính (nhấp đúp: về mặc định)"></div>
+    <aside id="props" class="side left"></aside><div class="spl" id="splL" title="Drag left/right to resize the Properties panel (double-click: reset to default)"></div>
     <div class="vwrap"><nav id="vtabs" class="vtabs"></nav>
     <section class="vp" id="vp">
       <canvas id="gl" tabindex="0"></canvas>
-      <div id="noGl" hidden>Trình duyệt không bật được WebGL nên chưa dựng được 3D. Hãy thử Chrome hoặc Edge bản mới.</div>
+      <div id="noGl" hidden>Your browser could not enable WebGL, so 3D cannot be built. Try a recent Chrome or Edge.</div>
       <div class="vctl">
-        <button data-view="plan" title="Mặt bằng">Top</button><button data-view="front" title="Mặt đứng trước">Trước</button><button data-view="right" title="Mặt đứng phải">Phải</button><button data-view="3d" title="Góc nhìn 3D">3D</button>
+        <button data-view="plan" title="Plan">Top</button><button data-view="front" title="Front elevation">Front</button><button data-view="right" title="Right elevation">Right</button><button data-view="3d" title="3D view angle">3D</button>
       </div>
       <div id="tdim"></div>
       <div id="snapMark" hidden></div>
@@ -41,12 +42,12 @@
       <svg id="planSvg"></svg>
       <div id="bubbles"></div>
       <svg id="dimSvg"></svg>
-      <div class="zgrip" id="zgripT" hidden title="Kéo lên/xuống để đổi cao độ đỉnh">▲</div><div class="zgrip" id="zgripB" hidden title="Kéo lên/xuống để đổi cao độ chân">▼</div>
-      <div class="grip" id="gripA" hidden title="Kéo để dời điểm đầu"></div><div class="grip" id="gripB" hidden title="Kéo để dời điểm cuối"></div>
+      <div class="zgrip" id="zgripT" hidden title="Drag up/down to change the top elevation">▲</div><div class="zgrip" id="zgripB" hidden title="Drag up/down to change the base elevation">▼</div>
+      <div class="grip" id="gripA" hidden title="Drag to move the start point"></div><div class="grip" id="gripB" hidden title="Drag to move the end point"></div>
       <div id="hint"></div>
     </section>
     <div id="vcb" class="vcb"></div></div>
-    <div class="spl" id="splR" title="Kéo trái/phải để đổi bề rộng bảng bên phải (nhấp đúp: về mặc định)"></div><aside id="browser" class="side right"></aside>
+    <div class="spl" id="splR" title="Drag left/right to resize the right panel (double-click: reset to default)"></div><aside id="browser" class="side right"></aside>
   </div>
   <footer class="status"><span id="stHint"></span><span class="sp"></span><span id="stSnap"></span><span id="stPos">X: – Y: –</span><span id="stView">3D</span></footer>
   <div id="toasts"></div>
@@ -56,5 +57,6 @@
 <script src="bim/draw.js"></script>
 <script src="bim-icons.js"></script>
 <script src="bim-app.js"></script>
+<script src="bim-i18n.js"></script>
 </body>
 </html>

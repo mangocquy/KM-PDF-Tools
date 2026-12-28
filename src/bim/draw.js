@@ -180,11 +180,11 @@
 
   function toSvg(scene, N, opt) { const r = toSvgGroup(scene, N, opt), pad = 5; return { w: r.w + pad * 2, h: r.h + pad * 2, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + f2(r.w + pad * 2) + ' ' + f2(r.h + pad * 2) + '" width="' + f2(r.w + pad * 2) + 'mm" height="' + f2(r.h + pad * 2) + 'mm"><defs>' + r.defs + '</defs><rect width="100%" height="100%" fill="white"/><g transform="translate(' + pad + ',' + pad + ')">' + r.g + '</g></svg>' }; }
 
-  const VNAME = { front: 'Mặt đứng trước', back: 'Mặt đứng sau', right: 'Mặt đứng phải', left: 'Mặt đứng trái' };
+  const VNAME = { front: 'Front elevation', back: 'Rear elevation', right: 'Right elevation', left: 'Left elevation' };
   /* khoá view → {scene, name, scale}; 'plan:<tầng>' | 'front|back|left|right' | 'sec:<id>' */
   function sceneForView(doc, key, N) {
     const vk = String(key).startsWith('plan') ? 'plan' : key, vp = doc.viewProp(vk), scale = N || vp.scale || 100, o = { viewProp: vp, scale };
-    if (String(key).startsWith('plan')) { const lv = +String(key).split(':')[1] || doc.levels[0].id, l = doc.level(lv); if (!l) return null; return { scene: render(doc, { kind: 'plan', level: lv }, o), name: 'Mặt bằng – ' + l.name, scale }; }
+    if (String(key).startsWith('plan')) { const lv = +String(key).split(':')[1] || doc.levels[0].id, l = doc.level(lv); if (!l) return null; return { scene: render(doc, { kind: 'plan', level: lv }, o), name: 'Plan – ' + l.name, scale }; }
     if (String(key).startsWith('sec:')) { const s = doc.section(+String(key).slice(4)); if (!s) return null; return { scene: render(doc, { kind: 'section', section: s, flip: s.flip }, o), name: s.name, scale }; }
     if (ELEV[key]) return { scene: render(doc, { kind: 'elev', name: key }, o), name: VNAME[key], scale };
     return null;
@@ -199,13 +199,13 @@
       const r = sceneForView(doc, vp.view, vp.scale); if (!r) return; const q = toSvgGroup(r.scene, vp.scale), w = q.w, h = q.h, sel = o.sel === vp.id && !o.clean;
       boxes.push({ id: vp.id, x: vp.x, y: vp.y, w: Math.max(w, 40), h: h + 13 });
       g += '<g data-vp="' + vp.id + '" transform="translate(' + f2(vp.x) + ',' + f2(vp.y) + ')">' + (o.clean ? '' : '<rect x="-2" y="-2" width="' + f2(w + 4) + '" height="' + f2(h + 15) + '" fill="transparent"' + (sel ? ' stroke="#2f7dff" stroke-width="0.4" stroke-dasharray="2 1.5"' : '') + '/>') + q.g
-        + '<line x1="0" y1="' + f2(h + 3) + '" x2="' + f2(Math.max(w, 40)) + '" y2="' + f2(h + 3) + '" stroke="#000" stroke-width="0.35"/><circle cx="4" cy="' + f2(h + 8.2) + '" r="3.5" fill="white" stroke="#000" stroke-width="0.25"/>' + t(4, h + 9.3, String(i + 1), 3, ' text-anchor="middle"') + t(10, h + 8, r.name, 3.5, ' font-weight="bold"') + t(10, h + 11.6, 'Tỷ lệ 1 : ' + vp.scale, 2.5) + '</g>';
+        + '<line x1="0" y1="' + f2(h + 3) + '" x2="' + f2(Math.max(w, 40)) + '" y2="' + f2(h + 3) + '" stroke="#000" stroke-width="0.35"/><circle cx="4" cy="' + f2(h + 8.2) + '" r="3.5" fill="white" stroke="#000" stroke-width="0.25"/>' + t(4, h + 9.3, String(i + 1), 3, ' text-anchor="middle"') + t(10, h + 8, r.name, 3.5, ' font-weight="bold"') + t(10, h + 11.6, 'Scale 1 : ' + vp.scale, 2.5) + '</g>';
     });
     const bw = 180, bh = 56, bx = W - 10 - bw, by = H - 10 - bh, L = (x1, y1, x2, y2) => '<line x1="' + f2(bx + x1) + '" y1="' + f2(by + y1) + '" x2="' + f2(bx + x2) + '" y2="' + f2(by + y2) + '" stroke="#000" stroke-width="0.35"/>';
     g += '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" fill="white" stroke="#000" stroke-width="0.7"/>' + L(120, 0, 120, bh) + L(0, 16, 120, 16) + L(0, 36, 120, 36) + L(60, 36, 60, bh) + L(120, 18, bw, 18);
     const lab = (x, y, s) => t(bx + x, by + y, s, 2, ' fill="#555"');
-    g += lab(2, 4, 'DỰ ÁN') + t(bx + 2, by + 12, sh.project || '', 5.5, ' font-weight="bold"') + lab(2, 20, 'TÊN TỜ BẢN VẼ') + t(bx + 2, by + 30, sh.name || '', 6, ' font-weight="bold"') + lab(2, 40, 'KHÁCH HÀNG') + t(bx + 2, by + 50, sh.client || '', 3.5) + lab(62, 40, 'NGƯỜI VẼ') + t(bx + 62, by + 50, sh.drawnBy || '', 3.5)
-      + lab(122, 4, 'NGÀY') + t(bx + 122, by + 13, sh.date || '', 4) + lab(122, 22, 'SỐ HIỆU BẢN VẼ') + t(bx + 150, by + 46, sh.number || '', 9, ' font-weight="bold" text-anchor="middle"') + t(bx + bw - 3, by + bh - 3, sh.size, 2.5, ' text-anchor="end" fill="#555"');
+    g += lab(2, 4, 'PROJECT') + t(bx + 2, by + 12, sh.project || '', 5.5, ' font-weight="bold"') + lab(2, 20, 'SHEET NAME') + t(bx + 2, by + 30, sh.name || '', 6, ' font-weight="bold"') + lab(2, 40, 'CLIENT') + t(bx + 2, by + 50, sh.client || '', 3.5) + lab(62, 40, 'DRAWN BY') + t(bx + 62, by + 50, sh.drawnBy || '', 3.5)
+      + lab(122, 4, 'DATE') + t(bx + 122, by + 13, sh.date || '', 4) + lab(122, 22, 'SHEET NUMBER') + t(bx + 150, by + 46, sh.number || '', 9, ' font-weight="bold" text-anchor="middle"') + t(bx + bw - 3, by + bh - 3, sh.size, 2.5, ' text-anchor="end" fill="#555"');
     return { W, H, boxes, defs, g };
   }
   function sheetToSvg(doc, sh) { const r = sheetSvg(doc, sh, { clean: true }); return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + r.W + ' ' + r.H + '" width="' + r.W + 'mm" height="' + r.H + 'mm"><defs>' + r.defs + '</defs><rect width="' + r.W + '" height="' + r.H + '" fill="white"/>' + r.g + '</svg>'; }

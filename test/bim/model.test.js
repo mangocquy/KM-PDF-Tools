@@ -6,9 +6,9 @@ const nearP = (p, q) => { near(p[0], q[0], 1e-6); near(p[1], q[1], 1e-6); };
 
 test('nhóm tường mặc định 220/3000, tên chạy theo độ dày, tự gõ tên thì giữ nguyên', () => {
   const d = new M.BimDoc(); const g = d.groups[0];
-  assert.equal(g.name, 'Tường 220'); d.setGroup(g.id, { thickMm: 140 }); assert.equal(g.name, 'Tường 140');
-  d.setGroup(g.id, { name: 'Tường gạch' }); d.setGroup(g.id, { thickMm: 200 }); assert.equal(g.name, 'Tường gạch');
-  const g2 = d.addGroup({ thickMm: 200 }); assert.equal(d.duplicateName(g2.id), false); d.setGroup(g2.id, { name: 'tường gạch ' }); assert.equal(d.duplicateName(g2.id), true);
+  assert.equal(g.name, 'Wall 220'); d.setGroup(g.id, { thickMm: 140 }); assert.equal(g.name, 'Wall 140');
+  d.setGroup(g.id, { name: 'Brick wall' }); d.setGroup(g.id, { thickMm: 200 }); assert.equal(g.name, 'Brick wall');
+  const g2 = d.addGroup({ thickMm: 200 }); assert.equal(d.duplicateName(g2.id), false); d.setGroup(g2.id, { name: 'brick wall ' }); assert.equal(d.duplicateName(g2.id), true);
 });
 test('thêm/xóa tường, xóa nhóm chỉ khi không còn tường, thống kê', () => {
   const d = new M.BimDoc(), g = d.groups[0];
@@ -105,10 +105,10 @@ test('Thuộc tính view: mặc định, lưu theo view, đổi tên mức, JSON
 });
 
 test('Tầng: mặc định Tầng 1 = 0, thêm theo cao độ, tên tự tăng, không trùng, xóa khi không dùng', () => {
-  const d = new M.BimDoc(); assert.deepEqual(d.levels.map((l) => [l.name, l.elev]), [['Tầng 1', 0]]);
-  const l2 = d.addLevel(3200), l3 = d.addLevel(6400); assert.equal(l2.name, 'Tầng 2'); assert.equal(l3.name, 'Tầng 3'); assert.equal(d.addLevel(3200), null);
-  const l4 = d.addLevel(1600); assert.equal(l4.name, 'Tầng 4'); assert.deepEqual(d.levels.map((l) => l.elev), [0, 1600, 3200, 6400]); // luôn xếp theo cao độ
-  assert.equal(d.setLevel(l2.id, { name: 'Tầng 1' }), false); assert.equal(d.setLevel(l2.id, { elev: 6400 }), false); assert.ok(d.setLevel(l2.id, { name: 'Tầng lửng', elev: 3300 }));
+  const d = new M.BimDoc(); assert.deepEqual(d.levels.map((l) => [l.name, l.elev]), [['Level 1', 0]]);
+  const l2 = d.addLevel(3200), l3 = d.addLevel(6400); assert.equal(l2.name, 'Level 2'); assert.equal(l3.name, 'Level 3'); assert.equal(d.addLevel(3200), null);
+  const l4 = d.addLevel(1600); assert.equal(l4.name, 'Level 4'); assert.deepEqual(d.levels.map((l) => l.elev), [0, 1600, 3200, 6400]); // luôn xếp theo cao độ
+  assert.equal(d.setLevel(l2.id, { name: 'Level 1' }), false); assert.equal(d.setLevel(l2.id, { elev: 6400 }), false); assert.ok(d.setLevel(l2.id, { name: 'Level lửng', elev: 3300 }));
   const w = d.addWall([0, 0], [1000, 0], 1); d.setWallProps([w.id], { top: l2.id }); assert.equal(d.wallZ(w).z1, 3300);
   assert.equal(d.removeLevel(l2.id), false); assert.ok(d.removeLevel(l3.id)); assert.equal(d.removeLevel(1), false); // tầng 1 còn tường dùng
 });
@@ -136,9 +136,9 @@ test('Sàn và cột: z, diện tích, chu vi từ tường, đa giác cột, JS
 
 test('Mặt cắt: thêm, đổi tên (không trùng), độ sâu, đảo hướng, xoá, lưu/đọc', () => {
   const d = new M.BimDoc(); const s = d.addSection([0, 0], [5000, 0]);
-  assert.equal(s.name, 'Mặt cắt 1'); assert.equal(d.addSection([0, 0], [10, 0]), null);
-  const s2 = d.addSection([0, 1000], [5000, 1000]); assert.equal(s2.name, 'Mặt cắt 2');
-  assert.equal(d.setSection(s2.id, { name: 'Mặt cắt 1' }), false); assert.equal(d.setSection(s2.id, { name: 'A-A', depth: 8000, flip: '1' }), true);
+  assert.equal(s.name, 'Section 1'); assert.equal(d.addSection([0, 0], [10, 0]), null);
+  const s2 = d.addSection([0, 1000], [5000, 1000]); assert.equal(s2.name, 'Section 2');
+  assert.equal(d.setSection(s2.id, { name: 'Section 1' }), false); assert.equal(d.setSection(s2.id, { name: 'A-A', depth: 8000, flip: '1' }), true);
   assert.equal(d.section(s2.id).flip, true); assert.equal(d.setSection(s2.id, { depth: 5 }), false);
   const r = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(r.sections.length, 2); assert.equal(r.section(s2.id).name, 'A-A');
   assert.equal(d.removeSection(s.id), true); assert.equal(d.sections.length, 1);
@@ -147,8 +147,8 @@ test('Mặt cắt: thêm, đổi tên (không trùng), độ sâu, đảo hướ
 test('Thông số chung kiểu Revit: vật liệu đổi màu, giá trị sai bị từ chối, tầng có ghi chú', () => {
   const d = new M.BimDoc(); const P = [[0, 0], [4000, 0], [4000, 3000], [0, 3000]]; const ws = P.map((p, i) => d.addWall(p, P[(i + 1) % 4], 1));
   const f = d.addFloor(P, {}), c = d.addColumn([500, 500]), o = d.addOpening('window', ws[0].id, 2000);
-  assert.equal(d.setFloor(f.id, { mat: 'Gạch', fn: 'ext', room: false, comments: 'ok', phase: 'exist' }), true); assert.equal(f.color, M.MAT['Gạch']); assert.equal(f.room, false); assert.equal(f.phase, 'exist');
-  assert.equal(d.setFloor(f.id, { fn: 'xyz' }), false); assert.equal(d.setColumn(c.id, { mat: 'Thép', struct: true }), true); assert.equal(c.color, M.MAT['Thép']); assert.equal(c.struct, true);
+  assert.equal(d.setFloor(f.id, { mat: 'Brick', fn: 'ext', room: false, comments: 'ok', phase: 'exist' }), true); assert.equal(f.color, M.MAT['Brick']); assert.equal(f.room, false); assert.equal(f.phase, 'exist');
+  assert.equal(d.setFloor(f.id, { fn: 'xyz' }), false); assert.equal(d.setColumn(c.id, { mat: 'Steel', struct: true }), true); assert.equal(c.color, M.MAT['Steel']); assert.equal(c.struct, true);
   assert.equal(d.setOpening(o.id, { glaze: 0.3, color: '#112233', frame: 'Nhôm', phaseDem: 'new' }), true); assert.equal(o.glaze, 0.3); assert.equal(d.setOpening(o.id, { glaze: 5 }), false);
   assert.equal(d.setLevel(1, { comments: 'Sàn trệt', story: false }), true); assert.equal(d.level(1).story, false);
   const r = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(r.opening(o.id).frame, 'Nhôm'); assert.equal(r.column(c.id).struct, true);
@@ -164,7 +164,7 @@ test('Type kiểu Revit: đổi Type cập nhật mọi instance, cửa phải v
   assert.equal(d.removeType('door', 1), false); assert.equal(d.removeType('door', 2), true);
   const t = d.addType('door', 'Cửa riêng', 1); assert.ok(t); assert.equal(d.addType('door', 'Cửa riêng', 1), null); assert.equal(d.renameType('door', t.id, 'Cửa riêng 2'), true);
   const c = d.addColumn([1, 1], d.typeProps('column', 3)); assert.equal(c.shape, 'round'); d.setTypeParams('column', 3, { w: 500 }); assert.equal(c.w, 500);
-  const f = d.addFloor([[0, 0], [1000, 0], [1000, 1000], [0, 1000]], d.typeProps('floor', 3)); assert.equal(f.thick, 100); assert.equal(f.color, M.MAT['Gạch']);
+  const f = d.addFloor([[0, 0], [1000, 0], [1000, 1000], [0, 1000]], d.typeProps('floor', 3)); assert.equal(f.thick, 100); assert.equal(f.color, M.MAT['Brick']);
   const r = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(r.typesOf('door').length, 3); assert.equal(r.opening(a.id).type, 3);
   assert.equal(d.phaseOk({ phase: 'exist' }, 'new'), false); assert.equal(d.phaseOk({}, 'new'), true);
 });
@@ -181,7 +181,7 @@ test('Sàn gắn tường tự theo tường; xoay/đối xứng; giai đoạn p
 });
 
 test('Cầu thang thẳng: số bậc, nối tầng, JSON, di chuyển/xoay', () => {
-  const d = new M.BimDoc(); const lv2 = d.addLevel ? d.addLevel('Tầng 2', 3400) : null;
+  const d = new M.BimDoc(); const lv2 = d.addLevel ? d.addLevel('Level 2', 3400) : null;
   const s = d.addStair([0, 0], [2800, 0], { w: 1000, h: 3000 }); const g = d.stairGeom(s);
   assert.equal(g.n, 18); assert.equal(g.steps.length, 17); assert.ok(Math.abs(g.riser - 3000 / 18) < 1e-9);
   assert.equal(g.steps[16].z1 - g.steps[0].z0, 17 * g.riser);
@@ -192,7 +192,7 @@ test('Cầu thang thẳng: số bậc, nối tầng, JSON, di chuyển/xoay', ()
   assert.equal(d.removeStair(s.id), true);
 });
 
-test('Lan can: thêm/sửa/xóa, JSON, đa giác, xoay', () => {
+test('Railing: thêm/sửa/xóa, JSON, đa giác, xoay', () => {
   const d = new M.BimDoc(); const r = d.addRailing([0, 0], [2000, 0], { h: 1000 });
   assert.equal(d.railZ(r).z1 - d.railZ(r).z0, 1000); assert.equal(d.railPoly(r).length, 4);
   assert.equal(d.setRailing(r.id, { h: 0 }), false); assert.equal(d.setRailing(r.id, { h: 1100, t: 60 }), true);
@@ -232,7 +232,7 @@ test('Chú thích: góc, cung, bán kính, cao độ điểm, độ dốc, nhãn
   const d = new M.BimDoc();
   const n = (k, o) => d.addNote(k, o);
   assert.equal(d.noteText(n('rad', { pts: [[0, 0], [500, 0]] })), 'R 500'); assert.equal(d.noteText(n('dia', { pts: [[0, 0], [500, 0]] })), 'Ø 1000');
-  assert.equal(d.noteText(n('ang', { pts: [[0, 0], [1000, 0], [0, 1000]] })), '90°'); assert.equal(d.noteText(n('arc', { pts: [[0, 0], [1000, 0], [0, 1000]] })), 'Cung 1571');
+  assert.equal(d.noteText(n('ang', { pts: [[0, 0], [1000, 0], [0, 1000]] })), '90°'); assert.equal(d.noteText(n('arc', { pts: [[0, 0], [1000, 0], [0, 1000]] })), 'Arc 1571');
   d.addFloor([[0, 0], [1000, 0], [1000, 1000], [0, 1000]], { off: 150 }); assert.equal(d.noteText(n('elev', { p: [500, 500], base: 1 })), '+0.150'); assert.equal(d.noteText(n('elev', { p: [5000, 5000], base: 1 })), '±0.000');
   d.addFloor([[2000, 0], [3000, 0], [3000, 1000], [2000, 1000]], { sub: 'roof', form: 'shed', slope: 45 }); assert.equal(d.noteText(n('slope', { p: [2500, 500], base: 1 })), '100 %');
   const w = d.addWall([0, 0], [3000, 0], 1); const o = d.addOpening('door', w.id, 1500, {}); assert.ok(d.noteText(n('tag', { target: 'o' + o.id })).length > 0); assert.ok(d.elemCenter('o' + o.id));
@@ -262,7 +262,7 @@ test('Cấu kiện, đường mô hình, mặt phẳng tham chiếu, chữ 3D', 
 });
 
 test('Giếng cắt sàn, vách kính', () => {
-  const d = new M.BimDoc(); d.addLevel && d.addLevel('Tầng 2', 3000);
+  const d = new M.BimDoc(); d.addLevel && d.addLevel('Level 2', 3000);
   d.addFloor && d.addFloor([[0, 0], [4000, 0], [4000, 4000], [0, 4000]]);
   const sh = d.addShaft([[1000, 1000], [2000, 1000], [2000, 2000], [1000, 2000]], { base: d.levels[0].id, top: d.levels[0].id });
   assert.ok(sh); assert.equal(d.addShaft([[0, 0], [1, 1]]), null);
@@ -280,7 +280,7 @@ test('Nền hình ảnh / CAD, đọc DXF', () => {
   const j = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(j.unders.length, 2);
 });
 
-test('Nhóm mô hình', () => {
+test('Model group', () => {
   const d = new M.BimDoc(); const g = d.addMGroup(['w1', 'k2', 'k2', 'f3']); assert.equal(g.members.length, 3);
   assert.equal(d.addMGroup(['w1', 'k9']), null); assert.equal(d.mgroupOf('k2').id, g.id);
   assert.ok(d.setMGroup(g.id, { name: 'Phòng ngủ' })); const j = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(j.mgroups[0].name, 'Phòng ngủ');
@@ -301,7 +301,7 @@ test('Mái bốn dốc: cao nhất ở giữa, bằng 0 ở mép', () => {
   assert.ok(Math.abs(r(3000, 0)) < 1); assert.ok(Math.abs(r(3000, 2000) - 2000 * Math.tan(Math.PI / 6)) < 1); assert.ok(r(3000, 1000) < r(3000, 2000));
 });
 
-test('Tường bỏ "Bao phòng" không còn giới hạn phòng', () => {
+test('Wall bỏ "Room Bounding" không còn giới hạn phòng', () => {
   const d = new M.BimDoc(); const P = [[0, 0], [4000, 0], [4000, 4000], [0, 4000]]; const ws = P.map((p, i) => d.addWall(p, P[(i + 1) % 4], 1));
   const n0 = d.planFaces(1).length; assert.ok(n0 >= 1); d.setWall && d.setWall(ws[0].id, { room: false }); if (!d.setWall) ws[0].room = false;
   assert.ok(d.planFaces(1).length < n0 || n0 === 0);
@@ -382,25 +382,25 @@ test('alignApply: mặt tường theo mặt tường, tim cột theo lưới, c�
 
 test('tường nhiều lớp: setLayers, độ dày tổng, đường định vị theo lõi, hình học lớp', () => {
   const d = new M.BimDoc(), w = d.addWall([0, 0], [6000, 0], 1);
-  assert.ok(d.setLayers(1, [{ fn: 'fin1', mat: 'Vữa trát', thick: 20 }, { fn: 'struct', mat: 'Gạch', thick: 200, struct: true }, { fn: 'fin1', mat: 'Sơn', thick: 10 }], [1, 2]));
+  assert.ok(d.setLayers(1, [{ fn: 'fin1', mat: 'Plaster', thick: 20 }, { fn: 'struct', mat: 'Brick', thick: 200, struct: true }, { fn: 'fin1', mat: 'Paint', thick: 10 }], [1, 2]));
   assert.equal(d.group(1).thickMm, 230);
   let e = d.edges(w); assert.deepEqual([e.eL, e.eR], [115, -115]);
   w.loc = 'coreC'; e = d.edges(w); assert.deepEqual([e.eL, e.eR], [120, -110]); w.loc = 'coreExt'; e = d.edges(w); assert.deepEqual([e.eL, e.eR], [20, -210]); w.loc = 'ext'; e = d.edges(w); assert.deepEqual([e.eL, e.eR], [0, -230]);
   w.loc = 'center'; const lg = d.layerGeom(w); assert.equal(lg.fills.length, 3); assert.equal(lg.lines.length, 2); assert.ok(Math.abs(lg.lines[0][0][1] - (115 - 20)) < 0.01);
-  assert.equal(d.setLayers(1, [{ fn: 'struct', mat: 'Gạch', thick: 0 }], [0, 1]), false); assert.equal(d.setLayers(1, [], [0, 0]), false);
+  assert.equal(d.setLayers(1, [{ fn: 'struct', mat: 'Brick', thick: 0 }], [0, 1]), false); assert.equal(d.setLayers(1, [], [0, 0]), false);
   d.setGroup(1, { thickMm: 460 }); assert.equal(d.group(1).layers.reduce((a, l) => a + l.thick, 0), 460);
   const d2 = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(d2.group(1).layers.length, 3); assert.deepEqual(d2.group(1).core, [1, 2]);
 });
 
 test('mẫu tường dựng sẵn: gạch đơn 110 trát 2 mặt 10 = 130, không thêm lặp khi lưu/mở', () => {
-  const d = new M.BimDoc(), g = d.groups.find((x) => /gạch đơn 110/i.test(x.name)); assert.ok(g); assert.equal(g.thickMm, 130); assert.deepEqual(g.layers.map((l) => l.thick), [10, 110, 10]); assert.deepEqual(g.core, [1, 2]);
+  const d = new M.BimDoc(), g = d.groups.find((x) => /single brick wall 110/i.test(x.name)); assert.ok(g); assert.equal(g.thickMm, 130); assert.deepEqual(g.layers.map((l) => l.thick), [10, 110, 10]); assert.deepEqual(g.core, [1, 2]);
   const n = d.groups.length, r = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(r.groups.length, n);
-  const old = d.toJSON(); delete old.presetsV; old.groups = old.groups.filter((x) => !/gạch đơn/.test(x.name)); assert.ok(M.BimDoc.fromJSON(old).groups.some((x) => /gạch đơn 110/.test(x.name)));
+  const old = d.toJSON(); delete old.presetsV; old.groups = old.groups.filter((x) => !/Single brick wall/.test(x.name)); assert.ok(M.BimDoc.fromJSON(old).groups.some((x) => /Single brick wall 110/.test(x.name)));
 });
 
 test('mẫu tường gạch đôi 220 trát 2 mặt 10 = 240, dự án cũ (presetsV=1) được thêm mẫu mới', () => {
-  const d = new M.BimDoc(), g = d.groups.find((x) => /gạch đôi 220/i.test(x.name)); assert.ok(g); assert.equal(g.thickMm, 240); assert.deepEqual(g.layers.map((l) => l.thick), [10, 220, 10]);
-  const old = d.toJSON(); old.presetsV = 1; old.groups = old.groups.filter((x) => !/gạch đôi/.test(x.name)); const r = M.BimDoc.fromJSON(old); assert.ok(r.groups.some((x) => /gạch đôi 220/.test(x.name))); assert.equal(r.groups.filter((x) => /gạch đơn 110/.test(x.name)).length, 1);
+  const d = new M.BimDoc(), g = d.groups.find((x) => /double brick wall 220/i.test(x.name)); assert.ok(g); assert.equal(g.thickMm, 240); assert.deepEqual(g.layers.map((l) => l.thick), [10, 220, 10]);
+  const old = d.toJSON(); old.presetsV = 1; old.groups = old.groups.filter((x) => !/Double brick wall/.test(x.name)); const r = M.BimDoc.fromJSON(old); assert.ok(r.groups.some((x) => /Double brick wall 220/.test(x.name))); assert.equal(r.groups.filter((x) => /Single brick wall 110/.test(x.name)).length, 1);
 });
 
 test('kích thước tạm của tường: dài, khoảng cách tới tường song song, sửa và đảo mặt', () => {
