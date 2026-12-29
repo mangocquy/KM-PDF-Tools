@@ -51,7 +51,7 @@
 
   /* ---------- trạng thái ---------- */
   let doc = new MD.BimDoc();
-  const S = { bw: true, hk: [], hst: 0, iso: null, sgap: 500, mirCopy: true, tk: null, msr: null, esel: null, hoverE: null, es: [], fshape: 'rect', fp: null, og: null, odef: { door: { w: 900, h: 2100, sill: 0 }, window: { w: 1200, h: 1200, sill: 900 } }, fdef: { thick: 150, off: 0 }, fsub: null, sdef: { w: 1100, riser: 170, h: 3000, form: 'straight', flip: 0 }, stp: null, rdef: { h: 900, t: 50 }, rp: null, sp: null, rprev: null, np: null, mp: null, cmp: { kind: 'bed', rot: 0 }, t3: { text: '3D Text', size: 400, thick: 80 }, mlp: null, rfp: null, showRefs: true, gp: null, mgs: null, jp: null, fhp: null, shname: 'Shaft', gdx: 3000, gdy: 0, shp: null, cup: null, owallop: false, offd: 500, arr: { mode: 'lin', n: 3, dx: 1000, dy: 0, ang: 90, cx: 0, cy: 0 }, cdef: { w: 400, d: 400, shape: 'rect', h: 3000 }, planLevel: 1, clip: null, dkind: 'aligned', dr: null, dsel: null, dhover: null, curRaw: null, persp3d: false, hoverW: null, hoverG: null, gshape: 'line', gp: null, gsel: null, shape: 'line', sides: 6, sp: null, chain: true, tool: 'select', sel: [], draft: null, view: '3d', thin: true, snapGrid: false, snapWall: true, ortho: false, showGrid: false, showEdges: true, wire: false, gridMm: 500, cur: null, undo: [], redo: [], num: '', curP: null, snap: null };
+  const S = { bw: true, hk: [], hst: 0, iso: null, sgap: 500, mirCopy: true, tk: null, msr: null, esel: null, hoverE: null, es: [], lsx: [], fshape: 'rect', fp: null, og: null, odef: { door: { w: 900, h: 2100, sill: 0 }, window: { w: 1200, h: 1200, sill: 900 } }, fdef: { thick: 150, off: 0 }, fsub: null, sdef: { w: 1100, riser: 170, h: 3000, form: 'straight', flip: 0 }, stp: null, rdef: { h: 900, t: 50 }, rp: null, sp: null, rprev: null, np: null, mp: null, cmp: { kind: 'bed', rot: 0 }, t3: { text: '3D Text', size: 400, thick: 80 }, mlp: null, rfp: null, showRefs: true, gp: null, mgs: null, jp: null, fhp: null, shname: 'Shaft', gdx: 3000, gdy: 0, shp: null, cup: null, owallop: false, offd: 500, arr: { mode: 'lin', n: 3, dx: 1000, dy: 0, ang: 90, cx: 0, cy: 0 }, cdef: { w: 400, d: 400, shape: 'rect', h: 3000 }, planLevel: 1, clip: null, dkind: 'aligned', dr: null, dsel: null, dhover: null, curRaw: null, persp3d: false, hoverW: null, hoverG: null, gshape: 'line', gp: null, gsel: null, shape: 'line', sides: 6, sp: null, chain: true, tool: 'select', sel: [], draft: null, view: '3d', thin: true, snapGrid: false, snapWall: true, ortho: false, showGrid: false, showEdges: true, wire: false, gridMm: 500, cur: null, undo: [], redo: [], num: '', curP: null, snap: null };
   S.cur = doc.groups[0].id;
   const snapshot = () => JSON.stringify(doc.toJSON());
   function pushUndo() { S.undo.push(snapshot()); if (S.undo.length > 80) S.undo.shift(); S.redo = []; }
@@ -304,9 +304,18 @@
     for (const e of es) { /* đầu Level ở mút ngoài (không phải góc chung phía xa) */ const end = far && Math.hypot(e.a[0] - far[0], e.a[1] - far[1]) < 1 ? e.b : e.a, oth = end === e.a ? e.b : e.a; out.push({ a: oth, b: end, p0: proj3(oth[0], oth[1], l.elev), p1: proj3(end[0], end[1], l.elev) }); }
     return out;
   }
+  /* chọn nhiều Level (3D): S.lsx = danh sách, S.lsel = Level chính; chỉ có hiệu lực khi S.lsel nằm trong S.lsx */
+  function lvOn(id) { return S.lsel === id || (!!S.lsel && S.lsx.includes(S.lsel) && S.lsx.includes(id)); }
+  const lvMulti = () => (S.lsel && S.lsx.includes(S.lsel) && S.lsx.length > 1 ? S.lsx.slice() : null);
+  function boxLevels(r, window_) {
+    if (S.view !== '3d' || !vis('levels')) return []; const out = [];
+    for (const l of doc.levels) { const ed = level3dEdges(l); if (!ed.length) continue; const inR = (q) => q[0] >= r[0] && q[0] <= r[2] && q[1] >= r[1] && q[1] <= r[3];
+      if (window_ ? ed.every((e) => inR(e.p0) && inR(e.p1)) : ed.some((e) => segHitsRect(e.p0, e.p1, r))) out.push(l.id); }
+    return out;
+  }
   function levelLines3d() {
     let h = ''; for (const l of doc.levels) {
-      const on = S.lsel === l.id; h += '<g class="lv lv3' + (on ? ' sel' : '') + '" data-lvl="' + l.id + '">';
+      const on = lvOn(l.id); h += '<g class="lv lv3' + (on ? ' sel' : '') + '" data-lvl="' + l.id + '">';
       for (const e of level3dEdges(l)) { const [x0, y0] = e.p0, [x1, y1] = e.p1, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
         h += '<line x1="' + x0.toFixed(1) + '" y1="' + y0.toFixed(1) + '" x2="' + x1.toFixed(1) + '" y2="' + y1.toFixed(1) + '"/><g class="lhd"><line class="lh" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + (x1 + ux * 26).toFixed(1) + '" y2="' + (y1 + uy * 26).toFixed(1) + '" style="stroke-dasharray:none"/><path d="M' + (x1 + ux * 26).toFixed(1) + ' ' + (y1 + uy * 26).toFixed(1) + 'l' + (-uy * 5 + ux * 5).toFixed(1) + ' ' + (ux * 5 + uy * 5).toFixed(1) + 'l' + (-uy * -10).toFixed(1) + ' ' + (ux * -10).toFixed(1) + 'z"/><text x="' + (x1 + ux * 34).toFixed(1) + '" y="' + (y1 + uy * 34 + 4).toFixed(1) + '" text-anchor="' + (ux >= 0 ? 'start' : 'end') + '">' + esc(l.name) + '  ' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + '</text></g>'; }
       h += '</g>'; }
@@ -1965,7 +1974,9 @@
     const cr = canvas.getBoundingClientRect(), x0 = Math.min(b.x0, b.x1) - cr.left, x1 = Math.max(b.x0, b.x1) - cr.left, y0 = Math.min(b.y0, b.y1) - cr.top, y1 = Math.max(b.y0, b.y1) - cr.top;
     const ids = boxSelect([x0, y0, x1, y1], b.x1 >= b.x0), add = e.ctrlKey || e.metaKey || e.shiftKey;
     const keys = boxElems([x0, y0, x1, y1], b.x1 >= b.x0), prevE = add ? (S.esel && S.es.includes(S.esel) ? S.es.slice() : (S.esel ? [S.esel] : [])) : [];
+    const lids = boxLevels([x0, y0, x1, y1], b.x1 >= b.x0), prevL = add ? (lvMulti() || (S.lsel ? [S.lsel] : [])) : [];
     setSel(add ? Array.from(new Set(S.sel.concat(ids))) : ids);
+    if (lids.length || prevL.length) { S.lsx = Array.from(new Set(prevL.concat(lids))); S.lsel = S.lsx.length ? S.lsx[S.lsx.length - 1] : null; S.scsel = null; rebuild(); renderAll(); }
     if (keys.length || prevE.length) { S.es = Array.from(new Set(prevE.concat(keys))); S.esel = S.es.length ? S.es[S.es.length - 1] : null; rebuild(); renderAll(); }
     return true;
   }
@@ -2071,7 +2082,7 @@
     if (e.altKey) { const key = ek || (hit && hit.object.userData.id ? 'w' + hit.object.userData.id : null), g = key && doc.mgroupOf(key); if (g) { selectMGroup(g.id); return; } }
     if (ek && add && ek[0] !== 'P') { const base = S.esel && S.es.includes(S.esel) ? S.es : (S.esel ? [S.esel] : []); S.es = base.includes(ek) ? base.filter((x) => x !== ek) : base.concat(ek); S.esel = S.es.length ? S.es[S.es.length - 1] : null; S.mgs = null; S.lsel = null; S.gsel = null; S.dsel = null; rebuild(); renderAll(); return; }
     if (ek) { setE(ek); return; }
-    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) { const lv3 = pickLevelLine3d(e); if (lv3) { selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
+    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } { const lv3 = pickLevelLine3d(e); if (lv3 && add) { const base = lvMulti() || (S.lsel ? [S.lsel] : []); S.lsx = base.includes(lv3) ? base.filter((x) => x !== lv3) : base.concat(lv3); S.lsel = S.lsx.length ? S.lsx[S.lsx.length - 1] : null; S.scsel = null; S.esel = null; S.sel = []; rebuild(); renderAll(); return; } if (lv3) { S.lsx = []; selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
     const id = hit.object.userData.id; setSel(add ? (S.sel.includes(id) ? S.sel.filter((x) => x !== id) : S.sel.concat(id)) : [id]);
   }
   const JNAME = { w: 'Wall', c: 'Column', f: 'Floor/Ceiling/Roof' };
@@ -2255,7 +2266,7 @@
     if (k && k[0] === 'f') { setTool('floor'); return; } if (k && k[0] === 'c') { setTool('column'); return; }
     toast('Select a wall, door, floor or column, then click Create Similar.', 'err');
   }
-  function delSel() { const ms = esMulti(); if (ms) { S.es = []; for (const k of ms) { S.esel = k; delSelOne(); } S.esel = null; renderAll(); return; } delSelOne(); }
+  function delSel() { const lm = lvMulti(); if (lm) { const bad = lm.filter((id) => doc.levelUsed(id)), ok = lm.filter((id) => !doc.levelUsed(id)).slice(0, Math.max(0, doc.levels.length - 1)); S.lsel = null; S.lsx = []; if (ok.length) commit(() => ok.forEach((id) => doc.removeLevel(id))); if (bad.length || ok.length < lm.length) toast((bad.length ? 'Levels in use by walls were kept. ' : '') + 'At least one level must remain.', 'err'); renderAll(); if (!esMulti() && !S.esel) return; } const ms = esMulti(); if (ms) { S.es = []; for (const k of ms) { S.esel = k; delSelOne(); } S.esel = null; renderAll(); return; } delSelOne(); }
   function delSelOne() { if (S.esel && S.esel[0] === 'P') { CMD.revertparts(); return; } if (S.scsel && doc.scope(S.scsel)) { const id = S.scsel; S.scsel = null; commit(() => doc.removeScope(id)); toast('Scope box deleted.', 'ok'); return; } if (isSheet() && S.vpSel) { const id = S.vpSel; S.vpSel = null; commit(() => doc.removeViewport(curSheet().id, id)); return; } if (S.esel) { const k = S.esel, id = +k.slice(1); S.esel = null; commit(() => { if (k[0] === 'f') doc.removeFloor(id); else if (k[0] === 'c') doc.removeColumn(id); else if (k[0] === 't') doc.removeStair(id); else if (k[0] === 'r') doc.removeRailing(id); else if (k[0] === 'm') doc.removeRoom(id); else if (k[0] === 'a') doc.removeArea(id); else if (k[0] === 'q') doc.removeSep(id); else if (k[0] === 'n') doc.removeNote(id); else if (k[0] === 'k') doc.removeComp(id); else if (k[0] === 'g') doc.removeShaft(id); else if (k[0] === 'u') doc.removeUnder(id); else if (k[0] === 'v') doc.removeCurtain(id); else if (k[0] === 'l') doc.removeMLine(id); else if (k[0] === 'p') doc.removeRef(id); else if (k[0] === 'x') doc.removeText3d(id); else if (k[0] === 's') doc.removeSection(id); else doc.removeOpening(id); }); return; } if (S.lsel) { const id = S.lsel, l = doc.level(id); if (doc.levels.length <= 1) return toast('At least one level must remain.', 'err'); if (doc.levelUsed(id)) return toast(l.name + ' is in use by walls; move the walls to another level before deleting.', 'err'); S.lsel = null; commit(() => doc.removeLevel(id)); return; } if (S.dsel) { const id = S.dsel; S.dsel = null; commit(() => doc.removeDim(id)); return; } if (S.gsel) { const id = S.gsel; S.gsel = null; commit(() => doc.removeGrid(id)); return; } if (!S.sel.length) return; const ids = S.sel.slice(); S.sel = []; commit(() => doc.removeWalls(ids)); }
   function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
   function newGroupFrom(cur) { const n = doc.groups.length, c = doc.group(cur) || doc.groups[0]; return doc.addGroup({ thickMm: c.thickMm, heightMm: c.heightMm, name: 'Wall ' + c.thickMm + ' (' + (n + 1) + ')', layers: JSON.parse(JSON.stringify(c.layers)), core: c.core.slice(), wrapIns: c.wrapIns, wrapEnd: c.wrapEnd, func: c.func }); }
@@ -3960,6 +3971,6 @@
   }, true);
   const rfDragEnd = (e) => { if (!rfDrag) return; const mv = rfDrag.moved; rfDrag = null; if (mv) { S.rf.noClick = true; setTimeout(() => { if (S.rf) S.rf.noClick = false; }, 0); } syncRibbon(); renderProps(); redraw(); };
   canvas.addEventListener('pointerup', rfDragEnd, true); canvas.addEventListener('pointercancel', rfDragEnd, true);
-  window.__bim = { famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
+  window.__bim = { boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
