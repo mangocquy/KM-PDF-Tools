@@ -198,7 +198,7 @@
   }
   let hidC = null; const hidSet = () => { if (hidC && hidC.doc === doc && hidC.st === S.hst) return hidC; const set = new Set(), walls = new Set(); for (const k of (S.iso || S.hk || [])) { const e = doc.elemOf(k); if (e) { set.add(e); if (k[0] === 'w') walls.add(e.id); } } for (const o of doc.openings) if (walls.has(o.wall)) set.add(o); hidC = { doc, st: S.hst, set }; return hidC; };
   const hidOk = (e) => { if (!S.iso && !(S.hk && S.hk.length)) return true; const h = hidSet().set.has(e); return S.iso ? h : !h; };
-  const ph = (e) => doc.phaseOk(e, doc.viewProp(vkey()).phaseFilter) && hidOk(e);
+  const ph = (e) => { const vp = doc.viewProp(vkey()); return doc.phaseOk(e, vp.phaseFilter, vp.phase) && hidOk(e); };
   const isSec = () => /^sec:/.test(S.view), curSec = () => (isSec() ? doc.section(+S.view.slice(4)) : null), isSheet = () => /^sheet:/.test(S.view), curSheet = () => (isSheet() ? doc.sheet(+S.view.slice(6)) : null), isSch = () => /^sch:/.test(S.view), curSch = () => (isSch() ? doc.schedule(+S.view.slice(4)) : null), isVec = () => isSec() || isSheet() || isSch();
   const DR = (typeof KMBim !== 'undefined' && KMBim.draw) || null;
   function sheetRender(fitIt) {
@@ -2551,7 +2551,7 @@
       + psec('Camera', prow('Rendering Settings', btn('rndEdit', true)) + prow('Locked Orientation', ck('lock', false, true)) + prow('Projection Mode', sc('proj', [['ortho', 'Orthographic'], ['persp', 'Perspective']], S.persp3d ? 'persp' : 'ortho'))
         + prow('Eye Elevation', '<input type="number" id="camEye" data-v3="eye" step="100" value="' + eye + '">') + prow('Target Elevation', '<input type="number" id="camTgt" data-v3="tgt" step="100" value="' + tgt + '">') + prow('Camera Position', 'Adjusting', 'ro dis'))
       + psec('Identity Data', prow('View Template', '&lt;None&gt;', 'ro') + prow('View Name', '<input type="text" data-v3="name" value="' + esc(nm) + '">') + prow('Dependency', 'Independent', 'ro dis') + prow('Title on Sheet', '<input type="text" data-v3="titleOnSheet" value="' + esc(vp3.titleOnSheet) + '">'))
-      + psec('Phasing', prow('Phase Filter', sc('phaseFilter', [['all', 'Show all'], ['new', 'New construction only'], ['exist', 'Existing only']], vp3.phaseFilter)) + prow('Phase', 'New Construction', 'ro'))
+      + psec('Phasing', prow('Phase Filter', sc('phaseFilter', [['all', 'Show All'], ['new', 'New construction only'], ['exist', 'Existing only']], vp3.phaseFilter)) + prow('Phase', sc('phase', [['exist', 'Existing'], ['new', 'New Construction']], vp3.phase || 'new')))
       + psec('View to Sheet Positioning', prow('Saved Position', '&lt;None&gt;', 'ro') + prow('View Anchor', '', 'ro dis'));
   }
 
@@ -2580,7 +2580,7 @@
     else h += psec('Extents', prow('Crop View', ck('crop', false, true)) + prow('Crop Region Visible', ck('cropShow', false, true)) + prow('Annotation Crop', ck('annot', false, true)) + prow('Scope Box', 'Whole model', 'ro dis') + prow('Far Clip Active', ck('farOn', false, true)));
     h += psec('Identity Data', prow('View Template', '&lt;None&gt;', 'ro') + prow('View Name', plan ? '<input type="text" data-vp="name" value="' + esc(lvN) + '">' : esc(nm), plan ? '' : 'ro') + prow('Dependency', 'Independent', 'ro dis') + prow('Title on Sheet', '<input type="text" data-vp="titleOnSheet" value="' + esc(vp.titleOnSheet) + '">')
       + prow('Sheet Collection', '&lt;None&gt;', 'ro dis') + prow('Sheet Number', sh ? esc(sh.number) : '---', 'ro dis') + prow('Sheet Name', sh ? esc(sh.name) : '---', 'ro dis') + prow('View notes', '<input type="text" data-vp="comments" value="' + esc(vp.comments) + '">'));
-    h += psec('Phasing', prow('Phase Filter', sc('phaseFilter', [['all', 'Show all'], ['new', 'New construction only'], ['exist', 'Existing only']], vp.phaseFilter)) + prow('Phase', 'New Construction', 'ro'));
+    h += psec('Phasing', prow('Phase Filter', sc('phaseFilter', [['all', 'Show All'], ['new', 'New construction only'], ['exist', 'Existing only']], vp.phaseFilter)) + prow('Phase', sc('phase', [['exist', 'Existing'], ['new', 'New Construction']], vp.phase || 'new')));
     h += psec('View to Sheet Positioning', prow('Saved Position', sc('savedPos', [['none', '&lt;None&gt;']], vp.savedPos || 'none')));
     return h;
   }

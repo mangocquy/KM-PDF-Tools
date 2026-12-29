@@ -7490,7 +7490,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     vrError(lvId, vr) {
       const z = this.vrZ(lvId, vr); if (z.top &lt; z.cut) return &#39;The top must be at or above the cut plane.&#39;; if (z.cut &lt; z.bot) return &#39;The cut plane must be at or above the bottom.&#39;; if (z.bot &lt; z.depth) return &#39;The bottom must be at or above the view depth.&#39;; return &#39;&#39;;
     }
-    viewProp(key) { return Object.assign({ displayModel: &#39;normal&#39;, detailNum: &#39;1&#39;, rot: &#39;none&#39;, orient: &#39;project&#39;, wjd: &#39;all&#39;, csLoc: &#39;bg&#39;, sun: false, ulBase: 0, ulDir: &#39;down&#39;, scale: 100, detail: &#39;coarse&#39;, discipline: &#39;Architecture&#39;, phaseFilter: &#39;all&#39;, comments: &#39;&#39;, partsVis: &#39;orig&#39;, hiddenLines: &#39;disc&#39;, farOn: false, farOff: 304800, sec: null, titleOnSheet: &#39;&#39; }, this.viewProps[key]); }
+    viewProp(key) { return Object.assign({ displayModel: &#39;normal&#39;, detailNum: &#39;1&#39;, rot: &#39;none&#39;, orient: &#39;project&#39;, wjd: &#39;all&#39;, csLoc: &#39;bg&#39;, sun: false, ulBase: 0, ulDir: &#39;down&#39;, scale: 100, detail: &#39;coarse&#39;, discipline: &#39;Architecture&#39;, phaseFilter: &#39;all&#39;, phase: &#39;new&#39;, comments: &#39;&#39;, partsVis: &#39;orig&#39;, hiddenLines: &#39;disc&#39;, farOn: false, farOff: 304800, sec: null, titleOnSheet: &#39;&#39; }, this.viewProps[key]); }
     setViewProp(key, patch) { this.viewProps[key] = Object.assign({}, this.viewProps[key], patch); }
     nextLevelName() { let n = this.levels.length + 1; while (this.levels.some((l) =&gt; l.name === &#39;Level &#39; + n)) n++; return &#39;Level &#39; + n; }
     addLevel(elev, name) { elev = Math.round(+elev); if (!Number.isFinite(elev) || this.levels.some((l) =&gt; Math.abs(l.elev - elev) &lt; 1)) return null; const l = { id: Math.max(0, ...this.levels.map((x) =&gt; x.id)) + 1, name: name || this.nextLevelName(), elev }; this.levels.push(l); this.levels.sort((p, q) =&gt; p.elev - q.elev); return l; }
@@ -8052,7 +8052,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       return false;
     },
     _centroid(pts) { const n = pts.length; return [pts.reduce((s, p) =&gt; s + p[0], 0) / n, pts.reduce((s, p) =&gt; s + p[1], 0) / n]; },
-    phaseOk(e, pf) { if (!pf || pf === &#39;all&#39;) return true; return (e.phase || &#39;new&#39;) === pf; } });
+    /* pf = bộ lọc giai đoạn của view; vph = giai đoạn của view: phần tử tạo ở giai đoạn sau view thì không hiện (view Existing ẩn phần New Construction) */
+    phaseOk(e, pf, vph) { if (vph === &#39;exist&#39; &amp;&amp; (e.phase || &#39;new&#39;) === &#39;new&#39;) return false; if (!pf || pf === &#39;all&#39;) return true; return (e.phase || &#39;new&#39;) === pf; } });
   const SHEET_SIZES = { A0: [1189, 841], A1: [841, 594], A2: [594, 420], A3: [420, 297], A4: [297, 210] };
   Object.assign(BimDoc.prototype, {
     sheet(id) { return this.sheets.find((s) =&gt; s.id === id); },
@@ -9453,7 +9454,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   /* view: {kind:&#39;plan&#39;, level} | {kind:&#39;elev&#39;, name:&#39;front|back|left|right&#39;} | {kind:&#39;section&#39;, section, flip?} */
   function render(doc, view, opts) {
     opts = opts || {}; const vp = (opts.viewProp || {}).vis || {}, vis = opts.vis || ((c) =&gt; vp[c] !== false);
-    const pf = (opts.viewProp || {}).phaseFilter, ph = (e) =&gt; doc.phaseOk(e, pf), items = view.kind === &#39;plan&#39; ? renderPlan(doc, view.level || 1, vis, opts.scale || 100, ph, (opts.viewProp || {}).detail) : renderSide(doc, view, vis, ph);
+    const pf = (opts.viewProp || {}).phaseFilter, vph = (opts.viewProp || {}).phase, ph = (e) =&gt; doc.phaseOk(e, pf, vph), items = view.kind === &#39;plan&#39; ? renderPlan(doc, view.level || 1, vis, opts.scale || 100, ph, (opts.viewProp || {}).detail) : renderSide(doc, view, vis, ph);
     let b = bounds(items) || { minU: 0, maxU: 1000, minV: 0, maxV: 1000 };
     if (view.kind === &#39;plan&#39; &amp;&amp; vis(&#39;grids&#39;)) { b = { minU: b.minU - 1500, maxU: b.maxU + 1500, minV: b.minV - 1500, maxV: b.maxV + 1500 }; }
     for (const it of items) if (it.k === &#39;text&#39;) { b.maxU = Math.max(b.maxU, it.p[0] + 5500); }
@@ -9834,7 +9835,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   }
   let hidC = null; const hidSet = () =&gt; { if (hidC &amp;&amp; hidC.doc === doc &amp;&amp; hidC.st === S.hst) return hidC; const set = new Set(), walls = new Set(); for (const k of (S.iso || S.hk || [])) { const e = doc.elemOf(k); if (e) { set.add(e); if (k[0] === &#39;w&#39;) walls.add(e.id); } } for (const o of doc.openings) if (walls.has(o.wall)) set.add(o); hidC = { doc, st: S.hst, set }; return hidC; };
   const hidOk = (e) =&gt; { if (!S.iso &amp;&amp; !(S.hk &amp;&amp; S.hk.length)) return true; const h = hidSet().set.has(e); return S.iso ? h : !h; };
-  const ph = (e) =&gt; doc.phaseOk(e, doc.viewProp(vkey()).phaseFilter) &amp;&amp; hidOk(e);
+  const ph = (e) =&gt; { const vp = doc.viewProp(vkey()); return doc.phaseOk(e, vp.phaseFilter, vp.phase) &amp;&amp; hidOk(e); };
   const isSec = () =&gt; /^sec:/.test(S.view), curSec = () =&gt; (isSec() ? doc.section(+S.view.slice(4)) : null), isSheet = () =&gt; /^sheet:/.test(S.view), curSheet = () =&gt; (isSheet() ? doc.sheet(+S.view.slice(6)) : null), isSch = () =&gt; /^sch:/.test(S.view), curSch = () =&gt; (isSch() ? doc.schedule(+S.view.slice(4)) : null), isVec = () =&gt; isSec() || isSheet() || isSch();
   const DR = (typeof KMBim !== &#39;undefined&#39; &amp;&amp; KMBim.draw) || null;
   function sheetRender(fitIt) {
@@ -12187,7 +12188,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       + psec(&#39;Camera&#39;, prow(&#39;Rendering Settings&#39;, btn(&#39;rndEdit&#39;, true)) + prow(&#39;Locked Orientation&#39;, ck(&#39;lock&#39;, false, true)) + prow(&#39;Projection Mode&#39;, sc(&#39;proj&#39;, [[&#39;ortho&#39;, &#39;Orthographic&#39;], [&#39;persp&#39;, &#39;Perspective&#39;]], S.persp3d ? &#39;persp&#39; : &#39;ortho&#39;))
         + prow(&#39;Eye Elevation&#39;, &#39;&lt;input type=&quot;number&quot; id=&quot;camEye&quot; data-v3=&quot;eye&quot; step=&quot;100&quot; value=&quot;&#39; + eye + &#39;&quot;&gt;&#39;) + prow(&#39;Target Elevation&#39;, &#39;&lt;input type=&quot;number&quot; id=&quot;camTgt&quot; data-v3=&quot;tgt&quot; step=&quot;100&quot; value=&quot;&#39; + tgt + &#39;&quot;&gt;&#39;) + prow(&#39;Camera Position&#39;, &#39;Adjusting&#39;, &#39;ro dis&#39;))
       + psec(&#39;Identity Data&#39;, prow(&#39;View Template&#39;, &#39;&amp;lt;None&amp;gt;&#39;, &#39;ro&#39;) + prow(&#39;View Name&#39;, &#39;&lt;input type=&quot;text&quot; data-v3=&quot;name&quot; value=&quot;&#39; + esc(nm) + &#39;&quot;&gt;&#39;) + prow(&#39;Dependency&#39;, &#39;Independent&#39;, &#39;ro dis&#39;) + prow(&#39;Title on Sheet&#39;, &#39;&lt;input type=&quot;text&quot; data-v3=&quot;titleOnSheet&quot; value=&quot;&#39; + esc(vp3.titleOnSheet) + &#39;&quot;&gt;&#39;))
-      + psec(&#39;Phasing&#39;, prow(&#39;Phase Filter&#39;, sc(&#39;phaseFilter&#39;, [[&#39;all&#39;, &#39;Show all&#39;], [&#39;new&#39;, &#39;New construction only&#39;], [&#39;exist&#39;, &#39;Existing only&#39;]], vp3.phaseFilter)) + prow(&#39;Phase&#39;, &#39;New Construction&#39;, &#39;ro&#39;))
+      + psec(&#39;Phasing&#39;, prow(&#39;Phase Filter&#39;, sc(&#39;phaseFilter&#39;, [[&#39;all&#39;, &#39;Show All&#39;], [&#39;new&#39;, &#39;New construction only&#39;], [&#39;exist&#39;, &#39;Existing only&#39;]], vp3.phaseFilter)) + prow(&#39;Phase&#39;, sc(&#39;phase&#39;, [[&#39;exist&#39;, &#39;Existing&#39;], [&#39;new&#39;, &#39;New Construction&#39;]], vp3.phase || &#39;new&#39;)))
       + psec(&#39;View to Sheet Positioning&#39;, prow(&#39;Saved Position&#39;, &#39;&amp;lt;None&amp;gt;&#39;, &#39;ro&#39;) + prow(&#39;View Anchor&#39;, &#39;&#39;, &#39;ro dis&#39;));
   }
 
@@ -12216,7 +12217,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     else h += psec(&#39;Extents&#39;, prow(&#39;Crop View&#39;, ck(&#39;crop&#39;, false, true)) + prow(&#39;Crop Region Visible&#39;, ck(&#39;cropShow&#39;, false, true)) + prow(&#39;Annotation Crop&#39;, ck(&#39;annot&#39;, false, true)) + prow(&#39;Scope Box&#39;, &#39;Whole model&#39;, &#39;ro dis&#39;) + prow(&#39;Far Clip Active&#39;, ck(&#39;farOn&#39;, false, true)));
     h += psec(&#39;Identity Data&#39;, prow(&#39;View Template&#39;, &#39;&amp;lt;None&amp;gt;&#39;, &#39;ro&#39;) + prow(&#39;View Name&#39;, plan ? &#39;&lt;input type=&quot;text&quot; data-vp=&quot;name&quot; value=&quot;&#39; + esc(lvN) + &#39;&quot;&gt;&#39; : esc(nm), plan ? &#39;&#39; : &#39;ro&#39;) + prow(&#39;Dependency&#39;, &#39;Independent&#39;, &#39;ro dis&#39;) + prow(&#39;Title on Sheet&#39;, &#39;&lt;input type=&quot;text&quot; data-vp=&quot;titleOnSheet&quot; value=&quot;&#39; + esc(vp.titleOnSheet) + &#39;&quot;&gt;&#39;)
       + prow(&#39;Sheet Collection&#39;, &#39;&amp;lt;None&amp;gt;&#39;, &#39;ro dis&#39;) + prow(&#39;Sheet Number&#39;, sh ? esc(sh.number) : &#39;---&#39;, &#39;ro dis&#39;) + prow(&#39;Sheet Name&#39;, sh ? esc(sh.name) : &#39;---&#39;, &#39;ro dis&#39;) + prow(&#39;View notes&#39;, &#39;&lt;input type=&quot;text&quot; data-vp=&quot;comments&quot; value=&quot;&#39; + esc(vp.comments) + &#39;&quot;&gt;&#39;));
-    h += psec(&#39;Phasing&#39;, prow(&#39;Phase Filter&#39;, sc(&#39;phaseFilter&#39;, [[&#39;all&#39;, &#39;Show all&#39;], [&#39;new&#39;, &#39;New construction only&#39;], [&#39;exist&#39;, &#39;Existing only&#39;]], vp.phaseFilter)) + prow(&#39;Phase&#39;, &#39;New Construction&#39;, &#39;ro&#39;));
+    h += psec(&#39;Phasing&#39;, prow(&#39;Phase Filter&#39;, sc(&#39;phaseFilter&#39;, [[&#39;all&#39;, &#39;Show All&#39;], [&#39;new&#39;, &#39;New construction only&#39;], [&#39;exist&#39;, &#39;Existing only&#39;]], vp.phaseFilter)) + prow(&#39;Phase&#39;, sc(&#39;phase&#39;, [[&#39;exist&#39;, &#39;Existing&#39;], [&#39;new&#39;, &#39;New Construction&#39;]], vp.phase || &#39;new&#39;)));
     h += psec(&#39;View to Sheet Positioning&#39;, prow(&#39;Saved Position&#39;, sc(&#39;savedPos&#39;, [[&#39;none&#39;, &#39;&amp;lt;None&amp;gt;&#39;]], vp.savedPos || &#39;none&#39;)));
     return h;
   }

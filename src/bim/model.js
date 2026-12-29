@@ -181,7 +181,7 @@
     vrError(lvId, vr) {
       const z = this.vrZ(lvId, vr); if (z.top < z.cut) return 'The top must be at or above the cut plane.'; if (z.cut < z.bot) return 'The cut plane must be at or above the bottom.'; if (z.bot < z.depth) return 'The bottom must be at or above the view depth.'; return '';
     }
-    viewProp(key) { return Object.assign({ displayModel: 'normal', detailNum: '1', rot: 'none', orient: 'project', wjd: 'all', csLoc: 'bg', sun: false, ulBase: 0, ulDir: 'down', scale: 100, detail: 'coarse', discipline: 'Architecture', phaseFilter: 'all', comments: '', partsVis: 'orig', hiddenLines: 'disc', farOn: false, farOff: 304800, sec: null, titleOnSheet: '' }, this.viewProps[key]); }
+    viewProp(key) { return Object.assign({ displayModel: 'normal', detailNum: '1', rot: 'none', orient: 'project', wjd: 'all', csLoc: 'bg', sun: false, ulBase: 0, ulDir: 'down', scale: 100, detail: 'coarse', discipline: 'Architecture', phaseFilter: 'all', phase: 'new', comments: '', partsVis: 'orig', hiddenLines: 'disc', farOn: false, farOff: 304800, sec: null, titleOnSheet: '' }, this.viewProps[key]); }
     setViewProp(key, patch) { this.viewProps[key] = Object.assign({}, this.viewProps[key], patch); }
     nextLevelName() { let n = this.levels.length + 1; while (this.levels.some((l) => l.name === 'Level ' + n)) n++; return 'Level ' + n; }
     addLevel(elev, name) { elev = Math.round(+elev); if (!Number.isFinite(elev) || this.levels.some((l) => Math.abs(l.elev - elev) < 1)) return null; const l = { id: Math.max(0, ...this.levels.map((x) => x.id)) + 1, name: name || this.nextLevelName(), elev }; this.levels.push(l); this.levels.sort((p, q) => p.elev - q.elev); return l; }
@@ -743,7 +743,8 @@
       return false;
     },
     _centroid(pts) { const n = pts.length; return [pts.reduce((s, p) => s + p[0], 0) / n, pts.reduce((s, p) => s + p[1], 0) / n]; },
-    phaseOk(e, pf) { if (!pf || pf === 'all') return true; return (e.phase || 'new') === pf; } });
+    /* pf = bộ lọc giai đoạn của view; vph = giai đoạn của view: phần tử tạo ở giai đoạn sau view thì không hiện (view Existing ẩn phần New Construction) */
+    phaseOk(e, pf, vph) { if (vph === 'exist' && (e.phase || 'new') === 'new') return false; if (!pf || pf === 'all') return true; return (e.phase || 'new') === pf; } });
   const SHEET_SIZES = { A0: [1189, 841], A1: [841, 594], A2: [594, 420], A3: [420, 297], A4: [297, 210] };
   Object.assign(BimDoc.prototype, {
     sheet(id) { return this.sheets.find((s) => s.id === id); },
