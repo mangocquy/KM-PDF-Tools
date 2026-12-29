@@ -560,3 +560,15 @@ test('Attach Top vào mái dốc: đỉnh tường theo mặt dưới mái, th�
   for (const e of r.edges) e.slope = 45; const V2 = d.wallNet(w).vol; assert.ok(V2 > V1, 'dốc lớn hơn → tường cao hơn');
   d.attachWalls([w.id], 'top', null); assert.ok(Math.abs(d.wallNet(w).vol - V0) < 1);
 });
+
+test('By Face opening stays perpendicular when the roof slope changes', () => {
+  const d = new M.BimDoc(); const L = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]].map((p, i, A) => ({ a: p, b: A[(i + 1) % 4], def: true, slope: 30, off: 0 }));
+  const r = d.addRoofFootprint(L, { base: 2, thick: 150, slope: 30 });
+  d.addShaft([[2200, 800], [4200, 800], [4200, 1800], [2200, 1800]], { floor: r.id, base: 2, top: 2, fn: [0, -0.5, 0.866] });
+  const h0 = d.holeObjs(r)[0]; assert.ok(Math.abs(h0.fn[2] - 0.866) < 0.01, 'normal at 30 deg');
+  const w0 = Math.max(...h0.pts.map((q) => q[1])) - Math.min(...h0.pts.map((q) => q[1]));
+  for (const e of r.edges) if (e) e.slope = 45; r.slope = 45;
+  const h1 = d.holeObjs(r)[0]; assert.ok(Math.abs(h1.fn[2] - Math.cos(Math.PI / 4)) < 0.01, 'normal follows 45 deg: ' + h1.fn);
+  const w1 = Math.max(...h1.pts.map((q) => q[1])) - Math.min(...h1.pts.map((q) => q[1]));
+  assert.ok(Math.abs(w1 / w0 - Math.cos(Math.PI / 4) / 0.866) < 0.02, 'true size along slope kept');
+});

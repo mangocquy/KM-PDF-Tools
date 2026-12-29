@@ -1361,8 +1361,15 @@
     setShaft(id, p) { const t = this.shaft(id); if (!t) return false; if (p.name !== undefined) t.name = String(p.name); if (p.base !== undefined) t.base = +p.base; if (p.top !== undefined) t.top = +p.top; return true; },
     removeShaft(id) { const n = this.shafts.length; this.shafts = this.shafts.filter((c) => c.id !== id); return n !== this.shafts.length; },
     /* các lỗ (đa giác) cắt vào sàn f: giếng có cao độ sàn nằm trong [mức đáy, mức đỉnh] */
-    holeObjs(f) { const z = this.floorZ(f), out = []; for (const s of this.shafts) { if (s.floor) { if (s.floor === f.id) out.push(s); continue; } if (s.only && (f.sub || 'floor') !== s.only) continue; const a = this.level(s.base).elev, b = this.level(s.top).elev; if (z.z1 >= Math.min(a, b) - 1 && z.z1 <= Math.max(a, b) + 1) out.push(s); } return out; },
+    holeObjs(f) { const z = this.floorZ(f), out = []; for (const s of this.shafts) { if (s.floor) { if (s.floor === f.id) out.push(this._effShaft(s, f)); continue; } if (s.only && (f.sub || 'floor') !== s.only) continue; const a = this.level(s.base).elev, b = this.level(s.top).elev; if (z.z1 >= Math.min(a, b) - 1 && z.z1 <= Math.max(a, b) + 1) out.push(this._effShaft(s, f)); } return out; },
     holesFor(f) { return this.holeObjs(f).map((s) => s.pts); },
+    /* lỗ By Face luôn VUÔNG GÓC mặt host: đổi độ dốc mái thì pháp tuyến đổi theo, và kích thước thật của lỗ theo hướng dốc được giữ (hình chiếu mặt bằng co/giãn quanh tâm lỗ) */
+    _effShaft(s, f) {
+      if (!s.fn || f.form !== 'fp') return s; const F = this.roofFacets(f); if (!F || !F.facets) return s; let cx = 0, cy = 0; for (const q of s.pts) { cx += q[0]; cy += q[1]; } cx /= s.pts.length; cy /= s.pts.length;
+      const fc = F.facets.find((x) => pip([cx, cy], x.poly)); if (!fc || !fc.pl) return s; const A = fc.pl, nz = 1 / Math.sqrt(1 + A.t * A.t), k = nz / (s.fn[2] || 1), d = A.n;
+      const pts = s.pts.map((q) => { const dx = q[0] - cx, dy = q[1] - cy, c = dx * d[0] + dy * d[1]; return [q[0] + (k - 1) * c * d[0], q[1] + (k - 1) * c * d[1]]; });
+      return Object.assign({}, s, { pts, fn: [-A.t * d[0] * nz, -A.t * d[1] * nz, nz] });
+    },
     curtain(id) { return this.curtains.find((c) => c.id === id); },
     addCurtain(a, b, props) { if (dist(a, b) < 300) return null; const id = (this.eseq.curt = (this.eseq.curt || 0) + 1), t = Object.assign({ base: this.levels[0].id, baseOff: 0, h: 3000, spU: 1500, spV: 1000, mw: 50, md: 100, glaze: 0.45, color: '#8fb8d8', mcolor: '#3a3f4a', mull: true, mark: '' }, props || {}); t.id = id; t.a = [a[0], a[1]]; t.b = [b[0], b[1]]; this.curtains.push(t); return t; },
     setCurtain(id, p) { const t = this.curtain(id); if (!t) return false; for (const k of ['h', 'spU', 'spV', 'mw', 'md']) if (p[k] !== undefined) { if (!(+p[k] > 0)) return false; t[k] = +p[k]; } if (p.baseOff !== undefined) t.baseOff = +p.baseOff || 0; if (p.glaze !== undefined) t.glaze = Math.max(0, Math.min(1, +p.glaze)); if (p.mull !== undefined) t.mull = !!(+p.mull || p.mull === true); for (const k of ['color', 'mcolor', 'mark']) if (p[k] !== undefined) t[k] = String(p[k]); if (p.base !== undefined) t.base = +p.base; return true; },
