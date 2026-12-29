@@ -110,7 +110,7 @@ table.pt{width:100%;border-collapse:collapse}
 #bubbles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .bub{position:absolute;transform:translate(-50%,-50%);min-width:var(--bub,22px);height:var(--bub,22px);box-sizing:border-box;padding:0 4px;border:1.5px solid #e0566e;border-radius:50%;background:#e2e6ed;color:#ff8fa0;font-size:var(--fs,12px);font-weight:600;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;white-space:nowrap}
 .bub.on{border-color:#6aa6ff;color:#c2d8f4}
-.zgrip{position:absolute;transform:translate(-50%,-50%);width:20px;height:16px;line-height:16px;text-align:center;font-size:12px;color:#000000;background:#3b7ddd;border:1px solid #000000;border-radius:3px;cursor:ns-resize;z-index:6;user-select:none}
+.zgrip{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;line-height:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;cursor:ns-resize;z-index:6;user-select:none}
 .zgrip[hidden]{display:none}
 .bub.hv{border-color:#ffc94a;color:#ffd97a}
 #dimSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
@@ -502,4 +502,4 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 
 #planSvg .lv3 line{stroke:#2a2a2a;stroke-dasharray:14 5 2 5}#planSvg .lv3 .lhd path{fill:#2f6fdf;stroke:none}#planSvg .lv3 .lhd line.lh{stroke:#2f6fdf;stroke-width:1.5}#planSvg .lv3 text{fill:#2a2a2a;font-size:11px}#planSvg .lv3.sel line{stroke:#6aa6ff}body.bw #planSvg .lv3 text{fill:#000}
 
-.zgrip.zsh{background:transparent;border:0;color:#1f4fc2;font-size:20px;width:22px;height:20px;line-height:20px;text-shadow:0 0 2px #fff}
+.zgrip svg{display:block;pointer-events:none}

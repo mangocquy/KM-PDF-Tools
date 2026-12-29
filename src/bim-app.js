@@ -2387,14 +2387,14 @@
     return h;
   }
   function wcOutlines() { /* viền các lỗ mở trên tường (luôn hiện trong 3D để chọn / nhận biết) */
-    let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === 'h' + c.id; h += '<path d="M' + c.pts.map((q) => { const a = wcScr(W, f, q); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z" fill="none" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1) + '" stroke-dasharray="' + (sel ? '' : '4 3') + '"/>'; if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="5" fill="#fff" stroke="#1f4fc2" stroke-width="2"/>'; } if (sel) h += wcDimSvg(c, W, f); for (const g of wcArrows(c, W, f)) { const tri = g.tri.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'); h += '<path d="M' + tri + 'Z" fill="#3f66c8" stroke="#fff" stroke-width="1"/>'; } } return h;
+    let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === 'h' + c.id; h += '<path d="M' + c.pts.map((q) => { const a = wcScr(W, f, q); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z" fill="none" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1) + '" stroke-dasharray="' + (sel ? '' : '4 3') + '"/>'; if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="5" fill="#fff" stroke="#1f4fc2" stroke-width="2"/>'; } if (sel) { h += wcDimSvg(c, W, f); } if (sel) for (const g of wcArrows(c, W, f)) { const tri = g.tri.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'); h += '<path d="M' + tri + 'Z" style="fill:#3f66c8;stroke:#fff;stroke-width:1.2"/>'; } } return h;
   }
   /* 4 mũi tên co kéo (trái / phải / dưới / trên) ở giữa mỗi cạnh khung bao của lỗ mở */
   function wcArrows(c, W, f) {
     const ts = c.pts.map((q) => q[0]), vs = c.pts.map((q) => q[1]), t0 = Math.min(...ts), t1 = Math.max(...ts), v0 = Math.min(...vs), v1 = Math.max(...vs), tm = (t0 + t1) / 2, vm = (v0 + v1) / 2, out = [];
     for (const [side, q, d] of [['L', [t0, vm], [-1, 0]], ['R', [t1, vm], [1, 0]], ['B', [tm, v0], [0, -1]], ['T', [tm, v1], [0, 1]]]) {
       const A = wcScr(W, f, q), B = wcScr(W, f, [q[0] + d[0] * 100, q[1] + d[1] * 100]); let dx = B[0] - A[0], dy = B[1] - A[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; const cx = A[0] + dx * 14, cy = A[1] + dy * 14, nx = -dy, ny = dx;
-      out.push({ side, c: [cx, cy], tri: [[cx + dx * 8, cy + dy * 8], [cx - dx * 6 + nx * 7, cy - dy * 6 + ny * 7], [cx - dx * 6 - nx * 7, cy - dy * 6 - ny * 7]] }); }
+      out.push({ side, c: [cx, cy], tri: [[cx + dx * 8, cy + dy * 8], [cx - dx * 6 + nx * 8, cy - dy * 6 + ny * 8], [cx - dx * 6 - nx * 8, cy - dy * 6 - ny * 8]] }); }
     return out;
   }
   /* kích thước tạm (xanh) của lỗ mở đang chọn: bấm vào số để gõ giá trị */

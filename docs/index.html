@@ -6654,7 +6654,7 @@ table.pt{width:100%;border-collapse:collapse}
 #bubbles{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .bub{position:absolute;transform:translate(-50%,-50%);min-width:var(--bub,22px);height:var(--bub,22px);box-sizing:border-box;padding:0 4px;border:1.5px solid #e0566e;border-radius:50%;background:#e2e6ed;color:#ff8fa0;font-size:var(--fs,12px);font-weight:600;display:flex;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;white-space:nowrap}
 .bub.on{border-color:#6aa6ff;color:#c2d8f4}
-.zgrip{position:absolute;transform:translate(-50%,-50%);width:20px;height:16px;line-height:16px;text-align:center;font-size:12px;color:#000000;background:#3b7ddd;border:1px solid #000000;border-radius:3px;cursor:ns-resize;z-index:6;user-select:none}
+.zgrip{position:absolute;transform:translate(-50%,-50%);width:20px;height:20px;line-height:0;display:flex;align-items:center;justify-content:center;background:transparent;border:0;cursor:ns-resize;z-index:6;user-select:none}
 .zgrip[hidden]{display:none}
 .bub.hv{border-color:#ffc94a;color:#ffd97a}
 #dimSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
@@ -7046,7 +7046,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 
 #planSvg .lv3 line{stroke:#2a2a2a;stroke-dasharray:14 5 2 5}#planSvg .lv3 .lhd path{fill:#2f6fdf;stroke:none}#planSvg .lv3 .lhd line.lh{stroke:#2f6fdf;stroke-width:1.5}#planSvg .lv3 text{fill:#2a2a2a;font-size:11px}#planSvg .lv3.sel line{stroke:#6aa6ff}body.bw #planSvg .lv3 text{fill:#000}
 
-.zgrip.zsh{background:transparent;border:0;color:#1f4fc2;font-size:20px;width:22px;height:20px;line-height:20px;text-shadow:0 0 2px #fff}
+.zgrip svg{display:block;pointer-events:none}
 
 &lt;/style&gt;
 &lt;/head&gt;
@@ -7086,7 +7086,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
       &lt;svg id=&quot;planSvg&quot;&gt;&lt;/svg&gt;
       &lt;div id=&quot;bubbles&quot;&gt;&lt;/div&gt;
       &lt;svg id=&quot;dimSvg&quot;&gt;&lt;/svg&gt;
-      &lt;div class=&quot;zgrip&quot; id=&quot;zgripT&quot; hidden title=&quot;Drag up/down to change the top elevation&quot;&gt;▲&lt;/div&gt;&lt;div class=&quot;zgrip&quot; id=&quot;zgripB&quot; hidden title=&quot;Drag up/down to change the base elevation&quot;&gt;▼&lt;/div&gt;&lt;div class=&quot;zgrip&quot; id=&quot;zgripR&quot; hidden title=&quot;Drag up/down: moves the roof / floor vertically only (Z), not X/Y&quot;&gt;⇅&lt;/div&gt;
+      &lt;div class=&quot;zgrip&quot; id=&quot;zgripT&quot; hidden title=&quot;Drag up/down to change the top elevation&quot;&gt;&lt;svg viewBox=&quot;0 0 20 20&quot; width=&quot;20&quot; height=&quot;20&quot;&gt;&lt;path d=&quot;M10 2L18 16L2 16Z&quot; fill=&quot;#3f66c8&quot; stroke=&quot;#fff&quot; stroke-width=&quot;1.2&quot;/&gt;&lt;/svg&gt;&lt;/div&gt;&lt;div class=&quot;zgrip&quot; id=&quot;zgripB&quot; hidden title=&quot;Drag up/down to change the base elevation&quot;&gt;&lt;svg viewBox=&quot;0 0 20 20&quot; width=&quot;20&quot; height=&quot;20&quot;&gt;&lt;path d=&quot;M10 18L18 4L2 4Z&quot; fill=&quot;#3f66c8&quot; stroke=&quot;#fff&quot; stroke-width=&quot;1.2&quot;/&gt;&lt;/svg&gt;&lt;/div&gt;&lt;div class=&quot;zgrip&quot; id=&quot;zgripR&quot; hidden title=&quot;Drag up/down: moves the roof / floor vertically only (Z), not X/Y&quot;&gt;&lt;svg viewBox=&quot;0 0 20 28&quot; width=&quot;20&quot; height=&quot;28&quot;&gt;&lt;path d=&quot;M10 1L17 11L3 11Z M10 27L17 17L3 17Z&quot; fill=&quot;#3f66c8&quot; stroke=&quot;#fff&quot; stroke-width=&quot;1.1&quot;/&gt;&lt;/svg&gt;&lt;/div&gt;
       &lt;div class=&quot;grip&quot; id=&quot;gripA&quot; hidden title=&quot;Drag to move the start point&quot;&gt;&lt;/div&gt;&lt;div class=&quot;grip&quot; id=&quot;gripB&quot; hidden title=&quot;Drag to move the end point&quot;&gt;&lt;/div&gt;
       &lt;div id=&quot;hint&quot;&gt;&lt;/div&gt;
     &lt;/section&gt;
@@ -12216,14 +12216,14 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     return h;
   }
   function wcOutlines() { /* viền các lỗ mở trên tường (luôn hiện trong 3D để chọn / nhận biết) */
-    let h = &#39;&#39;; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === &#39;h&#39; + c.id; h += &#39;&lt;path d=&quot;M&#39; + c.pts.map((q) =&gt; { const a = wcScr(W, f, q); return a[0].toFixed(1) + &#39; &#39; + a[1].toFixed(1); }).join(&#39;L&#39;) + &#39;Z&quot; fill=&quot;none&quot; stroke=&quot;&#39; + (sel ? &#39;#1f4fc2&#39; : &#39;#7a8&#39;) + &#39;&quot; stroke-width=&quot;&#39; + (sel ? 2.5 : 1) + &#39;&quot; stroke-dasharray=&quot;&#39; + (sel ? &#39;&#39; : &#39;4 3&#39;) + &#39;&quot;/&gt;&#39;; if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += &#39;&lt;circle cx=&quot;&#39; + a[0].toFixed(1) + &#39;&quot; cy=&quot;&#39; + a[1].toFixed(1) + &#39;&quot; r=&quot;5&quot; fill=&quot;#fff&quot; stroke=&quot;#1f4fc2&quot; stroke-width=&quot;2&quot;/&gt;&#39;; } if (sel) h += wcDimSvg(c, W, f); for (const g of wcArrows(c, W, f)) { const tri = g.tri.map((q) =&gt; q[0].toFixed(1) + &#39; &#39; + q[1].toFixed(1)).join(&#39;L&#39;); h += &#39;&lt;path d=&quot;M&#39; + tri + &#39;Z&quot; fill=&quot;#3f66c8&quot; stroke=&quot;#fff&quot; stroke-width=&quot;1&quot;/&gt;&#39;; } } return h;
+    let h = &#39;&#39;; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === &#39;h&#39; + c.id; h += &#39;&lt;path d=&quot;M&#39; + c.pts.map((q) =&gt; { const a = wcScr(W, f, q); return a[0].toFixed(1) + &#39; &#39; + a[1].toFixed(1); }).join(&#39;L&#39;) + &#39;Z&quot; fill=&quot;none&quot; stroke=&quot;&#39; + (sel ? &#39;#1f4fc2&#39; : &#39;#7a8&#39;) + &#39;&quot; stroke-width=&quot;&#39; + (sel ? 2.5 : 1) + &#39;&quot; stroke-dasharray=&quot;&#39; + (sel ? &#39;&#39; : &#39;4 3&#39;) + &#39;&quot;/&gt;&#39;; if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += &#39;&lt;circle cx=&quot;&#39; + a[0].toFixed(1) + &#39;&quot; cy=&quot;&#39; + a[1].toFixed(1) + &#39;&quot; r=&quot;5&quot; fill=&quot;#fff&quot; stroke=&quot;#1f4fc2&quot; stroke-width=&quot;2&quot;/&gt;&#39;; } if (sel) { h += wcDimSvg(c, W, f); } if (sel) for (const g of wcArrows(c, W, f)) { const tri = g.tri.map((q) =&gt; q[0].toFixed(1) + &#39; &#39; + q[1].toFixed(1)).join(&#39;L&#39;); h += &#39;&lt;path d=&quot;M&#39; + tri + &#39;Z&quot; style=&quot;fill:#3f66c8;stroke:#fff;stroke-width:1.2&quot;/&gt;&#39;; } } return h;
   }
   /* 4 mũi tên co kéo (trái / phải / dưới / trên) ở giữa mỗi cạnh khung bao của lỗ mở */
   function wcArrows(c, W, f) {
     const ts = c.pts.map((q) =&gt; q[0]), vs = c.pts.map((q) =&gt; q[1]), t0 = Math.min(...ts), t1 = Math.max(...ts), v0 = Math.min(...vs), v1 = Math.max(...vs), tm = (t0 + t1) / 2, vm = (v0 + v1) / 2, out = [];
     for (const [side, q, d] of [[&#39;L&#39;, [t0, vm], [-1, 0]], [&#39;R&#39;, [t1, vm], [1, 0]], [&#39;B&#39;, [tm, v0], [0, -1]], [&#39;T&#39;, [tm, v1], [0, 1]]]) {
       const A = wcScr(W, f, q), B = wcScr(W, f, [q[0] + d[0] * 100, q[1] + d[1] * 100]); let dx = B[0] - A[0], dy = B[1] - A[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; const cx = A[0] + dx * 14, cy = A[1] + dy * 14, nx = -dy, ny = dx;
-      out.push({ side, c: [cx, cy], tri: [[cx + dx * 8, cy + dy * 8], [cx - dx * 6 + nx * 7, cy - dy * 6 + ny * 7], [cx - dx * 6 - nx * 7, cy - dy * 6 - ny * 7]] }); }
+      out.push({ side, c: [cx, cy], tri: [[cx + dx * 8, cy + dy * 8], [cx - dx * 6 + nx * 8, cy - dy * 6 + ny * 8], [cx - dx * 6 - nx * 8, cy - dy * 6 - ny * 8]] }); }
     return out;
   }
   /* kích thước tạm (xanh) của lỗ mở đang chọn: bấm vào số để gõ giá trị */
