@@ -3530,6 +3530,15 @@
     const ov = S.rf ? S.rf.ov || 0 : 0; let x0 = Math.min(a[0], p[0]) - ov, x1 = Math.max(a[0], p[0]) + ov, y0 = Math.min(a[1], p[1]) - ov, y1 = Math.max(a[1], p[1]) + ov;
     if (x1 - x0 < 1 || y1 - y0 < 1) return null; return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   }
+  /* Offset cho mọi chế độ vẽ: vòng khép kín vẽ bằng Line được nới ra ngoài (dương) / thu vào (âm) đúng giá trị Offset, góc nối bằng giao điểm */
+  function rfOffsetLoop(i0) {
+    const R = S.rf, ov = R.ov || 0; if (!ov) return; const L = R.lines.slice(i0), n = L.length; if (n < 3) return;
+    const pts = L.map((l) => l.a.slice()), A = pts.reduce((t, q, i) => { const r = pts[(i + 1) % n]; return t + q[0] * r[1] - r[0] * q[1]; }, 0) / 2, sg = A > 0 ? 1 : -1; /* CCW: pháp tuyến ngoài = bên phải */
+    const off = L.map((l) => { const dx = l.b[0] - l.a[0], dy = l.b[1] - l.a[1], d = Math.hypot(dx, dy) || 1, nx = dy / d * sg, ny = -dx / d * sg; return { a: [l.a[0] + nx * ov, l.a[1] + ny * ov], u: [dx / d, dy / d] }; });
+    const V = []; for (let i = 0; i < n; i++) { const P = off[(i + n - 1) % n], Q = off[i], cr = P.u[0] * Q.u[1] - P.u[1] * Q.u[0]; if (Math.abs(cr) < 1e-6) { V.push(Q.a.slice()); continue; } const t = ((Q.a[0] - P.a[0]) * Q.u[1] - (Q.a[1] - P.a[1]) * Q.u[0]) / cr; V.push([P.a[0] + P.u[0] * t, P.a[1] + P.u[1] * t]); }
+    const B = V.reduce((t, q, i) => { const r = V[(i + 1) % n]; return t + q[0] * r[1] - r[0] * q[1]; }, 0) / 2; if (!(Math.abs(B) > 1) || (B > 0) !== (A > 0)) return toast('The offset is larger than the sketch.', 'err');
+    for (let i = 0; i < n; i++) { L[i].a = V[i].slice(); L[i].b = V[(i + 1) % n].slice(); }
+  }
   function rfWallAt(p) { let best = null, bd = 1e9; for (const w of doc.walls.filter(ph)) { if (w.bulge) continue; const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(p, q), { eL, eR } = doc.edges(w), tol = Math.max(Math.abs(eL), Math.abs(eR)) + 150; if (d < tol && d < bd) { bd = d; best = w; } } return best; }
   function rfPick(p, add) {
     const R = S.rf; let bi = -1, bd = 9; R.lines.forEach((l, i) => { const d = rfScreenDist(p, l.a, l.b); if (d < bd) { bd = d; bi = i; } });
@@ -3542,8 +3551,8 @@
     const mk = (a, b) => ({ a: a.slice(), b: b.slice(), def: R.def, slope: R.slope, off: 0 });
     if (R.mode === 'sel') { rfPick(p, e.shiftKey || e.ctrlKey); return; }
     if (R.mode === 'line') {
-      if (!R.p0) { R.p0 = p; R.first = p; redraw(); return; } if (MD.dist(R.p0, p) < 1) return; R.lines.push(mk(R.p0, p));
-      if (R.first && R.lines.length >= 2) { const s0 = toScreen(R.first), s1 = toScreen(p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { R.p0 = null; R.first = null; renderProps(); redraw(); return; } }
+      if (!R.p0) { R.p0 = p; R.first = p; R.loopStart = R.lines.length; redraw(); return; } if (MD.dist(R.p0, p) < 1) return; R.lines.push(mk(R.p0, p));
+      if (R.first && R.lines.length - (R.loopStart || 0) >= 2) { const s0 = toScreen(R.first), s1 = toScreen(p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { R.lines[R.lines.length - 1].b = R.first.slice(); rfOffsetLoop(R.loopStart || 0); R.p0 = null; R.first = null; renderProps(); redraw(); return; } }
       R.p0 = p; renderProps(); redraw(); return;
     }
     if (R.mode === 'rect') {
