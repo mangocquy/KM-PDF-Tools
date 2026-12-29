@@ -1805,11 +1805,43 @@
       const sn = snapPlan(e, raw); if (!S.draft) startDraft(sn.p); else { addSeg(sn.p); if (!S.chain) { endDraft(); S.curP = sn.p; return; } }
       S.curP = sn.p; S.snap = sn; if (S.draft) ghost(S.draft.last, S.curP); redraw(); return;
     }
-    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], hitW = hh ? hh.object.userData.id : null, hitG = hh ? null : hitGrid(e);
+    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], hitW = hh && hh.object.userData.id !== undefined ? hh.object.userData.id : null, hitG = hh ? null : hitGrid(e);
     const hitO = S.view === 'plan' && S.tool === 'select' ? hit2d(e) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
   });
   /* ---------- quét chọn: trái→phải = chỉ chọn vật nằm trọn trong ô; phải→trái = chọn mọi vật chạm ô ---------- */
   let selBox = null; const sbEl = $('#selBox');
+  /* ---------- kéo mọi vật thể đang chọn: ấn giữ + di chuyển tới vị trí cần đặt, nhả chuột để kết thúc (3D và Plan) ---------- */
+  let sd = null; const SD_KEYS = 'fctrmankguvlx';
+  const sdKeyOk = (k) => !!k && k.length > 1 && SD_KEYS.includes(k[0]) && S.esel === k;
+  const sdKey = (e) => {
+    if (S.view !== 'plan' && S.view !== '3d') return null; const k2 = S.view === 'plan' ? hit2d(e) : null; if (sdKeyOk(k2)) return { key: k2 };
+    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const h = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0]; const k = h && h.object.userData.key;
+    return sdKeyOk(k) ? { key: k, pt: h.point.clone() } : null;
+  };
+  function sdPoint(e) {
+    if (S.view === 'plan') return groundAt(e);
+    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const n = sd.n, nv = new T.Vector3(n[0], n[2], -n[1]), pl = new T.Plane().setFromNormalAndCoplanarPoint(nv, sd.pt), t = new T.Vector3();
+    return raycaster.ray.intersectPlane(pl, t) ? [t.x / MM, -t.z / MM] : null;
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    sd = null; if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || S.tool !== 'select' || (S.view !== 'plan' && S.view !== '3d')) return;
+    const r = sdKey(e); if (!r) return; let n = [0, 0, 1];
+    if (r.key[0] === 'g') { const sh = doc.shaft(+r.key.slice(1)), host = sh && sh.floor ? doc.floor(sh.floor) : null, eff = host ? doc.holeObjs(host).find((o) => o.id === sh.id) : null; if (eff && eff.fn) n = eff.fn; }
+    sd = { key: r.key, snap0: snapshot(), n, pt: r.pt || null, x0: e.clientX, y0: e.clientY, moved: false, p0: null, d: [0, 0] };
+    if (S.view === '3d' && !sd.pt) sd = null;
+  }, true);
+  canvas.addEventListener('pointermove', (e) => {
+    if (!sd) return; if (!sd.moved) { if (Math.hypot(e.clientX - sd.x0, e.clientY - sd.y0) < 5) return; sd.moved = true; sd.p0 = sdPoint(e); selBox = null; sbEl.hidden = true; }
+    e.stopImmediatePropagation(); const q = sdPoint(e); if (!q || !sd.p0) return; const d = [q[0] - sd.p0[0], q[1] - sd.p0[1]]; sd.d = d;
+    restore(sd.snap0); const ok = elemMoveRun(sd.key, d, false)(); sd.ok = ok; rebuild(); renderAll(); redraw();
+    const lb = $('#dimLbl'); if (lb) { const r = canvas.getBoundingClientRect(); lb.hidden = false; lb.style.left = (e.clientX - r.left + 14) + 'px'; lb.style.top = (e.clientY - r.top - 10) + 'px'; lb.textContent = fmtM(Math.hypot(d[0], d[1])); }
+  }, true);
+  const sdEnd = (e) => {
+    if (!sd) return; const d = sd; sd = null; const lb = $('#dimLbl'); if (lb) lb.hidden = true; if (!d.moved) return; e.stopImmediatePropagation(); selBox = null; sbEl.hidden = true; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    if (!d.ok || Math.hypot(d.d[0], d.d[1]) < 0.5) { restore(d.snap0); if (!d.ok) toast('Cannot place the object there.', 'err'); rebuild(); renderAll(); return; }
+    S.undo.push(d.snap0); if (S.undo.length > 80) S.undo.shift(); S.redo = []; S.esel = d.key; changed();
+  };
+  canvas.addEventListener('pointerup', sdEnd, true); canvas.addEventListener('pointercancel', sdEnd, true);
   function proj3(x, y, z) { const v = new T.Vector3(x * MM, z * MM, -y * MM).project(cam), [w, h] = size(); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
   function segHitsRect(p, q, r) { // đoạn pq cắt hoặc nằm trong hình chữ nhật r = [x0,y0,x1,y1]
     const inR = (a) => a[0] >= r[0] && a[0] <= r[2] && a[1] >= r[1] && a[1] <= r[3]; if (inR(p) || inR(q)) return true;
