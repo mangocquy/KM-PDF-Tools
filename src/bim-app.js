@@ -1334,16 +1334,51 @@
     if (shape === 'arc') { if (pts.length < 2) return { points: [a, cur], closed: false }; const sh = arcPts(a, pts[1], cur); sh.arc = { a: a.slice(), b: pts[1].slice(), via: cur.slice() }; return sh; }
     return null;
   }
+  /* tùy chọn đặt tường (bảng Properties khi chọn công cụ Wall, giống Revit): Base Constraint, Top Constraint, Offset, Room Bounding... */
+  const wallBaseLv = () => (S.wbase && doc.level(S.wbase) ? S.wbase : S.view === 'plan' && doc.level(S.planLevel) ? S.planLevel : 1);
+  function wallTopSel() {
+    const b = doc.level(wallBaseLv()), L0 = b ? b.elev : 0;
+    if (S.wtop === 'unc') return 'unc';
+    if (S.wtop !== undefined && doc.level(S.wtop) && doc.level(S.wtop).elev > L0 + 1) return S.wtop;
+    const up = doc.levels.filter((l) => l.elev > L0 + 1).sort((x, y) => x.elev - y.elev)[0]; return up ? up.id : 'unc';
+  }
+  function applyWallOpts(w) {
+    if (!w) return; if (S.wloc && S.wloc !== 'center') w.loc = S.wloc; if (S.wjoin === 'no') w.noJoin = true;
+    w.base = wallBaseLv(); w.baseOff = S.wbo || 0; const t = wallTopSel(); if (t === 'unc') { w.top = 'unc'; } else { w.top = t; w.topOff = S.wto || 0; }
+    if (S.wroom === false) w.room = false; if (S.wstruct) w.struct = true; if (S.wcomm) w.comments = S.wcomm;
+  }
+  function wallPlaceProps(g) {
+    const bl = wallBaseLv(), top = wallTopSel(), unc = top === 'unc', lvO = doc.levels.map((l) => [l.id, l.name]);
+    const wsel = (k, opts, val, dis) => '<select data-wo="' + k + '"' + (dis ? ' disabled' : '') + '>' + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
+    const wnum = (k, v, dis) => '<input type="number" data-wo="' + k + '" step="10" value="' + v + '"' + (dis ? ' disabled' : '') + '>';
+    const dimr = (l, v) => '<tr class="dimr"><td class="pl">' + l + '</td><td class="pv ro">' + v + '</td></tr>';
+    const dchk = (on) => '<input type="checkbox" disabled' + (on ? ' checked' : '') + '>';
+    let h = '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.wall + '</svg></div><div class="psel"><div class="pk">Basic Wall</div><select id="curGrp">' + doc.groups.map((x) => '<option value="' + x.id + '"' + (x.id === g.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></div></div>'
+      + '<div class="pnew"><span>New Walls</span><button class="btn" id="editType" data-gid="' + g.id + '" title="Edit wall type: layers, materials, thickness">Edit Type</button></div>';
+    h += psec('Constraints', prow('Location Line', wsel('loc', Object.keys(MD.LOC).map((k) => [k, MD.LOC[k]]), S.wloc || 'center'))
+      + prow('Base Constraint', wsel('base', lvO, bl)) + prow('Base Offset', wnum('bo', S.wbo || 0))
+      + dimr('Base is Attached', dchk(false)) + dimr('Base Extension Distance', '0.0')
+      + prow('Top Constraint', wsel('top', [['unc', 'Unconnected']].concat(lvO.filter((x) => doc.level(x[0]).elev > doc.level(bl).elev + 1).map((x) => [x[0], 'Up to level: ' + x[1]])), top))
+      + (unc ? prow('Unconnected Height', wnum('h', g.heightMm)) : dimr('Unconnected Height', g.heightMm + '.0')) + (unc ? dimr('Top Offset', '0.0') : prow('Top Offset', wnum('to', S.wto || 0)))
+      + dimr('Top is Attached', dchk(false)) + dimr('Top Extension Distance', '0.0')
+      + prow('Room Bounding', '<input type="checkbox" data-wo="room"' + (S.wroom === false ? '' : ' checked') + '>') + dimr('Related to Mass', dchk(false)));
+    h += psec('Cross-Section Definition', prow('Cross-Section', 'Vertical'));
+    h += psec('Structural', prow('Structural', '<input type="checkbox" data-wo="struct"' + (S.wstruct ? ' checked' : '') + '>') + dimr('Structural Usage', 'Non-bearing'));
+    h += psec('Dimensions', dimr('Area', '') + dimr('Volume', ''));
+    h += psec('Identity Data', prow('Image', '') + prow('Comments', '<input type="text" data-wo="comm" value="' + esc(S.wcomm || '') + '">') + dimr('Mark', ''));
+    h += psec('IFC Parameters', prow('Export to IFC', 'By Type') + prow('Export to IFC As', '') + prow('IFC Predefined Type', '') + dimr('IfcGUID', ''));
+    return h;
+  }
   const shapeSegs = (sh) => { const out = [], n = sh.points.length; for (let i = 0; i < (sh.closed ? n : n - 1); i++) out.push([sh.points[i], sh.points[(i + 1) % n]]); return out; };
   function previewShape() { const sh = S.sp && S.curP ? shapePoints(S.shape, S.sp, S.curP) : null; ghostSegs(sh ? shapeSegs(sh) : []); }
   /* tạo tường mới theo các tùy chọn ở thanh Options: đường định vị, độ lệch, trạng thái nối */
   function newWall(a, b) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let A = a, B = b; if (S.woff && L > 1) { const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; A = [a[0] + n[0] * S.woff, a[1] + n[1] * S.woff]; B = [b[0] + n[0] * S.woff, b[1] + n[1] * S.woff]; }
-    const w = doc.addWall(A, B, S.cur); if (w && S.view === 'plan' && doc.level(S.planLevel)) { /* chân tường lấy mặt phẳng Level của mặt bằng đang vẽ làm gốc; đỉnh mặc định lên Level kế tiếp (nếu có) */ w.base = S.planLevel; const L0 = doc.level(S.planLevel).elev, up = doc.levels.filter((l) => l.elev > L0 + 1).sort((x, y) => x.elev - y.elev)[0]; if (up) { w.top = up.id; w.topOff = 0; } } if (w) { if (S.wloc && S.wloc !== 'center') w.loc = S.wloc; if (S.wjoin === 'no') w.noJoin = true; } return w;
+    const w = doc.addWall(A, B, S.cur); applyWallOpts(w); return w;
   }
   function createShape(sh) {
     commit(() => {
-      const fin = (w) => { if (w) { if (S.wloc && S.wloc !== 'center') w.loc = S.wloc; if (S.wjoin === 'no') w.noJoin = true; } };
+      const fin = applyWallOpts;
       if (sh.circle) for (const w of doc.addCircleWalls(sh.circle.c, sh.circle.r, sh.circle.a0, S.cur)) fin(w);
       else if (sh.arc) fin(doc.addArcWall(sh.arc.a, sh.arc.b, sh.arc.via, S.cur));
       else for (const [a, b] of shapeSegs(sh)) newWall(a, b);
@@ -2976,9 +3011,7 @@
       h += gtype(esc(gx.name)) + psec('Identity', prow('Name', '<input type="text" data-gp="name" value="' + esc(gx.name) + '">') + prow('Bubble at start', '<input type="checkbox" data-gp="bubA"' + (gx.bub[0] ? ' checked' : '') + '>') + prow('Bubble at end', '<input type="checkbox" data-gp="bubB"' + (gx.bub[1] ? ' checked' : '') + '>'))
         + psec('Dimension', prow('Shape', gx.kind === 'arc' ? 'Arc' : 'Straight line', 'ro') + prow('Length', fmtM(len), 'ro') + prow('Start point X (mm)', ni('sx', gx.a[0])) + prow('Start point Y (mm)', ni('sy', gx.a[1])) + prow('End point X (mm)', ni('ex', gx.b[0])) + prow('End point Y (mm)', ni('ey', gx.b[1])));
     } else if (S.tool === 'wall') {
-      const g = doc.group(S.cur);
-      h += typeBar('curGrp', g.id) + psec('Constraints', prow('Base elevation', esc(doc.levels[0].name) + ' (' + doc.levels[0].elev + ' mm)', 'ro') + prow('Wall height', g.heightMm + ' mm', 'ro') + prow('Location line', 'Wall centerline', 'ro')) + typeRows(g)
-        + '<div class="pbtn"><button class="btn" id="addGrp">+ New group</button><button class="btn ghost" id="delGrp">Delete this group</button></div><p class="hintp">Group type name "Wall 220" auto-renumbers with thickness; if you type a name it stays unchanged. Drawing is free with the angle snapping every 1°; hold Shift to lock 0°/90°.</p>';
+      h += wallPlaceProps(doc.group(S.cur));
     } else if (S.sel.length) {
       const ws = S.sel.map((id) => doc.wall(id)), st = doc.stats(S.sel), gs = Array.from(new Set(ws.map((w) => w.grp))), one = ws.length === 1 ? ws[0] : null, g = gs.length === 1 ? doc.group(gs[0]) : null;
       const cm = (f) => { const v = ws.map(f); return v.every((x) => x === v[0]) ? v[0] : undefined; }; // giá trị chung, nhiều giá trị khác nhau → undefined
@@ -3126,6 +3159,13 @@
   function gid(e) { return +e.target.closest('[data-g]').dataset.g; }
   props.addEventListener('change', (e) => {
     const t = e.target, c = t.classList;
+    if (t.dataset.wo) {
+      const k = t.dataset.wo, nv = parseFloat(String(t.value).replace(',', '.')) || 0;
+      if (k === 'loc') S.wloc = t.value; else if (k === 'base') S.wbase = +t.value; else if (k === 'bo') S.wbo = nv; else if (k === 'top') S.wtop = t.value === 'unc' ? 'unc' : +t.value; else if (k === 'to') S.wto = nv;
+      else if (k === 'room') S.wroom = t.checked; else if (k === 'struct') S.wstruct = t.checked; else if (k === 'comm') S.wcomm = t.value;
+      else if (k === 'h') { if (nv > 0) commit(() => doc.setGroup(S.cur, { heightMm: nv })); }
+      renderAll(); return;
+    }
     if (t.dataset.ifc) {
       const a = t.dataset.ifc, keys = t.dataset.ik.split(' '), v = t.value; if (v === '__mixed') return renderProps(); let ok = true;
       const snap = snapshot(); for (const k of keys) { if (!doc.ifcSet(k, { [a]: v })) ok = false; } restore(snap);
