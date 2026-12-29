@@ -2728,8 +2728,7 @@
       h += psec('Structure', prow('Structure', chk('struct', cm((w) => w.struct))) + prow('Structural function', ws.every((w) => w.struct) ? 'Load-bearing' : ws.some((w) => w.struct) ? 'multiple values' : 'Non-load-bearing', 'ro'));
       const w1 = S.sel.length === 1 ? doc.wall(S.sel[0]) : null, A1 = w1 && w1.bulge ? doc.arcInfo(w1) : null;
       if (A1) h += psec('Curved wall', prow('Shape', 'Arc (true curve)', 'ro') + prow('Radius (mm)', f2(A1.r), 'ro') + prow('Diameter (mm)', f2(A1.r * 2), 'ro') + prow('Sweep angle (°)', f2(Math.abs(A1.sw) * 180 / Math.PI), 'ro') + prow('Center X (mm)', f2(A1.c[0]), 'ro') + prow('Center Y (mm)', f2(A1.c[1]), 'ro'));
-      h += psec('Dimension', prow('Length', fmtM(st.lengthMm), 'ro') + prow('Wall surface area', f2(st.areaM2) + ' m²', 'ro') + prow('Volume', f2(st.volM3) + ' m³', 'ro')
-        + (one ? prow('Start point X (mm)', num('sx', one.a[0], false, 1)) + prow('Start point Y (mm)', num('sy', one.a[1], false, 1)) + prow('End point X (mm)', num('ex', one.b[0], false, 1)) + prow('End point Y (mm)', num('ey', one.b[1], false, 1)) : ''));
+      h += psec('Dimensions', prow('Length', fmtM(st.lengthMm), 'ro') + prow('Area', f2(st.areaM2) + ' m²', 'ro') + prow('Volume', f2(st.volM3) + ' m³', 'ro'));
       h += psec('Identity Data', prow('Notes', txt('comments', cm((w) => w.comments))) + prow('Mark', txt('mark', cm((w) => w.mark))));
       h += psec('Phase', prow('Phase Created', sel('phase', [['new', 'New construction'], ['exist', 'Existing']], cm((w) => w.phase))) + prow('Phase Demolished', sel('phaseDem', [['none', 'None'], ['new', 'New construction'], ['exist', 'Existing']], cm((w) => w.phaseDem))));
       h += ifcSec(S.sel.map((i) => 'w' + i));

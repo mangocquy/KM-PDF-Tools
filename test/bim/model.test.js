@@ -463,3 +463,9 @@ test('Extents: vùng cắt view, cắt ghi chú, hộp phạm vi, cắt theo đ�
   const z0 = d.vrZ(lv); d.setCrop(lv, { dc: 'line', dcOff: 500 }); const z1 = d.vrZ(lv); assert.equal(z1.depth, z1.cut - 500); assert.ok(z1.depth > z0.depth);
   assert.equal(d.vrZ(lv, d.viewRange(lv)).depth, z0.depth); d.setCrop(lv, { dc: 'none' }); assert.equal(d.vrZ(lv).depth, z0.depth);
 });
+
+test('thống kê tường như Revit: diện tích và thể tích đã trừ lỗ khoét cửa', () => {
+  const d = new M.BimDoc(), w = d.addWall([0, 0], [9300, 0], 1); d.setWallProps([w.id], { h: 6000 }); const th = d.group(w.grp).thickMm;
+  let s = d.stats([w.id]); near(s.areaM2, 9.3 * 6); near(s.volM3, 9.3 * 6 * th / 1000);
+  const o = d.addOpening('door', w.id, 3000, {}); assert.ok(o); s = d.stats([w.id]); const a = 9.3 * 6 - o.w / 1000 * o.h / 1000; near(s.areaM2, a); near(s.volM3, a * th / 1000);
+});

@@ -305,7 +305,8 @@
     /* thống kê */
     stats(ids) {
       const set = ids ? new Set(ids) : null; let len = 0, area = 0, vol = 0, n = 0;
-      for (const w of this.walls) { if (set && !set.has(w.id)) continue; const g = this.group(w.grp), L = this.length(w), H = this.wallH(w); len += L; area += (L / 1000) * (H / 1000); vol += (L / 1000) * (H / 1000) * (g.thickMm / 1000); n++; }
+      /* như Revit: diện tích (một mặt) và thể tích đã TRỪ phần lỗ khoét của cửa đi / cửa sổ */
+      for (const w of this.walls) { if (set && !set.has(w.id)) continue; const g = this.group(w.grp), L = this.length(w), H = this.wallH(w); let a = (L / 1000) * (H / 1000); for (const o of this.openingsOf(w.id)) a -= (o.w / 1000) * (o.h / 1000); a = Math.max(0, a); len += L; area += a; vol += a * (g.thickMm / 1000); n++; }
       return { count: n, lengthMm: len, areaM2: area, volM3: vol };
     }
     /* ---- hình bao mặt bằng của tường: 4 góc [aL, bL, bR, aR]; chỗ hai tường gặp nhau ở đầu mút thì cắt vát (mitre) cho kín góc ---- */

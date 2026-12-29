@@ -7350,7 +7350,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     /* thống kê */
     stats(ids) {
       const set = ids ? new Set(ids) : null; let len = 0, area = 0, vol = 0, n = 0;
-      for (const w of this.walls) { if (set &amp;&amp; !set.has(w.id)) continue; const g = this.group(w.grp), L = this.length(w), H = this.wallH(w); len += L; area += (L / 1000) * (H / 1000); vol += (L / 1000) * (H / 1000) * (g.thickMm / 1000); n++; }
+      /* như Revit: diện tích (một mặt) và thể tích đã TRỪ phần lỗ khoét của cửa đi / cửa sổ */
+      for (const w of this.walls) { if (set &amp;&amp; !set.has(w.id)) continue; const g = this.group(w.grp), L = this.length(w), H = this.wallH(w); let a = (L / 1000) * (H / 1000); for (const o of this.openingsOf(w.id)) a -= (o.w / 1000) * (o.h / 1000); a = Math.max(0, a); len += L; area += a; vol += a * (g.thickMm / 1000); n++; }
       return { count: n, lengthMm: len, areaM2: area, volM3: vol };
     }
     /* ---- hình bao mặt bằng của tường: 4 góc [aL, bL, bR, aR]; chỗ hai tường gặp nhau ở đầu mút thì cắt vát (mitre) cho kín góc ---- */
@@ -11853,8 +11854,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       h += psec(&#39;Structure&#39;, prow(&#39;Structure&#39;, chk(&#39;struct&#39;, cm((w) =&gt; w.struct))) + prow(&#39;Structural function&#39;, ws.every((w) =&gt; w.struct) ? &#39;Load-bearing&#39; : ws.some((w) =&gt; w.struct) ? &#39;multiple values&#39; : &#39;Non-load-bearing&#39;, &#39;ro&#39;));
       const w1 = S.sel.length === 1 ? doc.wall(S.sel[0]) : null, A1 = w1 &amp;&amp; w1.bulge ? doc.arcInfo(w1) : null;
       if (A1) h += psec(&#39;Curved wall&#39;, prow(&#39;Shape&#39;, &#39;Arc (true curve)&#39;, &#39;ro&#39;) + prow(&#39;Radius (mm)&#39;, f2(A1.r), &#39;ro&#39;) + prow(&#39;Diameter (mm)&#39;, f2(A1.r * 2), &#39;ro&#39;) + prow(&#39;Sweep angle (°)&#39;, f2(Math.abs(A1.sw) * 180 / Math.PI), &#39;ro&#39;) + prow(&#39;Center X (mm)&#39;, f2(A1.c[0]), &#39;ro&#39;) + prow(&#39;Center Y (mm)&#39;, f2(A1.c[1]), &#39;ro&#39;));
-      h += psec(&#39;Dimension&#39;, prow(&#39;Length&#39;, fmtM(st.lengthMm), &#39;ro&#39;) + prow(&#39;Wall surface area&#39;, f2(st.areaM2) + &#39; m²&#39;, &#39;ro&#39;) + prow(&#39;Volume&#39;, f2(st.volM3) + &#39; m³&#39;, &#39;ro&#39;)
-        + (one ? prow(&#39;Start point X (mm)&#39;, num(&#39;sx&#39;, one.a[0], false, 1)) + prow(&#39;Start point Y (mm)&#39;, num(&#39;sy&#39;, one.a[1], false, 1)) + prow(&#39;End point X (mm)&#39;, num(&#39;ex&#39;, one.b[0], false, 1)) + prow(&#39;End point Y (mm)&#39;, num(&#39;ey&#39;, one.b[1], false, 1)) : &#39;&#39;));
+      h += psec(&#39;Dimensions&#39;, prow(&#39;Length&#39;, fmtM(st.lengthMm), &#39;ro&#39;) + prow(&#39;Area&#39;, f2(st.areaM2) + &#39; m²&#39;, &#39;ro&#39;) + prow(&#39;Volume&#39;, f2(st.volM3) + &#39; m³&#39;, &#39;ro&#39;));
       h += psec(&#39;Identity Data&#39;, prow(&#39;Notes&#39;, txt(&#39;comments&#39;, cm((w) =&gt; w.comments))) + prow(&#39;Mark&#39;, txt(&#39;mark&#39;, cm((w) =&gt; w.mark))));
       h += psec(&#39;Phase&#39;, prow(&#39;Phase Created&#39;, sel(&#39;phase&#39;, [[&#39;new&#39;, &#39;New construction&#39;], [&#39;exist&#39;, &#39;Existing&#39;]], cm((w) =&gt; w.phase))) + prow(&#39;Phase Demolished&#39;, sel(&#39;phaseDem&#39;, [[&#39;none&#39;, &#39;None&#39;], [&#39;new&#39;, &#39;New construction&#39;], [&#39;exist&#39;, &#39;Existing&#39;]], cm((w) =&gt; w.phaseDem))));
       h += ifcSec(S.sel.map((i) =&gt; &#39;w&#39; + i));
