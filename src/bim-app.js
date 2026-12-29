@@ -3974,17 +3974,33 @@
   }
   const lineHit = (p1, d1, p2, d2) => { const den = d1[0] * d2[1] - d1[1] * d2[0]; if (Math.abs(den) < 1e-6) return null; const t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / den; return [p1[0] + d1[0] * t, p1[1] + d1[1] * t]; };
   function rfOverSel(raw) { const R = S.rf; if (!R || R.mode !== 'sel') return false; if (R.sel.some((i) => R.lines[i] && rfScreenDist(raw, R.lines[i].a, R.lines[i].b) < 7)) return true; return !!(R.selArrow && R.arrow && rfScreenDist(raw, R.arrow.a, R.arrow.b) < 7); }
+  /* Chế độ Modify trong sketch: bấm giữ lên nét (đã chọn hoặc chưa) để chọn và kéo; Ctrl/Shift+bấm thêm bớt; kéo trên vùng trống để quét chọn (trái→phải: nằm trọn; phải→trái: chạm) */
+  const rfPt = (e) => { const R = S.rf; if (R.fs && S.view === '3d') { const q = fsPoint(e); return q ? { raw: q, p: q } : null; } if (S.view !== 'plan') return null; const raw = groundAt(e); if (!raw) return null; return { raw, p: rfSnap(e, raw).p }; };
+  const rfNear = (raw) => { const R = S.rf; let bi = -1, bd = 9, ar = false; R.lines.forEach((l, i) => { const d = rfScreenDist(raw, l.a, l.b); if (d < bd) { bd = d; bi = i; } }); if (R.arrow && rfScreenDist(raw, R.arrow.a, R.arrow.b) < bd) { ar = true; bi = -1; } return { bi, ar }; };
+  let rfBox = null;
   canvas.addEventListener('pointerdown', (e) => {
-    const R = S.rf; if (S.tool !== 'rooffp' || !R || R.mode !== 'sel' || e.button !== 0 || e.shiftKey || e.ctrlKey) return; if (!R.sel.length && !R.selArrow) return; const raw = groundAt(e); if (!raw || !rfOverSel(raw)) return;
-    e.stopImmediatePropagation(); e.preventDefault(); const sn = rfSnap(e, raw); rfDrag = { start: sn.p, sel: R.sel.slice(), arrow: R.selArrow, orig: JSON.parse(JSON.stringify({ lines: R.lines, arrow: R.arrow })), moved: false }; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'move';
+    const R = S.rf; if (S.tool !== 'rooffp' || !R || R.mode !== 'sel' || e.button !== 0) return; const add = e.shiftKey || e.ctrlKey, pt = rfPt(e); if (!pt) return; const { bi, ar } = rfNear(pt.raw);
+    if (bi >= 0 || ar) { if (add) return; /* Ctrl/Shift + bấm: để rfClick thêm/bớt */
+      if (!(ar ? R.selArrow : R.sel.includes(bi))) { R.sel = ar ? [] : [bi]; R.selArrow = ar; syncRibbon(); renderProps(); redraw(); }
+      e.stopImmediatePropagation(); e.preventDefault(); rfDrag = { start: pt.p, sel: R.sel.slice(), arrow: R.selArrow, orig: JSON.parse(JSON.stringify({ lines: R.lines, arrow: R.arrow })), moved: false, hit: { bi, ar } }; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'move'; return; }
+    e.stopImmediatePropagation(); e.preventDefault(); rfBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, add }; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
   }, true);
   canvas.addEventListener('pointermove', (e) => {
-    const R = S.rf; if (S.tool !== 'rooffp' || !R) return; if (R.fs && S.view === '3d') return; const raw = groundAt(e); if (!raw) return;
-    if (rfDrag) { e.stopImmediatePropagation(); const sn = rfSnap(e, raw); const dl = [sn.p[0] - rfDrag.start[0], sn.p[1] - rfDrag.start[1]]; if (Math.hypot(dl[0], dl[1]) > 1 || rfDrag.moved) { rfDrag.moved = true; rfApplyDrag(dl); renderProps(); redraw(); } return; }
+    const R = S.rf; if (S.tool !== 'rooffp' || !R) return;
+    if (rfBox) { e.stopImmediatePropagation(); rfBox.x1 = e.clientX; rfBox.y1 = e.clientY; if (!rfBox.moved && Math.hypot(rfBox.x1 - rfBox.x0, rfBox.y1 - rfBox.y0) < 5) return; rfBox.moved = true; const cr = canvas.getBoundingClientRect(), wnd = rfBox.x1 >= rfBox.x0; sbEl.hidden = false; sbEl.className = wnd ? 'win' : 'cross'; sbEl.style.left = Math.min(rfBox.x0, rfBox.x1) - cr.left + 'px'; sbEl.style.top = Math.min(rfBox.y0, rfBox.y1) - cr.top + 'px'; sbEl.style.width = Math.abs(rfBox.x1 - rfBox.x0) + 'px'; sbEl.style.height = Math.abs(rfBox.y1 - rfBox.y0) + 'px'; return; }
+    if (rfDrag) { e.stopImmediatePropagation(); const pt = rfPt(e); if (!pt) return; const dl = [pt.p[0] - rfDrag.start[0], pt.p[1] - rfDrag.start[1]]; if (Math.hypot(dl[0], dl[1]) > 1 || rfDrag.moved) { rfDrag.moved = true; rfApplyDrag(dl); renderProps(); redraw(); } return; }
+    if (R.fs && S.view === '3d') return; const raw = groundAt(e); if (!raw) return;
     canvas.style.cursor = rfOverSel(raw) ? 'move' : (R.mode === 'walls' ? 'default' : (drawCur() || toolCursor(S.tool) || (R.mode === 'sel' ? 'default' : 'crosshair')));
   }, true);
-  const rfDragEnd = (e) => { if (!rfDrag) return; const mv = rfDrag.moved; rfDrag = null; if (mv) { S.rf.noClick = true; setTimeout(() => { if (S.rf) S.rf.noClick = false; }, 0); } syncRibbon(); renderProps(); redraw(); };
+  const rfDragEnd = (e) => {
+    if (rfBox) { const b = rfBox; rfBox = null; sbEl.hidden = true; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } const R = S.rf; if (!R) return;
+      if (!b.moved) { if (!b.add) { R.sel = []; R.selArrow = false; syncRibbon(); renderProps(); redraw(); } R.noClick = true; setTimeout(() => { if (S.rf) S.rf.noClick = false; }, 0); return; }
+      const cr = canvas.getBoundingClientRect(), r = [Math.min(b.x0, b.x1) - cr.left, Math.min(b.y0, b.y1) - cr.top, Math.max(b.x0, b.x1) - cr.left, Math.max(b.y0, b.y1) - cr.top], wnd = b.x1 >= b.x0, inR = (q) => q[0] >= r[0] && q[0] <= r[2] && q[1] >= r[1] && q[1] <= r[3], hit = (a, c) => { const A = sp2(a), C = sp2(c); return wnd ? inR(A) && inR(C) : segHitsRect(A, C, r); };
+      const ids = []; R.lines.forEach((l, i) => { if (hit(l.a, l.b)) ids.push(i); }); const arH = !!(R.arrow && hit(R.arrow.a, R.arrow.b));
+      R.sel = b.add ? Array.from(new Set(R.sel.concat(ids))) : ids; R.selArrow = b.add ? (R.selArrow || arH) : arH; R.noClick = true; setTimeout(() => { if (S.rf) S.rf.noClick = false; }, 0); syncRibbon(); renderProps(); redraw(); return; }
+    if (!rfDrag) return; const mv = rfDrag.moved, hh = rfDrag.hit; if (!mv && hh && S.rf.sel.length + (S.rf.selArrow ? 1 : 0) > 1) { S.rf.sel = hh.ar ? [] : [hh.bi]; S.rf.selArrow = hh.ar; } rfDrag = null; if (mv) { S.rf.noClick = true; setTimeout(() => { if (S.rf) S.rf.noClick = false; }, 0); } else { S.rf.noClick = true; setTimeout(() => { if (S.rf) S.rf.noClick = false; }, 0); } syncRibbon(); renderProps(); redraw();
+  };
   canvas.addEventListener('pointerup', rfDragEnd, true); canvas.addEventListener('pointercancel', rfDragEnd, true);
-  window.__bim = { boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
+  window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
