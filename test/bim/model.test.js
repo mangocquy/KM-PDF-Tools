@@ -527,3 +527,14 @@ test('Mặc định khi mở file mới: 2 level — Level 1 cốt 0, Level 2 c�
   const d = new M.BimDoc(); assert.deepEqual(d.levels.map((l) => [l.name, l.elev]), [['Level 1', 0], ['Level 2', 3600]]);
   assert.ok(d.setLevel(2, { elev: 4000 })); assert.equal(d.level(2).elev, 4000);
 });
+
+test('Edit Profile tường: đỉnh đổi hình (đầu hồi), diện tích theo hình; Reset về chữ nhật; Align mặt đầu tường', () => {
+  const d = new M.BimDoc(); const g = d.groups[0].id, w = d.addWall([0, 0], [6000, 0], g), H = d.wallH(w), A0 = d.wallNet(w).area;
+  assert.ok(d.setWallProfile(w.id, { top: [[0, H], [0.5, H + 1500], [1, H]], bot: [[0, 0], [1, 0]] })); assert.ok(w.prof);
+  assert.ok(Math.abs(d.wallNet(w).area - (A0 + 6000 * 1500 / 2)) < 1); assert.ok(d.wallPieces(w).some((q) => q.zt));
+  assert.ok(Math.max(...d.wallPiecesFine(w).map((q) => q.z1)) >= H + 1400);
+  assert.ok(!d.profValid({ top: [[0, 0], [1, 0]], bot: [[0, 500], [1, 500]] }));
+  d.setWallProfile(w.id, null); assert.ok(!w.prof); assert.equal(d.wallNet(w).area, A0);
+  const w2 = d.addWall([2000, -3000], [2000, 3000], g), cs = d.alignCands(1, 1200, 'face'), ref = cs.find((c) => c.id === w.id && c.i === 'EA'), tg = cs.find((c) => c.id === w2.id && c.i === 'L');
+  assert.ok(ref && tg); assert.ok(d.alignApply(ref, tg).ok); assert.ok(Math.abs(w2.a[0] - 110) < 0.5);
+});

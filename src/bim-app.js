@@ -956,7 +956,13 @@
     for (let i = 0; i + 1 < eds.length; i++) { const g = new T.ExtrudeGeometry(shp, { depth: (eds[i + 1] - eds[i]) * MM, bevelEnabled: false }); g.rotateX(-Math.PI / 2); g.translate(0, eds[i] * MM, 0); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); U.push(...g.attributes.uv.array); g.dispose(); }
     const out = new T.BufferGeometry(); out.setAttribute('position', new T.Float32BufferAttribute(P, 3)); out.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); out.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); return out;
   }
-  function prismGeo(poly, hMm, rise, holes, cuts) { const shp = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))); for (const h of holes || []) shp.holes.push(new T.Path(h.map((p) => new T.Vector2(p[0] * MM, p[1] * MM)))); const geo = bandGeo(shp, hMm, cuts); if (rise) { const ps = geo.attributes.position; for (let i = 0; i < ps.count; i++) ps.setY(i, ps.getY(i) + rise(ps.getX(i) / MM, -ps.getZ(i) / MM) * MM); geo.computeVertexNormals(); } return geo; }
+  /* tường có Profile: đỉnh/đáy của mảnh xiên theo vị trí dọc tường */
+  function pieceRise(sl, w) {
+    const L = doc.length(w) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, dt = (sl.tb - sl.ta) || 1, r = () => 0;
+    r.prof = (x, y) => { const q = Math.max(0, Math.min(1, (((x - w.a[0]) * ux + (y - w.a[1]) * uy) - sl.ta) / dt)); return [sl.zt[0] + (sl.zt[1] - sl.zt[0]) * q - sl.z1, sl.zb[0] + (sl.zb[1] - sl.zb[0]) * q - sl.z0]; };
+    return r;
+  }
+  function prismGeo(poly, hMm, rise, holes, cuts) { const shp = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))); for (const h of holes || []) shp.holes.push(new T.Path(h.map((p) => new T.Vector2(p[0] * MM, p[1] * MM)))); const geo = bandGeo(shp, hMm, cuts); if (rise && rise.prof) { const ps = geo.attributes.position, H = hMm * MM; for (let i = 0; i < ps.count; i++) { const d = rise.prof(ps.getX(i) / MM, -ps.getZ(i) / MM), fr = H > 0 ? Math.max(0, Math.min(1, ps.getY(i) / H)) : 0; ps.setY(i, ps.getY(i) + (d[1] + (d[0] - d[1]) * fr) * MM); } geo.computeVertexNormals(); } else if (rise) { const ps = geo.attributes.position; for (let i = 0; i < ps.count; i++) ps.setY(i, ps.getY(i) + rise(ps.getX(i) / MM, -ps.getZ(i) / MM) * MM); geo.computeVertexNormals(); } return geo; }
   function solidMat(color) {
     const st = styleOf(), flat = S.view !== '3d';
     if (st === 'wire') return new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
@@ -1036,7 +1042,7 @@
       if (pm !== 'orig') for (const pt of doc.wallParts(w)) { const pk = pt.key, pcol = doc.matShade(pt.mat); curMat = pt.mat; for (const q of doc.partPolys(pt)) addSolid(q.poly, q.z0, q.z1, pcol, { key: pk }, { ekey: pk }, S.esel === pk); } /* Parts Visibility: Show Parts / Show Both */
       if (pm === 'parts') continue; /* Show Parts: ẩn phần tử gốc */
       const pcs = doc.wallPieces(w), L0 = doc.length(w) || 1, fv = pcs.length > 1 ? { vols: pcs, u: [(w.b[0] - w.a[0]) / L0, (w.b[1] - w.a[1]) / L0] } : null;
-      const wmn = doc.groupMat(g), wtr = doc.matTransp(wmn), wgl = doc.matGloss(wmn); curMat = wmn; for (const sl of pcs) { const wm = addSolid(sl.poly, sl.z0, sl.z1, doc.wallColor3(g), { id: w.id }, { wid: w.id }, on, undefined, undefined, fv, fv ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); if (wm && wm.material && pm === 'both') { wm.material.polygonOffsetFactor = 3; wm.material.polygonOffsetUnits = 3; } /* Show Both: phần tử gốc lùi ra sau để khỏi chớp hình với Part */ if (wm && wm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { wm.material.transparent = true; wm.material.opacity = 1 - wtr * 0.85; wm.material.depthWrite = false; } if ('roughness' in wm.material) wm.material.roughness = 1 - 0.7 * wgl; } } // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
+      const wmn = doc.groupMat(g), wtr = doc.matTransp(wmn), wgl = doc.matGloss(wmn); curMat = wmn; for (const sl of pcs) { const wm = addSolid(sl.poly, sl.z0, sl.z1, doc.wallColor3(g), { id: w.id }, { wid: w.id }, on, sl.zt ? pieceRise(sl, w) : undefined, undefined, fv, fv ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); if (wm && wm.material && pm === 'both') { wm.material.polygonOffsetFactor = 3; wm.material.polygonOffsetUnits = 3; } /* Show Both: phần tử gốc lùi ra sau để khỏi chớp hình với Part */ if (wm && wm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { wm.material.transparent = true; wm.material.opacity = 1 - wtr * 0.85; wm.material.depthWrite = false; } if ('roughness' in wm.material) wm.material.roughness = 1 - 0.7 * wgl; } } // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
     }
     curMat = null; if (vis('floors')) for (const f of doc.floors.filter(ph)) { curMat = f.mat || null; const z = doc.floorZ(f), k = 'f' + f.id; if (f.form === 'fp' && roofFpMesh(f, k)) continue; addSolid(f.pts, z.z0, z.z1, f.color, { key: k }, { ekey: k }, S.esel === k, doc.roofRise(f), doc.holesFor(f)); }
     curMat = null; if (vis('railings')) for (const r of doc.railings.filter(ph)) { const z = doc.railZ(r), k = 'r' + r.id; addSolid(doc.railPoly(r), z.z0, z.z1, r.color, { key: k }, { ekey: k }, S.esel === k); }
@@ -2265,6 +2271,7 @@
     isosel: () => { const k = selOrWarn('Select the object to isolate.'); if (!k) return; S.hk = []; S.iso = k.slice(); S.hst++; rebuild(); renderAll(); toast('Isolate ' + k.length + ' objects: other objects are temporarily hidden.'); },
     hidereset: () => { if (!S.iso && !S.hk.length) return toast('Nothing is temporarily hidden.'); S.hk = []; S.iso = null; S.hst++; rebuild(); renderAll(); toast('All elements are shown again.', 'ok'); },
     scalesel: () => { const k = selOrWarn('Select the wall/column/component to scale.'); if (!k) return; if (!view2or3()) return toast('Scale in Plan or 3D.', 'err'); askForm('Scale', [{ k: 'f', label: 'Factor (1 = unchanged; 2 = double)', value: 1, step: 0.05 }, { k: 'o', label: 'Scale center', type: 'select', value: 'c', options: [['c', 'Selection center'], ['z', 'Origin (0,0)']] }], (v) => { let c = [0, 0]; if (v.o === 'c') { const ps = k.map((q) => doc.elemCenter(q)).filter(Boolean); if (ps.length) c = [ps.reduce((a, q) => a + q[0], 0) / ps.length, ps.reduce((a, q) => a + q[1], 0) / ps.length]; } let ok = false; commit(() => { ok = doc.scaleElems(k, c, v.f); }); if (!ok) toast('Cannot scale (invalid factor or the door no longer fits).', 'err'); }); },
+    wprofile: () => openWallProfile(), wresetprof: () => { const ws = S.sel.map((i) => doc.wall(i)).filter((x) => x && x.prof); if (!ws.length) return toast('The selected wall has no custom profile.', 'err'); commit(() => { for (const x of ws) doc.setWallProfile(x.id, null); }); toast('Profile reset to the rectangle.'); },
     attachtop: () => attachDlg('top'), attachbase: () => attachDlg('base'),
     detachwalls: () => { if (!S.sel.length) return toast('Select the wall to detach.', 'err'); let n = 0; commit(() => { n = doc.attachWalls(S.sel, 'top', null) + doc.attachWalls(S.sel, 'base', null); }); toast(n ? 'Detached top/base.' : 'The wall is not attached.', n ? 'ok' : ''); },
     overrides: () => { const k = selOrWarn('Select the wall whose graphics to override in this view.'); if (!k) return; const vk = vkey(), cur = ((doc.viewProp(vk).ov || {})[k[0]]) || {}; askForm('Graphic overrides — ' + k.length + ' objects (this view only)', [{ k: 'color', label: 'Line/fill color', type: 'color', value: cur.color || '#ff8a3d' }, { k: 'w', label: 'Line weight (px, 0 = keep)', value: cur.w || 0, step: 0.5 }, { k: 'clear', label: 'Action', type: 'select', value: 'set', options: [['set', 'Apply override'], ['clear', 'Clear overrides']] }], (v) => { commit(() => { doc.setOverride(vk, k, v.clear === 'clear' ? null : { color: v.color, w: v.w }); }); }); },
@@ -2317,6 +2324,57 @@
     if (t === 'mirpick' || t === 'mirdraw') { const ids = S.sel.slice(); if (!ids.length) return toast('Select the wall to mirror first (Modify → select wall), then use this tool.', 'err'); let a, b;
       if (t === 'mirpick') { const og = wallUnder(e), w = og && og.w; if (!w) return toast('Click the wall to use as the mirror axis.', 'err'); a = w.a; b = w.b; } else { const sn = snapPlan(e, raw); if (!S.tk) { S.tk = sn.p; redraw(); return; } a = S.tk; b = sn.p; S.tk = null; }
       let ok = false; commit(() => { ok = !!doc.mirrorWallsAxis(ids, a, b, S.mirCopy !== false); }); if (!ok) toast('Could not mirror.', 'err'); renderAll(); }
+  }
+  /* ===== Edit Profile: sửa hình dạng tường trong mặt đứng (đỉnh / đáy là đường gãy khúc dọc tường) ===== */
+  function openWallProfile() {
+    const ws = S.sel.map((i) => doc.wall(i)).filter(Boolean); if (ws.length !== 1) return toast('Select one wall, then click Edit Profile.', 'err');
+    const w = ws[0], L = doc.length(w), P0 = w.prof || doc.wallProfileDefault(w); if (w.bulge) return toast('Edit Profile only works on straight walls.', 'err');
+    let top = P0.top.map(([f, z]) => [f * L, z]), bot = P0.bot.map(([f, z]) => [f * L, z]), sel = null;
+    const zw = doc.wallZ(w), H = zw.z1 - zw.z0, old = document.getElementById('wpModal'); if (old) old.remove();
+    const m = document.createElement('div'); m.id = 'wpModal'; m.className = 'modal';
+    m.innerHTML = '<div class="dlg" style="min-width:0;width:860px"><div class="dh">Edit Profile — Wall ' + w.id + '<button class="x" data-wp="x">✕</button></div><div class="db" style="display:block"><svg id="wpSvg" width="830" height="360" style="background:#fff;border:1px solid #98a1b3;touch-action:none"></svg>'
+      + '<p style="font-size:12px;margin:6px 0">Drag a green dot to reshape the top / bottom edge · double-click an edge to add a point · right-click a point (or select it, Delete) to remove it · Shift: free (no snapping)</p>'
+      + '<div style="display:flex;gap:10px;align-items:center;font-size:12px"><span>Selected point:</span><label>Along wall (mm) <input id="wpU" type="number" step="10" style="width:90px" disabled></label><label>Height above base (mm) <input id="wpZ" type="number" step="10" style="width:90px" disabled></label><span style="flex:1"></span><button class="btn" data-wp="reset">Reset Profile</button><button class="btn" data-wp="ok">✓ Finish</button><button class="btn ghost" data-wp="x">✕ Cancel</button></div></div></div>';
+    document.body.appendChild(m); const svg = m.querySelector('#wpSvg'), NS = 'http://www.w3.org/2000/svg';
+    const all = () => top.concat(bot), zmaxF = () => Math.max(H, ...all().map((q) => q[1])), zminF = () => Math.min(0, ...all().map((q) => q[1]));
+    const sc = () => { const zr = zmaxF() - zminF() + 1200, k = Math.min(790 / L, 320 / zr); return { k, ox: 20 + (790 - L * k) / 2, oy: 340 - 600 * k + zminF() * k * 0 }; };
+    const X = (u) => sc().ox + u * sc().k, Y = (z) => 340 - (z - zminF() + 300) * sc().k;
+    const inv = (px, py) => ({ u: (px - sc().ox) / sc().k, z: (340 - py) / sc().k + zminF() - 300 });
+    const el = (t, a, par) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); (par || svg).appendChild(n); return n; };
+    const pts = (arr) => arr.map((q) => X(q[0]) + ',' + Y(q[1])).join(' ');
+    function draw() {
+      svg.innerHTML = ''; const poly = top.concat(bot.slice().reverse());
+      el('rect', { x: X(0), y: Y(H), width: L * sc().k, height: H * sc().k, fill: 'none', stroke: '#98a1b3', 'stroke-dasharray': '5 4' });
+      el('polygon', { points: pts(poly), fill: '#cfe0ff', stroke: 'none' });
+      for (const o of doc.openingsOf(w.id)) el('rect', { x: X(o.t - o.w / 2), y: Y(o.sill + o.h), width: o.w * sc().k, height: o.h * sc().k, fill: '#fff', stroke: '#6b7690', 'stroke-width': 1 });
+      el('line', { x1: X(0), y1: Y(0), x2: X(L), y2: Y(0), stroke: '#2e7d32', 'stroke-width': 1, 'stroke-dasharray': '2 3' });
+      el('polyline', { points: pts(top), fill: 'none', stroke: '#1f9d2f', 'stroke-width': 2.5 }); el('polyline', { points: pts(bot), fill: 'none', stroke: '#1f9d2f', 'stroke-width': 2.5 });
+      for (const [arr, nm] of [[top, 't'], [bot, 'b']]) arr.forEach((q, i) => { const on = sel && sel[0] === nm && sel[1] === i, c = el('circle', { cx: X(q[0]), cy: Y(q[1]), r: on ? 7 : 5.5, fill: on ? '#ffb020' : '#1f9d2f', stroke: '#fff', 'stroke-width': 1.5 }); c.dataset.k = nm; c.dataset.i = i; c.style.cursor = 'move'; });
+      const t = el('text', { x: 10, y: 16, 'font-size': 12, fill: '#333f55' }); t.textContent = 'Wall length ' + Math.round(L) + ' mm · base ' + Math.round(zw.z0) + ' mm · dashed = original rectangle (' + Math.round(H) + ' mm)';
+      const q = sel ? (sel[0] === 't' ? top : bot)[sel[1]] : null, iu = m.querySelector('#wpU'), iz = m.querySelector('#wpZ'); iu.disabled = iz.disabled = !q; if (q) { iu.value = Math.round(q[0]); iz.value = Math.round(q[1]); const arr = sel[0] === 't' ? top : bot; iu.disabled = sel[1] === 0 || sel[1] === arr.length - 1; }
+    }
+    const pos = (e) => { const r = svg.getBoundingClientRect(); return inv(e.clientX - r.left, e.clientY - r.top); };
+    const snap = (v, e) => (e && e.shiftKey ? v : Math.round(v / 10) * 10);
+    let drag = null;
+    svg.addEventListener('pointerdown', (e) => { const c = e.target.closest('circle'); if (!c || e.button !== 0) return; sel = [c.dataset.k, +c.dataset.i]; drag = sel.slice(); svg.setPointerCapture(e.pointerId); draw(); });
+    svg.addEventListener('pointermove', (e) => { if (!drag) return; const arr = drag[0] === 't' ? top : bot, i = drag[1], p = pos(e); arr[i][1] = snap(p.z, e); if (i > 0 && i < arr.length - 1) arr[i][0] = Math.max(arr[i - 1][0], Math.min(arr[i + 1][0], snap(p.u, e))); draw(); });
+    svg.addEventListener('pointerup', () => { drag = null; });
+    svg.addEventListener('contextmenu', (e) => { const c = e.target.closest('circle'); if (!c) return; e.preventDefault(); const arr = c.dataset.k === 't' ? top : bot, i = +c.dataset.i; if (i > 0 && i < arr.length - 1) { arr.splice(i, 1); sel = null; draw(); } });
+    svg.addEventListener('dblclick', (e) => {
+      const p = pos(e), r = svg.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top; let best = null;
+      for (const [arr, nm] of [[top, 't'], [bot, 'b']]) for (let i = 0; i + 1 < arr.length; i++) { const x0 = X(arr[i][0]), y0 = Y(arr[i][1]), x1 = X(arr[i + 1][0]), y1 = Y(arr[i + 1][1]), dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l2)), d = Math.hypot(px - x0 - dx * t, py - y0 - dy * t); if (d < 9 && (!best || d < best.d)) best = { d, nm, arr, i, t }; }
+      if (!best) return; const a = best.arr[best.i], b = best.arr[best.i + 1], u = snap(a[0] + (b[0] - a[0]) * best.t, e), z = Math.round(a[1] + (b[1] - a[1]) * ((u - a[0]) / ((b[0] - a[0]) || 1))); best.arr.splice(best.i + 1, 0, [Math.max(a[0], Math.min(b[0], u)), z]); sel = [best.nm, best.i + 1]; draw();
+    });
+    const onKey = (e) => { if (e.key === 'Delete' && sel) { const arr = sel[0] === 't' ? top : bot; if (sel[1] > 0 && sel[1] < arr.length - 1) { arr.splice(sel[1], 1); sel = null; draw(); } e.stopPropagation(); e.preventDefault(); } else if (e.key === 'Escape') close(); };
+    const close = () => { document.removeEventListener('keydown', onKey, true); m.remove(); };
+    document.addEventListener('keydown', onKey, true);
+    m.addEventListener('change', (e) => { if (!sel || !(e.target.id === 'wpU' || e.target.id === 'wpZ')) return; const arr = sel[0] === 't' ? top : bot, q = arr[sel[1]], v = parseFloat(e.target.value); if (!Number.isFinite(v)) return draw(); if (e.target.id === 'wpZ') q[1] = v; else if (sel[1] > 0 && sel[1] < arr.length - 1) q[0] = Math.max(arr[sel[1] - 1][0], Math.min(arr[sel[1] + 1][0], v)); draw(); });
+    m.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-wp]'); if (!a) return; const k = a.dataset.wp;
+      if (k === 'x') close(); else if (k === 'reset') { const D = doc.wallProfileDefault(w); top = D.top.map(([f, z]) => [f * L, z]); bot = D.bot.map(([f, z]) => [f * L, z]); sel = null; draw(); }
+      else if (k === 'ok') { const P = { top: top.map(([u, z]) => [u / L, z]), bot: bot.map(([u, z]) => [u / L, z]) }; if (!doc.profValid(P)) return toast('The top edge must stay above the bottom edge everywhere.', 'err'); commit(() => { doc.setWallProfile(w.id, P); }); close(); toast(w.prof ? 'Wall profile updated.' : 'Profile equals the original rectangle: reset.'); }
+    });
+    draw();
   }
   function attachDlg(kind) {
     if (!S.sel.length) return toast('Select the wall to attach ' + (kind === 'top' ? 'top' : 'bottom') + ' first.', 'err');
@@ -2444,7 +2502,7 @@
       { label: 'View', cls: 'ico', btns: [{ label: 'Temporary hide', ico: 'm_temphide', cmd: 'hidesel', title: 'Temporarily hide the selected objects (EH)', ic: true }, { label: 'Isolate', ico: 'm_isolate', cmd: 'isosel', title: 'Show only the selected objects (HI)', ic: true }, { label: 'Restore hidden/isolated', ico: 'm_restore', cmd: 'hidereset', title: 'Reveal all (HR)', ic: true }, { label: 'Graphic overrides', ico: 'm_gfx', cmd: 'overrides', title: 'Change the line color/weight of the selected objects, in this view only', ic: true }] },
       { label: 'Measure', cls: 'ico', btns: [{ label: 'Measure distance', ico: 'm_measure', cmd: 'measuretool', tool: 'measure', title: 'Measure distance between two points (ME)', ic: true }, G(Object.assign({}, I.dimA, { label: 'Dimension' }), 'dim')] },
       { label: 'Create', cls: 'ico', btns: [{ label: 'Create Similar', ico: 'm_similar', cmd: 'createsimilar', title: 'Select an object, then click: switch to the drawing tool of its kind/type', ic: true }, { label: 'Create group', ico: 'm_group', cmd: 'grouptool', tool: 'mgroup', title: 'Group objects into a model group', ic: true }, { label: 'Create Parts', ico: 'wall', cmd: 'createparts', title: 'Divide the selected wall(s) into parts by layer (Edit Assembly). Show them with View Properties > Parts Visibility', ic: true }, { label: 'Revert Original', ico: 'wall', cmd: 'revertparts', title: 'Remove the parts and restore the original wall', ic: true }] },
-      { label: 'Edit wall', btns: [{ label: 'Opening in wall', ico: 'm_wallop', cmd: 'wallopen', title: 'Wall opening (no door)' }, { label: 'Attach top', ico: 'm_atop', cmd: 'attachtop', title: 'Attach the selected wall tops to the underside of a floor/ceiling/roof' }, { label: 'Attach base', ico: 'm_abase', cmd: 'attachbase', title: 'Attach the wall base to the top of the floor' }, { label: 'Detach', ico: 'm_detach', cmd: 'detachwalls', title: 'Detach top/base' }, so('Edit profile', 'm_profile')] }
+      { label: 'Edit wall', btns: [{ label: 'Opening in wall', ico: 'm_wallop', cmd: 'wallopen', title: 'Wall opening (no door)' }, { label: 'Attach top', ico: 'm_atop', cmd: 'attachtop', title: 'Attach the selected wall tops to the underside of a floor/ceiling/roof' }, { label: 'Attach base', ico: 'm_abase', cmd: 'attachbase', title: 'Attach the wall base to the top of the floor' }, { label: 'Detach', ico: 'm_detach', cmd: 'detachwalls', title: 'Detach top/base' }, { label: 'Edit profile', ico: 'm_profile', cmd: 'wprofile', title: 'Edit the wall shape in elevation (select one wall first)' }] }
     ] },
     { id: 'view', label: 'View', panels: [
       { label: 'View direction', btns: [{ label: '3D', ico: 'cube', cmd: 'v3d', view: '3d' }, { label: 'Plan', ico: 'plan', cmd: 'vplan', view: 'plan' }, G(Object.assign({}, I.vFront, { label: 'Elevation' }), 'elev')] },
@@ -2472,7 +2530,7 @@
     dsel: { label: 'Modify | Dimension', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete dimension (Delete)' }] }] },
     gplace: { label: 'Modify | Place Grid', panels: [CTX_SEL, { label: 'Draw', btns: [{ label: 'Line', ico: 'line', gshape: 'line', title: 'Click the start point, then the end point' }, { label: 'Arc', ico: 'arc', gshape: 'arc', title: 'Click the start point, end point, then a point on the arc' }, { label: 'Select line', ico: 'pick', gshape: 'pick', title: 'Click a wall to create a grid along its centerline' }, so('Multi-segment', 'mline')] }] },
     gsel: { label: 'Modify | Grid', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete grid (Delete)' }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV)' }, { label: 'Copy', ico: 'm_copyelem', cmd: 'copyTool', tool: 'copy', title: 'Copy (CO)' }, { label: 'Copy to clipboard', ico: 'm_copy', cmd: 'clipcopy', title: 'Ctrl+C' }, { label: 'Paste', ico: 'm_paste', cmd: 'paste', title: 'Ctrl+V' }] }] },
-    sel: { label: 'Modify | Wall', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete the selected walls (Delete)' }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV): click the base point, then the destination point. Or drag the object directly' }, G(I.cpy, 'cpy'), { label: 'Rotate', ico: 'm_rotate', cmd: 'wrot', title: 'Rotate the selected walls by the angle on the Modify tab (default 90°)' }, { label: 'Mirror', ico: 'm_mirror', cmd: 'wmirv', title: 'Mirror vertical' }, { label: 'Cut / join', ico: 'm_cornertrim', cmd: 'trimtool', tool: 'trim', title: 'Join corner' }, { label: 'Align', ico: 'm_align', cmd: 'aligntool', tool: 'align' }, { label: 'Array', ico: 'm_array', cmd: 'arraytool', tool: 'array' }] }] }
+    sel: { label: 'Modify | Walls', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete the selected walls (Delete)' }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV): click the base point, then the destination point. Or drag the object directly' }, G(I.cpy, 'cpy'), { label: 'Rotate', ico: 'm_rotate', cmd: 'wrot', title: 'Rotate the selected walls by the angle on the Modify tab (default 90°)' }, { label: 'Mirror', ico: 'm_mirror', cmd: 'wmirv', title: 'Mirror vertical' }, { label: 'Cut / join', ico: 'm_cornertrim', cmd: 'trimtool', tool: 'trim', title: 'Join corner' }, { label: 'Align', ico: 'm_align', cmd: 'aligntool', tool: 'align' }, { label: 'Array', ico: 'm_array', cmd: 'arraytool', tool: 'array' }] }, { label: 'Mode', btns: [{ label: 'Edit Profile', ico: 'm_profile', cmd: 'wprofile', big: true, title: 'Edit the wall shape in elevation: drag the top / bottom edge points (select one wall first)' }, { label: 'Reset Profile', ico: 'm_resetprof', cmd: 'wresetprof', big: true, title: 'Return the wall to its original rectangular profile' }] }, { label: 'Modify Wall', btns: [{ label: 'Wall Opening', ico: 'm_wallop', cmd: 'wallopen', big: true, title: 'Cut a rectangular opening in the wall (no door / window)' }, { label: 'Attach Top', ico: 'm_atop', cmd: 'attachtop', big: true, title: 'Attach the selected wall tops to the underside of a floor / ceiling / roof' }, { label: 'Attach Base', ico: 'm_abase', cmd: 'attachbase', big: true, title: 'Attach the wall base to the top of a floor' }, { label: 'Detach', ico: 'm_detach', cmd: 'detachwalls', big: true, title: 'Detach the wall top / base from the floor / roof' }] }] },
   };
   function btnHtml(b) {
     if (b.html) return b.html;
@@ -2579,7 +2637,7 @@
     if (S.tool === 'floor') $('#stHint').textContent = (S.fshape === 'rect' ? (S.fp ? 'Click the opposite corner' : 'Click the first corner of the floor') : S.fp ? 'Click the next vertices · Enter or click the first vertex again to close' : 'Click the first vertex of the floor') + ' · Esc: cancel';
     if (S.tool === 'level') $('#stHint').textContent = 'Move the mouse to the required height and click to place the new level (snaps to 50 mm) · Esc: done';
     if (S.tool === 'grid') $('#stHint').textContent = (S.gshape === 'pick' ? 'Click a wall to create a grid along the centerline' : S.gshape === 'arc' ? (S.gp ? (S.gp.length === 1 ? 'Click the arc end point' : 'Click a point on the arc') : 'Click the arc start point') : S.gp ? 'Click the grid end point' : 'Click the grid start point') + ' · Esc / right-click: cancel';
-    $('#docName').textContent = doc.name; $('[data-cmd=undo]').disabled = !S.undo.length; $('[data-cmd=redo]').disabled = !S.redo.length;
+    { const rp = $('[data-cmd=wresetprof]'); if (rp) rp.disabled = !S.sel.some((i) => { const x = doc.wall(i); return x && x.prof; }); } $('#docName').textContent = doc.name; $('[data-cmd=undo]').disabled = !S.undo.length; $('[data-cmd=redo]').disabled = !S.redo.length;
   }
   function syncView() { syncTools(); renderVcb(); for (const b of $$('[data-view]')) b.classList.toggle('on', b.dataset.view === S.view); $('#stView').textContent = isSheet() ? (curSheet() ? curSheet().number + ' – ' + curSheet().name : '') : isSec() ? (curSec() ? curSec().name : '') : S.view === 'plan' ? 'Plan — ' + doc.level(S.planLevel).name : VIEWS[S.view]; }
   const prow = (l, v, cls) => '<tr><td class="pl">' + l + '</td><td class="pv' + (cls ? ' ' + cls : '') + '">' + v + '</td></tr>';
@@ -3021,25 +3079,25 @@
       const chk = (k, val) => '<input type="checkbox" data-p="' + k + '"' + (val ? ' checked' : '') + '>';
       const lv = doc.levels.map((l) => [l.id, l.name + ' (' + l.elev + ' mm)']), top = cm((w) => w.top), anyUnc = ws.some((w) => w.top === 'unc'), anyLvl = ws.some((w) => w.top !== 'unc');
       const hOf = (w) => (w.h > 0 ? w.h : doc.group(w.grp).heightMm);
-      h += typeBar('selGrp', g ? g.id : 0, gs.length > 1) + '<div class="pcount">Wall (' + S.sel.length + ')</div>';
-      h += psec('Constraints', prow('Location line', sel('loc', Object.keys(MD.LOC).map((k) => [k, MD.LOC[k]]), cm((w) => w.loc)))
-        + prow('Base level', sel('base', lv, cm((w) => w.base))) + prow('Base offset (mm)', num('baseOff', cm((w) => w.baseOff)))
-        + prow('Top level', sel('top', [['unc', 'Not joined (clear height)']].concat(lv), top)) + prow('Clear height (mm)', num('h', anyUnc ? cm(hOf) : cm((w) => doc.wallH(w)), !anyUnc, 50))
-        + prow('Top offset (mm)', num('topOff', cm((w) => w.topOff), !anyLvl)) + prow('Room Bounding', chk('room', cm((w) => w.room))));
-      if (one) {
-        const jsel = (end) => { const c = doc.cornerOther(one, end); return c ? '<select data-wj="' + end + '">' + [['mitre', 'Mitre (bevel the corner)'], ['butt', 'Butt (stop at the face of the other wall)'], ['thru', 'Pass through (the other wall stops at this face)'], ['square', 'Square off (perpendicular)'], ['none', 'Not joined']].map(([v, l]) => '<option value="' + v + '"' + (doc.wallJoinType(one.id, end) === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>' : 'Free end'; };
-        h += psec('Join wall corner', prow('Start point', jsel('a')) + prow('End point', jsel('b')));
-        h += joinSec('w' + one.id);
-      }
-      h += psec('Structure', prow('Structure', chk('struct', cm((w) => w.struct))) + prow('Structural function', ws.every((w) => w.struct) ? 'Load-bearing' : ws.some((w) => w.struct) ? 'multiple values' : 'Non-load-bearing', 'ro'));
-      const w1 = S.sel.length === 1 ? doc.wall(S.sel[0]) : null, A1 = w1 && w1.bulge ? doc.arcInfo(w1) : null;
-      if (A1) h += psec('Curved wall', prow('Shape', 'Arc (true curve)', 'ro') + prow('Radius (mm)', f2(A1.r), 'ro') + prow('Diameter (mm)', f2(A1.r * 2), 'ro') + prow('Sweep angle (°)', f2(Math.abs(A1.sw) * 180 / Math.PI), 'ro') + prow('Center X (mm)', f2(A1.c[0]), 'ro') + prow('Center Y (mm)', f2(A1.c[1]), 'ro'));
-      h += psec('Dimensions', prow('Length', fmtM(st.lengthMm), 'ro') + prow('Area', f2(st.areaM2) + ' m²', 'ro') + prow('Volume', f2(st.volM3) + ' m³', 'ro'));
-      h += psec('Identity Data', prow('Notes', txt('comments', cm((w) => w.comments))) + prow('Mark', txt('mark', cm((w) => w.mark))));
-      h += psec('Phase', prow('Phase Created', sel('phase', [['new', 'New construction'], ['exist', 'Existing']], cm((w) => w.phase))) + prow('Phase Demolished', sel('phaseDem', [['none', 'None'], ['new', 'New construction'], ['exist', 'Existing']], cm((w) => w.phaseDem))));
+      const dimr = (l, v) => '<tr class="dimr"><td class="pl">' + l + '</td><td class="pv ro">' + v + '</td></tr>', dchk = (on) => '<input type="checkbox" disabled' + (on ? ' checked' : '') + '>';
+      const gOpts = doc.groups.map((x) => '<option value="' + x.id + '"' + (g && x.id === g.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
+      h += '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.wall + '</svg></div><div class="psel"><div class="pk">Basic Wall</div><select id="selGrp">' + (g ? '' : '<option value="" selected>— multiple types, choose to merge —</option>') + gOpts + '</select></div></div>'
+        + '<div class="pnew"><span>Walls (' + S.sel.length + ')</span>' + (g ? '<button class="btn" id="editType" data-gid="' + g.id + '" title="Edit wall type: layers, materials, thickness">Edit Type</button>' : '') + '</div>';
+      const aT = cm((w) => !!w.attTop), aB = cm((w) => !!w.attBase);
+      h += psec('Constraints', prow('Location Line', sel('loc', Object.keys(MD.LOC).map((k) => [k, MD.LOC[k]]), cm((w) => w.loc)))
+        + prow('Base Constraint', sel('base', lv, cm((w) => w.base))) + prow('Base Offset', num('baseOff', cm((w) => w.baseOff)))
+        + dimr('Base is Attached', dchk(aB)) + dimr('Base Extension Distance', '0.0')
+        + prow('Top Constraint', sel('top', [['unc', 'Unconnected']].concat(lv.map((x) => [x[0], 'Up to level: ' + x[1].replace(/ \(.*$/, '')])), top))
+        + (anyUnc ? prow('Unconnected Height', num('h', cm(hOf), false, 50)) : dimr('Unconnected Height', f2(cm((w) => doc.wallH(w)) || 0)))
+        + (anyLvl ? prow('Top Offset', num('topOff', cm((w) => w.topOff))) : dimr('Top Offset', '0.0'))
+        + dimr('Top is Attached', dchk(aT)) + dimr('Top Extension Distance', '0.0')
+        + prow('Room Bounding', chk('room', cm((w) => w.room))) + dimr('Related to Mass', dchk(false)));
+      h += psec('Cross-Section Definition', prow('Cross-Section', 'Vertical'));
+      h += psec('Structural', prow('Structural', chk('struct', cm((w) => w.struct))) + dimr('Structural Usage', ws.every((w) => w.struct) ? 'Bearing' : ws.some((w) => w.struct) ? 'multiple values' : 'Non-bearing'));
+      h += psec('Dimensions', dimr('Length', f2(st.lengthMm)) + dimr('Area', f2(st.areaM2) + ' m²') + dimr('Volume', f2(st.volM3) + ' m³'));
+      h += psec('Identity Data', prow('Image', '') + prow('Comments', txt('comments', cm((w) => w.comments))) + prow('Mark', txt('mark', cm((w) => w.mark))));
+      h += psec('Phasing', prow('Phase Created', sel('phase', [['new', 'New Construction'], ['exist', 'Existing']], cm((w) => w.phase))) + prow('Phase Demolished', sel('phaseDem', [['none', 'None'], ['new', 'New Construction'], ['exist', 'Existing']], cm((w) => w.phaseDem))));
       h += ifcSec(S.sel.map((i) => 'w' + i));
-      if (g) h += typeRows(g);
-      if (one) h += '<p class="hintp">Drag the dot <b style="color:#4da3ff">xanh</b> (start point) / <b style="color:#ffb04d">cam</b> (end point) on a wall to move it; walls joined at that point move with it.</p>';
     } else {
       const st = doc.stats(), plan = S.view === 'plan', vk = vkey(), vp = doc.viewProp(vk), lvN = doc.level(S.planLevel).name;
       const vsel = (k, opts, val) => '<select data-vp="' + k + '">' + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';

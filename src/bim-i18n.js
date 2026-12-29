@@ -861,6 +861,7 @@
 "Existing only":"Chỉ hiện trạng",
 "Modify | Grid":"Chỉnh sửa | Lưới trục",
 "Modify | Wall":"Chỉnh sửa | Tường",
+"Modify | Walls":"Chỉnh sửa | Tường",
 "With mullions":"Có nẹp",
 "Multiple trim":"Cắt nhiều",
 "Clip, no line":"Cắt, không đường",

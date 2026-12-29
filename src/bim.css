@@ -491,3 +491,4 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 
 .pnew{display:flex;align-items:center;justify-content:space-between;padding:3px 8px;border-bottom:1px solid #bcbcbc;background:#f4f6fa;font-size:12px}.pnew .btn{padding:2px 8px;font-size:12px}.dimr .pl{color:#98a1b3}.dimr .pv{color:#98a1b3}.pt input[type=text],.pt input[type=number]{box-sizing:border-box}
 .pt .dimr .pl,.pt .dimr .pv{color:#98a1b3!important}
+#wpSvg{user-select:none;-webkit-user-select:none}#wpSvg text{pointer-events:none}
