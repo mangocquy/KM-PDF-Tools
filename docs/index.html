@@ -8913,12 +8913,14 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     return best;
   }
   /* ---------- rê chuột vào vật thể: sáng các cạnh để báo đang trỏ vào vật thể đó ---------- */
-  const HOVER_EDGE = 0x22c7ff, HOVER_GRID = 0x22c7ff;
+  const HOVER_EDGE = 0x5b86f0, HOVER_GRID = 0x22c7ff;
   function applyHover() {
     for (const c of wallsGroup.children) {
       if (c.isMesh) { const hv = c.userData.key ? S.hoverE === c.userData.key : S.hoverW !== null &amp;&amp; c.userData.id === S.hoverW; if (!c.userData.on &amp;&amp; c.material.emissive) c.material.emissive.setHex(hv ? 0x0a3a55 : 0x000000); continue; }
       let hv, on; if (c.userData.ekey) { hv = S.hoverE === c.userData.ekey; on = S.esel === c.userData.ekey; } else if (c.userData.wid !== undefined) { hv = S.hoverW === c.userData.wid; on = S.sel.includes(c.userData.wid); } else continue;
       c.material.color.setHex(hv ? HOVER_EDGE : on ? 0x6aa6ff : edgeBase()); c.visible = S.showEdges || hv || S.view !== &#39;3d&#39;;
+      /* ở 3D: vật thể đang trỏ/chọn hiện TOÀN BỘ nét, kể cả phần khuất (không bị che bởi khối khác) */
+      if (c.userData.dt0 === undefined) c.userData.dt0 = c.material.depthTest; const hi = S.view === &#39;3d&#39; &amp;&amp; (hv || on); c.material.depthTest = hi ? false : c.userData.dt0; c.renderOrder = hi ? 20 : 0;
     }
     for (const c of gridsGroup.children) { const hv = S.hoverG !== null &amp;&amp; c.userData.gid === S.hoverG; c.material.color.setHex(hv ? HOVER_GRID : c.userData.on ? 0x6aa6ff : 0xe0566e); }
     for (const b of bubs) b.el.classList.toggle(&#39;hv&#39;, S.hoverG === b.g.id);
