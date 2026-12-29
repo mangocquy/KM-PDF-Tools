@@ -893,7 +893,7 @@
       if (!cut) return eg; eg.dispose(); const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g2;
     }
     if (!w || !(doc.isJoined(w, 'a') || doc.isJoined(w, 'b'))) return eg;
-    const P = doc.wallPolygon(w), ends = []; if (doc.isJoined(w, 'a')) ends.push([P[3], P[0]]); if (doc.isJoined(w, 'b')) ends.push([P[1], P[2]]);
+    const P = doc.wallPolygon(w), ends = [], mit = (e) => { const j = doc._join(w, e); return !!j && !j.kind; }; /* chỉ bỏ nét ở đầu vát góc; đầu đi xuyên / dừng ở mặt tường kia vẫn còn mặt đầu lộ ra nên giữ nét */ if (mit('a')) ends.push([P[3], P[0]]); if (mit('b')) ends.push([P[1], P[2]]); if (!ends.length) return eg;
     const near = (p, q) => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1, A = eg.attributes.position, pos = []; let cut = 0;
     for (let i = 0; i + 1 < A.count; i += 2) {
       const a = [A.getX(i) / MM, -A.getZ(i) / MM, A.getY(i) / MM + z0], b = [A.getX(i + 1) / MM, -A.getZ(i + 1) / MM, A.getY(i + 1) / MM + z0];
