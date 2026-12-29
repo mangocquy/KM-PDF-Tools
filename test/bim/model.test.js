@@ -480,3 +480,19 @@ test('số liệu net: cửa sổ, vách kính trong tường trừ vào tườn
   d.addShaft([[5000, 3000], [7000, 3000], [7000, 5000], [5000, 5000]], { floor: f.id }); near(d.floorArea(f) / 1e6, 22); // shaft chỉ phủ một phần sàn: chỉ trừ phần giao (1 m²)
   const L = d.addFloor([[0, 10000], [4000, 10000], [4000, 12000], [2000, 12000], [2000, 14000], [0, 14000]], {}); d.addShaft([[1000, 10500], [3000, 10500], [3000, 13000], [1000, 13000]], { floor: L.id }); near(d.floorArea(L) / 1e6, 8); /* sàn chữ L 12 m² trừ phần giao shaft 4 m² */
 });
+
+test('Parts như Revit: tách tường theo lớp, net trừ cửa, vật liệu riêng, hoàn nguyên, lưu/đọc, thống kê', () => {
+  const d = new M.BimDoc(), g = d.groups[0]; assert.ok(d.setLayers(g.id, [{ fn: 'fin1', mat: 'Plaster', thick: 15 }, { fn: 'struct', mat: 'Concrete', thick: 200, struct: true }, { fn: 'fin2', mat: 'Paint', thick: 15 }], [1, 2]));
+  const w = d.addWall([0, 0], [6000, 0], g.id); d.setWallProps([w.id], { h: 3000 }); assert.equal(d.wallParts(w).length, 0);
+  d.addOpening('door', w.id, 3000, {}); assert.equal(d.createParts([w.id]), 1); assert.equal(d.createParts([w.id]), 0, 'đã có part thì không tạo lại');
+  const ps = d.wallParts(w); assert.equal(ps.length, 3); assert.deepEqual(ps.map((q) => q.thick), [15, 200, 15]);
+  const net = d.wallNet(w); near(ps[1].area, net.area); near(ps[1].vol, net.area * 200); near(ps.reduce((s, q) => s + q.vol, 0), net.vol, 1e-3 * net.vol);
+  assert.equal(ps[0].key, 'P' + w.id + '.0'); assert.equal(d.partOf(ps[2].key).thick, 15); assert.equal(d.partOf('P99.0'), null);
+  const pp = d.partPolys(ps[0]); assert.ok(pp.length >= 3, 'bị cửa khoét thành nhiều mảnh'); for (const q of pp) assert.equal(q.poly.length, 4);
+  assert.ok(d.setPartMat(ps[0].key, 'Brick')); assert.equal(d.partOf(ps[0].key).mat, 'Brick'); assert.equal(d.setPartMat(ps[0].key, 'Vật liệu không có'), false);
+  d.matRename('Brick', 'Brick 2'); assert.equal(d.partOf(ps[0].key).mat, 'Brick 2');
+  const e = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(e.wallParts(e.wall(w.id)).length, 3); assert.equal(e.partOf(ps[0].key).mat, 'Brick 2');
+  assert.ok(d.scheduleData('parts').rows.length === 3);
+  const arc = d.addArcWall([0, 3000], [4000, 3000], [2000, 4500], g.id); assert.equal(d.createParts([arc.id]), 0, 'tường cong chưa hỗ trợ');
+  assert.equal(d.revertParts([w.id]), 1); assert.equal(d.wallParts(w).length, 0); assert.equal(w.partMat, undefined);
+});

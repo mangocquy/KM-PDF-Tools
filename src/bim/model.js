@@ -785,6 +785,7 @@
       if (cat === 'rooms') { cols = ['Number', 'Room name', 'Level', 'Area (m²)', 'Chu vi (m)', 'Cao (mm)', 'Function', 'Mark']; for (const r of this.rooms) rows.push([r.num, r.name, lv(r.base), m2(this.polyArea(r.pts)), m(this.polyPerim(r.pts)), r.h, r.fn, r.mark]); tot = ['', 'Total', '', sum(3), '', '', '', '']; }
       else if (cat === 'areas') { cols = ['Name', 'Area plan', 'Level', 'Area (m²)', 'Chu vi (m)', 'Mark']; for (const r of this.areas) rows.push([r.name || ('Area ' + r.id), r.scheme, lv(r.base), m2(this.polyArea(r.pts)), m(this.polyPerim(r.pts)), r.mark]); tot = ['Total', '', '', sum(3), '', '']; }
       else if (cat === 'doors' || cat === 'windows') { cols = ['Mark', 'Type', 'Width (mm)', 'Cao (mm)', 'Threshold height (mm)', 'Wall', 'Level']; for (const o of this.openings.filter((x) => x.kind === (cat === 'doors' ? 'door' : 'window'))) { const w = this.wall(o.wall), t = this.typeOf(o.kind, o.type); rows.push([o.mark || String(o.id), t ? t.name : '', o.w, o.h, o.sill, w ? 'Wall ' + w.id : '', w ? lv(w.base) : '']); } tot = ['Total: ' + rows.length, '', '', '', '', '', '']; }
+      else if (cat === 'parts') { cols = ['Part', 'Host wall', 'Layer', 'Material', 'Thickness (mm)', 'Area (m²)', 'Volume (m³)']; for (const w of this.walls) for (const q of this.wallParts(w)) rows.push(['Part ' + q.key.slice(1), 'Wall ' + w.id, (q.i + 1) + ' · ' + (LAYER_FN[q.fn] || q.fn), q.mat, q.thick, m2(q.area), m3(q.vol)]); tot = ['Total', '', '', '', '', sum(5), sum(6)]; }
       else if (cat === 'walls') { cols = ['Wall', 'Kind', 'Level', 'Length (m)', 'Cao (mm)', 'Area (m²)', 'Volume (m³)']; for (const w of this.walls) { const g = this.group(w.grp), L = this.length(w), H = this.wallH(w); const q = this.wallNet(w); rows.push(['Wall ' + w.id, g.name, lv(w.base), m(L), H, m2(q.area), m3(q.vol)]); } tot = ['Total', '', '', sum(3), '', sum(5), sum(6)]; }
       else if (cat === 'floors') { cols = ['Floor / Ceiling / Roof', 'Kind', 'Level', 'Thickness (mm)', 'Area (m²)', 'Volume (m³)']; for (const f of this.floors) rows.push([(f.sub === 'ceiling' ? 'Ceiling ' : f.sub === 'roof' ? 'Roof ' : 'Floor ') + f.id, f.mat || '', lv(f.base), f.thick, m2(this.floorArea(f)), m3(this.floorArea(f) * f.thick)]); tot = ['Total', '', '', '', sum(4), sum(5)]; }
       else if (cat === 'columns') { cols = ['Column', 'Shape', 'Width (mm)', 'Depth (mm)', 'Cao (mm)', 'Level']; for (const c of this.columns) { const z = this.columnZ(c); rows.push(['Column ' + c.id, c.shape === 'round' ? 'Round' : 'Rectangle', c.w, c.shape === 'round' ? c.w : c.d, Math.round(z.z1 - z.z0), lv(c.base)]); } tot = ['Total: ' + rows.length, '', '', '', '', '']; }
@@ -1287,12 +1288,30 @@
     },
     matRename(old, nu) {
       nu = String(nu || '').trim(); const m = this.material(old); if (!m || !nu || (nu !== old && this.material(nu))) return false; if (nu === old) return true; m.name = nu;
-      for (const g of this.groups) for (const l of (g.layers || [])) if (l.mat === old) l.mat = nu; for (const k of ['floors', 'columns', 'stairs', 'railings']) for (const e of this[k] || []) if (e.mat === old) e.mat = nu;
+      for (const g of this.groups) for (const l of (g.layers || [])) if (l.mat === old) l.mat = nu; for (const w of this.walls) if (w.partMat) for (const k of Object.keys(w.partMat)) if (w.partMat[k] === old) w.partMat[k] = nu; for (const k of ['floors', 'columns', 'stairs', 'railings']) for (const e of this[k] || []) if (e.mat === old) e.mat = nu;
       for (const c of Object.keys(this.types || {})) for (const t of this.types[c]) if (t.p && t.p.mat === old) t.p.mat = nu; return true;
     },
     matDelete(name) { const i = this.materials.findIndex((m) => m.name === name); if (i < 0 || this.materials.length < 2 || this.matUsage(name) > 0) return false; this.materials.splice(i, 1); return true; }
   });
 
+  /* ---- PARTS (Create Parts) như Revit: tách tường thành các Part theo lớp cấu tạo (Edit Assembly). Part là dữ liệu dẫn xuất từ tường gốc (w.parts = true),
+     mỗi Part có diện tích/thể tích net riêng, vật liệu riêng (w.partMat[i]); khoá chọn 'P<idTường>.<chỉ số lớp>'. Tường cong chưa hỗ trợ ---- */
+  Object.assign(BimDoc.prototype, {
+    createParts(ids) { let n = 0; for (const id of ids) { const w = this.wall(id); if (w && !w.bulge && !w.parts) { w.parts = true; n++; } } return n; },
+    revertParts(ids) { let n = 0; for (const id of ids) { const w = this.wall(id); if (w && w.parts) { delete w.parts; delete w.partMat; n++; } } return n; },
+    wallParts(w) {
+      if (!w || !w.parts || w.bulge) return []; const g = this.group(w.grp), L = this.layersOf(g), T = g.thickMm, net = this.wallNet(w), len = this.length(w), out = []; let acc = 0;
+      L.forEach((l, i) => { if (l.thick > 0) out.push({ key: 'P' + w.id + '.' + i, wid: w.id, i, fn: l.fn, mat: (w.partMat && w.partMat[i]) || l.mat, thick: l.thick, f0: acc / T, f1: (acc + l.thick) / T, len, area: net.area, vol: net.area * l.thick }); acc += l.thick; });
+      return out;
+    },
+    partOf(key) { const m = /^P(\d+)\.(\d+)$/.exec(key || ''); if (!m) return null; return this.wallParts(this.wall(+m[1])).find((q) => q.i === +m[2]) || null; },
+    /* hình học 3D của Part: lát cắt theo bề dày của từng mảnh tường (đã khoét cửa) */
+    partPolys(pt) {
+      const w = this.wall(pt.wid); if (!w) return []; const lerp = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      return this.wallPieces(w).map((q) => { const P = q.poly; return { poly: [lerp(P[0], P[3], pt.f0), lerp(P[1], P[2], pt.f0), lerp(P[1], P[2], pt.f1), lerp(P[0], P[3], pt.f1)], z0: q.z0, z1: q.z1 }; });
+    },
+    setPartMat(key, mat) { const m = /^P(\d+)\.(\d+)$/.exec(key || ''); const w = m && this.wall(+m[1]); if (!w || !w.parts || !this.material(mat) || !this.wallParts(w).some((q) => q.i === +m[2])) return false; w.partMat = Object.assign({}, w.partMat || {}, { [m[2]]: mat }); return true; }
+  });
   /* ---- THAM SỐ IFC cho mọi element: Export to IFC / Export to IFC As / IFC Predefined Type / IfcGUID ---- */
   function newUid() { let u = ''; for (let i = 0; i < 16; i++) u += Math.floor(Math.random() * 16).toString(16); return u; }
   /*IFC-DATA-BEGIN*/
@@ -1722,7 +1741,7 @@
   });
   BimDoc.flatFilterSegs = flatFilterSegs;
   BimDoc.outsideSegs3 = outsideSegs3; BimDoc.intersectSegs = intersectSegs;
-  const SCHED_NAME = { rooms: 'Room schedule', areas: 'Area schedule', doors: 'Door schedule', windows: 'Window schedule', walls: 'Wall schedule', floors: 'Floor/ceiling/roof schedule', columns: 'Column schedule', stairs: 'Stair schedule' };
+  const SCHED_NAME = { rooms: 'Room schedule', areas: 'Area schedule', doors: 'Door schedule', windows: 'Window schedule', walls: 'Wall schedule', parts: 'Part schedule', floors: 'Floor/ceiling/roof schedule', columns: 'Column schedule', stairs: 'Stair schedule' };
   const api = { IFC_CLASSES, IFC_NODES, ifcResolve, IFC_GUID_RE, guidFrom, PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).model = api;
 })(typeof self !== 'undefined' ? self : globalThis);

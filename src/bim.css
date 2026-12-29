@@ -442,3 +442,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .ifm{display:flex;gap:8px;padding:0 12px;height:420px}.ift{flex:1;overflow:auto;background:#fff;border:1px solid var(--line);color:#000;font-size:12px;padding:2px 0}.ifp{width:280px;overflow:auto;background:#fff;border:1px solid var(--line);color:#000;font-size:12px;padding:6px 8px}
 .ifr{display:flex;align-items:center;gap:4px;height:19px;cursor:default;white-space:nowrap}.ifr:hover{background:#e8f0ff}.ifr.on{background:#cfe0ff}.ifr.ifh .ifn{font-weight:700}.ifc{width:14px;text-align:center;cursor:pointer;color:#334}.ifr input{margin:0}.ifn.hit{background:#ffe27a}
 .ifx{font-size:9px;color:#fff;background:#8a6fd0;border-radius:3px;padding:0 3px;margin-left:4px}.ifpr{display:flex;gap:6px;align-items:center;padding:1px 0;cursor:pointer}.ifnote{margin-top:10px;padding:6px;background:#fff6dd;border:1px solid #e6cf8a;border-radius:3px;color:#5a4400;line-height:1.4}.ifp .mh{margin:0 0 6px}
+
+.pbtn{padding:4px 12px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--text);cursor:pointer}.pbtn:hover{background:#e8f0ff;color:#000}
