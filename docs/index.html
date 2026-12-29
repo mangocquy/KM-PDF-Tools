@@ -11314,7 +11314,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     return out;
   }
   function updateRoofGrips() {
-    const f = S.tool === &#39;select&#39; &amp;&amp; S.view === &#39;3d&#39; &amp;&amp; S.esel &amp;&amp; S.esel[0] === &#39;f&#39; ? doc.floor(+S.esel.slice(1)) : null, ok = f &amp;&amp; f.sub === &#39;roof&#39; &amp;&amp; f.form === &#39;fp&#39;;
+    const f = S.tool === &#39;select&#39; &amp;&amp; S.view === &#39;3d&#39; &amp;&amp; S.esel &amp;&amp; S.esel[0] === &#39;f&#39; ? doc.floor(+S.esel.slice(1)) : null, ok = false &amp;&amp; f; /* 3D: chỉ còn 1 điểm kéo ở đỉnh mái (zgripR), không còn tay nắm riêng từng cạnh */
     if (!ok) { if (rgHost) rgHost.hidden = true; return; }
     if (!rgHost) { rgHost = document.createElement(&#39;div&#39;); rgHost.id = &#39;rfgrips&#39;; $(&#39;#gripA&#39;).parentNode.appendChild(rgHost); rgHost.addEventListener(&#39;pointerdown&#39;, startRoofGrip); }
     if (S.rfGrab) return; rgHost.hidden = false; placeCamera(); const G = roofGripData(f); while (rgHost.children.length &gt; G.length) rgHost.lastChild.remove(); while (rgHost.children.length &lt; G.length) { const b = document.createElement(&#39;div&#39;); b.className = &#39;rfh&#39;; b.textContent = &#39;⬍&#39;; rgHost.appendChild(b); }
@@ -11355,7 +11355,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const zT = $(&#39;#zgripT&#39;), zB = $(&#39;#zgripB&#39;), zw = one &amp;&amp; S.view !== &#39;plan&#39; ? one : null; zT.hidden = zB.hidden = !zw;
     if (zw) { const z = doc.wallZ(zw), mx = (zw.a[0] + zw.b[0]) / 2, my = (zw.a[1] + zw.b[1]) / 2, t = proj3(mx, my, z.z1), b = proj3(mx, my, z.z0); zT.style.left = t[0] + &#39;px&#39;; zT.style.top = (t[1] - 12) + &#39;px&#39;; zB.style.left = b[0] + &#39;px&#39;; zB.style.top = (b[1] + 12) + &#39;px&#39;; }
     { const zR = $(&#39;#zgripR&#39;), ef = S.tool === &#39;select&#39; &amp;&amp; S.view !== &#39;plan&#39; &amp;&amp; typeof S.esel === &#39;string&#39; &amp;&amp; S.esel[0] === &#39;f&#39; &amp;&amp; !S.sel.length ? doc.floor(+S.esel.slice(1)) : null; zR.hidden = !ef; /* mũi tên kéo lên/xuống của mái, sàn: chỉ đổi cao độ Z */
-      if (ef) { const c = doc._centroid(ef.pts), z = doc.floorZv(ef).z1, q = proj3(c[0], c[1], z); zR.style.left = q[0] + &#39;px&#39;; zR.style.top = Math.max(18, Math.min(size()[1] - 18, q[1] - 16)) + &#39;px&#39;; } }
+      if (ef) { const rp = roofApex(ef), c = rp ? rp.p : doc._centroid(ef.pts), z = doc.floorZv(ef).z1, q = proj3(c[0], c[1], z); zR.style.left = q[0] + &#39;px&#39;; zR.style.top = Math.max(18, Math.min(size()[1] - 18, q[1] - 16)) + &#39;px&#39;; } }
     const gone = S.tool === &#39;select&#39; &amp;&amp; S.gsel ? doc.grid(S.gsel) : null, tgt = one || gone; updateBubbles();
     for (const [el, end] of [[gripA, &#39;a&#39;], [gripB, &#39;b&#39;]]) { el.hidden = !tgt; if (tgt) { const c = proj3(tgt[end][0], tgt[end][1], one ? doc.wallZ(one).z0 : 0); el.style.left = c[0] + &#39;px&#39;; el.style.top = c[1] + &#39;px&#39;; } }
     if ((S.tool === &#39;wall&#39; || S.tool === &#39;grid&#39;) &amp;&amp; S.curP &amp;&amp; S.snap) { const s = toScreen(S.curP); mk.hidden = false; mk.className = S.snap.kind === &#39;none&#39; ? &#39;grid&#39; : S.snap.kind; mk.style.left = s[0] + &#39;px&#39;; mk.style.top = s[1] + &#39;px&#39;; } else mk.hidden = true;
@@ -11620,13 +11620,26 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const zdone = (e) =&gt; { if (!zd) return; const g = zd; zd = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $(&#39;#dimLbl&#39;).hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
     el.addEventListener(&#39;pointerup&#39;, zdone); el.addEventListener(&#39;pointercancel&#39;, zdone);
   }
+  /* đỉnh mái: điểm cao nhất (x,y) và độ cao so với mặt trên mép mái. Mái phẳng / sàn: null */
+  function roofApex(f) {
+    if (!f || f.sub !== &#39;roof&#39;) return null; let best = null, hm = 0;
+    if (f.form === &#39;fp&#39;) { const F = doc.roofFacets(f); if (!F || !F.facets) return null; for (const fc of F.facets) for (const q of fc.poly) { const h = doc.roofHeightAt(f, q[0], q[1]); if (h &gt; hm + 0.5) { hm = h; best = q.slice(); } } }
+    else { const r = doc.roofRise(f); if (!r) return null; for (const q of f.pts) { const h = r(q[0], q[1]); if (h &gt; hm + 0.5) { hm = h; best = q.slice(); } } const c = doc._centroid(f.pts), hc = r(c[0], c[1]); if (hc &gt; hm) { hm = hc; best = c; } }
+    return hm &gt; 1 &amp;&amp; best ? { p: best, hm } : null;
+  }
   { const el = $(&#39;#zgripR&#39;); let rd = null;
     el.addEventListener(&#39;pointerdown&#39;, (e) =&gt; {
       if (e.button !== 0 || typeof S.esel !== &#39;string&#39; || S.esel[0] !== &#39;f&#39;) return; const f = doc.floor(+S.esel.slice(1)); if (!f) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
-      const c = doc._centroid(f.pts), top = doc.floorZv(f).z1, h0 = zAt(e, c[0], c[1]); if (h0 === null) return; rd = { id: f.id, c, top, off0: f.off || 0, d0: h0 - top, moved: false }; pushUndo();
+      const ap = roofApex(f), c = ap ? ap.p : doc._centroid(f.pts), top = doc.floorZv(f).z1, h0 = zAt(e, c[0], c[1]); if (h0 === null) return;
+      /* mái dốc: kéo đỉnh = đổi độ dốc (chân mái cố định ở mặt phẳng Level); sàn/trần/mái phẳng: đổi Base Offset (chỉ Z) */
+      rd = { id: f.id, c, top, off0: f.off || 0, d0: h0 - top, moved: false, slope: !!ap, hm0: ap ? ap.hm : 0, base: doc.floorZ(f).z1, sl0: f.edges ? f.edges.map((x) =&gt; x.slope) : null, sl: f.slope, ar: f.arrow ? f.arrow.slope : null }; pushUndo();
     });
     el.addEventListener(&#39;pointermove&#39;, (e) =&gt; {
-      if (!rd) return; const f = doc.floor(rd.id), h = zAt(e, rd.c[0], rd.c[1]); if (!f || h === null) return; const v = zSnap(h - rd.d0), nf = Math.round(rd.off0 + (v - rd.top)); if (nf === (f.off || 0)) return;
+      if (!rd) return; const f = doc.floor(rd.id), h = zAt(e, rd.c[0], rd.c[1]); if (!f || h === null) return; const v = zSnap(h - rd.d0);
+      if (rd.slope) { const rise = v - rd.base; if (rise &lt; 50) return; const k = rise / rd.hm0, sc = (d) =&gt; Math.max(1, Math.min(80, Math.round(Math.atan(Math.tan(d * Math.PI / 180) * k) * 1800 / Math.PI) / 10));
+        if (f.form === &#39;fp&#39;) { f.edges.forEach((ed, i) =&gt; { if (ed.def &amp;&amp; rd.sl0[i] &gt; 0) ed.slope = sc(rd.sl0[i]); }); if (f.arrow &amp;&amp; rd.ar &gt; 0) f.arrow.slope = sc(rd.ar); f.slope = sc(rd.sl || 30); } else f.slope = sc(rd.sl);
+        rd.moved = true; rebuild(); renderProps(); redraw(); const lb = $(&#39;#dimLbl&#39;), q = proj3(rd.c[0], rd.c[1], doc.floorZv(f).z1); lb.hidden = false; lb.style.left = q[0] + &#39;px&#39;; lb.style.top = (q[1] - 40) + &#39;px&#39;; lb.textContent = &#39;Slope &#39; + (f.form === &#39;fp&#39; ? Math.max(...f.edges.filter((x) =&gt; x.def).map((x) =&gt; x.slope), f.arrow ? f.arrow.slope : 0) : f.slope) + &#39;° · ridge &#39; + Math.round(doc.floorZv(f).z1) + &#39; mm&#39;; return; }
+      const nf = Math.round(rd.off0 + (v - rd.top)); if (nf === (f.off || 0)) return;
       f.off = nf; rd.moved = true; rebuild(); renderProps(); redraw(); const lb = $(&#39;#dimLbl&#39;), q = proj3(rd.c[0], rd.c[1], doc.floorZv(f).z1); lb.hidden = false; lb.style.left = q[0] + &#39;px&#39;; lb.style.top = (q[1] - 40) + &#39;px&#39;; lb.textContent = &#39;Offset &#39; + nf + &#39; mm · top &#39; + Math.round(doc.floorZv(f).z1) + &#39; mm (Z only)&#39;;
     });
     const done = (e) =&gt; { if (!rd) return; const g = rd; rd = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $(&#39;#dimLbl&#39;).hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };

@@ -1562,7 +1562,7 @@
     return out;
   }
   function updateRoofGrips() {
-    const f = S.tool === 'select' && S.view === '3d' && S.esel && S.esel[0] === 'f' ? doc.floor(+S.esel.slice(1)) : null, ok = f && f.sub === 'roof' && f.form === 'fp';
+    const f = S.tool === 'select' && S.view === '3d' && S.esel && S.esel[0] === 'f' ? doc.floor(+S.esel.slice(1)) : null, ok = false && f; /* 3D: chỉ còn 1 điểm kéo ở đỉnh mái (zgripR), không còn tay nắm riêng từng cạnh */
     if (!ok) { if (rgHost) rgHost.hidden = true; return; }
     if (!rgHost) { rgHost = document.createElement('div'); rgHost.id = 'rfgrips'; $('#gripA').parentNode.appendChild(rgHost); rgHost.addEventListener('pointerdown', startRoofGrip); }
     if (S.rfGrab) return; rgHost.hidden = false; placeCamera(); const G = roofGripData(f); while (rgHost.children.length > G.length) rgHost.lastChild.remove(); while (rgHost.children.length < G.length) { const b = document.createElement('div'); b.className = 'rfh'; b.textContent = '⬍'; rgHost.appendChild(b); }
@@ -1603,7 +1603,7 @@
     const zT = $('#zgripT'), zB = $('#zgripB'), zw = one && S.view !== 'plan' ? one : null; zT.hidden = zB.hidden = !zw;
     if (zw) { const z = doc.wallZ(zw), mx = (zw.a[0] + zw.b[0]) / 2, my = (zw.a[1] + zw.b[1]) / 2, t = proj3(mx, my, z.z1), b = proj3(mx, my, z.z0); zT.style.left = t[0] + 'px'; zT.style.top = (t[1] - 12) + 'px'; zB.style.left = b[0] + 'px'; zB.style.top = (b[1] + 12) + 'px'; }
     { const zR = $('#zgripR'), ef = S.tool === 'select' && S.view !== 'plan' && typeof S.esel === 'string' && S.esel[0] === 'f' && !S.sel.length ? doc.floor(+S.esel.slice(1)) : null; zR.hidden = !ef; /* mũi tên kéo lên/xuống của mái, sàn: chỉ đổi cao độ Z */
-      if (ef) { const c = doc._centroid(ef.pts), z = doc.floorZv(ef).z1, q = proj3(c[0], c[1], z); zR.style.left = q[0] + 'px'; zR.style.top = Math.max(18, Math.min(size()[1] - 18, q[1] - 16)) + 'px'; } }
+      if (ef) { const rp = roofApex(ef), c = rp ? rp.p : doc._centroid(ef.pts), z = doc.floorZv(ef).z1, q = proj3(c[0], c[1], z); zR.style.left = q[0] + 'px'; zR.style.top = Math.max(18, Math.min(size()[1] - 18, q[1] - 16)) + 'px'; } }
     const gone = S.tool === 'select' && S.gsel ? doc.grid(S.gsel) : null, tgt = one || gone; updateBubbles();
     for (const [el, end] of [[gripA, 'a'], [gripB, 'b']]) { el.hidden = !tgt; if (tgt) { const c = proj3(tgt[end][0], tgt[end][1], one ? doc.wallZ(one).z0 : 0); el.style.left = c[0] + 'px'; el.style.top = c[1] + 'px'; } }
     if ((S.tool === 'wall' || S.tool === 'grid') && S.curP && S.snap) { const s = toScreen(S.curP); mk.hidden = false; mk.className = S.snap.kind === 'none' ? 'grid' : S.snap.kind; mk.style.left = s[0] + 'px'; mk.style.top = s[1] + 'px'; } else mk.hidden = true;
@@ -1868,13 +1868,26 @@
     const zdone = (e) => { if (!zd) return; const g = zd; zd = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
     el.addEventListener('pointerup', zdone); el.addEventListener('pointercancel', zdone);
   }
+  /* đỉnh mái: điểm cao nhất (x,y) và độ cao so với mặt trên mép mái. Mái phẳng / sàn: null */
+  function roofApex(f) {
+    if (!f || f.sub !== 'roof') return null; let best = null, hm = 0;
+    if (f.form === 'fp') { const F = doc.roofFacets(f); if (!F || !F.facets) return null; for (const fc of F.facets) for (const q of fc.poly) { const h = doc.roofHeightAt(f, q[0], q[1]); if (h > hm + 0.5) { hm = h; best = q.slice(); } } }
+    else { const r = doc.roofRise(f); if (!r) return null; for (const q of f.pts) { const h = r(q[0], q[1]); if (h > hm + 0.5) { hm = h; best = q.slice(); } } const c = doc._centroid(f.pts), hc = r(c[0], c[1]); if (hc > hm) { hm = hc; best = c; } }
+    return hm > 1 && best ? { p: best, hm } : null;
+  }
   { const el = $('#zgripR'); let rd = null;
     el.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || typeof S.esel !== 'string' || S.esel[0] !== 'f') return; const f = doc.floor(+S.esel.slice(1)); if (!f) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
-      const c = doc._centroid(f.pts), top = doc.floorZv(f).z1, h0 = zAt(e, c[0], c[1]); if (h0 === null) return; rd = { id: f.id, c, top, off0: f.off || 0, d0: h0 - top, moved: false }; pushUndo();
+      const ap = roofApex(f), c = ap ? ap.p : doc._centroid(f.pts), top = doc.floorZv(f).z1, h0 = zAt(e, c[0], c[1]); if (h0 === null) return;
+      /* mái dốc: kéo đỉnh = đổi độ dốc (chân mái cố định ở mặt phẳng Level); sàn/trần/mái phẳng: đổi Base Offset (chỉ Z) */
+      rd = { id: f.id, c, top, off0: f.off || 0, d0: h0 - top, moved: false, slope: !!ap, hm0: ap ? ap.hm : 0, base: doc.floorZ(f).z1, sl0: f.edges ? f.edges.map((x) => x.slope) : null, sl: f.slope, ar: f.arrow ? f.arrow.slope : null }; pushUndo();
     });
     el.addEventListener('pointermove', (e) => {
-      if (!rd) return; const f = doc.floor(rd.id), h = zAt(e, rd.c[0], rd.c[1]); if (!f || h === null) return; const v = zSnap(h - rd.d0), nf = Math.round(rd.off0 + (v - rd.top)); if (nf === (f.off || 0)) return;
+      if (!rd) return; const f = doc.floor(rd.id), h = zAt(e, rd.c[0], rd.c[1]); if (!f || h === null) return; const v = zSnap(h - rd.d0);
+      if (rd.slope) { const rise = v - rd.base; if (rise < 50) return; const k = rise / rd.hm0, sc = (d) => Math.max(1, Math.min(80, Math.round(Math.atan(Math.tan(d * Math.PI / 180) * k) * 1800 / Math.PI) / 10));
+        if (f.form === 'fp') { f.edges.forEach((ed, i) => { if (ed.def && rd.sl0[i] > 0) ed.slope = sc(rd.sl0[i]); }); if (f.arrow && rd.ar > 0) f.arrow.slope = sc(rd.ar); f.slope = sc(rd.sl || 30); } else f.slope = sc(rd.sl);
+        rd.moved = true; rebuild(); renderProps(); redraw(); const lb = $('#dimLbl'), q = proj3(rd.c[0], rd.c[1], doc.floorZv(f).z1); lb.hidden = false; lb.style.left = q[0] + 'px'; lb.style.top = (q[1] - 40) + 'px'; lb.textContent = 'Slope ' + (f.form === 'fp' ? Math.max(...f.edges.filter((x) => x.def).map((x) => x.slope), f.arrow ? f.arrow.slope : 0) : f.slope) + '° · ridge ' + Math.round(doc.floorZv(f).z1) + ' mm'; return; }
+      const nf = Math.round(rd.off0 + (v - rd.top)); if (nf === (f.off || 0)) return;
       f.off = nf; rd.moved = true; rebuild(); renderProps(); redraw(); const lb = $('#dimLbl'), q = proj3(rd.c[0], rd.c[1], doc.floorZv(f).z1); lb.hidden = false; lb.style.left = q[0] + 'px'; lb.style.top = (q[1] - 40) + 'px'; lb.textContent = 'Offset ' + nf + ' mm · top ' + Math.round(doc.floorZv(f).z1) + ' mm (Z only)';
     });
     const done = (e) => { if (!rd) return; const g = rd; rd = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
