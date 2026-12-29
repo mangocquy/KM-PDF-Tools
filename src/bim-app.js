@@ -3525,6 +3525,11 @@
       const nl = dir(Ln), nm = dir(M); if (MD.dist(Ln.a, Ln.b) < 1 || MD.dist(M.a, M.b) < 1 || nl[0] * uL[0] + nl[1] * uL[1] < 0 || nm[0] * uM[0] + nm[1] * uM[1] < 0) { Ln[kL] = oL; M[kM] = oM; }
     }
   }
+  /* hình chữ nhật Rectangle: nới ra (Offset dương) hoặc thu vào (âm) đúng giá trị Offset ở cả 4 cạnh so với hai điểm bấm */
+  function rfRectPts(a, p) {
+    const ov = S.rf ? S.rf.ov || 0 : 0; let x0 = Math.min(a[0], p[0]) - ov, x1 = Math.max(a[0], p[0]) + ov, y0 = Math.min(a[1], p[1]) - ov, y1 = Math.max(a[1], p[1]) + ov;
+    if (x1 - x0 < 1 || y1 - y0 < 1) return null; return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  }
   function rfWallAt(p) { let best = null, bd = 1e9; for (const w of doc.walls.filter(ph)) { if (w.bulge) continue; const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(p, q), { eL, eR } = doc.edges(w), tol = Math.max(Math.abs(eL), Math.abs(eR)) + 150; if (d < tol && d < bd) { bd = d; best = w; } } return best; }
   function rfPick(p, add) {
     const R = S.rf; let bi = -1, bd = 9; R.lines.forEach((l, i) => { const d = rfScreenDist(p, l.a, l.b); if (d < bd) { bd = d; bi = i; } });
@@ -3543,7 +3548,7 @@
     }
     if (R.mode === 'rect') {
       if (!R.p0) { R.p0 = p; redraw(); return; } const a = R.p0; if (Math.abs(a[0] - p[0]) < 1 || Math.abs(a[1] - p[1]) < 1) return; R.p0 = null;
-      const c = [[a[0], a[1]], [p[0], a[1]], [p[0], p[1]], [a[0], p[1]]]; for (let i = 0; i < 4; i++) R.lines.push(mk(c[i], c[(i + 1) % 4])); renderProps(); redraw(); return;
+      const c = rfRectPts(a, p); if (!c) return toast('The offset is larger than the rectangle.', 'err'); for (let i = 0; i < 4; i++) R.lines.push(mk(c[i], c[(i + 1) % 4])); renderProps(); redraw(); return;
     }
     if (R.mode === 'walls') {
       const w = rfWallAt(raw); if (!w) return toast('Hover over a wall edge and click it to offset a roof line from it.', 'err'); const l = rfWallLine(w, raw);
@@ -3575,7 +3580,7 @@
     if (S.curP) {
       if (R.mode === 'line' && R.p0) h += ln(R.p0, S.curP, RF_COL, 1.5, '6 4');
       if (R.mode === 'arrow' && R.p0) h += ln(R.p0, S.curP, '#0e7490', 1.5, '6 4');
-      if (R.mode === 'rect' && R.p0) { const a = R.p0, b = S.curP, c = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; for (let i = 0; i < 4; i++) h += ln(c[i], c[(i + 1) % 4], RF_COL, 1.5, '6 4'); }
+      if (R.mode === 'rect' && R.p0) { const a = R.p0, b = S.curP, c0 = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]], c = rfRectPts(a, b) || c0; if (R.ov) for (let i = 0; i < 4; i++) h += ln(c0[i], c0[(i + 1) % 4], '#9aa3b5', 1, '3 4'); for (let i = 0; i < 4; i++) h += ln(c[i], c[(i + 1) % 4], RF_COL, 1.5, '6 4'); }
       if (R.mode === 'walls') { const rp = S.curRaw || S.curP, w = rfWallAt(rp); if (w) { const e0 = rfWallLine(w, rp, 0), l = rfWallLine(w, rp); /* chỉ NÉT cạnh tường phát sáng (không tô mặt tường), đường offset sẽ tạo ra hiện nét đứt */ h += ln(e0.a, e0.b, '#22d3ee', 7, '', 0.35) + ln(e0.a, e0.b, '#06b6d4', 2.4); if (MD.dist(e0.a, l.a) > 1) h += ln(l.a, l.b, '#16a34a', 1.4, '8 5'); } }
     }
     return '<g style="pointer-events:none">' + h + '</g>' + (rfDrag || R.mode !== 'sel' ? snapMarkSvg(S.snap) : '');
