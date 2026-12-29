@@ -8921,6 +8921,10 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       c.material.color.setHex(hv ? HOVER_EDGE : on ? 0x6aa6ff : edgeBase()); c.visible = S.showEdges || hv || S.view !== &#39;3d&#39;;
       /* ở 3D: vật thể đang trỏ/chọn hiện TOÀN BỘ nét, kể cả phần khuất (không bị che bởi khối khác) */
       if (c.userData.dt0 === undefined) c.userData.dt0 = c.material.depthTest; const hi = S.view === &#39;3d&#39; &amp;&amp; (hv || on); c.material.depthTest = hi ? false : c.userData.dt0; c.renderOrder = hi ? 20 : 0;
+      /* nét khuất: xanh nhạt; nét nhìn thấy: xanh đậm (bản sao có kiểm tra độ sâu vẽ đè lên) */
+      if (hi) c.material.color.setHex(0x9fb4ee);
+      if (hi &amp;&amp; !c.userData.twin) { const tw = new T.LineSegments(c.geometry, new T.LineBasicMaterial({ color: 0x1d4ed8 })); tw.position.copy(c.position); tw.renderOrder = 21; tw.userData.isTwin = true; wallsGroup.add(tw); c.userData.twin = tw; }
+      if (c.userData.twin) { c.userData.twin.visible = hi; c.userData.twin.position.copy(c.position); }
     }
     for (const c of gridsGroup.children) { const hv = S.hoverG !== null &amp;&amp; c.userData.gid === S.hoverG; c.material.color.setHex(hv ? HOVER_GRID : c.userData.on ? 0x6aa6ff : 0xe0566e); }
     for (const b of bubs) b.el.classList.toggle(&#39;hv&#39;, S.hoverG === b.g.id);
