@@ -7084,7 +7084,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
       &lt;svg id=&quot;planSvg&quot;&gt;&lt;/svg&gt;
       &lt;div id=&quot;bubbles&quot;&gt;&lt;/div&gt;
       &lt;svg id=&quot;dimSvg&quot;&gt;&lt;/svg&gt;
-      &lt;div class=&quot;zgrip&quot; id=&quot;zgripT&quot; hidden title=&quot;Drag up/down to change the top elevation&quot;&gt;▲&lt;/div&gt;&lt;div class=&quot;zgrip&quot; id=&quot;zgripB&quot; hidden title=&quot;Drag up/down to change the base elevation&quot;&gt;▼&lt;/div&gt;
+      &lt;div class=&quot;zgrip&quot; id=&quot;zgripT&quot; hidden title=&quot;Drag up/down to change the top elevation&quot;&gt;▲&lt;/div&gt;&lt;div class=&quot;zgrip&quot; id=&quot;zgripB&quot; hidden title=&quot;Drag up/down to change the base elevation&quot;&gt;▼&lt;/div&gt;&lt;div class=&quot;zgrip&quot; id=&quot;zgripR&quot; hidden title=&quot;Drag up/down: moves the roof / floor vertically only (Z), not X/Y&quot;&gt;⇅&lt;/div&gt;
       &lt;div class=&quot;grip&quot; id=&quot;gripA&quot; hidden title=&quot;Drag to move the start point&quot;&gt;&lt;/div&gt;&lt;div class=&quot;grip&quot; id=&quot;gripB&quot; hidden title=&quot;Drag to move the end point&quot;&gt;&lt;/div&gt;
       &lt;div id=&quot;hint&quot;&gt;&lt;/div&gt;
     &lt;/section&gt;
@@ -11354,6 +11354,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const one = S.tool === &#39;select&#39; &amp;&amp; S.sel.length === 1 ? doc.wall(S.sel[0]) : null;
     const zT = $(&#39;#zgripT&#39;), zB = $(&#39;#zgripB&#39;), zw = one &amp;&amp; S.view !== &#39;plan&#39; ? one : null; zT.hidden = zB.hidden = !zw;
     if (zw) { const z = doc.wallZ(zw), mx = (zw.a[0] + zw.b[0]) / 2, my = (zw.a[1] + zw.b[1]) / 2, t = proj3(mx, my, z.z1), b = proj3(mx, my, z.z0); zT.style.left = t[0] + &#39;px&#39;; zT.style.top = (t[1] - 12) + &#39;px&#39;; zB.style.left = b[0] + &#39;px&#39;; zB.style.top = (b[1] + 12) + &#39;px&#39;; }
+    { const zR = $(&#39;#zgripR&#39;), ef = S.tool === &#39;select&#39; &amp;&amp; S.view !== &#39;plan&#39; &amp;&amp; typeof S.esel === &#39;string&#39; &amp;&amp; S.esel[0] === &#39;f&#39; &amp;&amp; !S.sel.length ? doc.floor(+S.esel.slice(1)) : null; zR.hidden = !ef; /* mũi tên kéo lên/xuống của mái, sàn: chỉ đổi cao độ Z */
+      if (ef) { const c = doc._centroid(ef.pts), z = doc.floorZv(ef).z1, q = proj3(c[0], c[1], z); zR.style.left = q[0] + &#39;px&#39;; zR.style.top = Math.max(18, Math.min(size()[1] - 18, q[1] - 16)) + &#39;px&#39;; } }
     const gone = S.tool === &#39;select&#39; &amp;&amp; S.gsel ? doc.grid(S.gsel) : null, tgt = one || gone; updateBubbles();
     for (const [el, end] of [[gripA, &#39;a&#39;], [gripB, &#39;b&#39;]]) { el.hidden = !tgt; if (tgt) { const c = proj3(tgt[end][0], tgt[end][1], one ? doc.wallZ(one).z0 : 0); el.style.left = c[0] + &#39;px&#39;; el.style.top = c[1] + &#39;px&#39;; } }
     if ((S.tool === &#39;wall&#39; || S.tool === &#39;grid&#39;) &amp;&amp; S.curP &amp;&amp; S.snap) { const s = toScreen(S.curP); mk.hidden = false; mk.className = S.snap.kind === &#39;none&#39; ? &#39;grid&#39; : S.snap.kind; mk.style.left = s[0] + &#39;px&#39;; mk.style.top = s[1] + &#39;px&#39;; } else mk.hidden = true;
@@ -11618,6 +11620,17 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const zdone = (e) =&gt; { if (!zd) return; const g = zd; zd = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $(&#39;#dimLbl&#39;).hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
     el.addEventListener(&#39;pointerup&#39;, zdone); el.addEventListener(&#39;pointercancel&#39;, zdone);
   }
+  { const el = $(&#39;#zgripR&#39;); let rd = null;
+    el.addEventListener(&#39;pointerdown&#39;, (e) =&gt; {
+      if (e.button !== 0 || typeof S.esel !== &#39;string&#39; || S.esel[0] !== &#39;f&#39;) return; const f = doc.floor(+S.esel.slice(1)); if (!f) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
+      const c = doc._centroid(f.pts), top = doc.floorZv(f).z1, h0 = zAt(e, c[0], c[1]); if (h0 === null) return; rd = { id: f.id, c, top, off0: f.off || 0, d0: h0 - top, moved: false }; pushUndo();
+    });
+    el.addEventListener(&#39;pointermove&#39;, (e) =&gt; {
+      if (!rd) return; const f = doc.floor(rd.id), h = zAt(e, rd.c[0], rd.c[1]); if (!f || h === null) return; const v = zSnap(h - rd.d0), nf = Math.round(rd.off0 + (v - rd.top)); if (nf === (f.off || 0)) return;
+      f.off = nf; rd.moved = true; rebuild(); renderProps(); redraw(); const lb = $(&#39;#dimLbl&#39;), q = proj3(rd.c[0], rd.c[1], doc.floorZv(f).z1); lb.hidden = false; lb.style.left = q[0] + &#39;px&#39;; lb.style.top = (q[1] - 40) + &#39;px&#39;; lb.textContent = &#39;Offset &#39; + nf + &#39; mm · top &#39; + Math.round(doc.floorZv(f).z1) + &#39; mm (Z only)&#39;;
+    });
+    const done = (e) =&gt; { if (!rd) return; const g = rd; rd = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $(&#39;#dimLbl&#39;).hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
+    el.addEventListener(&#39;pointerup&#39;, done); el.addEventListener(&#39;pointercancel&#39;, done); }
   function boxEnd(e) {
     const b = selBox; selBox = null; sbEl.hidden = true; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
     if (!b) return false; if (!b.moved) { pickWall(b.ev); return true; }

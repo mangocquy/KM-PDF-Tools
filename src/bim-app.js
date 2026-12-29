@@ -1602,6 +1602,8 @@
     const one = S.tool === 'select' && S.sel.length === 1 ? doc.wall(S.sel[0]) : null;
     const zT = $('#zgripT'), zB = $('#zgripB'), zw = one && S.view !== 'plan' ? one : null; zT.hidden = zB.hidden = !zw;
     if (zw) { const z = doc.wallZ(zw), mx = (zw.a[0] + zw.b[0]) / 2, my = (zw.a[1] + zw.b[1]) / 2, t = proj3(mx, my, z.z1), b = proj3(mx, my, z.z0); zT.style.left = t[0] + 'px'; zT.style.top = (t[1] - 12) + 'px'; zB.style.left = b[0] + 'px'; zB.style.top = (b[1] + 12) + 'px'; }
+    { const zR = $('#zgripR'), ef = S.tool === 'select' && S.view !== 'plan' && typeof S.esel === 'string' && S.esel[0] === 'f' && !S.sel.length ? doc.floor(+S.esel.slice(1)) : null; zR.hidden = !ef; /* mũi tên kéo lên/xuống của mái, sàn: chỉ đổi cao độ Z */
+      if (ef) { const c = doc._centroid(ef.pts), z = doc.floorZv(ef).z1, q = proj3(c[0], c[1], z); zR.style.left = q[0] + 'px'; zR.style.top = Math.max(18, Math.min(size()[1] - 18, q[1] - 16)) + 'px'; } }
     const gone = S.tool === 'select' && S.gsel ? doc.grid(S.gsel) : null, tgt = one || gone; updateBubbles();
     for (const [el, end] of [[gripA, 'a'], [gripB, 'b']]) { el.hidden = !tgt; if (tgt) { const c = proj3(tgt[end][0], tgt[end][1], one ? doc.wallZ(one).z0 : 0); el.style.left = c[0] + 'px'; el.style.top = c[1] + 'px'; } }
     if ((S.tool === 'wall' || S.tool === 'grid') && S.curP && S.snap) { const s = toScreen(S.curP); mk.hidden = false; mk.className = S.snap.kind === 'none' ? 'grid' : S.snap.kind; mk.style.left = s[0] + 'px'; mk.style.top = s[1] + 'px'; } else mk.hidden = true;
@@ -1866,6 +1868,17 @@
     const zdone = (e) => { if (!zd) return; const g = zd; zd = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
     el.addEventListener('pointerup', zdone); el.addEventListener('pointercancel', zdone);
   }
+  { const el = $('#zgripR'); let rd = null;
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || typeof S.esel !== 'string' || S.esel[0] !== 'f') return; const f = doc.floor(+S.esel.slice(1)); if (!f) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
+      const c = doc._centroid(f.pts), top = doc.floorZv(f).z1, h0 = zAt(e, c[0], c[1]); if (h0 === null) return; rd = { id: f.id, c, top, off0: f.off || 0, d0: h0 - top, moved: false }; pushUndo();
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!rd) return; const f = doc.floor(rd.id), h = zAt(e, rd.c[0], rd.c[1]); if (!f || h === null) return; const v = zSnap(h - rd.d0), nf = Math.round(rd.off0 + (v - rd.top)); if (nf === (f.off || 0)) return;
+      f.off = nf; rd.moved = true; rebuild(); renderProps(); redraw(); const lb = $('#dimLbl'), q = proj3(rd.c[0], rd.c[1], doc.floorZv(f).z1); lb.hidden = false; lb.style.left = q[0] + 'px'; lb.style.top = (q[1] - 40) + 'px'; lb.textContent = 'Offset ' + nf + ' mm · top ' + Math.round(doc.floorZv(f).z1) + ' mm (Z only)';
+    });
+    const done = (e) => { if (!rd) return; const g = rd; rd = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); } };
+    el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done); }
   function boxEnd(e) {
     const b = selBox; selBox = null; sbEl.hidden = true; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
     if (!b) return false; if (!b.moved) { pickWall(b.ev); return true; }
