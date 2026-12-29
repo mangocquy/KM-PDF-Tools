@@ -73,7 +73,7 @@ test('hai tường khác chiều cao: tường cao đi xuyên tới mép ngoài 
   const d = new M.BimDoc(), a = d.addWall([0, 0], [1000, 0], 1), c = d.addWall([1000, 0], [1000, 1000], 1);
   assert.equal(d.wallSlabs(a).length, 1); d.setWallProps([a.id], { h: 5000 });
   const sl = d.wallSlabs(a); assert.equal(sl.length, 1); assert.equal(sl[0].ub, true); assert.equal(sl[0].z0, 0); assert.equal(sl[0].z1, 5000);
-  const P = sl[0].poly, xs = [P[1][0], P[2][0]].sort((m, n) => m - n); assert.ok(xs[1] > 1000 + 1 && xs[0] < 1000 - 1); near((xs[0] + xs[1]) / 2, 1000, 1e-6); // bảo toàn thể tích: một cạnh tới mép ngoài tường thấp, cạnh kia thụt về mép trong; phần dư = phần thiếu (cùng bề dày → trung bình đúng trục)
+  const P = sl[0].poly; assert.ok(P[1][0] > 1000 + 1); near(P[1][0], P[2][0], 1e-6); // đầu tường cao cắt vuông góc, tới mép ngoài tường thấp, một khối liên tục chân→đỉnh
   const Q = d.wallSlabs(c)[0].poly; assert.ok(Math.abs(Q[0][1]) > 1 || Math.abs(Q[3][1]) > 1); near(Q[0][1], Q[3][1], 1e-6); // tường thấp dừng phẳng (vuông góc) ở mặt tường cao, không vát
   d.setWallProps([a.id], { h: 5000, base: 1, baseOff: 4000 }); assert.equal(d.joinRange(a, 'b'), null); // không chồng nhau về cao độ → không nối
 });
