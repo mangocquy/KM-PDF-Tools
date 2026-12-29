@@ -321,11 +321,11 @@
       h += '</g>'; }
     return h;
   }
-  function pickShaft3d(e) { /* bấm gần cạnh hộp Shaft (≤6px) trong 3D */
-    if (S.view !== '3d' || !vis('shafts')) return null; const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 6; placeCamera();
+  function pickShaft3d(e) { /* Shaft ẩn khi không chọn: bấm vào mép lỗ trên bề mặt vật bị cắt (sàn/mái) để chọn */
+    if (S.view !== '3d' || !vis('shafts')) return null; const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 7; placeCamera();
     const dseg = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
-    for (const s of doc.shafts) { if (s.floor || !s.pts || s.pts.length < 3) continue; const zz = doc.shaftZ(s), n = s.pts.length;
-      for (let i = 0; i < n; i++) { const a = s.pts[i], b = s.pts[(i + 1) % n], A0 = proj3(a[0], a[1], zz.z0), A1 = proj3(a[0], a[1], zz.z1), B0 = proj3(b[0], b[1], zz.z0), B1 = proj3(b[0], b[1], zz.z1); for (const d of [dseg(A0, B0), dseg(A1, B1), dseg(A0, A1)]) if (d < bd) { bd = d; best = 'g' + s.id; } } }
+    for (const f of doc.floors) { const hs = doc.holeObjs(f).filter((o) => !o.floor && doc.shaft(o.id) && !doc.shaft(o.id).floor); if (!hs.length) continue; const z1 = doc.floorZ(f).z1, rr = f.sub === 'roof' ? (f.form === 'fp' ? (q) => doc.roofHeightAt(f, q[0], q[1]) : (doc.roofRise(f) ? (q) => doc.roofRise(f)(q[0], q[1]) : () => 0)) : () => 0;
+      for (const o of hs) { const n = o.pts.length, P = o.pts.map((q) => proj3(q[0], q[1], z1 + rr(q))); for (let i = 0; i < n; i++) { const d = dseg(P[i], P[(i + 1) % n]); if (d < bd) { bd = d; best = 'g' + o.id; } } } }
     return best;
   }
   function pickLevelLine3d(e) { /* bấm gần nét Level (≤7px) hoặc đầu Level */
@@ -1137,7 +1137,7 @@
     }
     if (vis('comps')) for (const c of doc.comps.filter(ph)) { const k = 'k' + c.id; for (const q of doc.compParts(c)) addSolid(q.poly, q.z0, q.z1, q.color, { key: k }, { ekey: k }, esOn(k)); }
     if (vis('shafts') && S.view === '3d') for (const s of doc.shafts) { /* Shaft: hộp xuyên tầng — nét mờ khi không chọn; chọn thì hiện khối xanh chạy suốt, mặt đỉnh tô đặc */
-      if (s.floor || !s.pts || s.pts.length < 3) continue; const k = 'g' + s.id, on = esOn(k), zz = doc.shaftZ(s), n = s.pts.length, pos = [], V = (q, z) => [q[0] * MM, z * MM, -q[1] * MM];
+      if (s.floor || !s.pts || s.pts.length < 3) continue; const k = 'g' + s.id, on = esOn(k); if (!on) continue; const zz = doc.shaftZ(s), n = s.pts.length, pos = [], V = (q, z) => [q[0] * MM, z * MM, -q[1] * MM];
       for (let i = 0; i < n; i++) { const a = s.pts[i], b = s.pts[(i + 1) % n]; pos.push(...V(a, zz.z0), ...V(b, zz.z0), ...V(a, zz.z1), ...V(b, zz.z1), ...V(a, zz.z0), ...V(a, zz.z1)); }
       const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); const lm = new T.LineBasicMaterial({ color: on ? 0x2f6bff : 0x8fa3c8, transparent: true, opacity: on ? 1 : 0.55 }); lm.depthTest = !on; const ls = new T.LineSegments(lg, lm); ls.renderOrder = 30; ls.raycast = () => {}; ls.userData.shaftBox = s.id; wallsGroup.add(ls);
       if (on) { const sh = new T.Shape(s.pts.map((q) => new T.Vector2(q[0] * MM, q[1] * MM))), fg = new T.ShapeGeometry(sh), fm = new T.MeshBasicMaterial({ color: 0x3d6fe0, transparent: true, opacity: 0.5, side: T.DoubleSide, depthWrite: false, depthTest: false }), top = new T.Mesh(fg, fm); top.rotation.x = -Math.PI / 2; top.position.y = zz.z1 * MM; top.renderOrder = 29; top.raycast = () => {}; wallsGroup.add(top);

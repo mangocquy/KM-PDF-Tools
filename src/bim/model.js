@@ -1387,7 +1387,7 @@
     setShaft(id, p) { const t = this.shaft(id); if (!t) return false; if (p.name !== undefined) t.name = String(p.name); if (p.base !== undefined) t.base = +p.base; if (p.top !== undefined) t.top = +p.top; if (p.baseOff !== undefined) t.baseOff = +p.baseOff || 0; if (p.topOff !== undefined) t.topOff = +p.topOff || 0; return true; },
     removeShaft(id) { const n = this.shafts.length; this.shafts = this.shafts.filter((c) => c.id !== id); return n !== this.shafts.length; },
     /* các lỗ (đa giác) cắt vào sàn f: giếng có cao độ sàn nằm trong [mức đáy, mức đỉnh] */
-    holeObjs(f) { const z = this.floorZ(f), out = []; for (const s of this.shafts) { if (s.floor) { if (s.floor === f.id) out.push(this._effShaft(s, f)); continue; } if (s.only && (f.sub || 'floor') !== s.only) continue; const sz = this.shaftZ(s), zz = f.sub === 'roof' ? z.z0 : z.z1; if (zz >= sz.z0 - 1 && zz <= sz.z1 + 1) out.push(this._effShaft(s, f)); } return out; },
+    holeObjs(f) { const z = this.floorZ(f), out = []; for (const s of this.shafts) { if (s.floor) { if (s.floor === f.id) out.push(this._effShaft(s, f)); continue; } if (s.only && (f.sub || 'floor') !== s.only) continue; const sz = this.shaftZ(s), top = f.sub === 'roof' ? this.floorZv(f).z1 : z.z1; if (top >= sz.z0 - 1 && z.z0 <= sz.z1 + 1) out.push(this._effShaft(s, f)); } return out; },
     holesFor(f) { return this.holeObjs(f).map((s) => s.pts); },
     /* lỗ By Face luôn VUÔNG GÓC mặt host: đổi độ dốc mái thì pháp tuyến đổi theo, và kích thước thật của lỗ theo hướng dốc được giữ (hình chiếu mặt bằng co/giãn quanh tâm lỗ) */
     _effShaft(s, f) {
