@@ -69,11 +69,12 @@ test('lưới trục: tên tự tăng, cung, lưu/đọc', () => {
   assert.equal(M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))).grids.length, 3);
 });
 
-test('tường nhô cao hơn tường nối: vẫn nối (merge) vát góc suốt chiều cao, không còn nấc cắt vuông', () => {
-  const d = new M.BimDoc(), a = d.addWall([0, 0], [1000, 0], 1); d.addWall([1000, 0], [1000, 1000], 1);
+test('hai tường khác chiều cao: tường cao đi xuyên tới mép ngoài tường thấp, đầu cắt vuông góc suốt chiều cao; tường thấp dừng ở mặt tường cao', () => {
+  const d = new M.BimDoc(), a = d.addWall([0, 0], [1000, 0], 1), c = d.addWall([1000, 0], [1000, 1000], 1);
   assert.equal(d.wallSlabs(a).length, 1); d.setWallProps([a.id], { h: 5000 });
   const sl = d.wallSlabs(a); assert.equal(sl.length, 1); assert.equal(sl[0].ub, true); assert.equal(sl[0].z0, 0); assert.equal(sl[0].z1, 5000);
-  assert.ok(sl[0].poly[2][0] > 1000 + 1); // mép vát chạy ra ngoài tim góc, liên tục từ chân đến đỉnh
+  const P = sl[0].poly; assert.ok(P[1][0] > 1000 + 1); near(P[1][0], P[2][0], 1e-6); // đầu tường cao cắt vuông góc, tới mép ngoài tường thấp, một khối liên tục chân→đỉnh
+  const Q = d.wallSlabs(c)[0].poly; assert.ok(Math.abs(Q[0][1]) > 1 || Math.abs(Q[3][1]) > 1); near(Q[0][1], Q[3][1], 1e-6); // tường thấp dừng phẳng (vuông góc) ở mặt tường cao, không vát
   d.setWallProps([a.id], { h: 5000, base: 1, baseOff: 4000 }); assert.equal(d.joinRange(a, 'b'), null); // không chồng nhau về cao độ → không nối
 });
 

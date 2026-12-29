@@ -343,6 +343,10 @@
       const loA = end === 'a' ? eA.eL : -eA.eR, roA = end === 'a' ? eA.eR : -eA.eL, loB = oe === 'a' ? eB.eL : -eB.eR, roB = oe === 'a' ? eB.eR : -eB.eL; // mép trái/phải tính theo hướng đi ra khỏi điểm nối
       let tw = w[end === 'a' ? 'jA' : 'jB'] || 'mitre', to = o[oe === 'a' ? 'jA' : 'jB'] || 'mitre';
       if (tw === 'none' || to === 'none') return null;
+      if (tw === 'mitre' && to === 'mitre') {   // hai tường khác chiều cao: tường cao đi xuyên tới mép ngoài tường thấp, đầu cắt vuông góc; tường thấp dừng ở mặt tường cao (không vát góc)
+        const za = this.wallZ(w), zb = this.wallZ(o);
+        if (Math.min(za.z1, zb.z1) - Math.max(za.z0, zb.z0) > 0.5 && Math.abs(za.z1 - zb.z1) > 0.5) { if (za.z1 > zb.z1) { tw = 'thru'; to = 'butt'; } else { tw = 'butt'; to = 'thru'; } }
+      }
       const comp = { butt: 'thru', thru: 'butt', square: 'square', mitre: 'mitre' }; if (tw === 'mitre' && to !== 'mitre') tw = comp[to]; else if (to === 'mitre' && tw !== 'mitre') to = comp[tw];
       let left, right;
       if (tw === 'mitre') { left = lineHit(add(P, mul(nA, loA)), dA, add(P, mul(nB, roB)), dB); right = lineHit(add(P, mul(nA, roA)), dA, add(P, mul(nB, loB)), dB); }
