@@ -7029,6 +7029,10 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .pt select:disabled{background-image:url(&quot;data:image/svg+xml,%3Csvg xmlns=&#39;http://www.w3.org/2000/svg&#39; width=&#39;10&#39; height=&#39;6&#39; viewBox=&#39;0 0 13 8&#39;%3E%3Cpath d=&#39;M1 1l5.5 5.5L12 1&#39; fill=&#39;none&#39; stroke=&#39;%23888&#39; stroke-width=&#39;1.8&#39; stroke-linecap=&#39;round&#39; stroke-linejoin=&#39;round&#39;/%3E%3C/svg%3E&quot;)}
 .psel1{padding:3px 8px;font-size:12px;border-bottom:1px solid #bcbcbc;background:#f4f6fa}
 
+#rfgrips{position:absolute;inset:0;pointer-events:none;z-index:6}
+.rfh{position:absolute;width:20px;height:26px;margin:-13px 0 0 -10px;border-radius:5px;background:#dbe6f6;border:1.5px solid #2f6fd0;color:#1f4fa0;font-size:16px;line-height:23px;text-align:center;cursor:ns-resize;pointer-events:auto;user-select:none;touch-action:none}
+.rfh:hover{background:#9fc4ff}.rfh::after{content:attr(data-sl);position:absolute;left:24px;top:4px;font-size:11px;line-height:1;color:#1f4fa0;background:#fffc;padding:2px 4px;border-radius:3px;white-space:nowrap}
+
 &lt;/style&gt;
 &lt;/head&gt;
 &lt;body&gt;
@@ -7996,6 +8000,10 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     /* đổi chu vi/độ dốc của mái đã có (Edit Footprint) */
     setRoofFootprint(id, lines, props) { const f = this.floor(id); if (!f || f.sub !== &#39;roof&#39;) return false; const loop = this.roofLoop(lines); if (!loop) return false; f.pts = loop.pts; f.form = &#39;fp&#39;; const ds = f.slope &gt; 0 ? f.slope : 30; f.edges = loop.edges.map((e) =&gt; ({ def: !!e.def, slope: +e.slope &gt; 0 ? +e.slope : ds, off: +e.off || 0 })); if (props &amp;&amp; props.arrow !== undefined) f.arrow = props.arrow; delete f.bound; return true; },
     /* các mặt phẳng dốc của mái theo chu vi: [{poly, tan, e (cạnh định nghĩa), n:[nx,ny] hướng dốc lên}], dùng cho dựng 3D / mặt cắt */
+    /* chỉ số cạnh trong f.edges ứng với cạnh thứ i của chu vi đã chuẩn hóa chiều (dùng trong roofFacets) */
+    roofEdgeAt(f, i) { const n = f.pts.length; return shoelace(f.pts) &gt; 0 ? i : ((n - 2 - i) % n + n) % n; },
+    /* kéo tay trên 3D: đặt độ dốc (độ) cho cạnh định nghĩa dốc thứ idx */
+    setRoofEdgeSlope(id, idx, deg) { const f = this.floor(id); if (!f || f.form !== &#39;fp&#39; || !f.edges || !f.edges[idx]) return false; deg = +deg; if (!(deg &gt;= 1 &amp;&amp; deg &lt;= 80)) return false; f.edges[idx].slope = Math.round(deg * 2) / 2; return true; },
     roofFacets(f) {
       if (!f || f.sub !== &#39;roof&#39; || f.form !== &#39;fp&#39;) return null; let P = f.pts.map((p) =&gt; p.slice()); const n = P.length, ccw = shoelace(P) &gt; 0; if (!ccw) P = P.slice().reverse();
       const E = (i) =&gt; (ccw ? f.edges[i] : f.edges[((n - 2 - i) % n + n) % n]); const planes = [];
@@ -11106,6 +11114,30 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       b.style.left = p0[0] + &#39;px&#39;; b.style.top = p0[1] + &#39;px&#39;; b.style.transform = &#39;rotate(&#39; + (Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * 180 / Math.PI).toFixed(1) + &#39;deg)&#39;;
     }
   }
+  /* mái theo chu vi trong 3D: mũi tên ↕ ở đỉnh mỗi mặt dốc, kéo lên/xuống để chỉnh độ dốc trực tiếp (như Revit); giá trị ghi vào cạnh định nghĩa dốc nên Edit Footprint hiện đúng số đã chỉnh */
+  let rgHost = null;
+  function roofGripData(f) {
+    const F = doc.roofFacets(f); if (!F) return []; const z1 = doc.floorZ(f).z1, out = [];
+    for (const fc of F.facets) { const A = fc.pl; if (A.e === undefined) continue; const hs = fc.poly.map((q) =&gt; A.h0 + A.t * (A.n[0] * q[0] + A.n[1] * q[1] + A.k)), hm = Math.max(...hs), top = fc.poly.filter((q, i) =&gt; hs[i] &gt;= hm - 1); const x = top.reduce((a, q) =&gt; a + q[0], 0) / top.length, y = top.reduce((a, q) =&gt; a + q[1], 0) / top.length, dist = A.n[0] * x + A.n[1] * y + A.k; if (dist &lt; 1) continue; out.push({ x, y, z: z1 + hm, dist, t: A.t, ei: doc.roofEdgeAt(f, A.e), h0: A.h0 }); }
+    return out;
+  }
+  function updateRoofGrips() {
+    const f = S.tool === &#39;select&#39; &amp;&amp; S.view === &#39;3d&#39; &amp;&amp; S.esel &amp;&amp; S.esel[0] === &#39;f&#39; ? doc.floor(+S.esel.slice(1)) : null, ok = f &amp;&amp; f.sub === &#39;roof&#39; &amp;&amp; f.form === &#39;fp&#39;;
+    if (!ok) { if (rgHost) rgHost.hidden = true; return; }
+    if (!rgHost) { rgHost = document.createElement(&#39;div&#39;); rgHost.id = &#39;rfgrips&#39;; $(&#39;#gripA&#39;).parentNode.appendChild(rgHost); rgHost.addEventListener(&#39;pointerdown&#39;, startRoofGrip); }
+    if (S.rfGrab) return; rgHost.hidden = false; placeCamera(); const G = roofGripData(f); while (rgHost.children.length &gt; G.length) rgHost.lastChild.remove(); while (rgHost.children.length &lt; G.length) { const b = document.createElement(&#39;div&#39;); b.className = &#39;rfh&#39;; b.textContent = &#39;⬍&#39;; rgHost.appendChild(b); }
+    G.forEach((g, i) =&gt; { const b = rgHost.children[i], p = proj3(g.x, g.y, g.z); b.style.left = p[0] + &#39;px&#39;; b.style.top = p[1] + &#39;px&#39;; b.dataset.ei = g.ei; b.dataset.sl = Math.round(Math.atan(g.t) * 180 / Math.PI * 10) / 10 + &#39;°&#39;; b.title = &#39;Drag up/down to change the slope&#39;; });
+  }
+  function startRoofGrip(e) {
+    const b = e.target.closest(&#39;.rfh&#39;); if (!b || e.button !== 0) return; const f = doc.floor(+S.esel.slice(1)); if (!f) return; e.stopPropagation(); e.preventDefault();
+    const ei = +b.dataset.ei, g = roofGripData(f).find((q) =&gt; q.ei === ei); if (!g) return; placeCamera(); const p0 = proj3(g.x, g.y, g.z), p1 = proj3(g.x, g.y, g.z + 1000), pxPerMm = Math.abs(p0[1] - p1[1]) / 1000; if (!(pxPerMm &gt; 0)) return;
+    const sy = e.clientY, t0 = g.t; let pushed = false; S.rfGrab = true; b.setPointerCapture(e.pointerId);
+    const mvH = (ev) =&gt; {
+      const dz = -(ev.clientY - sy) / pxPerMm, deg = Math.max(1, Math.min(80, Math.atan(Math.max(0.0175, t0 + dz / g.dist)) * 180 / Math.PI)); if (!pushed &amp;&amp; Math.abs(dz) &lt; 20) return;
+      if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; } if (doc.setRoofEdgeSlope(f.id, ei, deg)) { b.dataset.sl = (Math.round(deg * 2) / 2) + &#39;°&#39;; rebuild(); b.style.top = (proj3(g.x, g.y, g.z)[1]) + &#39;px&#39;; }
+    }, upH = () =&gt; { b.removeEventListener(&#39;pointermove&#39;, mvH); b.removeEventListener(&#39;pointerup&#39;, upH); b.removeEventListener(&#39;pointercancel&#39;, upH); S.rfGrab = false; if (pushed) changed(); else renderAll(); };
+    b.addEventListener(&#39;pointermove&#39;, mvH); b.addEventListener(&#39;pointerup&#39;, upH); b.addEventListener(&#39;pointercancel&#39;, upH);
+  }
   function startScopeFace(e) {
     const b = e.target.closest(&#39;.scg&#39;); if (!b || e.button !== 0) return; const sb = doc.scope(S.scsel); if (!sb) return; e.stopPropagation(); e.preventDefault();
     const k = b.dataset.face, ax = FACES.find((f) =&gt; f[0] === k)[1], c = faceC(sb, k); placeCamera(); const d = [0, 0, 0]; d[ax] = 1000; const p0 = proj3(c[0], c[1], c[2]), p1 = proj3(c[0] + d[0], c[1] + d[1], c[2] + d[2]), dir = [p1[0] - p0[0], p1[1] - p0[1]], L2 = dir[0] * dir[0] + dir[1] * dir[1] || 1;
@@ -11125,7 +11157,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     return &#39;  ∠ &#39; + h + &#39;° to horizontal · &#39; + v + &#39;° to vertical&#39;;
   }
   function updateOverlay() {
-    updateScopeGrips();
+    updateScopeGrips(); updateRoofGrips();
     updatePlanSvg(); updateDims(); updateTemp(); const mk = $(&#39;#snapMark&#39;), lb = $(&#39;#dimLbl&#39;);
     const one = S.tool === &#39;select&#39; &amp;&amp; S.sel.length === 1 ? doc.wall(S.sel[0]) : null;
     const zT = $(&#39;#zgripT&#39;), zB = $(&#39;#zgripB&#39;), zw = one &amp;&amp; S.view !== &#39;plan&#39; ? one : null; zT.hidden = zB.hidden = !zw;

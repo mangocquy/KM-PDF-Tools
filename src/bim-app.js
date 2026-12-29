@@ -1469,6 +1469,30 @@
       b.style.left = p0[0] + 'px'; b.style.top = p0[1] + 'px'; b.style.transform = 'rotate(' + (Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) * 180 / Math.PI).toFixed(1) + 'deg)';
     }
   }
+  /* mái theo chu vi trong 3D: mũi tên ↕ ở đỉnh mỗi mặt dốc, kéo lên/xuống để chỉnh độ dốc trực tiếp (như Revit); giá trị ghi vào cạnh định nghĩa dốc nên Edit Footprint hiện đúng số đã chỉnh */
+  let rgHost = null;
+  function roofGripData(f) {
+    const F = doc.roofFacets(f); if (!F) return []; const z1 = doc.floorZ(f).z1, out = [];
+    for (const fc of F.facets) { const A = fc.pl; if (A.e === undefined) continue; const hs = fc.poly.map((q) => A.h0 + A.t * (A.n[0] * q[0] + A.n[1] * q[1] + A.k)), hm = Math.max(...hs), top = fc.poly.filter((q, i) => hs[i] >= hm - 1); const x = top.reduce((a, q) => a + q[0], 0) / top.length, y = top.reduce((a, q) => a + q[1], 0) / top.length, dist = A.n[0] * x + A.n[1] * y + A.k; if (dist < 1) continue; out.push({ x, y, z: z1 + hm, dist, t: A.t, ei: doc.roofEdgeAt(f, A.e), h0: A.h0 }); }
+    return out;
+  }
+  function updateRoofGrips() {
+    const f = S.tool === 'select' && S.view === '3d' && S.esel && S.esel[0] === 'f' ? doc.floor(+S.esel.slice(1)) : null, ok = f && f.sub === 'roof' && f.form === 'fp';
+    if (!ok) { if (rgHost) rgHost.hidden = true; return; }
+    if (!rgHost) { rgHost = document.createElement('div'); rgHost.id = 'rfgrips'; $('#gripA').parentNode.appendChild(rgHost); rgHost.addEventListener('pointerdown', startRoofGrip); }
+    if (S.rfGrab) return; rgHost.hidden = false; placeCamera(); const G = roofGripData(f); while (rgHost.children.length > G.length) rgHost.lastChild.remove(); while (rgHost.children.length < G.length) { const b = document.createElement('div'); b.className = 'rfh'; b.textContent = '⬍'; rgHost.appendChild(b); }
+    G.forEach((g, i) => { const b = rgHost.children[i], p = proj3(g.x, g.y, g.z); b.style.left = p[0] + 'px'; b.style.top = p[1] + 'px'; b.dataset.ei = g.ei; b.dataset.sl = Math.round(Math.atan(g.t) * 180 / Math.PI * 10) / 10 + '°'; b.title = 'Drag up/down to change the slope'; });
+  }
+  function startRoofGrip(e) {
+    const b = e.target.closest('.rfh'); if (!b || e.button !== 0) return; const f = doc.floor(+S.esel.slice(1)); if (!f) return; e.stopPropagation(); e.preventDefault();
+    const ei = +b.dataset.ei, g = roofGripData(f).find((q) => q.ei === ei); if (!g) return; placeCamera(); const p0 = proj3(g.x, g.y, g.z), p1 = proj3(g.x, g.y, g.z + 1000), pxPerMm = Math.abs(p0[1] - p1[1]) / 1000; if (!(pxPerMm > 0)) return;
+    const sy = e.clientY, t0 = g.t; let pushed = false; S.rfGrab = true; b.setPointerCapture(e.pointerId);
+    const mvH = (ev) => {
+      const dz = -(ev.clientY - sy) / pxPerMm, deg = Math.max(1, Math.min(80, Math.atan(Math.max(0.0175, t0 + dz / g.dist)) * 180 / Math.PI)); if (!pushed && Math.abs(dz) < 20) return;
+      if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; } if (doc.setRoofEdgeSlope(f.id, ei, deg)) { b.dataset.sl = (Math.round(deg * 2) / 2) + '°'; rebuild(); b.style.top = (proj3(g.x, g.y, g.z)[1]) + 'px'; }
+    }, upH = () => { b.removeEventListener('pointermove', mvH); b.removeEventListener('pointerup', upH); b.removeEventListener('pointercancel', upH); S.rfGrab = false; if (pushed) changed(); else renderAll(); };
+    b.addEventListener('pointermove', mvH); b.addEventListener('pointerup', upH); b.addEventListener('pointercancel', upH);
+  }
   function startScopeFace(e) {
     const b = e.target.closest('.scg'); if (!b || e.button !== 0) return; const sb = doc.scope(S.scsel); if (!sb) return; e.stopPropagation(); e.preventDefault();
     const k = b.dataset.face, ax = FACES.find((f) => f[0] === k)[1], c = faceC(sb, k); placeCamera(); const d = [0, 0, 0]; d[ax] = 1000; const p0 = proj3(c[0], c[1], c[2]), p1 = proj3(c[0] + d[0], c[1] + d[1], c[2] + d[2]), dir = [p1[0] - p0[0], p1[1] - p0[1]], L2 = dir[0] * dir[0] + dir[1] * dir[1] || 1;
@@ -1488,7 +1512,7 @@
     return '  ∠ ' + h + '° to horizontal · ' + v + '° to vertical';
   }
   function updateOverlay() {
-    updateScopeGrips();
+    updateScopeGrips(); updateRoofGrips();
     updatePlanSvg(); updateDims(); updateTemp(); const mk = $('#snapMark'), lb = $('#dimLbl');
     const one = S.tool === 'select' && S.sel.length === 1 ? doc.wall(S.sel[0]) : null;
     const zT = $('#zgripT'), zB = $('#zgripB'), zw = one && S.view !== 'plan' ? one : null; zT.hidden = zB.hidden = !zw;

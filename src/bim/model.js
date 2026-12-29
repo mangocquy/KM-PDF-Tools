@@ -687,6 +687,10 @@
     /* đổi chu vi/độ dốc của mái đã có (Edit Footprint) */
     setRoofFootprint(id, lines, props) { const f = this.floor(id); if (!f || f.sub !== 'roof') return false; const loop = this.roofLoop(lines); if (!loop) return false; f.pts = loop.pts; f.form = 'fp'; const ds = f.slope > 0 ? f.slope : 30; f.edges = loop.edges.map((e) => ({ def: !!e.def, slope: +e.slope > 0 ? +e.slope : ds, off: +e.off || 0 })); if (props && props.arrow !== undefined) f.arrow = props.arrow; delete f.bound; return true; },
     /* các mặt phẳng dốc của mái theo chu vi: [{poly, tan, e (cạnh định nghĩa), n:[nx,ny] hướng dốc lên}], dùng cho dựng 3D / mặt cắt */
+    /* chỉ số cạnh trong f.edges ứng với cạnh thứ i của chu vi đã chuẩn hóa chiều (dùng trong roofFacets) */
+    roofEdgeAt(f, i) { const n = f.pts.length; return shoelace(f.pts) > 0 ? i : ((n - 2 - i) % n + n) % n; },
+    /* kéo tay trên 3D: đặt độ dốc (độ) cho cạnh định nghĩa dốc thứ idx */
+    setRoofEdgeSlope(id, idx, deg) { const f = this.floor(id); if (!f || f.form !== 'fp' || !f.edges || !f.edges[idx]) return false; deg = +deg; if (!(deg >= 1 && deg <= 80)) return false; f.edges[idx].slope = Math.round(deg * 2) / 2; return true; },
     roofFacets(f) {
       if (!f || f.sub !== 'roof' || f.form !== 'fp') return null; let P = f.pts.map((p) => p.slice()); const n = P.length, ccw = shoelace(P) > 0; if (!ccw) P = P.slice().reverse();
       const E = (i) => (ccw ? f.edges[i] : f.edges[((n - 2 - i) % n + n) % n]); const planes = [];
