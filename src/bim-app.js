@@ -3319,7 +3319,7 @@
       if (R.mode === 'rect' && R.p0) { const a = R.p0, b = S.curP, c = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; for (let i = 0; i < 4; i++) h += ln(c[i], c[(i + 1) % 4], RF_COL, 1.5, '6 4'); }
       if (R.mode === 'walls') { const rp = S.curRaw || S.curP, w = rfWallAt(rp); if (w) { const l = rfWallLine(w, rp); h += ln(l.a, l.b, '#16a34a', 1.6, '8 5'); } }
     }
-    return '<g style="pointer-events:none">' + h + '</g>';
+    return '<g style="pointer-events:none">' + h + '</g>' + (rfDrag || R.mode !== 'sel' ? snapMarkSvg(S.snap) : '');
   }
   const rfCenter = () => { const R = S.rf, pts = R.lines.flatMap((l) => [l.a, l.b]); if (!pts.length) return [0, 0]; return [pts.reduce((m, p) => m + p[0], 0) / pts.length, pts.reduce((m, p) => m + p[1], 0) / pts.length]; };
   const norm2 = (v) => { const L = Math.hypot(v[0], v[1]) || 1; return [v[0] / L, v[1] / L]; };
@@ -3370,13 +3370,26 @@
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-rfm]'); if (b && S.rf) { S.rf.mode = b.dataset.rfm; S.rf.p0 = null; S.rf.first = null; syncRibbon(); renderProps(); redraw(); } });
   /* bắt điểm khi phác thảo mái: góc + cạnh mặt tường, đầu mút nét đã vẽ; sau đó mới tới snap thường */
   function rfSnap(e, raw) {
-    const sn = snapPlan(e, raw); if (e.altKey) return sn; const tol = 12 * mmPerPx(raw), R = S.rf; let best = null, bd = tol;
-    const pts = []; for (const w of doc.walls.filter(ph)) { if (w.bulge) continue; for (const q of doc.wallPolygon(w)) pts.push(q); }
-    if (R) for (const l of R.lines) { pts.push(l.a, l.b); }
-    for (const q of pts) { const d = MD.dist(q, raw); if (d < bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: 'end' };
-    let eb = null; bd = tol;
-    for (const w of doc.walls.filter(ph)) { if (w.bulge) continue; const P = doc.wallPolygon(w); for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], q = MD.nearestOnSeg(raw, a, b), d = MD.dist(q, raw); if (d < bd) { bd = d; eb = q; } } }
+    const sn = snapPlan(e, raw); if (e.altKey) return sn; const tol = 12 * mmPerPx(raw), R = S.rf, near = tol * 6, segs = [], ends = [], cens = [];
+    for (const w of doc.walls.filter(ph)) { if (w.bulge) { const A = doc.arcInfo(w); if (A) cens.push(A.c); continue; } const P = doc.wallPolygon(w); for (let i = 0; i < P.length; i++) { ends.push(P[i]); segs.push([P[i], P[(i + 1) % P.length]]); } }
+    if (R) for (const l of R.lines) { ends.push(l.a, l.b); segs.push([l.a, l.b]); }
+    for (const c of doc.columns.filter(ph)) cens.push(c.p);
+    const pick = (arr, kind) => { let best = null, bd = tol; for (const q of arr) { const d = MD.dist(q, raw); if (d < bd) { bd = d; best = q; } } return best ? { p: best.slice(), kind } : null; };
+    let r = pick(ends, 'end'); if (r) return r;
+    const near2 = segs.filter(([a, b]) => MD.dist(MD.nearestOnSeg(raw, a, b), raw) < near); // chỉ xét đoạn gần con trỏ
+    const ints = []; for (let i = 0; i < near2.length; i++) for (let j = i + 1; j < near2.length; j++) { const h = segInt(near2[i], near2[j]); if (h) ints.push(h); }
+    r = pick(ints, 'int'); if (r) return r;
+    r = pick(near2.map(([a, b]) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]), 'mid'); if (r) return r;
+    r = pick(cens, 'cen'); if (r) return r;
+    let eb = null, bd = tol; for (const [a, b] of near2) { const q = MD.nearestOnSeg(raw, a, b), d = MD.dist(q, raw); if (d < bd) { bd = d; eb = q; } }
     if (eb) return { p: eb.slice(), kind: 'line' }; return sn;
+  }
+  function segInt(s1, s2) { const [p, p2] = s1, [q, q2] = s2, r = [p2[0] - p[0], p2[1] - p[1]], t = [q2[0] - q[0], q2[1] - q[1]], den = r[0] * t[1] - r[1] * t[0]; if (Math.abs(den) < 1e-9) return null; const u = ((q[0] - p[0]) * t[1] - (q[1] - p[1]) * t[0]) / den, v = ((q[0] - p[0]) * r[1] - (q[1] - p[1]) * r[0]) / den; if (u < -1e-6 || u > 1 + 1e-6 || v < -1e-6 || v > 1 + 1e-6) return null; if ((u < 1e-6 || u > 1 - 1e-6) && (v < 1e-6 || v > 1 - 1e-6)) return null; return [p[0] + r[0] * u, p[1] + r[1] * u]; }
+  /* biểu tượng bắt điểm kiểu AutoCAD: góc = vuông, giữa = tam giác, tâm = tròn, giao điểm = hình thoi */
+  function snapMarkSvg(sn) {
+    if (!sn || !S.curP) return ''; const q = sp2(S.curP), x = q[0], y = q[1], st = 'fill:none;stroke:#16c60c;stroke-width:2;vector-effect:non-scaling-stroke', lab = { end: 'Endpoint', mid: 'Midpoint', cen: 'Center', int: 'Intersection' }[sn.kind]; if (!lab) return '';
+    const sh = sn.kind === 'end' ? '<rect x="' + (x - 6) + '" y="' + (y - 6) + '" width="12" height="12" style="' + st + '"/>' : sn.kind === 'mid' ? '<path d="M' + x + ' ' + (y - 7) + 'L' + (x + 7) + ' ' + (y + 6) + 'L' + (x - 7) + ' ' + (y + 6) + 'Z" style="' + st + '"/>' : sn.kind === 'cen' ? '<circle cx="' + x + '" cy="' + y + '" r="6.5" style="' + st + '"/>' : '<path d="M' + x + ' ' + (y - 8) + 'L' + (x + 6) + ' ' + y + 'L' + x + ' ' + (y + 8) + 'L' + (x - 6) + ' ' + y + 'Z" style="' + st + '"/>';
+    return '<g style="pointer-events:none">' + sh + '<text x="' + (x + 12) + '" y="' + (y - 10) + '" style="font:11px sans-serif;fill:#0b6b05;paint-order:stroke;stroke:#fff;stroke-width:3px">' + lab + '</text></g>';
   }
   /* kéo (di chuyển) nét footprint đang chọn: nét đơn → tịnh tiến vuông góc, hai nét kề co giãn theo; nhiều nét / mũi tên dốc → tịnh tiến */
   let rfDrag = null;
