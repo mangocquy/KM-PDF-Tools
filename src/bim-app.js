@@ -123,10 +123,10 @@
     if (isVec()) return;
     const [w, h] = size(), asp = w / h;
     if (S.view === '3d') {
-      const cp = Math.cos(V.pitch), px = V.tx + V.dist * cp * Math.sin(V.yaw), py = V.ty + V.dist * Math.sin(V.pitch), pz = V.tz + V.dist * cp * Math.cos(V.yaw);
-      if (S.persp3d) { persp.aspect = asp; persp.up.set(0, 1, 0); persp.position.set(px, py, pz); persp.lookAt(V.tx, V.ty, V.tz); fitDepth(persp, px, py, pz); persp.updateProjectionMatrix(); persp.updateMatrixWorld(); cam = persp; }
+      const cp = Math.cos(V.pitch), upY = cp < 0 ? -1 : 1, px = V.tx + V.dist * cp * Math.sin(V.yaw), py = V.ty + V.dist * Math.sin(V.pitch), pz = V.tz + V.dist * cp * Math.cos(V.yaw);
+      if (S.persp3d) { persp.aspect = asp; persp.up.set(0, upY, 0); persp.position.set(px, py, pz); persp.lookAt(V.tx, V.ty, V.tz); fitDepth(persp, px, py, pz); persp.updateProjectionMatrix(); persp.updateMatrixWorld(); cam = persp; }
       else { // 3D trực giao (mặc định, như Revit): cùng khung nhìn với phối cảnh tại tâm, không có điểm tụ
-        const half = V.dist * Math.tan((persp.fov * Math.PI / 180) / 2); ortho.left = -half * asp; ortho.right = half * asp; ortho.top = half; ortho.bottom = -half; ortho.up.set(0, 1, 0);
+        const half = V.dist * Math.tan((persp.fov * Math.PI / 180) / 2); ortho.left = -half * asp; ortho.right = half * asp; ortho.top = half; ortho.bottom = -half; ortho.up.set(0, upY, 0);
         ortho.position.set(px, py, pz); fitDepth(ortho, px, py, pz); ortho.lookAt(V.tx, V.ty, V.tz); ortho.updateProjectionMatrix(); ortho.updateMatrixWorld(); cam = ortho;
       }
     } else {
@@ -1792,7 +1792,7 @@
     if (nav) {
       const dx = e.clientX - nav.x, dy = e.clientY - nav.y; if (!nav.moved && Math.hypot(dx, dy) < 4) return; nav.moved = true; nav.x = e.clientX; nav.y = e.clientY;
       const [, h] = size();
-      if (nav.mode === 'orbit') { V.yaw -= dx * 0.006; V.pitch = Math.max(0.03, Math.min(1.5, V.pitch + dy * 0.006)); }
+      if (nav.mode === 'orbit') { const inv = Math.cos(V.pitch) < 0 ? -1 : 1; /* quay tự do 360°: nhìn từ dưới lên, lật qua đỉnh; khi lộn ngược thì đảo chiều kéo ngang cho tự nhiên */ V.yaw -= dx * 0.006 * inv; V.pitch += dy * 0.006; const TP = Math.PI * 2; V.pitch = ((V.pitch + Math.PI) % TP + TP) % TP - Math.PI; if (Math.abs(Math.cos(V.pitch)) < 0.002) V.pitch += V.pitch >= 0 ? -0.004 : 0.004; }
       else if (S.view === '3d') { const s = 2 * V.dist * Math.tan((persp.fov * Math.PI / 180) / 2) / h, r = [Math.cos(V.yaw), -Math.sin(V.yaw)], f = [-Math.sin(V.yaw), -Math.cos(V.yaw)]; V.tx += -r[0] * dx * s + f[0] * dy * s; V.tz += -r[1] * dx * s + f[1] * dy * s; }
       else { placeCamera(); const b = camBasis(), s = 2 * V.half / h; V.tx += -b.r.x * dx * s + b.u.x * dy * s; V.ty += -b.r.y * dx * s + b.u.y * dy * s; V.tz += -b.r.z * dx * s + b.u.z * dy * s; if (S.view === 'plan') V.ty = 0; }
       redraw(); return;
