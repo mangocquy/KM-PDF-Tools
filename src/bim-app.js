@@ -906,9 +906,10 @@
     const keep = MD.flatFilterSegs(segs, fv.vols, fv.u), pos = []; for (const [a, b] of keep) pos.push(a[0] * MM, (a[2] - z0) * MM, -a[1] * MM, b[0] * MM, (b[2] - z0) * MM, -b[1] * MM);
     eg.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g;
   }
+  const SEL_BLUE = 0x7ea6ee;
   function addSolid(poly, z0, z1, color, mud, eud, on, rise, holes, fv, cuts) {
     const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
-    if (on && mesh.material.emissive) mesh.material.emissive = new T.Color(0x1c4a9a); else if (on && eud && eud.ekey && eud.ekey[0] === 'o' && mesh.material.color) mesh.material.color.set(0x7ea6ee); wallsGroup.add(mesh);
+    if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } /* chọn đối tượng → tô xanh kiểu Revit (hơi trong) cho mọi loại đối tượng */ wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
     let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) eg1 = seamEdges(eg1, eud.wid, z0); const ed = new T.LineSegments(eg1, em); ed.visible = S.showEdges || S.view !== '3d'; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
   }
@@ -925,15 +926,15 @@
     if (vis('curtains')) for (const t of doc.curtains.filter(ph)) {
       const k = 'v' + t.id, cb = doc.curtainBoxes(t), ry = Math.atan2(cb.u[1], cb.u[0]), mk = (b) => { const s = (b.s0 + b.s1) / 2; return { cx: t.a[0] + cb.u[0] * s, cy: (b.z0 + b.z1) / 2, cz: -(t.a[1] + cb.u[1] * s), sx: b.s1 - b.s0, sy: b.z1 - b.z0, sz: b.d, ry }; };
       const gl = cb.boxes.filter((b) => b.glass), ml = cb.boxes.filter((b) => !b.glass);
-      if (gl.length) { const m = new T.Mesh(mergedBoxGeo(gl.map(mk)), solidMat(S.esel === k ? '#6aa6ff' : t.color)); if (m.material.color && styleOf() === 'shaded') { m.material.transparent = true; m.material.opacity = t.glaze; m.material.depthWrite = false; } m.userData.key = k; m.userData.on = S.esel === k; wallsGroup.add(m); }
-      if (ml.length) { const m = new T.Mesh(mergedBoxGeo(ml.map(mk)), solidMat(S.esel === k ? '#6aa6ff' : t.mcolor)); m.userData.key = k; m.userData.on = S.esel === k; wallsGroup.add(m); }
+      if (gl.length) { const m = new T.Mesh(mergedBoxGeo(gl.map(mk)), solidMat(S.esel === k ? '#7ea6ee' : t.color)); if (m.material.color && styleOf() === 'shaded') { m.material.transparent = true; m.material.opacity = t.glaze; m.material.depthWrite = false; } m.userData.key = k; m.userData.on = S.esel === k; wallsGroup.add(m); }
+      if (ml.length) { const m = new T.Mesh(mergedBoxGeo(ml.map(mk)), solidMat(S.esel === k ? '#7ea6ee' : t.mcolor)); m.userData.key = k; m.userData.on = S.esel === k; wallsGroup.add(m); }
     }
     if (vis('comps')) for (const c of doc.comps.filter(ph)) { const k = 'k' + c.id; for (const q of doc.compParts(c)) addSolid(q.poly, q.z0, q.z1, q.color, { key: k }, { ekey: k }, S.esel === k); }
     if (vis('mlines')) for (const m of doc.mlines.filter(ph)) { const k = 'l' + m.id, z = doc.mlineZ(m) * MM, g = new T.BufferGeometry().setFromPoints([new T.Vector3(m.a[0] * MM, z, -m.a[1] * MM), new T.Vector3(m.b[0] * MM, z, -m.b[1] * MM)]), ln = new T.Line(g, new T.LineBasicMaterial({ color: S.esel === k ? 0x6aa6ff : m.color })); ln.userData.ekey = k; wallsGroup.add(ln); }
     if (vis('t3d')) for (const t of doc.texts3d.filter(ph)) {
       const k = 'x' + t.id, r = t3dRects(t), F = t3dFrame(t), z0 = doc.level(t.base).elev + (t.baseOff || 0), ry = Math.atan2(F.u[1], F.u[0]), list = [];
       for (const q of r.rects) { const c = F.W(t.p, (q.x0 + q.x1) / 2, 0); list.push({ cx: c[0], cy: z0 + (q.z0 + q.z1) / 2, cz: -c[1], sx: q.x1 - q.x0, sy: q.z1 - q.z0, sz: t.thick, ry }); }
-      if (!list.length) continue; const geo = mergedBoxGeo(list), mesh = new T.Mesh(geo, solidMat(S.esel === k ? '#6aa6ff' : t.color)); mesh.userData.key = k; mesh.userData.on = S.esel === k; wallsGroup.add(mesh);
+      if (!list.length) continue; const geo = mergedBoxGeo(list), mesh = new T.Mesh(geo, solidMat(S.esel === k ? '#7ea6ee' : t.color)); mesh.userData.key = k; mesh.userData.on = S.esel === k; wallsGroup.add(mesh);
     }
     if (vis('stairs')) for (const s of doc.stairs.filter(ph)) { const k = 't' + s.id; for (const st of doc.stairGeom(s).steps) addSolid(st.poly, st.z0, st.z1, s.color, { key: k }, { ekey: k }, S.esel === k, st.rise); }
     if (vis('columns')) for (const c of doc.columns.filter(ph)) { const z = doc.columnZ(c), k = 'c' + c.id; addSolid(doc.columnPolygon(c), z.z0, z.z1, c.color, { key: k }, { ekey: k }, S.esel === k); }

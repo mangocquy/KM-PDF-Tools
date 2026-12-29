@@ -469,3 +469,14 @@ test('thống kê tường như Revit: diện tích và thể tích đã trừ l
   let s = d.stats([w.id]); near(s.areaM2, 9.3 * 6); near(s.volM3, 9.3 * 6 * th / 1000);
   const o = d.addOpening('door', w.id, 3000, {}); assert.ok(o); s = d.stats([w.id]); const a = 9.3 * 6 - o.w / 1000 * o.h / 1000; near(s.areaM2, a); near(s.volM3, a * th / 1000);
 });
+
+test('số liệu net: cửa sổ, vách kính trong tường trừ vào tường; shaft trừ vào sàn', () => {
+  const d = new M.BimDoc(), w = d.addWall([0, 0], [8000, 0], 1); d.setWallProps([w.id], { h: 3000 }); const th = d.group(w.grp).thickMm;
+  const win = d.addOpening('window', w.id, 2000, {}); assert.ok(win); let s = d.stats([w.id]); near(s.areaM2, 24 - win.w * win.h / 1e6);
+  const cw = d.addCurtain([4000, 0], [6000, 0], { h: 2000 }); assert.ok(cw); s = d.stats([w.id]); near(s.areaM2, 24 - win.w * win.h / 1e6 - 4); near(s.volM3, s.areaM2 * th / 1000);
+  d.removeCurtain(cw.id); const far = d.addCurtain([4000, 5000], [6000, 5000], { h: 2000 }); s = d.stats([w.id]); near(s.areaM2, 24 - win.w * win.h / 1e6); void far; // vách kính nơi khác không trừ
+  const f = d.addFloor([[0, 0], [6000, 0], [6000, 4000], [0, 4000]], {}); near(d.floorArea(f) / 1e6, 24);
+  d.addShaft([[1000, 1000], [2000, 1000], [2000, 2000], [1000, 2000]], { floor: f.id }); near(d.floorArea(f) / 1e6, 23);
+  d.addShaft([[5000, 3000], [7000, 3000], [7000, 5000], [5000, 5000]], { floor: f.id }); near(d.floorArea(f) / 1e6, 22); // shaft chỉ phủ một phần sàn: chỉ trừ phần giao (1 m²)
+  const L = d.addFloor([[0, 10000], [4000, 10000], [4000, 12000], [2000, 12000], [2000, 14000], [0, 14000]], {}); d.addShaft([[1000, 10500], [3000, 10500], [3000, 13000], [1000, 13000]], { floor: L.id }); near(d.floorArea(L) / 1e6, 8); /* sàn chữ L 12 m² trừ phần giao shaft 4 m² */
+});
