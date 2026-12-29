@@ -51,7 +51,7 @@
 
   /* ---------- trạng thái ---------- */
   let doc = new MD.BimDoc();
-  const S = { bw: true, hk: [], hst: 0, iso: null, sgap: 500, mirCopy: true, tk: null, msr: null, esel: null, hoverE: null, fshape: 'rect', fp: null, og: null, odef: { door: { w: 900, h: 2100, sill: 0 }, window: { w: 1200, h: 1200, sill: 900 } }, fdef: { thick: 150, off: 0 }, fsub: null, sdef: { w: 1100, riser: 170, h: 3000, form: 'straight', flip: 0 }, stp: null, rdef: { h: 900, t: 50 }, rp: null, sp: null, rprev: null, np: null, mp: null, cmp: { kind: 'bed', rot: 0 }, t3: { text: '3D Text', size: 400, thick: 80 }, mlp: null, rfp: null, showRefs: true, gp: null, mgs: null, jp: null, fhp: null, shname: 'Shaft', gdx: 3000, gdy: 0, shp: null, cup: null, owallop: false, offd: 500, arr: { mode: 'lin', n: 3, dx: 1000, dy: 0, ang: 90, cx: 0, cy: 0 }, cdef: { w: 400, d: 400, shape: 'rect', h: 3000 }, planLevel: 1, clip: null, dkind: 'aligned', dr: null, dsel: null, dhover: null, curRaw: null, persp3d: false, hoverW: null, hoverG: null, gshape: 'line', gp: null, gsel: null, shape: 'line', sides: 6, sp: null, chain: true, tool: 'select', sel: [], draft: null, view: '3d', thin: true, snapGrid: false, snapWall: true, ortho: false, showGrid: false, showEdges: true, wire: false, gridMm: 500, cur: null, undo: [], redo: [], num: '', curP: null, snap: null };
+  const S = { bw: true, hk: [], hst: 0, iso: null, sgap: 500, mirCopy: true, tk: null, msr: null, esel: null, hoverE: null, es: [], fshape: 'rect', fp: null, og: null, odef: { door: { w: 900, h: 2100, sill: 0 }, window: { w: 1200, h: 1200, sill: 900 } }, fdef: { thick: 150, off: 0 }, fsub: null, sdef: { w: 1100, riser: 170, h: 3000, form: 'straight', flip: 0 }, stp: null, rdef: { h: 900, t: 50 }, rp: null, sp: null, rprev: null, np: null, mp: null, cmp: { kind: 'bed', rot: 0 }, t3: { text: '3D Text', size: 400, thick: 80 }, mlp: null, rfp: null, showRefs: true, gp: null, mgs: null, jp: null, fhp: null, shname: 'Shaft', gdx: 3000, gdy: 0, shp: null, cup: null, owallop: false, offd: 500, arr: { mode: 'lin', n: 3, dx: 1000, dy: 0, ang: 90, cx: 0, cy: 0 }, cdef: { w: 400, d: 400, shape: 'rect', h: 3000 }, planLevel: 1, clip: null, dkind: 'aligned', dr: null, dsel: null, dhover: null, curRaw: null, persp3d: false, hoverW: null, hoverG: null, gshape: 'line', gp: null, gsel: null, shape: 'line', sides: 6, sp: null, chain: true, tool: 'select', sel: [], draft: null, view: '3d', thin: true, snapGrid: false, snapWall: true, ortho: false, showGrid: false, showEdges: true, wire: false, gridMm: 500, cur: null, undo: [], redo: [], num: '', curP: null, snap: null };
   S.cur = doc.groups[0].id;
   const snapshot = () => JSON.stringify(doc.toJSON());
   function pushUndo() { S.undo.push(snapshot()); if (S.undo.length > 80) S.undo.shift(); S.redo = []; }
@@ -354,7 +354,7 @@
   function applyHover() {
     for (const c of wallsGroup.children) {
       if (c.isMesh) { const hv = c.userData.key ? S.hoverE === c.userData.key : S.hoverW !== null && c.userData.id === S.hoverW; if (!c.userData.on && c.material.emissive) c.material.emissive.setHex(hv ? 0x0a3a55 : 0x000000); continue; }
-      let hv, on; if (c.userData.ekey) { hv = S.hoverE === c.userData.ekey; on = S.esel === c.userData.ekey; } else if (c.userData.wid !== undefined) { hv = S.hoverW === c.userData.wid; on = S.sel.includes(c.userData.wid); } else continue;
+      let hv, on; if (c.userData.ekey) { hv = S.hoverE === c.userData.ekey; on = esOn(c.userData.ekey); } else if (c.userData.wid !== undefined) { hv = S.hoverW === c.userData.wid; on = S.sel.includes(c.userData.wid); } else continue;
       c.material.color.setHex(hv ? HOVER_EDGE : on ? 0x6aa6ff : edgeBase()); c.visible = edgesOn() || hv || on;
       /* ở 3D: vật thể đang trỏ/chọn hiện TOÀN BỘ nét, kể cả phần khuất (không bị che bởi khối khác) */
       if (c.userData.dt0 === undefined) c.userData.dt0 = c.material.depthTest; const hi = S.view === '3d' && (hv || on); c.material.depthTest = hi ? false : c.userData.dt0; c.renderOrder = hi ? 20 : 0;
@@ -524,7 +524,7 @@
   let planHtmlLast = '';
   const fx = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1);
   const elemOf = (k) => (!k ? null : k[0] === 'P' ? doc.partOf(k) : k[0] === 'f' ? doc.floor(+k.slice(1)) : k[0] === 'c' ? doc.column(+k.slice(1)) : k[0] === 't' ? doc.stair(+k.slice(1)) : k[0] === 'r' ? doc.railing(+k.slice(1)) : k[0] === 'm' ? doc.room(+k.slice(1)) : k[0] === 'a' ? doc.area(+k.slice(1)) : k[0] === 'q' ? doc.sep(+k.slice(1)) : k[0] === 'n' ? doc.note(+k.slice(1)) : k[0] === 'k' ? doc.comp(+k.slice(1)) : k[0] === 'g' ? doc.shaft(+k.slice(1)) : k[0] === 'u' ? doc.under(+k.slice(1)) : k[0] === 'v' ? doc.curtain(+k.slice(1)) : k[0] === 'l' ? doc.mline(+k.slice(1)) : k[0] === 'p' ? doc.refplane(+k.slice(1)) : k[0] === 'x' ? doc.t3d(+k.slice(1)) : k[0] === 'o' ? doc.opening(+k.slice(1)) : k[0] === 's' ? doc.section(+k.slice(1)) : null);
-  const eCls = (k) => (S.esel === k ? ' sel' : '') + (S.hoverE === k ? ' hv' : '') + (() => { const E = elemOf(k); return E && doc.demolished(E) ? ' dem' : ''; })();
+  const eCls = (k) => (esOn(k) ? ' sel' : '') + (S.hoverE === k ? ' hv' : '') + (() => { const E = elemOf(k); return E && doc.demolished(E) ? ' dem' : ''; })();
   const NOTE_T = { ntext: ['text', 1], ntag: ['tag', 1], nelev: ['elev', 1], ncoord: ['coord', 1], nslope: ['slope', 1], nrad: ['rad', 2], ndia: ['dia', 2], nang: ['ang', 3], narc: ['arc', 3],
     ndline: ['dline', 2], ninsul: ['insul', 2], nsym: ['symbol', 1], ndcomp: ['dcomp', 1], nvref: ['vref', 1], nkey: ['keynote', 1], nlegend: ['legend', 1],
     ntagmat: ['tag', 1], ntagroom: ['tag', 1], ntagarea: ['tag', 1], ntagmulti: ['tag', 1], ntread: ['tread', 1], nspath: ['spath', 1] };
@@ -1106,34 +1106,34 @@
     disposeGroup(wallsGroup);
     if (vis('walls')) for (const w of doc.walls.filter(ph)) {
       const g = doc.group(w.grp), on = S.sel.includes(w.id), pm = w.parts ? (doc.viewProp('3d').partsVis || 'orig') : 'orig';
-      if (pm !== 'orig') for (const pt of doc.wallParts(w)) { const pk = pt.key, pcol = doc.matShade(pt.mat); curMat = pt.mat; for (const q of doc.partPolys(pt)) addSolid(q.poly, q.z0, q.z1, pcol, { key: pk }, { ekey: pk }, S.esel === pk); } /* Parts Visibility: Show Parts / Show Both */
+      if (pm !== 'orig') for (const pt of doc.wallParts(w)) { const pk = pt.key, pcol = doc.matShade(pt.mat); curMat = pt.mat; for (const q of doc.partPolys(pt)) addSolid(q.poly, q.z0, q.z1, pcol, { key: pk }, { ekey: pk }, esOn(pk)); } /* Parts Visibility: Show Parts / Show Both */
       if (pm === 'parts') continue; /* Show Parts: ẩn phần tử gốc */
       const pcs = doc.wallPieces(w), L0 = doc.length(w) || 1, fv = pcs.length > 1 ? { vols: pcs, u: [(w.b[0] - w.a[0]) / L0, (w.b[1] - w.a[1]) / L0] } : null;
       const wmn = doc.groupMat(g), wtr = doc.matTransp(wmn), wgl = doc.matGloss(wmn); curMat = wmn; for (const sl of pcs) { const wm = addSolid(sl.poly, sl.z0, sl.z1, doc.wallColor3(g), { id: w.id }, { wid: w.id }, on, sl.zt ? pieceRise(sl, w) : undefined, undefined, fv, fv ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); if (wm && wm.material && pm === 'both') { wm.material.polygonOffsetFactor = 3; wm.material.polygonOffsetUnits = 3; } /* Show Both: phần tử gốc lùi ra sau để khỏi chớp hình với Part */ if (wm && wm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { wm.material.transparent = true; wm.material.opacity = 1 - wtr * 0.85; wm.material.depthWrite = false; } if ('roughness' in wm.material) wm.material.roughness = 1 - 0.7 * wgl; } } roofContactLines(w, on); // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
     }
-    curMat = null; if (vis('floors')) for (const f of doc.floors.filter(ph)) { curMat = f.mat || null; const z = doc.floorZ(f), k = 'f' + f.id; if (f.form === 'fp' && roofFpMesh(f, k)) continue; addSolid(f.pts, z.z0, z.z1, f.color, { key: k }, { ekey: k }, S.esel === k, doc.roofRise(f), doc.holesFor(f)); }
-    curMat = null; if (vis('railings')) for (const r of doc.railings.filter(ph)) { const z = doc.railZ(r), k = 'r' + r.id; addSolid(doc.railPoly(r), z.z0, z.z1, r.color, { key: k }, { ekey: k }, S.esel === k); }
+    curMat = null; if (vis('floors')) for (const f of doc.floors.filter(ph)) { curMat = f.mat || null; const z = doc.floorZ(f), k = 'f' + f.id; if (f.form === 'fp' && roofFpMesh(f, k)) continue; addSolid(f.pts, z.z0, z.z1, f.color, { key: k }, { ekey: k }, esOn(k), doc.roofRise(f), doc.holesFor(f)); }
+    curMat = null; if (vis('railings')) for (const r of doc.railings.filter(ph)) { const z = doc.railZ(r), k = 'r' + r.id; addSolid(doc.railPoly(r), z.z0, z.z1, r.color, { key: k }, { ekey: k }, esOn(k)); }
     if (vis('curtains')) for (const t of doc.curtains.filter(ph)) {
       const k = 'v' + t.id, cb = doc.curtainBoxes(t), ry = Math.atan2(cb.u[1], cb.u[0]), mk = (b) => { const s = (b.s0 + b.s1) / 2; return { cx: t.a[0] + cb.u[0] * s, cy: (b.z0 + b.z1) / 2, cz: -(t.a[1] + cb.u[1] * s), sx: b.s1 - b.s0, sy: b.z1 - b.z0, sz: b.d, ry }; };
       const gl = cb.boxes.filter((b) => b.glass), ml = cb.boxes.filter((b) => !b.glass);
-      if (gl.length) { const m = new T.Mesh(mergedBoxGeo(gl.map(mk)), solidMat(S.esel === k ? '#7ea6ee' : t.color)); if (m.material.color && isShd()) { m.material.transparent = true; m.material.opacity = t.glaze; m.material.depthWrite = false; } m.userData.key = k; m.userData.on = S.esel === k; wallsGroup.add(m); }
-      if (ml.length) { const m = new T.Mesh(mergedBoxGeo(ml.map(mk)), solidMat(S.esel === k ? '#7ea6ee' : t.mcolor)); m.userData.key = k; m.userData.on = S.esel === k; wallsGroup.add(m); }
+      if (gl.length) { const m = new T.Mesh(mergedBoxGeo(gl.map(mk)), solidMat(esOn(k) ? '#7ea6ee' : t.color)); if (m.material.color && isShd()) { m.material.transparent = true; m.material.opacity = t.glaze; m.material.depthWrite = false; } m.userData.key = k; m.userData.on = esOn(k); wallsGroup.add(m); }
+      if (ml.length) { const m = new T.Mesh(mergedBoxGeo(ml.map(mk)), solidMat(esOn(k) ? '#7ea6ee' : t.mcolor)); m.userData.key = k; m.userData.on = esOn(k); wallsGroup.add(m); }
     }
-    if (vis('comps')) for (const c of doc.comps.filter(ph)) { const k = 'k' + c.id; for (const q of doc.compParts(c)) addSolid(q.poly, q.z0, q.z1, q.color, { key: k }, { ekey: k }, S.esel === k); }
-    if (vis('mlines')) for (const m of doc.mlines.filter(ph)) { const k = 'l' + m.id, z = doc.mlineZ(m) * MM, g = new T.BufferGeometry().setFromPoints([new T.Vector3(m.a[0] * MM, z, -m.a[1] * MM), new T.Vector3(m.b[0] * MM, z, -m.b[1] * MM)]), ln = new T.Line(g, new T.LineBasicMaterial({ color: S.esel === k ? 0x6aa6ff : m.color })); ln.userData.ekey = k; wallsGroup.add(ln); }
+    if (vis('comps')) for (const c of doc.comps.filter(ph)) { const k = 'k' + c.id; for (const q of doc.compParts(c)) addSolid(q.poly, q.z0, q.z1, q.color, { key: k }, { ekey: k }, esOn(k)); }
+    if (vis('mlines')) for (const m of doc.mlines.filter(ph)) { const k = 'l' + m.id, z = doc.mlineZ(m) * MM, g = new T.BufferGeometry().setFromPoints([new T.Vector3(m.a[0] * MM, z, -m.a[1] * MM), new T.Vector3(m.b[0] * MM, z, -m.b[1] * MM)]), ln = new T.Line(g, new T.LineBasicMaterial({ color: esOn(k) ? 0x6aa6ff : m.color })); ln.userData.ekey = k; wallsGroup.add(ln); }
     if (vis('t3d')) for (const t of doc.texts3d.filter(ph)) {
       const k = 'x' + t.id, r = t3dRects(t), F = t3dFrame(t), z0 = doc.level(t.base).elev + (t.baseOff || 0), ry = Math.atan2(F.u[1], F.u[0]), list = [];
       for (const q of r.rects) { const c = F.W(t.p, (q.x0 + q.x1) / 2, 0); list.push({ cx: c[0], cy: z0 + (q.z0 + q.z1) / 2, cz: -c[1], sx: q.x1 - q.x0, sy: q.z1 - q.z0, sz: t.thick, ry }); }
-      if (!list.length) continue; const geo = mergedBoxGeo(list), mesh = new T.Mesh(geo, solidMat(S.esel === k ? '#7ea6ee' : t.color)); mesh.userData.key = k; mesh.userData.on = S.esel === k; wallsGroup.add(mesh);
+      if (!list.length) continue; const geo = mergedBoxGeo(list), mesh = new T.Mesh(geo, solidMat(esOn(k) ? '#7ea6ee' : t.color)); mesh.userData.key = k; mesh.userData.on = esOn(k); wallsGroup.add(mesh);
     }
-    if (vis('stairs')) for (const s of doc.stairs.filter(ph)) { const k = 't' + s.id; for (const st of doc.stairGeom(s).steps) addSolid(st.poly, st.z0, st.z1, s.color, { key: k }, { ekey: k }, S.esel === k, st.rise); }
-    if (vis('columns')) for (const c of doc.columns.filter(ph)) { const z = doc.columnZ(c), k = 'c' + c.id; addSolid(doc.columnPolygon(c), z.z0, z.z1, c.color, { key: k }, { ekey: k }, S.esel === k); }
+    if (vis('stairs')) for (const s of doc.stairs.filter(ph)) { const k = 't' + s.id; for (const st of doc.stairGeom(s).steps) addSolid(st.poly, st.z0, st.z1, s.color, { key: k }, { ekey: k }, esOn(k), st.rise); }
+    if (vis('columns')) for (const c of doc.columns.filter(ph)) { const z = doc.columnZ(c), k = 'c' + c.id; addSolid(doc.columnPolygon(c), z.z0, z.z1, c.color, { key: k }, { ekey: k }, esOn(k)); }
     for (const o of doc.openings.filter(ph)) {
       if (!vis(o.kind === 'door' ? 'doors' : 'windows')) continue; const g = doc.openingGeom(o); if (!g) continue; const k = 'o' + o.id, hw = o.kind === 'door' ? 22 : 12;
       if (o.open) continue;
       const poly = [[g.p0[0] + g.n[0] * hw, g.p0[1] + g.n[1] * hw], [g.p1[0] + g.n[0] * hw, g.p1[1] + g.n[1] * hw], [g.p1[0] - g.n[0] * hw, g.p1[1] - g.n[1] * hw], [g.p0[0] - g.n[0] * hw, g.p0[1] - g.n[1] * hw]];
-      if (o.fam && doc.family(o.fam)) { for (const q of doc.openingFamParts(o)) { const m2 = addSolid(q.poly, q.z0, q.z1, q.color || '#999', { key: k }, { ekey: k }, S.esel === k); if (q.glass && m2.material.color && isShd()) { m2.material.transparent = true; m2.material.opacity = 0.45; m2.material.depthWrite = false; } } continue; }
-      const m = addSolid(poly, g.z0, g.z1, o.color || (o.kind === 'door' ? '#8a6a4a' : '#8fb8d8'), { key: k }, { ekey: k }, S.esel === k); if (o.kind === 'window' && m.material.color && isShd()) { m.material.transparent = true; m.material.opacity = o.glaze === undefined ? 0.5 : o.glaze; m.material.depthWrite = false; }
+      if (o.fam && doc.family(o.fam)) { for (const q of doc.openingFamParts(o)) { const m2 = addSolid(q.poly, q.z0, q.z1, q.color || '#999', { key: k }, { ekey: k }, esOn(k)); if (q.glass && m2.material.color && isShd()) { m2.material.transparent = true; m2.material.opacity = 0.45; m2.material.depthWrite = false; } } continue; }
+      const m = addSolid(poly, g.z0, g.z1, o.color || (o.kind === 'door' ? '#8a6a4a' : '#8fb8d8'), { key: k }, { ekey: k }, esOn(k)); if (o.kind === 'window' && m.material.color && isShd()) { m.material.transparent = true; m.material.opacity = o.glaze === undefined ? 0.5 : o.glaze; m.material.depthWrite = false; }
     }
     curMat = null; rebuildLevelPlanes(); gridGroup.visible = S.showGrid; wallsGroup.visible = S.view !== 'plan'; rebuildGrids(); applyLighting(); applyHover(); redraw(); if (isVec()) vecRender(false);
   }
@@ -1812,7 +1812,7 @@
   let selBox = null; const sbEl = $('#selBox');
   /* ---------- kéo mọi vật thể đang chọn: ấn giữ + di chuyển tới vị trí cần đặt, nhả chuột để kết thúc (3D và Plan) ---------- */
   let sd = null; const SD_KEYS = 'fctrmankguvlx';
-  const sdKeyOk = (k) => !!k && k.length > 1 && SD_KEYS.includes(k[0]) && S.esel === k;
+  const sdKeyOk = (k) => !!k && k.length > 1 && SD_KEYS.includes(k[0]) && esOn(k);
   const sdKey = (e) => {
     if (S.view !== 'plan' && S.view !== '3d') return null; const k2 = S.view === 'plan' ? hit2d(e) : null; if (sdKeyOk(k2)) return { key: k2 };
     placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const h = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0]; const k = h && h.object.userData.key;
@@ -1827,19 +1827,19 @@
     sd = null; if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || S.tool !== 'select' || (S.view !== 'plan' && S.view !== '3d')) return;
     const r = sdKey(e); if (!r) return; let n = [0, 0, 1];
     if (r.key[0] === 'g') { const sh = doc.shaft(+r.key.slice(1)), host = sh && sh.floor ? doc.floor(sh.floor) : null, eff = host ? doc.holeObjs(host).find((o) => o.id === sh.id) : null; if (eff && eff.fn) n = eff.fn; }
-    sd = { key: r.key, snap0: snapshot(), n, pt: r.pt || null, x0: e.clientX, y0: e.clientY, moved: false, p0: null, d: [0, 0] };
+    sd = { key: r.key, keys: esMulti() || [r.key], snap0: snapshot(), n, pt: r.pt || null, x0: e.clientX, y0: e.clientY, moved: false, p0: null, d: [0, 0] };
     if (S.view === '3d' && !sd.pt) sd = null;
   }, true);
   canvas.addEventListener('pointermove', (e) => {
     if (!sd) return; if (!sd.moved) { if (Math.hypot(e.clientX - sd.x0, e.clientY - sd.y0) < 5) return; sd.moved = true; sd.p0 = sdPoint(e); selBox = null; sbEl.hidden = true; }
     e.stopImmediatePropagation(); const q = sdPoint(e); if (!q || !sd.p0) return; const d = [q[0] - sd.p0[0], q[1] - sd.p0[1]]; sd.d = d;
-    restore(sd.snap0); const ok = elemMoveRun(sd.key, d, false)(); sd.ok = ok; rebuild(); renderAll(); redraw();
+    restore(sd.snap0); let ok = true; for (const k of sd.keys) ok = elemMoveRun(k, d, false)() && ok; sd.ok = ok; rebuild(); renderAll(); redraw();
     const lb = $('#dimLbl'); if (lb) { const r = canvas.getBoundingClientRect(); lb.hidden = false; lb.style.left = (e.clientX - r.left + 14) + 'px'; lb.style.top = (e.clientY - r.top - 10) + 'px'; lb.textContent = fmtM(Math.hypot(d[0], d[1])); }
   }, true);
   const sdEnd = (e) => {
     if (!sd) return; const d = sd; sd = null; const lb = $('#dimLbl'); if (lb) lb.hidden = true; if (!d.moved) return; e.stopImmediatePropagation(); selBox = null; sbEl.hidden = true; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
     if (!d.ok || Math.hypot(d.d[0], d.d[1]) < 0.5) { restore(d.snap0); if (!d.ok) toast('Cannot place the object there.', 'err'); rebuild(); renderAll(); return; }
-    S.undo.push(d.snap0); if (S.undo.length > 80) S.undo.shift(); S.redo = []; S.esel = d.key; changed();
+    S.undo.push(d.snap0); if (S.undo.length > 80) S.undo.shift(); S.redo = []; if (d.keys.length > 1) { S.es = d.keys.slice(); } S.esel = d.key; changed();
   };
   canvas.addEventListener('pointerup', sdEnd, true); canvas.addEventListener('pointercancel', sdEnd, true);
   function proj3(x, y, z) { const v = new T.Vector3(x * MM, z * MM, -y * MM).project(cam), [w, h] = size(); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
@@ -1848,6 +1848,14 @@
     let t0 = 0, t1 = 1; const dx = q[0] - p[0], dy = q[1] - p[1];
     for (const [pp, qq] of [[-dx, p[0] - r[0]], [dx, r[2] - p[0]], [-dy, p[1] - r[1]], [dy, r[3] - p[1]]]) { if (pp === 0) { if (qq < 0) return false; } else { const t = qq / pp; if (pp < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; } } }
     return true;
+  }
+  /* quét chọn cả các vật thể khác tường (sàn, mái, cột, cầu thang…) theo hộp bao chiếu lên màn hình */
+  function boxElems(r, window_) {
+    placeCamera(); const seen = new Map(), v = new T.Vector3();
+    for (const c of wallsGroup.children) { if (!c.isMesh || !c.visible) continue; const k = c.userData.key; if (!k || !SD_KEYS.includes(k[0]) || k.length < 2) continue; const g = c.geometry; if (!g.boundingBox) g.computeBoundingBox(); c.updateMatrixWorld(true); const bb = seen.get(k) || { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+      for (let i = 0; i < 8; i++) { v.set(i & 1 ? g.boundingBox.max.x : g.boundingBox.min.x, i & 2 ? g.boundingBox.max.y : g.boundingBox.min.y, i & 4 ? g.boundingBox.max.z : g.boundingBox.min.z).applyMatrix4(c.matrixWorld); const q = proj3(v.x / MM, -v.z / MM, v.y / MM); bb.x0 = Math.min(bb.x0, q[0]); bb.x1 = Math.max(bb.x1, q[0]); bb.y0 = Math.min(bb.y0, q[1]); bb.y1 = Math.max(bb.y1, q[1]); } seen.set(k, bb); }
+    const out = []; for (const [k, b] of seen) { const inside = b.x0 >= r[0] && b.x1 <= r[2] && b.y0 >= r[1] && b.y1 <= r[3], touch = b.x1 >= r[0] && b.x0 <= r[2] && b.y1 >= r[1] && b.y0 <= r[3]; if (window_ ? inside : touch) out.push(k); }
+    return out;
   }
   function boxSelect(r, window_) {
     placeCamera(); const out = [];
@@ -1956,7 +1964,10 @@
     if (!b) return false; if (!b.moved) { pickWall(b.ev); return true; }
     const cr = canvas.getBoundingClientRect(), x0 = Math.min(b.x0, b.x1) - cr.left, x1 = Math.max(b.x0, b.x1) - cr.left, y0 = Math.min(b.y0, b.y1) - cr.top, y1 = Math.max(b.y0, b.y1) - cr.top;
     const ids = boxSelect([x0, y0, x1, y1], b.x1 >= b.x0), add = e.ctrlKey || e.metaKey || e.shiftKey;
-    setSel(add ? Array.from(new Set(S.sel.concat(ids))) : ids); return true;
+    const keys = boxElems([x0, y0, x1, y1], b.x1 >= b.x0), prevE = add ? (S.esel && S.es.includes(S.esel) ? S.es.slice() : (S.esel ? [S.esel] : [])) : [];
+    setSel(add ? Array.from(new Set(S.sel.concat(ids))) : ids);
+    if (keys.length || prevE.length) { S.es = Array.from(new Set(prevE.concat(keys))); S.esel = S.es.length ? S.es[S.es.length - 1] : null; rebuild(); renderAll(); }
+    return true;
   }
   /* các đường căn chỉnh gần con trỏ (gần nhất trước); Tab đổi sang đường kế tiếp */
   function alignList(e) {
@@ -2058,6 +2069,7 @@
     if (cropOut(e)) return; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], add = e.ctrlKey || e.metaKey || e.shiftKey;
     const ek = hit2d(e) || (hit && hit.object.userData.key);
     if (e.altKey) { const key = ek || (hit && hit.object.userData.id ? 'w' + hit.object.userData.id : null), g = key && doc.mgroupOf(key); if (g) { selectMGroup(g.id); return; } }
+    if (ek && add && ek[0] !== 'P') { const base = S.esel && S.es.includes(S.esel) ? S.es : (S.esel ? [S.esel] : []); S.es = base.includes(ek) ? base.filter((x) => x !== ek) : base.concat(ek); S.esel = S.es.length ? S.es[S.es.length - 1] : null; S.mgs = null; S.lsel = null; S.gsel = null; S.dsel = null; rebuild(); renderAll(); return; }
     if (ek) { setE(ek); return; }
     if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) { const lv3 = pickLevelLine3d(e); if (lv3) { selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
     const id = hit.object.userData.id; setSel(add ? (S.sel.includes(id) ? S.sel.filter((x) => x !== id) : S.sel.concat(id)) : [id]);
@@ -2189,8 +2201,11 @@
     });
     if (copy && ng) S.mgs = ng.id; renderAll();
   }
-  function setE(k) { S.mgs = null; S.esel = k; S.lsel = null; S.sel = []; S.gsel = null; S.dsel = null; rebuild(); renderAll(); }
-  function setSel(ids) { S.scsel = null; S.mgs = null; S.esel = null; S.lsel = null; S.sel = ids; S.gsel = null; S.dsel = null; rebuild(); renderAll(); }
+  /* chọn nhiều vật thể (ngoài tường): S.es = danh sách khoá, S.esel = vật thể chính (hiện Properties) */
+  function esOn(k) { return S.esel === k || (!!S.esel && S.es.includes(S.esel) && S.es.includes(k)); }
+  const esMulti = () => (S.esel && S.es.includes(S.esel) && S.es.length > 1 ? S.es.slice() : null);
+  function setE(k) { S.es = []; S.mgs = null; S.esel = k; S.lsel = null; S.sel = []; S.gsel = null; S.dsel = null; rebuild(); renderAll(); }
+  function setSel(ids) { S.es = []; S.scsel = null; S.mgs = null; S.esel = null; S.lsel = null; S.sel = ids; S.gsel = null; S.dsel = null; rebuild(); renderAll(); }
   document.addEventListener('keydown', (e) => {
     const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
     const k = e.key, ctrl = e.ctrlKey || e.metaKey;
@@ -2240,7 +2255,8 @@
     if (k && k[0] === 'f') { setTool('floor'); return; } if (k && k[0] === 'c') { setTool('column'); return; }
     toast('Select a wall, door, floor or column, then click Create Similar.', 'err');
   }
-  function delSel() { if (S.esel && S.esel[0] === 'P') { CMD.revertparts(); return; } if (S.scsel && doc.scope(S.scsel)) { const id = S.scsel; S.scsel = null; commit(() => doc.removeScope(id)); toast('Scope box deleted.', 'ok'); return; } if (isSheet() && S.vpSel) { const id = S.vpSel; S.vpSel = null; commit(() => doc.removeViewport(curSheet().id, id)); return; } if (S.esel) { const k = S.esel, id = +k.slice(1); S.esel = null; commit(() => { if (k[0] === 'f') doc.removeFloor(id); else if (k[0] === 'c') doc.removeColumn(id); else if (k[0] === 't') doc.removeStair(id); else if (k[0] === 'r') doc.removeRailing(id); else if (k[0] === 'm') doc.removeRoom(id); else if (k[0] === 'a') doc.removeArea(id); else if (k[0] === 'q') doc.removeSep(id); else if (k[0] === 'n') doc.removeNote(id); else if (k[0] === 'k') doc.removeComp(id); else if (k[0] === 'g') doc.removeShaft(id); else if (k[0] === 'u') doc.removeUnder(id); else if (k[0] === 'v') doc.removeCurtain(id); else if (k[0] === 'l') doc.removeMLine(id); else if (k[0] === 'p') doc.removeRef(id); else if (k[0] === 'x') doc.removeText3d(id); else if (k[0] === 's') doc.removeSection(id); else doc.removeOpening(id); }); return; } if (S.lsel) { const id = S.lsel, l = doc.level(id); if (doc.levels.length <= 1) return toast('At least one level must remain.', 'err'); if (doc.levelUsed(id)) return toast(l.name + ' is in use by walls; move the walls to another level before deleting.', 'err'); S.lsel = null; commit(() => doc.removeLevel(id)); return; } if (S.dsel) { const id = S.dsel; S.dsel = null; commit(() => doc.removeDim(id)); return; } if (S.gsel) { const id = S.gsel; S.gsel = null; commit(() => doc.removeGrid(id)); return; } if (!S.sel.length) return; const ids = S.sel.slice(); S.sel = []; commit(() => doc.removeWalls(ids)); }
+  function delSel() { const ms = esMulti(); if (ms) { S.es = []; for (const k of ms) { S.esel = k; delSelOne(); } S.esel = null; renderAll(); return; } delSelOne(); }
+  function delSelOne() { if (S.esel && S.esel[0] === 'P') { CMD.revertparts(); return; } if (S.scsel && doc.scope(S.scsel)) { const id = S.scsel; S.scsel = null; commit(() => doc.removeScope(id)); toast('Scope box deleted.', 'ok'); return; } if (isSheet() && S.vpSel) { const id = S.vpSel; S.vpSel = null; commit(() => doc.removeViewport(curSheet().id, id)); return; } if (S.esel) { const k = S.esel, id = +k.slice(1); S.esel = null; commit(() => { if (k[0] === 'f') doc.removeFloor(id); else if (k[0] === 'c') doc.removeColumn(id); else if (k[0] === 't') doc.removeStair(id); else if (k[0] === 'r') doc.removeRailing(id); else if (k[0] === 'm') doc.removeRoom(id); else if (k[0] === 'a') doc.removeArea(id); else if (k[0] === 'q') doc.removeSep(id); else if (k[0] === 'n') doc.removeNote(id); else if (k[0] === 'k') doc.removeComp(id); else if (k[0] === 'g') doc.removeShaft(id); else if (k[0] === 'u') doc.removeUnder(id); else if (k[0] === 'v') doc.removeCurtain(id); else if (k[0] === 'l') doc.removeMLine(id); else if (k[0] === 'p') doc.removeRef(id); else if (k[0] === 'x') doc.removeText3d(id); else if (k[0] === 's') doc.removeSection(id); else doc.removeOpening(id); }); return; } if (S.lsel) { const id = S.lsel, l = doc.level(id); if (doc.levels.length <= 1) return toast('At least one level must remain.', 'err'); if (doc.levelUsed(id)) return toast(l.name + ' is in use by walls; move the walls to another level before deleting.', 'err'); S.lsel = null; commit(() => doc.removeLevel(id)); return; } if (S.dsel) { const id = S.dsel; S.dsel = null; commit(() => doc.removeDim(id)); return; } if (S.gsel) { const id = S.gsel; S.gsel = null; commit(() => doc.removeGrid(id)); return; } if (!S.sel.length) return; const ids = S.sel.slice(); S.sel = []; commit(() => doc.removeWalls(ids)); }
   function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
   function newGroupFrom(cur) { const n = doc.groups.length, c = doc.group(cur) || doc.groups[0]; return doc.addGroup({ thickMm: c.thickMm, heightMm: c.heightMm, name: 'Wall ' + c.thickMm + ' (' + (n + 1) + ')', layers: JSON.parse(JSON.stringify(c.layers)), core: c.core.slice(), wrapIns: c.wrapIns, wrapEnd: c.wrapEnd, func: c.func }); }
   /* ===== Sửa loại tường (Edit Type) + Cấu tạo lớp (Edit Assembly) kiểu Revit ===== */
@@ -3852,7 +3868,7 @@
       const out = [d[1], -d[0], 0]; for (let j = 0; j + 1 < ts.length; j++) { if (ts[j + 1] - ts[j] < 1) continue; const p0 = [a[0] + d[0] * ts[j], a[1] + d[1] * ts[j]], p1 = [a[0] + d[0] * ts[j + 1], a[1] + d[1] * ts[j + 1]], h0 = top(p0[0], p0[1]), h1 = top(p1[0], p1[1]); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[1]], [p1[0], p1[1], h1[0]], out); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[0]], [p0[0], p0[1], h0[0]], out); } }
     const jambs = [];
     holes.forEach((H, hi) => { const jp = []; jambs.push(jp); for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || !pinPoly([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], P)) continue; const ha = top(a[0], a[1]), hb = top(b[0], b[1]), out = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L, 0], fn = hObjs[hi].fn, sh = shiftOf(hObjs[hi]), a2 = [a[0] + sh[0], a[1] + sh[1], fn ? ha[0] - th * fn[2] : ha[1]], b2 = [b[0] + sh[0], b[1] + sh[1], fn ? hb[0] - th * fn[2] : hb[1]]; put(a2, b2, [b[0], b[1], hb[0]], out, jp); put(a2, [b[0], b[1], hb[0]], [a[0], a[1], ha[0]], out, jp); } });
-    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); const on = S.esel === k, mesh = new T.Mesh(geo, solidMat(f.color)); mesh.position.y = z.z0 * MM; Object.assign(mesh.userData, { key: k, on });
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); const on = esOn(k), mesh = new T.Mesh(geo, solidMat(f.color)); mesh.position.y = z.z0 * MM; Object.assign(mesh.userData, { key: k, on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false; let eg = new T.EdgesGeometry(geo, 8);
     if (holes.length) { /* bỏ các nét thừa do chia mặt mái quanh lỗ: chỉ giữ nét nằm trên biên lỗ hoặc biên mặt mái */
@@ -3861,7 +3877,7 @@
       eg.dispose(); eg = new T.BufferGeometry(); eg.setAttribute('position', new T.Float32BufferAttribute(keep, 3)); }
     const ed = new T.LineSegments(eg, em); ed.visible = edgesOn() || !!on; ed.userData.ekey = k; ed.position.y = z.z0 * MM + 0.003; wallsGroup.add(ed);
     /* thành lỗ mở = vật thể riêng, chọn được (xóa thì mái liền lại) */
-    hObjs.forEach((o, hi) => { const jp = jambs[hi]; if (!jp.length) return; const ok = 'g' + o.id, sel = S.esel === ok, jg = new T.BufferGeometry(); jg.setAttribute('position', new T.Float32BufferAttribute(jp, 3)); jg.computeVertexNormals(); const jm = new T.Mesh(jg, solidMat(sel ? SEL_BLUE : f.color)); jm.position.y = z.z0 * MM; Object.assign(jm.userData, { key: ok, on: sel }); wallsGroup.add(jm);
+    hObjs.forEach((o, hi) => { const jp = jambs[hi]; if (!jp.length) return; const ok = 'g' + o.id, sel = esOn(ok), jg = new T.BufferGeometry(); jg.setAttribute('position', new T.Float32BufferAttribute(jp, 3)); jg.computeVertexNormals(); const jm = new T.Mesh(jg, solidMat(sel ? SEL_BLUE : f.color)); jm.position.y = z.z0 * MM; Object.assign(jm.userData, { key: ok, on: sel }); wallsGroup.add(jm);
       const je = new T.LineSegments(new T.EdgesGeometry(jg, 8), new T.LineBasicMaterial({ color: sel ? 0x2f6fdf : edgeBase() })); je.userData.ekey = ok; je.position.y = z.z0 * MM + 0.003; je.visible = edgesOn() || sel; wallsGroup.add(je); });
     return true;
   }
