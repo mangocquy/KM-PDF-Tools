@@ -296,6 +296,27 @@
       m.rotation.x = -Math.PI / 2; m.position.set((r[0] + r[2]) / 2 * MM, l.elev * MM + 0.002, -(r[1] + r[3]) / 2 * MM); m.visible = S.lsel === l.id; m.userData.lvl = l.id; m.renderOrder = 4; levelGroup.add(m);
     }
   }
+  /* Level trong 3D: với mỗi Level chỉ hiện 2 cạnh XA camera của khung (2 cạnh gần camera ẩn), nét đứt, đầu mỗi nét có "đầu Level" (tên + cốt). Bấm nét hoặc đầu Level → hiện mặt phẳng Level */
+  function level3dEdges(l) {
+    placeCamera(); const r = doc.levelRect(l.id), c = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], cp = cam.position, cx = cp.x / MM, cy = -cp.z / MM, out = [];
+    const es = c.map((a, i) => { const b = c[(i + 1) % 4], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; return { a, b, d: Math.hypot(m[0] - cx, m[1] - cy) }; }).sort((x, y) => y.d - x.d).slice(0, 2);
+    const far = es[0].a === es[1].b ? es[0].a : es[1].a === es[0].b ? es[0].b : null;
+    for (const e of es) { /* đầu Level ở mút ngoài (không phải góc chung phía xa) */ const end = far && Math.hypot(e.a[0] - far[0], e.a[1] - far[1]) < 1 ? e.b : e.a, oth = end === e.a ? e.b : e.a; out.push({ a: oth, b: end, p0: proj3(oth[0], oth[1], l.elev), p1: proj3(end[0], end[1], l.elev) }); }
+    return out;
+  }
+  function levelLines3d() {
+    let h = ''; for (const l of doc.levels) {
+      const on = S.lsel === l.id; h += '<g class="lv lv3' + (on ? ' sel' : '') + '" data-lvl="' + l.id + '">';
+      for (const e of level3dEdges(l)) { const [x0, y0] = e.p0, [x1, y1] = e.p1, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
+        h += '<line x1="' + x0.toFixed(1) + '" y1="' + y0.toFixed(1) + '" x2="' + x1.toFixed(1) + '" y2="' + y1.toFixed(1) + '"/><g class="lhd"><line class="lh" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + (x1 + ux * 26).toFixed(1) + '" y2="' + (y1 + uy * 26).toFixed(1) + '" style="stroke-dasharray:none"/><path d="M' + (x1 + ux * 26).toFixed(1) + ' ' + (y1 + uy * 26).toFixed(1) + 'l' + (-uy * 5 + ux * 5).toFixed(1) + ' ' + (ux * 5 + uy * 5).toFixed(1) + 'l' + (-uy * -10).toFixed(1) + ' ' + (ux * -10).toFixed(1) + 'z"/><text x="' + (x1 + ux * 34).toFixed(1) + '" y="' + (y1 + uy * 34 + 4).toFixed(1) + '" text-anchor="' + (ux >= 0 ? 'start' : 'end') + '">' + esc(l.name) + '  ' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + '</text></g>'; }
+      h += '</g>'; }
+    return h;
+  }
+  function pickLevelLine3d(e) { /* bấm gần nét Level (≤7px) hoặc đầu Level */
+    if (S.view !== '3d' || !vis('levels')) return 0; const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = 0, bd = 7;
+    for (const l of doc.levels) for (const ed of level3dEdges(l)) { const [x0, y0] = ed.p0, [x1, y1] = ed.p1, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, ex = x1 + ux * 90, ey = y1 + uy * 90, ddx = ex - x0, ddy = ey - y0, L2 = ddx * ddx + ddy * ddy || 1, u = Math.max(0, Math.min(1, ((x - x0) * ddx + (y - y0) * ddy) / L2)), d = Math.hypot(x - (x0 + ddx * u), y - (y0 + ddy * u)); if (d < bd) { bd = d; best = l.id; } }
+    return best;
+  }
   function pickLevel3d(e) { if (S.view !== '3d') return 0; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const h = raycaster.intersectObjects(levelGroup.children, false)[0]; return h ? h.object.userData.lvl : 0; }
   function selectLevel3d(id) { const sc = doc.levelScope(id, true); S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.mgs = null; S.lsel = id; S.scsel = sc ? sc.id : null; rebuild(); renderAll(); }
   function rebuildScopes() { /* hộp phạm vi hiện trong 3D bằng khung nét đứt xanh lá */
@@ -770,6 +791,8 @@
       { const cr = doc.crop(S.planLevel); let defs = '';
         if (cr.on) { defs += clipEl('crpM', doc.cropRect(S.planLevel)); h = '<g clip-path="url(#crpM)">' + h + '</g>'; if (cr.annot) { defs += clipEl('crpA', doc.annotRect(S.planLevel)); hAnn = '<g clip-path="url(#crpA)">' + hAnn + '</g>'; } }
         h = (defs ? '<defs>' + defs + '</defs>' : '') + h + hAnn + cropSvg(S.planLevel); }
+    } else if (S.view === '3d') {
+      if (vis('levels')) h += levelLines3d();
     } else if (S.view !== '3d') {
       placeCamera(); const [w] = size();
       if (vis('levels') && S.view !== 'bottom') for (const l of doc.levels) { const y = proj3(0, 0, l.elev)[1]; h += '<g class="lv' + (S.lsel === l.id ? ' sel' : '') + '"><line x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/><text x="' + (w - 8) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + esc(l.name) + '  ' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + '</text></g>'; }
@@ -1927,7 +1950,7 @@
     const ek = hit2d(e) || (hit && hit.object.userData.key);
     if (e.altKey) { const key = ek || (hit && hit.object.userData.id ? 'w' + hit.object.userData.id : null), g = key && doc.mgroupOf(key); if (g) { selectMGroup(g.id); return; } }
     if (ek) { setE(ek); return; }
-    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) { const lv3 = pickLevel3d(e); if (lv3) { selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
+    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) { const lv3 = pickLevelLine3d(e) || pickLevel3d(e); if (lv3) { selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
     const id = hit.object.userData.id; setSel(add ? (S.sel.includes(id) ? S.sel.filter((x) => x !== id) : S.sel.concat(id)) : [id]);
   }
   const JNAME = { w: 'Wall', c: 'Column', f: 'Floor/Ceiling/Roof' };
