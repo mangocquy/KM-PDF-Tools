@@ -9391,7 +9391,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const st = styleOf(), flat = S.view !== &#39;3d&#39;;
     if (st === &#39;wire&#39;) return flat ? new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : new T.MeshStandardMaterial({ color, wireframe: true });
     const m = (st === &#39;hidden&#39; || S.bw) ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: st === &#39;consistent&#39; ? (S.bw ? 0xdcdcdc : 0xaeb6c4) : bwCol(color), roughness: 0.92, metalness: 0 });
-    m.polygonOffset = true; m.polygonOffsetFactor = 3; m.polygonOffsetUnits = 4; return m;
+    m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
   }
   /* mỗi khối: một mesh (để chọn / che nét khuất) + các cạnh; mud / eud: userData của mesh và của cạnh */
   let joinVolCache = new Map();
