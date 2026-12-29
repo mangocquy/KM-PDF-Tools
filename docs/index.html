@@ -7064,7 +7064,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   const WALL_FN = { ext: &#39;Exterior&#39;, int: &#39;Furniture&#39;, found: &#39;Foundation&#39;, retain: &#39;Retaining wall&#39;, soffit: &#39;Eaves&#39;, core: &#39;Core - shaft&#39; };
   const WALL_DEF = () =&gt; ({ base: 1, baseOff: 0, top: &#39;unc&#39;, topOff: 0, h: null, loc: &#39;center&#39;, room: true, struct: false, comments: &#39;&#39;, mark: &#39;&#39;, phase: &#39;new&#39;, phaseDem: &#39;none&#39; });
   class BimDoc {
-    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = &#39;BIM Project&#39;; this.levels = [{ id: 1, name: &#39;Level 1&#39;, elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { &#39;3d&#39;: { scope: 1 } }; this.scopes = [{ id: 1, name: &#39;Views Overall&#39;, x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
+    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = &#39;BIM Project&#39;; this.levels = [{ id: 1, name: &#39;Level 1&#39;, elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { &#39;3d&#39;: { scope: 1 } }; this.scopes = [{ id: 1, name: &#39;Views Overall&#39;, x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
     level(id) { return this.levels.find((l) =&gt; l.id === id) || this.levels[0]; }
     /* cao độ chân/đỉnh thực của tường (mm): chân = mức + lệch chân; đỉnh = chiều cao tự do hoặc mức đỉnh + lệch đỉnh */
     wallZ(w) {
@@ -7395,7 +7395,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       }
       for (const o of out) o.poly = this.wallPolygon(w, o.ua, o.ub); return out;
     }
-    toJSON() { return { materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
+    toJSON() { return { ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
     static fromJSON(data) {
       const d = new BimDoc(); if (!data) return d;
       d.groups = (data.groups &amp;&amp; data.groups.length ? data.groups : d.groups).map((g) =&gt; JSON.parse(JSON.stringify(g))); if (data.levels &amp;&amp; data.levels.length) d.levels = data.levels.map((l) =&gt; Object.assign({}, l)); d.walls = (data.walls || []).map((w) =&gt; Object.assign(WALL_DEF(), w, { a: w.a.slice(), b: w.b.slice() }));
@@ -7405,6 +7405,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       d.dims = (data.dims || []).map((x) =&gt; JSON.parse(JSON.stringify(x))); d.dimSeq = data.dimSeq || d.dims.reduce((m, x) =&gt; Math.max(m, x.id), 0);
       if (data.types) { const dt = defaultTypes(); for (const c of Object.keys(dt)) d.types[c] = (data.types[c] &amp;&amp; data.types[c].length ? data.types[c] : dt[c]).map((t) =&gt; ({ id: t.id, name: t.name, p: Object.assign({}, t.p) })); }
       d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of [&#39;rooms&#39;, &#39;areas&#39;, &#39;seps&#39;, &#39;schedules&#39;, &#39;notes&#39;, &#39;comps&#39;, &#39;mlines&#39;, &#39;refs&#39;, &#39;texts3d&#39;, &#39;shafts&#39;, &#39;curtains&#39;, &#39;unders&#39;, &#39;mgroups&#39;, &#39;joins&#39;, &#39;joinOff&#39;]) d[k] = JSON.parse(JSON.stringify(data[k] || [])); for (const u of d.unders) if (u.kind === &#39;cad&#39;) d.fitUnder(u); for (const k of [&#39;openings&#39;, &#39;floors&#39;, &#39;columns&#39;, &#39;sections&#39;, &#39;sheets&#39;]) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
+      d.ifc = data.ifc &amp;&amp; typeof data.ifc === &#39;object&#39; ? JSON.parse(JSON.stringify(data.ifc)) : {}; if (data.uid) d.uid = String(data.uid);
       if (Array.isArray(data.materials) &amp;&amp; data.materials.length) d.materials = data.materials.map((m) =&gt; normMat(m)).filter(Boolean);
       for (const w of d.walls) { if (!d.group(w.grp)) w.grp = d.groups[0].id; if (!d.levels.some((l) =&gt; l.id === w.base)) w.base = d.levels[0].id; }
       return d;
@@ -8298,11 +8299,145 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     },
     matDelete(name) { const i = this.materials.findIndex((m) =&gt; m.name === name); if (i &lt; 0 || this.materials.length &lt; 2 || this.matUsage(name) &gt; 0) return false; this.materials.splice(i, 1); return true; }
   });
+
+  /* ---- THAM SỐ IFC cho mọi element: Export to IFC / Export to IFC As / IFC Predefined Type / IfcGUID ---- */
+  function newUid() { let u = &#39;&#39;; for (let i = 0; i &lt; 16; i++) u += Math.floor(Math.random() * 16).toString(16); return u; }
+  const IFC_CLASSES = {
+    IfcWall: [&#39;STANDARD&#39;, &#39;MOVABLE&#39;, &#39;PARAPET&#39;, &#39;PARTITIONING&#39;, &#39;PLUMBINGWALL&#39;, &#39;SHEAR&#39;, &#39;SOLIDWALL&#39;, &#39;ELEMENTEDWALL&#39;, &#39;POLYGONAL&#39;, &#39;WAVEWALL&#39;, &#39;NOTDEFINED&#39;],
+    IfcSlab: [&#39;FLOOR&#39;, &#39;ROOF&#39;, &#39;LANDING&#39;, &#39;BASESLAB&#39;, &#39;NOTDEFINED&#39;],
+    IfcRoof: [&#39;FLAT_ROOF&#39;, &#39;SHED_ROOF&#39;, &#39;GABLE_ROOF&#39;, &#39;HIP_ROOF&#39;, &#39;MANSARD_ROOF&#39;, &#39;BARREL_ROOF&#39;, &#39;FREEFORM&#39;, &#39;NOTDEFINED&#39;],
+    IfcColumn: [&#39;COLUMN&#39;, &#39;PILASTER&#39;, &#39;NOTDEFINED&#39;], IfcBeam: [&#39;BEAM&#39;, &#39;JOIST&#39;, &#39;HOLLOWCORE&#39;, &#39;LINTEL&#39;, &#39;SPANDREL&#39;, &#39;T_BEAM&#39;, &#39;NOTDEFINED&#39;],
+    IfcMember: [&#39;BRACE&#39;, &#39;CHORD&#39;, &#39;COLLAR&#39;, &#39;MEMBER&#39;, &#39;MULLION&#39;, &#39;PLATE&#39;, &#39;POST&#39;, &#39;PURLIN&#39;, &#39;RAFTER&#39;, &#39;STRINGER&#39;, &#39;STRUT&#39;, &#39;STUD&#39;, &#39;NOTDEFINED&#39;],
+    IfcPlate: [&#39;CURTAIN_PANEL&#39;, &#39;SHEET&#39;, &#39;FLANGE_PLATE&#39;, &#39;NOTDEFINED&#39;], IfcCovering: [&#39;CEILING&#39;, &#39;FLOORING&#39;, &#39;CLADDING&#39;, &#39;ROOFING&#39;, &#39;INSULATION&#39;, &#39;MEMBRANE&#39;, &#39;SLEEVING&#39;, &#39;WRAPPING&#39;, &#39;NOTDEFINED&#39;],
+    IfcStair: [&#39;STRAIGHT_RUN_STAIR&#39;, &#39;TWO_STRAIGHT_RUN_STAIR&#39;, &#39;QUARTER_WINDING_STAIR&#39;, &#39;QUARTER_TURN_STAIR&#39;, &#39;HALF_WINDING_STAIR&#39;, &#39;HALF_TURN_STAIR&#39;, &#39;TWO_QUARTER_WINDING_STAIR&#39;, &#39;TWO_QUARTER_TURN_STAIR&#39;, &#39;THREE_QUARTER_WINDING_STAIR&#39;, &#39;THREE_QUARTER_TURN_STAIR&#39;, &#39;SPIRAL_STAIR&#39;, &#39;DOUBLE_RETURN_STAIR&#39;, &#39;CURVED_RUN_STAIR&#39;, &#39;TWO_CURVED_RUN_STAIR&#39;, &#39;NOTDEFINED&#39;],
+    IfcRamp: [&#39;STRAIGHT_RUN_RAMP&#39;, &#39;TWO_STRAIGHT_RUN_RAMP&#39;, &#39;QUARTER_TURN_RAMP&#39;, &#39;TWO_QUARTER_TURN_RAMP&#39;, &#39;HALF_TURN_RAMP&#39;, &#39;SPIRAL_RAMP&#39;, &#39;NOTDEFINED&#39;],
+    IfcRailing: [&#39;HANDRAIL&#39;, &#39;GUARDRAIL&#39;, &#39;BALUSTRADE&#39;, &#39;NOTDEFINED&#39;], IfcDoor: [&#39;DOOR&#39;, &#39;GATE&#39;, &#39;TRAPDOOR&#39;, &#39;NOTDEFINED&#39;], IfcWindow: [&#39;WINDOW&#39;, &#39;SKYLIGHT&#39;, &#39;LIGHTDOME&#39;, &#39;NOTDEFINED&#39;],
+    IfcCurtainWall: [&#39;NOTDEFINED&#39;], IfcFurniture: [&#39;BED&#39;, &#39;CHAIR&#39;, &#39;DESK&#39;, &#39;FILECABINET&#39;, &#39;SHELF&#39;, &#39;SOFA&#39;, &#39;TABLE&#39;, &#39;TECHNICALCABINET&#39;, &#39;WARDROBE&#39;, &#39;NOTDEFINED&#39;],
+    IfcFooting: [&#39;FOOTING_BEAM&#39;, &#39;PAD_FOOTING&#39;, &#39;PILE_CAP&#39;, &#39;STRIP_FOOTING&#39;, &#39;NOTDEFINED&#39;], IfcSpace: [&#39;SPACE&#39;, &#39;PARKING&#39;, &#39;GFA&#39;, &#39;INTERNAL&#39;, &#39;EXTERNAL&#39;, &#39;NOTDEFINED&#39;],
+    IfcBuildingElementProxy: [&#39;COMPLEX&#39;, &#39;ELEMENT&#39;, &#39;PARTIAL&#39;, &#39;PROVISIONFORVOID&#39;, &#39;PROVISIONFORSPACE&#39;, &#39;NOTDEFINED&#39;]
+  };
+  const IFC_KEYS = { w: &#39;walls&#39;, o: &#39;openings&#39;, f: &#39;floors&#39;, c: &#39;columns&#39;, t: &#39;stairs&#39;, r: &#39;railings&#39;, m: &#39;rooms&#39;, k: &#39;comps&#39;, v: &#39;curtains&#39; };
+  /* mã hoá GUID 128-bit → 22 ký tự IFC (base-64 riêng) */
+  const B64 = &#39;0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$&#39;;
+  function guidFrom(seed) {
+    const h = (str, sd) =&gt; { let a = 0x9e3779b9 ^ sd, b = 0x85ebca6b + sd, c = 0xc2b2ae35 ^ (sd * 7), d = 0x27d4eb2f + sd; for (let i = 0; i &lt; str.length; i++) { const k = str.charCodeAt(i); a = Math.imul(a ^ k, 597399067); b = Math.imul(b ^ k, 2869860233); c = Math.imul(c ^ k, 951274213); d = Math.imul(d ^ k, 2716044179); a ^= b &gt;&gt;&gt; 15; b ^= c &gt;&gt;&gt; 13; c ^= d &gt;&gt;&gt; 17; d ^= a &gt;&gt;&gt; 11; } a = Math.imul(a ^ (a &gt;&gt;&gt; 16), 2246822507); b = Math.imul(b ^ (b &gt;&gt;&gt; 13), 3266489909); return [(a ^ b) &gt;&gt;&gt; 0, (b ^ c) &gt;&gt;&gt; 0, (c ^ d) &gt;&gt;&gt; 0, (d ^ a) &gt;&gt;&gt; 0]; };
+    const w = h(seed, 1); let v = 0n; for (const x of w) v = (v &lt;&lt; 32n) | BigInt(x); let out = &#39;&#39;; for (let i = 0; i &lt; 22; i++) { const bits = i === 0 ? 2n : 6n; out = B64[Number(v &amp; 63n)] + out; v &gt;&gt;= 6n; } return out;
+  }
+  const IFC_GUID_RE = /^[0-3][0-9A-Za-z_$]{21}$/;
+  Object.assign(BimDoc.prototype, {
+    ifcKeyKind(key) { return IFC_KEYS[key[0]] || null; },
+    ifcEl(key) { const c = IFC_KEYS[key[0]]; return c ? (this[c] || []).find((x) =&gt; x.id === +key.slice(1)) || null : null; },
+    ifcDefault(key) {
+      const k = key[0], e = this.ifcEl(key); if (!e) return { as: &#39;IfcBuildingElementProxy&#39;, pre: &#39;NOTDEFINED&#39;, on: false };
+      if (k === &#39;w&#39;) return { as: &#39;IfcWall&#39;, pre: &#39;STANDARD&#39;, on: true }; if (k === &#39;o&#39;) return e.kind === &#39;door&#39; ? { as: &#39;IfcDoor&#39;, pre: &#39;DOOR&#39;, on: true } : { as: &#39;IfcWindow&#39;, pre: &#39;WINDOW&#39;, on: true };
+      if (k === &#39;f&#39;) { if (e.sub === &#39;roof&#39;) return { as: &#39;IfcRoof&#39;, pre: { shed: &#39;SHED_ROOF&#39;, gable: &#39;GABLE_ROOF&#39;, hip: &#39;HIP_ROOF&#39; }[e.form] || &#39;FLAT_ROOF&#39;, on: true }; if (e.sub === &#39;ceiling&#39;) return { as: &#39;IfcCovering&#39;, pre: &#39;CEILING&#39;, on: true }; return { as: &#39;IfcSlab&#39;, pre: &#39;FLOOR&#39;, on: true }; }
+      if (k === &#39;c&#39;) return { as: &#39;IfcColumn&#39;, pre: &#39;COLUMN&#39;, on: true }; if (k === &#39;t&#39;) return e.form === &#39;ramp&#39; ? { as: &#39;IfcRamp&#39;, pre: &#39;STRAIGHT_RUN_RAMP&#39;, on: true } : { as: &#39;IfcStair&#39;, pre: { straight: &#39;STRAIGHT_RUN_STAIR&#39;, L: &#39;QUARTER_TURN_STAIR&#39;, U: &#39;HALF_TURN_STAIR&#39; }[e.form] || &#39;NOTDEFINED&#39;, on: true };
+      if (k === &#39;r&#39;) return { as: &#39;IfcRailing&#39;, pre: &#39;GUARDRAIL&#39;, on: true }; if (k === &#39;m&#39;) return { as: &#39;IfcSpace&#39;, pre: &#39;SPACE&#39;, on: true }; if (k === &#39;k&#39;) return { as: &#39;IfcFurniture&#39;, pre: &#39;NOTDEFINED&#39;, on: true };
+      return { as: &#39;IfcCurtainWall&#39;, pre: &#39;NOTDEFINED&#39;, on: true };
+    },
+    ifcGuid(key) { const o = this.ifc[key]; return o &amp;&amp; o.guid ? o.guid : guidFrom(this.uid + &#39;|&#39; + key); },
+    ifcInfo(key) {
+      const o = this.ifc[key] || {}, d = this.ifcDefault(key), as = o.as || &#39;&#39;, pre = o.pre || &#39;&#39;, exp = o.exp === &#39;yes&#39; || o.exp === &#39;no&#39; ? o.exp : &#39;type&#39;, effAs = as || d.as, list = IFC_CLASSES[effAs] || [&#39;NOTDEFINED&#39;];
+      const effPre = pre &amp;&amp; list.includes(pre) ? pre : (as &amp;&amp; as !== d.as ? &#39;NOTDEFINED&#39; : d.pre);
+      return { exp, as, pre, guid: this.ifcGuid(key), custom: !!(o.guid), effAs, effPre, on: exp === &#39;yes&#39; ? true : exp === &#39;no&#39; ? false : d.on, def: d };
+    },
+    ifcSet(key, patch) {
+      if (!this.ifcEl(key) || !patch) return false; const o = Object.assign({}, this.ifc[key] || {});
+      if (patch.exp !== undefined) { if (![&#39;type&#39;, &#39;yes&#39;, &#39;no&#39;].includes(patch.exp)) return false; o.exp = patch.exp; }
+      if (patch.as !== undefined) { if (patch.as &amp;&amp; !IFC_CLASSES[patch.as]) return false; o.as = patch.as; if (o.pre &amp;&amp; !(IFC_CLASSES[patch.as || this.ifcDefault(key).as] || []).includes(o.pre)) o.pre = &#39;&#39;; }
+      if (patch.pre !== undefined) { if (patch.pre &amp;&amp; !(IFC_CLASSES[o.as || this.ifcDefault(key).as] || []).includes(patch.pre)) return false; o.pre = patch.pre; }
+      if (patch.guid !== undefined) { if (patch.guid === &#39;&#39;) delete o.guid; else if (IFC_GUID_RE.test(patch.guid)) o.guid = patch.guid; else return false; }
+      if (!o.exp || o.exp === &#39;type&#39;) delete o.exp; if (!o.as) delete o.as; if (!o.pre) delete o.pre; if (Object.keys(o).length) this.ifc[key] = o; else delete this.ifc[key]; return true;
+    },
+    /* mọi element có thể xuất IFC: [{key, el}] */
+    ifcElements() { const out = []; for (const k of Object.keys(IFC_KEYS)) for (const e of this[IFC_KEYS[k]] || []) out.push({ key: k + e.id, el: e }); return out; }
+  });
   BimDoc.flatFilterSegs = flatFilterSegs;
   BimDoc.outsideSegs3 = outsideSegs3; BimDoc.intersectSegs = intersectSegs;
   const SCHED_NAME = { rooms: &#39;Room schedule&#39;, areas: &#39;Area schedule&#39;, doors: &#39;Door schedule&#39;, windows: &#39;Window schedule&#39;, walls: &#39;Wall schedule&#39;, floors: &#39;Floor/ceiling/roof schedule&#39;, columns: &#39;Column schedule&#39;, stairs: &#39;Stair schedule&#39; };
-  const api = { PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
+  const api = { IFC_CLASSES, IFC_GUID_RE, guidFrom, PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
   if (typeof module !== &#39;undefined&#39; &amp;&amp; module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).model = api;
+})(typeof self !== &#39;undefined&#39; ? self : globalThis);
+&lt;/script&gt;
+&lt;script&gt;/* KM BIM — xuất file IFC4 (STEP, .ifc): dự án, địa điểm, công trình, tầng, và các element có hình khối đùn (extruded).
+   exportIfc(doc, opts) -&gt; chuỗi nội dung file. Chỉ xuất element có &quot;Export to IFC&quot; bật; lớp/kiểu IFC và IfcGUID lấy từ doc.ifcInfo(key). */
+(function (root) {
+  &#39;use strict&#39;;
+  const M = (root.KMBim &amp;&amp; root.KMBim.model) || (typeof require !== &#39;undefined&#39; ? require(&#39;./model.js&#39;) : null);
+  /* chuỗi IFC: nháy đơn nhân đôi, ký tự ngoài ASCII mã hoá \X2\....\X0\ */
+  function enc(s) {
+    let o = &#39;&#39;; for (const ch of String(s === undefined || s === null ? &#39;&#39; : s)) {
+      const c = ch.codePointAt(0); if (ch === &quot;&#39;&quot;) o += &quot;&#39;&#39;&quot;; else if (ch === &#39;\\&#39;) o += &#39;\\\\&#39;; else if (c &lt; 32) continue; else if (c &lt; 127) o += ch;
+      else { const u = c &gt; 0xffff ? [0xd800 + ((c - 0x10000) &gt;&gt; 10), 0xdc00 + ((c - 0x10000) &amp; 1023)] : [c]; o += u.map((x) =&gt; &#39;\\X2\\&#39; + x.toString(16).toUpperCase().padStart(4, &#39;0&#39;) + &#39;\\X0\\&#39;).join(&#39;&#39;); }
+    } return &quot;&#39;&quot; + o + &quot;&#39;&quot;;
+  }
+  const f = (v) =&gt; { v = Math.abs(v) &lt; 1e-9 ? 0 : v; const s = String(+v.toFixed(4)); return s.includes(&#39;.&#39;) || s.includes(&#39;e&#39;) ? s : s + &#39;.&#39;; };
+  const area = (p) =&gt; { let a = 0; for (let i = 0; i &lt; p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
+  function cleanPoly(p) { const o = []; for (const q of p || []) { const l = o[o.length - 1]; if (!l || Math.hypot(q[0] - l[0], q[1] - l[1]) &gt; 0.01) o.push([q[0], q[1]]); } if (o.length &gt; 1 &amp;&amp; Math.hypot(o[0][0] - o[o.length - 1][0], o[0][1] - o[o.length - 1][1]) &lt; 0.01) o.pop(); return o.length &gt;= 3 &amp;&amp; Math.abs(area(o)) &gt; 1 ? (area(o) &lt; 0 ? o.reverse() : o) : null; }
+
+  function exportIfc(doc, opts) {
+    opts = opts || {}; const lines = []; let n = 0; const add = (s) =&gt; { lines.push(&#39;#&#39; + (++n) + &#39;=&#39; + s + &#39;;&#39;); return n; }, R = (i) =&gt; &#39;#&#39; + i, L = (a) =&gt; &#39;(&#39; + a.map((i) =&gt; &#39;#&#39; + i).join(&#39;,&#39;) + &#39;)&#39;;
+    const uid = doc.uid || &#39;kmbim&#39;, G = (k) =&gt; &quot;&#39;&quot; + M.guidFrom(uid + &#39;|&#39; + k) + &quot;&#39;&quot;, now = opts.now || Math.floor(Date.now() / 1000);
+    const pt3 = (x, y, z) =&gt; add(&#39;IFCCARTESIANPOINT((&#39; + f(x) + &#39;,&#39; + f(y) + &#39;,&#39; + f(z) + &#39;))&#39;), dir3 = (x, y, z) =&gt; add(&#39;IFCDIRECTION((&#39; + f(x) + &#39;,&#39; + f(y) + &#39;,&#39; + f(z) + &#39;))&#39;);
+    const ax3 = (x, y, z) =&gt; add(&#39;IFCAXIS2PLACEMENT3D(&#39; + R(pt3(x, y, z)) + &#39;,$,$)&#39;);
+    const origin = pt3(0, 0, 0), world = add(&#39;IFCAXIS2PLACEMENT3D(&#39; + R(origin) + &#39;,$,$)&#39;), up = dir3(0, 0, 1);
+    const units = add(&#39;IFCUNITASSIGNMENT(&#39; + L([add(&#39;IFCSIUNIT(*,.LENGTHUNIT.,.MILLI.,.METRE.)&#39;), add(&#39;IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.)&#39;), add(&#39;IFCSIUNIT(*,.VOLUMEUNIT.,$,.CUBIC_METRE.)&#39;), add(&#39;IFCSIUNIT(*,.PLANEANGLEUNIT.,$,.RADIAN.)&#39;)]) + &#39;)&#39;);
+    const ctx = add(&#39;IFCGEOMETRICREPRESENTATIONCONTEXT($,\&#39;Model\&#39;,3,1.E-05,&#39; + R(world) + &#39;,$)&#39;), sub = add(&#39;IFCGEOMETRICREPRESENTATIONSUBCONTEXT(\&#39;Body\&#39;,\&#39;Model\&#39;,*,*,*,*,&#39; + R(ctx) + &#39;,$,.MODEL_VIEW.,$)&#39;);
+    const per = add(&quot;IFCPERSON($,&#39;KM&#39;,&#39;BIM&#39;,$,$,$,$,$)&quot;), org = add(&quot;IFCORGANIZATION($,&#39;KM PDF Tools&#39;,$,$,$)&quot;), po = add(&#39;IFCPERSONANDORGANIZATION(&#39; + R(per) + &#39;,&#39; + R(org) + &#39;,$)&#39;), app = add(&quot;IFCAPPLICATION(&quot; + R(org) + &quot;,&#39;1.0&#39;,&#39;KM BIM tool&#39;,&#39;KMBIM&#39;)&quot;);
+    const oh = add(&#39;IFCOWNERHISTORY(&#39; + R(po) + &#39;,&#39; + R(app) + &#39;,$,.NOCHANGE.,$,$,$,&#39; + now + &#39;)&#39;);
+    const project = add(&#39;IFCPROJECT(&#39; + G(&#39;project&#39;) + &#39;,&#39; + R(oh) + &#39;,&#39; + enc(doc.name || &#39;BIM Project&#39;) + &#39;,$,$,$,$,&#39; + L([ctx]) + &#39;,&#39; + R(units) + &#39;)&#39;);
+    const plSite = add(&#39;IFCLOCALPLACEMENT($,&#39; + R(world) + &#39;)&#39;), site = add(&#39;IFCSITE(&#39; + G(&#39;site&#39;) + &#39;,&#39; + R(oh) + &quot;,&#39;Site&#39;,$,$,&quot; + R(plSite) + &#39;,$,$,.ELEMENT.,$,$,$,$,$)&#39;);
+    const plB = add(&#39;IFCLOCALPLACEMENT(&#39; + R(plSite) + &#39;,&#39; + R(world) + &#39;)&#39;), bld = add(&#39;IFCBUILDING(&#39; + G(&#39;building&#39;) + &#39;,&#39; + R(oh) + &#39;,&#39; + enc(doc.name || &#39;Building&#39;) + &#39;,$,$,&#39; + R(plB) + &#39;,$,$,.ELEMENT.,$,$,$)&#39;);
+    const stor = {}; for (const lv of doc.levels) { const pl = add(&#39;IFCLOCALPLACEMENT(&#39; + R(plB) + &#39;,&#39; + R(ax3(0, 0, lv.elev)) + &#39;)&#39;); stor[lv.id] = { lv, pl, id: add(&#39;IFCBUILDINGSTOREY(&#39; + G(&#39;level&#39; + lv.id) + &#39;,&#39; + R(oh) + &#39;,&#39; + enc(lv.name) + &#39;,$,$,&#39; + R(pl) + &#39;,$,$,.ELEMENT.,&#39; + f(lv.elev) + &#39;)&#39;), els: [], spaces: [] }; }
+    add(&#39;IFCRELAGGREGATES(&#39; + G(&#39;agg-p&#39;) + &#39;,&#39; + R(oh) + &#39;,$,$,&#39; + R(project) + &#39;,&#39; + L([site]) + &#39;)&#39;); add(&#39;IFCRELAGGREGATES(&#39; + G(&#39;agg-s&#39;) + &#39;,&#39; + R(oh) + &#39;,$,$,&#39; + R(site) + &#39;,&#39; + L([bld]) + &#39;)&#39;);
+    add(&#39;IFCRELAGGREGATES(&#39; + G(&#39;agg-b&#39;) + &#39;,&#39; + R(oh) + &#39;,$,$,&#39; + R(bld) + &#39;,&#39; + L(Object.values(stor).map((s) =&gt; s.id)) + &#39;)&#39;);
+    const mats = {}, matOf = (name) =&gt; mats[name] || (mats[name] = add(&#39;IFCMATERIAL(&#39; + enc(name) + &#39;)&#39;));
+    const solid2 = (poly, zRel, h) =&gt; { const p = cleanPoly(poly); if (!p || !(h &gt; 0.5)) return null; const pts = p.concat([p[0]]).map((q) =&gt; add(&#39;IFCCARTESIANPOINT((&#39; + f(q[0]) + &#39;,&#39; + f(q[1]) + &#39;))&#39;)), pl = add(&#39;IFCPOLYLINE(&#39; + L(pts) + &#39;)&#39;); return add(&#39;IFCEXTRUDEDAREASOLID(&#39; + R(add(&#39;IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,&#39; + R(pl) + &#39;)&#39;)) + &#39;,&#39; + R(ax3(0, 0, zRel)) + &#39;,&#39; + R(up) + &#39;,&#39; + f(h) + &#39;)&#39;); };
+    const shape = (solids) =&gt; { const s = solids.filter(Boolean); return s.length ? add(&#39;IFCPRODUCTDEFINITIONSHAPE($,$,&#39; + L([add(&#39;IFCSHAPEREPRESENTATION(&#39; + R(sub) + &quot;,&#39;Body&#39;,&#39;SweptSolid&#39;,&quot; + L(s) + &#39;)&#39;)]) + &#39;)&#39;) : null; };
+    const place = (lvId) =&gt; add(&#39;IFCLOCALPLACEMENT(&#39; + R((stor[lvId] || Object.values(stor)[0]).pl) + &#39;,&#39; + R(world) + &#39;)&#39;);
+    const ex = (lvId, polys) =&gt; { const S = stor[lvId] || Object.values(stor)[0], e = S.lv.elev; return shape(polys.map((q) =&gt; solid2(q.poly, q.z0 - e, q.z1 - q.z0))); };
+    const pre = (info) =&gt; &#39;.&#39; + (info.effPre || &#39;NOTDEFINED&#39;) + &#39;.&#39;;
+    const made = {}, stats = {};
+    const prop = (name, kind, val) =&gt; add(&#39;IFCPROPERTYSINGLEVALUE(&#39; + enc(name) + &#39;,$,&#39; + kind + &#39;(&#39; + val + &#39;),$)&#39;);
+    const pset = (key, name, props, target) =&gt; { if (!props.length) return; const ps = add(&#39;IFCPROPERTYSET(&#39; + G(key + &#39;|&#39; + name) + &#39;,&#39; + R(oh) + &#39;,&#39; + enc(name) + &#39;,$,&#39; + L(props) + &#39;)&#39;); add(&#39;IFCRELDEFINESBYPROPERTIES(&#39; + G(key + &#39;|rel|&#39; + name) + &#39;,&#39; + R(oh) + &#39;,$,$,&#39; + L([target]) + &#39;,&#39; + R(ps) + &#39;)&#39;); };
+    const matRel = (key, target, name) =&gt; { if (name &amp;&amp; doc.material(name)) add(&#39;IFCRELASSOCIATESMATERIAL(&#39; + G(key + &#39;|mat&#39;) + &#39;,&#39; + R(oh) + &#39;,$,$,&#39; + L([target]) + &#39;,&#39; + R(matOf(name)) + &#39;)&#39;); };
+    const generic = (info, key, name, tag, pl, ds) =&gt; add(info.effAs.toUpperCase() + &#39;(&#39; + G(key) + &#39;,&#39; + R(oh) + &#39;,&#39; + enc(name) + &#39;,$,$,&#39; + R(pl) + &#39;,&#39; + (ds ? R(ds) : &#39;$&#39;) + &#39;,&#39; + enc(tag || &#39;&#39;) + &#39;,&#39; + pre(info) + &#39;)&#39;);
+    const b2 = (v) =&gt; (v ? &#39;.T.&#39; : &#39;.F.&#39;);
+    for (const { key, el } of doc.ifcElements()) {
+      const info = doc.ifcInfo(key); if (!info.on) continue; const k = key[0]; let id = null, lvId = el.base, polys = null, name = &#39;&#39;, tag = el.mark || &#39;&#39;;
+      if (k === &#39;w&#39;) { const g = doc.group(el.grp); lvId = el.base; name = g ? g.name : &#39;Wall&#39;; polys = doc.wallSlabs(el).map((q) =&gt; ({ poly: q.poly, z0: q.z0, z1: q.z1 })); }
+      else if (k === &#39;o&#39;) { const w = doc.wall(el.wall), g = doc.openingGeom(el); if (!w || !g) continue; lvId = w.base; name = (el.kind === &#39;door&#39; ? &#39;Door &#39; : &#39;Window &#39;) + el.id; const hw = el.kind === &#39;door&#39; ? 25 : 40, u = g.u, nn = g.n; polys = [{ poly: [[g.p0[0] + nn[0] * hw, g.p0[1] + nn[1] * hw], [g.p1[0] + nn[0] * hw, g.p1[1] + nn[1] * hw], [g.p1[0] - nn[0] * hw, g.p1[1] - nn[1] * hw], [g.p0[0] - nn[0] * hw, g.p0[1] - nn[1] * hw]], z0: g.z0, z1: g.z1 }]; void u; }
+      else if (k === &#39;f&#39;) { const z = doc.floorZ(el); name = el.sub === &#39;roof&#39; ? &#39;Roof &#39; + el.id : &#39;Floor &#39; + el.id; polys = [{ poly: el.pts, z0: z.z0, z1: z.z1 }]; }
+      else if (k === &#39;c&#39;) { const z = doc.columnZ(el); name = &#39;Column &#39; + el.id; polys = [{ poly: doc.columnPolygon(el), z0: z.z0, z1: z.z1 }]; }
+      else if (k === &#39;t&#39;) { name = (el.form === &#39;ramp&#39; ? &#39;Ramp &#39; : &#39;Stair &#39;) + el.id; polys = doc.stairGeom(el).steps.map((q) =&gt; ({ poly: q.poly, z0: q.z0, z1: q.z1 })); }
+      else if (k === &#39;r&#39;) { const z = doc.railZ(el); name = &#39;Railing &#39; + el.id; polys = [{ poly: doc.railPoly(el), z0: z.z0, z1: z.z1 }]; }
+      else if (k === &#39;m&#39;) { const e = doc.level(el.base).elev; name = el.name || &#39;Room&#39;; polys = [{ poly: el.pts, z0: e, z1: e + (el.h || 2700) }]; tag = el.num || &#39;&#39;; }
+      else if (k === &#39;k&#39;) { name = (el.kind || &#39;Component&#39;) + &#39; &#39; + el.id; polys = doc.compParts(el).map((q) =&gt; ({ poly: q.poly, z0: q.z0, z1: q.z1 })); }
+      else if (k === &#39;v&#39;) { const cb = doc.curtainBoxes(el), nn = [-cb.u[1], cb.u[0]]; name = &#39;Curtain wall &#39; + el.id; polys = cb.boxes.map((b) =&gt; { const P = (s, o) =&gt; [el.a[0] + cb.u[0] * s + nn[0] * o, el.a[1] + cb.u[1] * s + nn[1] * o], d = (b.d || 50) / 2; return { poly: [P(b.s0, -d), P(b.s1, -d), P(b.s1, d), P(b.s0, d)], z0: b.z0, z1: b.z1 }; }); }
+      if (!polys) continue; if (!stor[lvId]) lvId = doc.levels[0].id; const pl = place(lvId), ds = ex(lvId, polys);
+      if (info.effAs === &#39;IfcDoor&#39; || info.effAs === &#39;IfcWindow&#39;) { const g = doc.openingGeom(el), H = el.h, W = el.w; id = add(info.effAs.toUpperCase() + &#39;(&#39; + G(key) + &#39;,&#39; + R(oh) + &#39;,&#39; + enc(name) + &#39;,$,$,&#39; + R(pl) + &#39;,&#39; + (ds ? R(ds) : &#39;$&#39;) + &#39;,&#39; + enc(tag) + &#39;,&#39; + f(H) + &#39;,&#39; + f(W) + &#39;,&#39; + pre(info) + &#39;,.NOTDEFINED.,$)&#39;); void g; }
+      else if (info.effAs === &#39;IfcSpace&#39;) id = add(&#39;IFCSPACE(&#39; + G(key) + &#39;,&#39; + R(oh) + &#39;,&#39; + enc(name) + &#39;,$,$,&#39; + R(pl) + &#39;,&#39; + (ds ? R(ds) : &#39;$&#39;) + &#39;,&#39; + enc(el.fn || &#39;&#39;) + &#39;,.ELEMENT.,&#39; + pre(info) + &#39;,$)&#39;);
+      if (id === null) id = generic(info, key, name, tag, pl, ds);
+      made[key] = id; stats[info.effAs] = (stats[info.effAs] || 0) + 1; (info.effAs === &#39;IfcSpace&#39; ? stor[lvId].spaces : stor[lvId].els).push(id);
+      if (k === &#39;w&#39;) { const g = doc.group(el.grp); matRel(key, id, g ? doc.groupMat(g) : &#39;&#39;); pset(key, &#39;Pset_WallCommon&#39;, [prop(&#39;IsExternal&#39;, &#39;IFCBOOLEAN&#39;, b2(g &amp;&amp; g.func === &#39;ext&#39;)), prop(&#39;LoadBearing&#39;, &#39;IFCBOOLEAN&#39;, b2(el.struct)), prop(&#39;Reference&#39;, &#39;IFCIDENTIFIER&#39;, enc(name))], id); }
+      if (k === &#39;o&#39;) pset(key, el.kind === &#39;door&#39; ? &#39;Pset_DoorCommon&#39; : &#39;Pset_WindowCommon&#39;, [prop(&#39;FireRating&#39;, &#39;IFCLABEL&#39;, enc(el.fire || &#39;&#39;)), prop(&#39;Reference&#39;, &#39;IFCIDENTIFIER&#39;, enc(name))], id);
+      if (k === &#39;f&#39; || k === &#39;c&#39;) { matRel(key, id, el.mat); }
+      if (el.comments) pset(key, &#39;Pset_KMNotes&#39;, [prop(&#39;Comments&#39;, &#39;IFCTEXT&#39;, enc(el.comments))], id);
+    }
+    /* cửa/cửa sổ: khoét lỗ trên tường chủ và gắn cửa vào lỗ */
+    for (const o of doc.openings) {
+      const ko = &#39;o&#39; + o.id, kw = &#39;w&#39; + o.wall; if (!made[kw]) continue; const g = doc.openingGeom(o), w = doc.wall(o.wall); if (!g || !w) continue; const lvId = stor[w.base] ? w.base : doc.levels[0].id, e = stor[lvId].lv.elev, ho = g.eL + 30, hi = g.eR + 30, nn = g.n;
+      const poly = [[g.p0[0] + nn[0] * ho, g.p0[1] + nn[1] * ho], [g.p1[0] + nn[0] * ho, g.p1[1] + nn[1] * ho], [g.p1[0] - nn[0] * hi, g.p1[1] - nn[1] * hi], [g.p0[0] - nn[0] * hi, g.p0[1] - nn[1] * hi]], s = solid2(poly, g.z0 - e, g.z1 - g.z0); if (!s) continue;
+      const op = add(&#39;IFCOPENINGELEMENT(&#39; + G(ko + &#39;|void&#39;) + &#39;,&#39; + R(oh) + &quot;,&#39;Opening&#39;,$,$,&quot; + R(place(lvId)) + &#39;,&#39; + R(shape([s])) + &#39;,$,.OPENING.)&#39;);
+      add(&#39;IFCRELVOIDSELEMENT(&#39; + G(ko + &#39;|rv&#39;) + &#39;,&#39; + R(oh) + &#39;,$,$,&#39; + R(made[kw]) + &#39;,&#39; + R(op) + &#39;)&#39;); if (made[ko]) add(&#39;IFCRELFILLSELEMENT(&#39; + G(ko + &#39;|rf&#39;) + &#39;,&#39; + R(oh) + &#39;,$,$,&#39; + R(op) + &#39;,&#39; + R(made[ko]) + &#39;)&#39;);
+    }
+    for (const S of Object.values(stor)) { if (S.els.length) add(&#39;IFCRELCONTAINEDINSPATIALSTRUCTURE(&#39; + G(&#39;cont&#39; + S.lv.id) + &#39;,&#39; + R(oh) + &#39;,$,$,&#39; + L(S.els) + &#39;,&#39; + R(S.id) + &#39;)&#39;); if (S.spaces.length) add(&#39;IFCRELAGGREGATES(&#39; + G(&#39;spc&#39; + S.lv.id) + &#39;,&#39; + R(oh) + &#39;,$,$,&#39; + R(S.id) + &#39;,&#39; + L(S.spaces) + &#39;)&#39;); }
+    const d = new Date(now * 1000).toISOString().slice(0, 19);
+    const head = &#39;ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((\&#39;ViewDefinition [CoordinationView]\&#39;),\&#39;2;1\&#39;);\nFILE_NAME(&#39; + enc((opts.fileName || &#39;model&#39;) + &#39;.ifc&#39;) + &#39;,\&#39;&#39; + d + &#39;\&#39;,(\&#39;KM BIM\&#39;),(\&#39;KM PDF Tools\&#39;),\&#39;KM BIM tool\&#39;,\&#39;KM BIM tool\&#39;,\&#39;\&#39;);\nFILE_SCHEMA((\&#39;IFC4\&#39;));\nENDSEC;\nDATA;\n&#39;;
+    return { text: head + lines.join(&#39;\n&#39;) + &#39;\nENDSEC;\nEND-ISO-10303-21;\n&#39;, stats, count: n };
+  }
+  const api = { exportIfc, enc };
+  if (typeof module !== &#39;undefined&#39; &amp;&amp; module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).ifc = api;
 })(typeof self !== &#39;undefined&#39; ? self : globalThis);
 &lt;/script&gt;
 &lt;script&gt;/* KM BIM — bộ vẽ vector 2D (mặt bằng / mặt đứng / mặt cắt) thuần hình học, chạy được trong node để kiểm tra.
@@ -8593,6 +8728,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   K.tread = path(&#39;M5 28V23H11V18H17V13H23V9&#39;, &#39;none&#39;, SL, 1.6) + path(&#39;M5 28H23&#39;, &#39;none&#39;, SL, 1.6) + path(&#39;M5 23L3 25.5&#39;, &#39;none&#39;, SL, 1) + text(5.2, 19.5, &#39;1&#39;, 7.5, SL) + text(12, 14.5, &#39;2&#39;, 7.5, SL) + text(21, 9, &#39;3&#39;, 7.5, SL);
   K.keynote = poly(&#39;16,3.5 27,9.7 27,22.3 16,28.5 5,22.3 5,9.7&#39;, DL, { stroke: C.ink, &#39;stroke-width&#39;: &#39;1.4&#39; }) + path(&#39;M12 11.5C10.2 11.5 10.8 14.5 9.2 16C10.8 17.5 10.2 20.5 12 20.5M20 11.5C21.8 11.5 21.2 14.5 22.8 16C21.2 17.5 21.8 20.5 20 20.5&#39;, &#39;none&#39;, O, 1.7) + rect(13.5, 14, 5, 4, &#39;none&#39;, 1, { stroke: O, &#39;stroke-width&#39;: &#39;1.4&#39; });
   K.material = circ(16, 16, 12, &#39;#e9edf5&#39;, { stroke: D, &#39;stroke-width&#39;: &#39;1.4&#39; }) + path(&#39;M16 4A12 12 0 0 1 28 16L16 16Z&#39;, O, D, 1.2) + path(&#39;M28 16A12 12 0 0 1 16 28L16 16Z&#39;, C.green, D, 1.2) + path(&#39;M16 28A12 12 0 0 1 4 16L16 16Z&#39;, C.gold, D, 1.2) + path(&#39;M4 16A12 12 0 0 1 16 4L16 16Z&#39;, DL, D, 1.2) + circ(16, 16, 12, &#39;none&#39;, { stroke: D, &#39;stroke-width&#39;: &#39;1.5&#39; });
+  K.ifc = rect(5, 3, 22, 26, &#39;#e8edf6&#39;, 2, { stroke: D, &#39;stroke-width&#39;: &#39;1.4&#39; }) + path(&#39;M19 3V10H27&#39;, &#39;none&#39;, D, 1.3) + text(7, 22, &#39;IFC&#39;, 9, &#39;#2f6fdf&#39;) + path(&#39;M9 26H23&#39;, &#39;none&#39;, O, 2);
   K.legend = [[3, 3, D], [12, 3, O], [21, 3, D], [3, 12, C.green], [12, 12, C.gold], [3, 21, C.red]].map((q) =&gt; rect(q[0], q[1], 7, 7, q[2], 1, { stroke: &#39;none&#39; })).join(&#39;&#39;) + path(&#39;M21 13H29M21 17H29M12 24H29M12 28H26&#39;, &#39;none&#39;, C.grayD, 1.4);
   K.symbol = circ(16, 16, 13.5, C.paper, { stroke: C.ink, &#39;stroke-width&#39;: &#39;1.6&#39; }) + poly(&#39;16,4.5 21.3,23 16,19.8 10.7,23&#39;, D, { stroke: C.ink, &#39;stroke-width&#39;: &#39;1&#39; }) + text(13, 17.2, &#39;A&#39;, 7.5, C.paper);
   K.spath = path(&#39;M4 28V23H10V18H16V13H22V8H28&#39;, &#39;none&#39;, SL, 1.6) + path(&#39;M4 28H28&#39;, &#39;none&#39;, SL, 1.2, { opacity: &#39;0.0&#39; }) + path(&#39;M7 21L24 6&#39;, &#39;none&#39;, C.ink, 1.5) + arr(24, 6, 1, -0.9, C.ink, 5);
@@ -10780,6 +10916,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     { id: &#39;mng&#39;, label: &#39;Manage&#39;, panels: [
       { label: &#39;Project&#39;, btns: [{ label: &#39;New&#39;, ico: &#39;new&#39;, cmd: &#39;new&#39; }, { label: &#39;Open&#39;, ico: &#39;open&#39;, cmd: &#39;open&#39; }, { label: &#39;Save&#39;, ico: &#39;save&#39;, cmd: &#39;save&#39; }, { label: &#39;Export image&#39;, ico: &#39;image&#39;, cmd: &#39;png&#39;, title: &#39;Export the current view as an image (PNG)&#39; }] },
       { label: &#39;Group&#39;, btns: [{ label: &#39;Wall group&#39;, ico: &#39;wall&#39;, cmd: &#39;addgroup&#39;, title: &#39;Add a new wall group (thickness, height, color)&#39; }] },
+      { label: &#39;Export&#39;, btns: [{ label: &#39;Export IFC&#39;, ico: &#39;ifc&#39;, cmd: &#39;exportifc&#39;, big: true, title: &#39;Export the model to an IFC4 file (.ifc): walls, doors, windows, floors, columns, stairs, railings, rooms, furniture, curtain walls with GUIDs, classes and predefined types from the IFC Parameters&#39; }] },
       { label: &#39;Settings&#39;, btns: [{ label: &#39;Materials&#39;, ico: &#39;material&#39;, cmd: &#39;materials&#39;, big: true, title: &#39;Material Browser: project materials with Identity, Graphics (shading, surface / cut patterns) and Appearance&#39; }] }
     ] }
   ];
@@ -11104,6 +11241,16 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     if (a === &#39;delsheet&#39;) { const id = sh.id; commit(() =&gt; doc.removeSheet(id)); setView(&#39;plan&#39;); return; }
     if (a.startsWith(&#39;rmvp:&#39;)) { const id = +a.slice(5); if (S.vpSel === id) S.vpSel = null; commit(() =&gt; doc.removeViewport(sh.id, id)); }
   }
+  /* nhóm tham số IFC (như Revit: IFC Parameters) cho wall / cửa / sàn / cột / thang / lan can / phòng / đồ rời / vách kính */
+  function ifcSec(keys) {
+    keys = keys.filter((k) =&gt; doc.ifcEl(k)); if (!keys.length) return &#39;&#39;; const I = keys.map((k) =&gt; doc.ifcInfo(k)), one = keys.length === 1, same = (f) =&gt; I.every((x) =&gt; f(x) === f(I[0])), kd = keys.join(&#39; &#39;);
+    const sel = (a, opts, v) =&gt; &#39;&lt;select data-ifc=&quot;&#39; + a + &#39;&quot; data-ik=&quot;&#39; + kd + &#39;&quot;&gt;&#39; + opts.map(([o, l]) =&gt; &#39;&lt;option value=&quot;&#39; + o + &#39;&quot;&#39; + (String(o) === String(v) ? &#39; selected&#39; : &#39;&#39;) + &#39;&gt;&#39; + esc(l) + &#39;&lt;/option&gt;&#39;).join(&#39;&#39;) + &#39;&lt;/select&gt;&#39;;
+    const d0 = I[0].def, asV = same((x) =&gt; x.as) ? I[0].as : &#39;__mixed&#39;, preV = same((x) =&gt; x.pre) ? I[0].pre : &#39;__mixed&#39;, cls = Object.keys(MD.IFC_CLASSES), curAs = same((x) =&gt; x.effAs) ? I[0].effAs : d0.as;
+    return psec(&#39;IFC Parameters&#39;, prow(&#39;Export to IFC&#39;, sel(&#39;exp&#39;, [[&#39;type&#39;, &#39;By Type&#39;], [&#39;yes&#39;, &#39;Yes&#39;], [&#39;no&#39;, &#39;No&#39;]], same((x) =&gt; x.exp) ? I[0].exp : &#39;__mixed&#39;))
+      + prow(&#39;Export to IFC As&#39;, sel(&#39;as&#39;, [[&#39;&#39;, &#39;By Type (&#39; + d0.as + &#39;)&#39;]].concat(asV === &#39;__mixed&#39; ? [[&#39;__mixed&#39;, &#39;— varies —&#39;]] : []).concat(cls.map((c) =&gt; [c, c])), asV))
+      + prow(&#39;IFC Predefined Type&#39;, sel(&#39;pre&#39;, [[&#39;&#39;, &#39;By Type (&#39; + (same((x) =&gt; x.effPre) ? I[0].effPre : &#39;…&#39;) + &#39;)&#39;]].concat(preV === &#39;__mixed&#39; ? [[&#39;__mixed&#39;, &#39;— varies —&#39;]] : []).concat((MD.IFC_CLASSES[curAs] || []).map((c) =&gt; [c, c])), preV))
+      + prow(&#39;IfcGUID&#39;, one ? &#39;&lt;input type=&quot;text&quot; data-ifc=&quot;guid&quot; data-ik=&quot;&#39; + kd + &#39;&quot; value=&quot;&#39; + esc(I[0].guid) + &#39;&quot; spellcheck=&quot;false&quot; title=&quot;22-character IFC GUID. Clear the box to regenerate it automatically.&quot;&#39; + (I[0].custom ? &#39; style=&quot;font-style:italic&quot;&#39; : &#39;&#39;) + &#39;&gt;&#39; : &#39;*varies*&#39;, one ? &#39;&#39; : &#39;ro&#39;));
+  }
   function renderProps() {
     syncDefs();
     if (isSheet()) { renderSheetProps(); return; }
@@ -11238,6 +11385,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
           + (E.kind === &#39;door&#39; ? psec(&#39;Swing&#39;, prow(&#39;Hinge&#39;, ps(&#39;hand&#39;, [[1, &#39;Left side&#39;], [-1, &#39;Right side&#39;]], E.hand)) + prow(&#39;Opens toward&#39;, ps(&#39;swing&#39;, [[1, &#39;Left side of wall&#39;], [-1, &#39;Right side of wall&#39;]], E.swing))) : &#39;&#39;) + psec(&#39;Identity&#39;, prow(&#39;Mark&#39;, pt(&#39;mark&#39;, E.mark)));
       }
       if (&#39;cf&#39;.includes(k)) h += joinSec(S.esel);
+      if (&#39;ofctrmkv&#39;.includes(k)) h += ifcSec([S.esel]);
       if (!&#39;strmaqnklpxgvu&#39;.includes(k)) h += extraSecs(E, k);
     } else if (S.tool === &#39;grid&#39;) {
       h += gtype(&#39;Grid (being placed)&#39;) + psec(&#39;Identity&#39;, prow(&#39;Next name&#39;, esc(doc.nextGridName()), &#39;ro&#39;) + prow(&#39;Number of grids placed&#39;, doc.grids.length, &#39;ro&#39;)) + &#39;&lt;p class=&quot;hintp&quot;&gt;Names auto-increment 1, 2, 3… or A, B, C… After placing, select a grid to rename it or drag its start / end points.&lt;/p&gt;&#39;;
@@ -11275,6 +11423,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
         + (one ? prow(&#39;Start point X (mm)&#39;, num(&#39;sx&#39;, one.a[0], false, 1)) + prow(&#39;Start point Y (mm)&#39;, num(&#39;sy&#39;, one.a[1], false, 1)) + prow(&#39;End point X (mm)&#39;, num(&#39;ex&#39;, one.b[0], false, 1)) + prow(&#39;End point Y (mm)&#39;, num(&#39;ey&#39;, one.b[1], false, 1)) : &#39;&#39;));
       h += psec(&#39;Identity Data&#39;, prow(&#39;Notes&#39;, txt(&#39;comments&#39;, cm((w) =&gt; w.comments))) + prow(&#39;Mark&#39;, txt(&#39;mark&#39;, cm((w) =&gt; w.mark))));
       h += psec(&#39;Phase&#39;, prow(&#39;Phase Created&#39;, sel(&#39;phase&#39;, [[&#39;new&#39;, &#39;New construction&#39;], [&#39;exist&#39;, &#39;Existing&#39;]], cm((w) =&gt; w.phase))) + prow(&#39;Phase Demolished&#39;, sel(&#39;phaseDem&#39;, [[&#39;none&#39;, &#39;None&#39;], [&#39;new&#39;, &#39;New construction&#39;], [&#39;exist&#39;, &#39;Existing&#39;]], cm((w) =&gt; w.phaseDem))));
+      h += ifcSec(S.sel.map((i) =&gt; &#39;w&#39; + i));
       if (g) h += typeRows(g);
       if (one) h += &#39;&lt;p class=&quot;hintp&quot;&gt;Drag the dot &lt;b style=&quot;color:#4da3ff&quot;&gt;xanh&lt;/b&gt; (start point) / &lt;b style=&quot;color:#ffb04d&quot;&gt;cam&lt;/b&gt; (end point) on a wall to move it; walls joined at that point move with it.&lt;/p&gt;&#39;;
     } else {
@@ -11385,6 +11534,12 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function gid(e) { return +e.target.closest(&#39;[data-g]&#39;).dataset.g; }
   props.addEventListener(&#39;change&#39;, (e) =&gt; {
     const t = e.target, c = t.classList;
+    if (t.dataset.ifc) {
+      const a = t.dataset.ifc, keys = t.dataset.ik.split(&#39; &#39;), v = t.value; if (v === &#39;__mixed&#39;) return renderProps(); let ok = true;
+      const snap = snapshot(); for (const k of keys) { if (!doc.ifcSet(k, { [a]: v })) ok = false; } restore(snap);
+      if (!ok) { toast(a === &#39;guid&#39; ? &#39;Invalid IfcGUID: it must be 22 characters (0-9 A-Z a-z _ $) and start with 0-3.&#39; : &#39;This value is not valid for the selected IFC class.&#39;, &#39;err&#39;); return renderProps(); }
+      commit(() =&gt; { for (const k of keys) doc.ifcSet(k, { [a]: v }); }); return;
+    }
     if (t.dataset.sh || t.dataset.vps) {
       const sh = curSheet(); if (!sh) return; const sid = sh.id; let run;
       if (t.dataset.sh) { const k = t.dataset.sh; run = () =&gt; doc.setSheet(sid, { [k]: t.value }); } else { const [vid, k] = t.dataset.vps.split(&#39;.&#39;); run = () =&gt; doc.setViewport(sid, +vid, { [k]: t.value }); }
@@ -11438,6 +11593,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
 
   /* ---------- Annotate: lệnh bổ sung (giống tab Annotate của Revit) ---------- */
   for (const k of [&#39;ndline&#39;, &#39;ninsul&#39;, &#39;nregion&#39;, &#39;ncloud&#39;, &#39;ntagmat&#39;, &#39;ntagroom&#39;, &#39;ntagarea&#39;, &#39;ntagmulti&#39;, &#39;ntread&#39;, &#39;nspath&#39;, &#39;nlegend&#39;]) CMD[k] = () =&gt; setTool(k);
+  CMD.exportifc = () =&gt; { const KI = window.KMBim &amp;&amp; window.KMBim.ifc; if (!KI) return toast(&#39;The IFC exporter is not available.&#39;, &#39;err&#39;); const r = KI.exportIfc(doc, { fileName: (doc.name || &#39;model&#39;).replace(/[^\w\-. ]+/g, &#39;_&#39;) }), n = Object.values(r.stats).reduce((a, b) =&gt; a + b, 0); if (!n) return toast(&#39;No element is set to export to IFC.&#39;, &#39;err&#39;); download((doc.name || &#39;model&#39;).replace(/[^\w\-. ]+/g, &#39;_&#39;) + &#39;.ifc&#39;, new Blob([r.text], { type: &#39;application/x-step&#39; })); toast(&#39;Exported IFC4 with &#39; + n + &#39; elements (&#39; + Object.entries(r.stats).map(([k2, v2]) =&gt; v2 + &#39; &#39; + k2.replace(&#39;Ifc&#39;, &#39;&#39;)).join(&#39;, &#39;) + &#39;).&#39;); };
   CMD.materials = () =&gt; openMaterialBrowser({});
   CMD.togprops = () =&gt; { const pn = $(&#39;#props&#39;), sp = $(&#39;#splL&#39;); if (!pn) return; const h = pn.style.display !== &#39;none&#39;; pn.style.display = h ? &#39;none&#39; : &#39;&#39;; if (sp) sp.style.display = h ? &#39;none&#39; : &#39;&#39;; toast(h ? &#39;Properties hidden&#39; : &#39;Properties shown&#39;); window.dispatchEvent(new Event(&#39;resize&#39;)); };
   CMD.nsym = () =&gt; askForm(&#39;Symbol&#39;, [{ k: &#39;sym&#39;, label: &#39;Symbol&#39;, type: &#39;select&#39;, options: [[&#39;north&#39;, &#39;North arrow&#39;], [&#39;cl&#39;, &#39;Center line (CL)&#39;], [&#39;rev&#39;, &#39;Revision triangle&#39;]], value: &#39;north&#39; }], (v) =&gt; { S.nvar = { tool: &#39;nsym&#39;, props: { sym: v.sym, text: v.sym === &#39;rev&#39; ? &#39;1&#39; : &#39;&#39; } }; setTool(&#39;nsym&#39;); });

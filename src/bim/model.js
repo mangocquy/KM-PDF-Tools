@@ -27,7 +27,7 @@
   const WALL_FN = { ext: 'Exterior', int: 'Furniture', found: 'Foundation', retain: 'Retaining wall', soffit: 'Eaves', core: 'Core - shaft' };
   const WALL_DEF = () => ({ base: 1, baseOff: 0, top: 'unc', topOff: 0, h: null, loc: 'center', room: true, struct: false, comments: '', mark: '', phase: 'new', phaseDem: 'none' });
   class BimDoc {
-    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 1 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
+    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 1 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
     level(id) { return this.levels.find((l) => l.id === id) || this.levels[0]; }
     /* cao độ chân/đỉnh thực của tường (mm): chân = mức + lệch chân; đỉnh = chiều cao tự do hoặc mức đỉnh + lệch đỉnh */
     wallZ(w) {
@@ -358,7 +358,7 @@
       }
       for (const o of out) o.poly = this.wallPolygon(w, o.ua, o.ub); return out;
     }
-    toJSON() { return { materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
+    toJSON() { return { ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
     static fromJSON(data) {
       const d = new BimDoc(); if (!data) return d;
       d.groups = (data.groups && data.groups.length ? data.groups : d.groups).map((g) => JSON.parse(JSON.stringify(g))); if (data.levels && data.levels.length) d.levels = data.levels.map((l) => Object.assign({}, l)); d.walls = (data.walls || []).map((w) => Object.assign(WALL_DEF(), w, { a: w.a.slice(), b: w.b.slice() }));
@@ -368,6 +368,7 @@
       d.dims = (data.dims || []).map((x) => JSON.parse(JSON.stringify(x))); d.dimSeq = data.dimSeq || d.dims.reduce((m, x) => Math.max(m, x.id), 0);
       if (data.types) { const dt = defaultTypes(); for (const c of Object.keys(dt)) d.types[c] = (data.types[c] && data.types[c].length ? data.types[c] : dt[c]).map((t) => ({ id: t.id, name: t.name, p: Object.assign({}, t.p) })); }
       d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of ['rooms', 'areas', 'seps', 'schedules', 'notes', 'comps', 'mlines', 'refs', 'texts3d', 'shafts', 'curtains', 'unders', 'mgroups', 'joins', 'joinOff']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); for (const u of d.unders) if (u.kind === 'cad') d.fitUnder(u); for (const k of ['openings', 'floors', 'columns', 'sections', 'sheets']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
+      d.ifc = data.ifc && typeof data.ifc === 'object' ? JSON.parse(JSON.stringify(data.ifc)) : {}; if (data.uid) d.uid = String(data.uid);
       if (Array.isArray(data.materials) && data.materials.length) d.materials = data.materials.map((m) => normMat(m)).filter(Boolean);
       for (const w of d.walls) { if (!d.group(w.grp)) w.grp = d.groups[0].id; if (!d.levels.some((l) => l.id === w.base)) w.base = d.levels[0].id; }
       return d;
@@ -1261,9 +1262,62 @@
     },
     matDelete(name) { const i = this.materials.findIndex((m) => m.name === name); if (i < 0 || this.materials.length < 2 || this.matUsage(name) > 0) return false; this.materials.splice(i, 1); return true; }
   });
+
+  /* ---- THAM SỐ IFC cho mọi element: Export to IFC / Export to IFC As / IFC Predefined Type / IfcGUID ---- */
+  function newUid() { let u = ''; for (let i = 0; i < 16; i++) u += Math.floor(Math.random() * 16).toString(16); return u; }
+  const IFC_CLASSES = {
+    IfcWall: ['STANDARD', 'MOVABLE', 'PARAPET', 'PARTITIONING', 'PLUMBINGWALL', 'SHEAR', 'SOLIDWALL', 'ELEMENTEDWALL', 'POLYGONAL', 'WAVEWALL', 'NOTDEFINED'],
+    IfcSlab: ['FLOOR', 'ROOF', 'LANDING', 'BASESLAB', 'NOTDEFINED'],
+    IfcRoof: ['FLAT_ROOF', 'SHED_ROOF', 'GABLE_ROOF', 'HIP_ROOF', 'MANSARD_ROOF', 'BARREL_ROOF', 'FREEFORM', 'NOTDEFINED'],
+    IfcColumn: ['COLUMN', 'PILASTER', 'NOTDEFINED'], IfcBeam: ['BEAM', 'JOIST', 'HOLLOWCORE', 'LINTEL', 'SPANDREL', 'T_BEAM', 'NOTDEFINED'],
+    IfcMember: ['BRACE', 'CHORD', 'COLLAR', 'MEMBER', 'MULLION', 'PLATE', 'POST', 'PURLIN', 'RAFTER', 'STRINGER', 'STRUT', 'STUD', 'NOTDEFINED'],
+    IfcPlate: ['CURTAIN_PANEL', 'SHEET', 'FLANGE_PLATE', 'NOTDEFINED'], IfcCovering: ['CEILING', 'FLOORING', 'CLADDING', 'ROOFING', 'INSULATION', 'MEMBRANE', 'SLEEVING', 'WRAPPING', 'NOTDEFINED'],
+    IfcStair: ['STRAIGHT_RUN_STAIR', 'TWO_STRAIGHT_RUN_STAIR', 'QUARTER_WINDING_STAIR', 'QUARTER_TURN_STAIR', 'HALF_WINDING_STAIR', 'HALF_TURN_STAIR', 'TWO_QUARTER_WINDING_STAIR', 'TWO_QUARTER_TURN_STAIR', 'THREE_QUARTER_WINDING_STAIR', 'THREE_QUARTER_TURN_STAIR', 'SPIRAL_STAIR', 'DOUBLE_RETURN_STAIR', 'CURVED_RUN_STAIR', 'TWO_CURVED_RUN_STAIR', 'NOTDEFINED'],
+    IfcRamp: ['STRAIGHT_RUN_RAMP', 'TWO_STRAIGHT_RUN_RAMP', 'QUARTER_TURN_RAMP', 'TWO_QUARTER_TURN_RAMP', 'HALF_TURN_RAMP', 'SPIRAL_RAMP', 'NOTDEFINED'],
+    IfcRailing: ['HANDRAIL', 'GUARDRAIL', 'BALUSTRADE', 'NOTDEFINED'], IfcDoor: ['DOOR', 'GATE', 'TRAPDOOR', 'NOTDEFINED'], IfcWindow: ['WINDOW', 'SKYLIGHT', 'LIGHTDOME', 'NOTDEFINED'],
+    IfcCurtainWall: ['NOTDEFINED'], IfcFurniture: ['BED', 'CHAIR', 'DESK', 'FILECABINET', 'SHELF', 'SOFA', 'TABLE', 'TECHNICALCABINET', 'WARDROBE', 'NOTDEFINED'],
+    IfcFooting: ['FOOTING_BEAM', 'PAD_FOOTING', 'PILE_CAP', 'STRIP_FOOTING', 'NOTDEFINED'], IfcSpace: ['SPACE', 'PARKING', 'GFA', 'INTERNAL', 'EXTERNAL', 'NOTDEFINED'],
+    IfcBuildingElementProxy: ['COMPLEX', 'ELEMENT', 'PARTIAL', 'PROVISIONFORVOID', 'PROVISIONFORSPACE', 'NOTDEFINED']
+  };
+  const IFC_KEYS = { w: 'walls', o: 'openings', f: 'floors', c: 'columns', t: 'stairs', r: 'railings', m: 'rooms', k: 'comps', v: 'curtains' };
+  /* mã hoá GUID 128-bit → 22 ký tự IFC (base-64 riêng) */
+  const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_$';
+  function guidFrom(seed) {
+    const h = (str, sd) => { let a = 0x9e3779b9 ^ sd, b = 0x85ebca6b + sd, c = 0xc2b2ae35 ^ (sd * 7), d = 0x27d4eb2f + sd; for (let i = 0; i < str.length; i++) { const k = str.charCodeAt(i); a = Math.imul(a ^ k, 597399067); b = Math.imul(b ^ k, 2869860233); c = Math.imul(c ^ k, 951274213); d = Math.imul(d ^ k, 2716044179); a ^= b >>> 15; b ^= c >>> 13; c ^= d >>> 17; d ^= a >>> 11; } a = Math.imul(a ^ (a >>> 16), 2246822507); b = Math.imul(b ^ (b >>> 13), 3266489909); return [(a ^ b) >>> 0, (b ^ c) >>> 0, (c ^ d) >>> 0, (d ^ a) >>> 0]; };
+    const w = h(seed, 1); let v = 0n; for (const x of w) v = (v << 32n) | BigInt(x); let out = ''; for (let i = 0; i < 22; i++) { const bits = i === 0 ? 2n : 6n; out = B64[Number(v & 63n)] + out; v >>= 6n; } return out;
+  }
+  const IFC_GUID_RE = /^[0-3][0-9A-Za-z_$]{21}$/;
+  Object.assign(BimDoc.prototype, {
+    ifcKeyKind(key) { return IFC_KEYS[key[0]] || null; },
+    ifcEl(key) { const c = IFC_KEYS[key[0]]; return c ? (this[c] || []).find((x) => x.id === +key.slice(1)) || null : null; },
+    ifcDefault(key) {
+      const k = key[0], e = this.ifcEl(key); if (!e) return { as: 'IfcBuildingElementProxy', pre: 'NOTDEFINED', on: false };
+      if (k === 'w') return { as: 'IfcWall', pre: 'STANDARD', on: true }; if (k === 'o') return e.kind === 'door' ? { as: 'IfcDoor', pre: 'DOOR', on: true } : { as: 'IfcWindow', pre: 'WINDOW', on: true };
+      if (k === 'f') { if (e.sub === 'roof') return { as: 'IfcRoof', pre: { shed: 'SHED_ROOF', gable: 'GABLE_ROOF', hip: 'HIP_ROOF' }[e.form] || 'FLAT_ROOF', on: true }; if (e.sub === 'ceiling') return { as: 'IfcCovering', pre: 'CEILING', on: true }; return { as: 'IfcSlab', pre: 'FLOOR', on: true }; }
+      if (k === 'c') return { as: 'IfcColumn', pre: 'COLUMN', on: true }; if (k === 't') return e.form === 'ramp' ? { as: 'IfcRamp', pre: 'STRAIGHT_RUN_RAMP', on: true } : { as: 'IfcStair', pre: { straight: 'STRAIGHT_RUN_STAIR', L: 'QUARTER_TURN_STAIR', U: 'HALF_TURN_STAIR' }[e.form] || 'NOTDEFINED', on: true };
+      if (k === 'r') return { as: 'IfcRailing', pre: 'GUARDRAIL', on: true }; if (k === 'm') return { as: 'IfcSpace', pre: 'SPACE', on: true }; if (k === 'k') return { as: 'IfcFurniture', pre: 'NOTDEFINED', on: true };
+      return { as: 'IfcCurtainWall', pre: 'NOTDEFINED', on: true };
+    },
+    ifcGuid(key) { const o = this.ifc[key]; return o && o.guid ? o.guid : guidFrom(this.uid + '|' + key); },
+    ifcInfo(key) {
+      const o = this.ifc[key] || {}, d = this.ifcDefault(key), as = o.as || '', pre = o.pre || '', exp = o.exp === 'yes' || o.exp === 'no' ? o.exp : 'type', effAs = as || d.as, list = IFC_CLASSES[effAs] || ['NOTDEFINED'];
+      const effPre = pre && list.includes(pre) ? pre : (as && as !== d.as ? 'NOTDEFINED' : d.pre);
+      return { exp, as, pre, guid: this.ifcGuid(key), custom: !!(o.guid), effAs, effPre, on: exp === 'yes' ? true : exp === 'no' ? false : d.on, def: d };
+    },
+    ifcSet(key, patch) {
+      if (!this.ifcEl(key) || !patch) return false; const o = Object.assign({}, this.ifc[key] || {});
+      if (patch.exp !== undefined) { if (!['type', 'yes', 'no'].includes(patch.exp)) return false; o.exp = patch.exp; }
+      if (patch.as !== undefined) { if (patch.as && !IFC_CLASSES[patch.as]) return false; o.as = patch.as; if (o.pre && !(IFC_CLASSES[patch.as || this.ifcDefault(key).as] || []).includes(o.pre)) o.pre = ''; }
+      if (patch.pre !== undefined) { if (patch.pre && !(IFC_CLASSES[o.as || this.ifcDefault(key).as] || []).includes(patch.pre)) return false; o.pre = patch.pre; }
+      if (patch.guid !== undefined) { if (patch.guid === '') delete o.guid; else if (IFC_GUID_RE.test(patch.guid)) o.guid = patch.guid; else return false; }
+      if (!o.exp || o.exp === 'type') delete o.exp; if (!o.as) delete o.as; if (!o.pre) delete o.pre; if (Object.keys(o).length) this.ifc[key] = o; else delete this.ifc[key]; return true;
+    },
+    /* mọi element có thể xuất IFC: [{key, el}] */
+    ifcElements() { const out = []; for (const k of Object.keys(IFC_KEYS)) for (const e of this[IFC_KEYS[k]] || []) out.push({ key: k + e.id, el: e }); return out; }
+  });
   BimDoc.flatFilterSegs = flatFilterSegs;
   BimDoc.outsideSegs3 = outsideSegs3; BimDoc.intersectSegs = intersectSegs;
   const SCHED_NAME = { rooms: 'Room schedule', areas: 'Area schedule', doors: 'Door schedule', windows: 'Window schedule', walls: 'Wall schedule', floors: 'Floor/ceiling/roof schedule', columns: 'Column schedule', stairs: 'Stair schedule' };
-  const api = { PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
+  const api = { IFC_CLASSES, IFC_GUID_RE, guidFrom, PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).model = api;
 })(typeof self !== 'undefined' ? self : globalThis);

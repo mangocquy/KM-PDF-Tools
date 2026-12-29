@@ -2179,6 +2179,7 @@
     { id: 'mng', label: 'Manage', panels: [
       { label: 'Project', btns: [{ label: 'New', ico: 'new', cmd: 'new' }, { label: 'Open', ico: 'open', cmd: 'open' }, { label: 'Save', ico: 'save', cmd: 'save' }, { label: 'Export image', ico: 'image', cmd: 'png', title: 'Export the current view as an image (PNG)' }] },
       { label: 'Group', btns: [{ label: 'Wall group', ico: 'wall', cmd: 'addgroup', title: 'Add a new wall group (thickness, height, color)' }] },
+      { label: 'Export', btns: [{ label: 'Export IFC', ico: 'ifc', cmd: 'exportifc', big: true, title: 'Export the model to an IFC4 file (.ifc): walls, doors, windows, floors, columns, stairs, railings, rooms, furniture, curtain walls with GUIDs, classes and predefined types from the IFC Parameters' }] },
       { label: 'Settings', btns: [{ label: 'Materials', ico: 'material', cmd: 'materials', big: true, title: 'Material Browser: project materials with Identity, Graphics (shading, surface / cut patterns) and Appearance' }] }
     ] }
   ];
@@ -2503,6 +2504,16 @@
     if (a === 'delsheet') { const id = sh.id; commit(() => doc.removeSheet(id)); setView('plan'); return; }
     if (a.startsWith('rmvp:')) { const id = +a.slice(5); if (S.vpSel === id) S.vpSel = null; commit(() => doc.removeViewport(sh.id, id)); }
   }
+  /* nhóm tham số IFC (như Revit: IFC Parameters) cho wall / cửa / sàn / cột / thang / lan can / phòng / đồ rời / vách kính */
+  function ifcSec(keys) {
+    keys = keys.filter((k) => doc.ifcEl(k)); if (!keys.length) return ''; const I = keys.map((k) => doc.ifcInfo(k)), one = keys.length === 1, same = (f) => I.every((x) => f(x) === f(I[0])), kd = keys.join(' ');
+    const sel = (a, opts, v) => '<select data-ifc="' + a + '" data-ik="' + kd + '">' + opts.map(([o, l]) => '<option value="' + o + '"' + (String(o) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
+    const d0 = I[0].def, asV = same((x) => x.as) ? I[0].as : '__mixed', preV = same((x) => x.pre) ? I[0].pre : '__mixed', cls = Object.keys(MD.IFC_CLASSES), curAs = same((x) => x.effAs) ? I[0].effAs : d0.as;
+    return psec('IFC Parameters', prow('Export to IFC', sel('exp', [['type', 'By Type'], ['yes', 'Yes'], ['no', 'No']], same((x) => x.exp) ? I[0].exp : '__mixed'))
+      + prow('Export to IFC As', sel('as', [['', 'By Type (' + d0.as + ')']].concat(asV === '__mixed' ? [['__mixed', '— varies —']] : []).concat(cls.map((c) => [c, c])), asV))
+      + prow('IFC Predefined Type', sel('pre', [['', 'By Type (' + (same((x) => x.effPre) ? I[0].effPre : '…') + ')']].concat(preV === '__mixed' ? [['__mixed', '— varies —']] : []).concat((MD.IFC_CLASSES[curAs] || []).map((c) => [c, c])), preV))
+      + prow('IfcGUID', one ? '<input type="text" data-ifc="guid" data-ik="' + kd + '" value="' + esc(I[0].guid) + '" spellcheck="false" title="22-character IFC GUID. Clear the box to regenerate it automatically."' + (I[0].custom ? ' style="font-style:italic"' : '') + '>' : '*varies*', one ? '' : 'ro'));
+  }
   function renderProps() {
     syncDefs();
     if (isSheet()) { renderSheetProps(); return; }
@@ -2637,6 +2648,7 @@
           + (E.kind === 'door' ? psec('Swing', prow('Hinge', ps('hand', [[1, 'Left side'], [-1, 'Right side']], E.hand)) + prow('Opens toward', ps('swing', [[1, 'Left side of wall'], [-1, 'Right side of wall']], E.swing))) : '') + psec('Identity', prow('Mark', pt('mark', E.mark)));
       }
       if ('cf'.includes(k)) h += joinSec(S.esel);
+      if ('ofctrmkv'.includes(k)) h += ifcSec([S.esel]);
       if (!'strmaqnklpxgvu'.includes(k)) h += extraSecs(E, k);
     } else if (S.tool === 'grid') {
       h += gtype('Grid (being placed)') + psec('Identity', prow('Next name', esc(doc.nextGridName()), 'ro') + prow('Number of grids placed', doc.grids.length, 'ro')) + '<p class="hintp">Names auto-increment 1, 2, 3… or A, B, C… After placing, select a grid to rename it or drag its start / end points.</p>';
@@ -2674,6 +2686,7 @@
         + (one ? prow('Start point X (mm)', num('sx', one.a[0], false, 1)) + prow('Start point Y (mm)', num('sy', one.a[1], false, 1)) + prow('End point X (mm)', num('ex', one.b[0], false, 1)) + prow('End point Y (mm)', num('ey', one.b[1], false, 1)) : ''));
       h += psec('Identity Data', prow('Notes', txt('comments', cm((w) => w.comments))) + prow('Mark', txt('mark', cm((w) => w.mark))));
       h += psec('Phase', prow('Phase Created', sel('phase', [['new', 'New construction'], ['exist', 'Existing']], cm((w) => w.phase))) + prow('Phase Demolished', sel('phaseDem', [['none', 'None'], ['new', 'New construction'], ['exist', 'Existing']], cm((w) => w.phaseDem))));
+      h += ifcSec(S.sel.map((i) => 'w' + i));
       if (g) h += typeRows(g);
       if (one) h += '<p class="hintp">Drag the dot <b style="color:#4da3ff">xanh</b> (start point) / <b style="color:#ffb04d">cam</b> (end point) on a wall to move it; walls joined at that point move with it.</p>';
     } else {
@@ -2784,6 +2797,12 @@
   function gid(e) { return +e.target.closest('[data-g]').dataset.g; }
   props.addEventListener('change', (e) => {
     const t = e.target, c = t.classList;
+    if (t.dataset.ifc) {
+      const a = t.dataset.ifc, keys = t.dataset.ik.split(' '), v = t.value; if (v === '__mixed') return renderProps(); let ok = true;
+      const snap = snapshot(); for (const k of keys) { if (!doc.ifcSet(k, { [a]: v })) ok = false; } restore(snap);
+      if (!ok) { toast(a === 'guid' ? 'Invalid IfcGUID: it must be 22 characters (0-9 A-Z a-z _ $) and start with 0-3.' : 'This value is not valid for the selected IFC class.', 'err'); return renderProps(); }
+      commit(() => { for (const k of keys) doc.ifcSet(k, { [a]: v }); }); return;
+    }
     if (t.dataset.sh || t.dataset.vps) {
       const sh = curSheet(); if (!sh) return; const sid = sh.id; let run;
       if (t.dataset.sh) { const k = t.dataset.sh; run = () => doc.setSheet(sid, { [k]: t.value }); } else { const [vid, k] = t.dataset.vps.split('.'); run = () => doc.setViewport(sid, +vid, { [k]: t.value }); }
@@ -2837,6 +2856,7 @@
 
   /* ---------- Annotate: lệnh bổ sung (giống tab Annotate của Revit) ---------- */
   for (const k of ['ndline', 'ninsul', 'nregion', 'ncloud', 'ntagmat', 'ntagroom', 'ntagarea', 'ntagmulti', 'ntread', 'nspath', 'nlegend']) CMD[k] = () => setTool(k);
+  CMD.exportifc = () => { const KI = window.KMBim && window.KMBim.ifc; if (!KI) return toast('The IFC exporter is not available.', 'err'); const r = KI.exportIfc(doc, { fileName: (doc.name || 'model').replace(/[^\w\-. ]+/g, '_') }), n = Object.values(r.stats).reduce((a, b) => a + b, 0); if (!n) return toast('No element is set to export to IFC.', 'err'); download((doc.name || 'model').replace(/[^\w\-. ]+/g, '_') + '.ifc', new Blob([r.text], { type: 'application/x-step' })); toast('Exported IFC4 with ' + n + ' elements (' + Object.entries(r.stats).map(([k2, v2]) => v2 + ' ' + k2.replace('Ifc', '')).join(', ') + ').'); };
   CMD.materials = () => openMaterialBrowser({});
   CMD.togprops = () => { const pn = $('#props'), sp = $('#splL'); if (!pn) return; const h = pn.style.display !== 'none'; pn.style.display = h ? 'none' : ''; if (sp) sp.style.display = h ? 'none' : ''; toast(h ? 'Properties hidden' : 'Properties shown'); window.dispatchEvent(new Event('resize')); };
   CMD.nsym = () => askForm('Symbol', [{ k: 'sym', label: 'Symbol', type: 'select', options: [['north', 'North arrow'], ['cl', 'Center line (CL)'], ['rev', 'Revision triangle']], value: 'north' }], (v) => { S.nvar = { tool: 'nsym', props: { sym: v.sym, text: v.sym === 'rev' ? '1' : '' } }; setTool('nsym'); });
