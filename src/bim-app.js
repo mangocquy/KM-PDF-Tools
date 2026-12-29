@@ -1884,12 +1884,13 @@
   }
   /* kéo đỉnh của lỗ mở đang chọn (3D); hình chữ nhật giữ vuông góc */
   let wcg = null;
-  function wcGripAt(e) { const k = S.esel; if (S.view !== '3d' || !k || k[0] !== 'h') return null; const c = doc.wcut(+k.slice(1)), W = c && doc.wall(c.wall); if (!W) return null; const f = wcFrame(W), r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; placeCamera(); for (let i = 0; i < c.pts.length; i++) { const a = wcScr(W, f, c.pts[i]); if (Math.hypot(a[0] - mx, a[1] - my) < 9) return { c, W, f, i }; } return null; }
+  function wcGripAt(e) { const k = S.esel; if (S.view !== '3d' || !k || k[0] !== 'h') return null; const c = doc.wcut(+k.slice(1)), W = c && doc.wall(c.wall); if (!W) return null; const f = wcFrame(W), r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; placeCamera(); for (const g of wcArrows(c, W, f)) if (Math.hypot(g.c[0] - mx, g.c[1] - my) < 12) return { c, W, f, side: g.side }; for (let i = 0; i < c.pts.length; i++) { const a = wcScr(W, f, c.pts[i]); if (Math.hypot(a[0] - mx, a[1] - my) < 9) return { c, W, f, i }; } return null; }
   canvas.addEventListener('pointerdown', (e) => { if (e.button !== 0 || S.tool !== 'select') return; const g = wcGripAt(e); if (!g) return; e.stopImmediatePropagation(); e.preventDefault(); pushUndo(); wcg = g; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); }, true);
   canvas.addEventListener('pointermove', (e) => {
-    if (!wcg) { const g = wcGripAt(e); if (g) canvas.style.cursor = 'move'; return; } e.stopImmediatePropagation(); const { c, W, f, i } = wcg; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
+    if (!wcg) { const g = wcGripAt(e); if (g) canvas.style.cursor = 'move'; return; } e.stopImmediatePropagation(); const { c, W, f, i, side } = wcg; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
     const pl = new T.Plane(new T.Vector3(-f.u[1], 0, -f.u[0]), 0); pl.constant = -pl.normal.dot(new T.Vector3(W.a[0] * MM, 0, -W.a[1] * MM)); const t = new T.Vector3(); if (!raycaster.ray.intersectPlane(pl, t)) return;
-    const q = [Math.max(0, Math.min(f.L, Math.round(((t.x / MM - W.a[0]) * f.u[0] + (-t.z / MM - W.a[1]) * f.u[1]) / 10) * 10)), Math.max(0, Math.min(f.H, Math.round((t.y / MM - f.z0) / 10) * 10))], old = c.pts[i].slice();
+    const q = [Math.max(0, Math.min(f.L, Math.round(((t.x / MM - W.a[0]) * f.u[0] + (-t.z / MM - W.a[1]) * f.u[1]) / 10) * 10)), Math.max(0, Math.min(f.H, Math.round((t.y / MM - f.z0) / 10) * 10))], old = side ? null : c.pts[i].slice();
+    if (side) { const ax = side === 'L' || side === 'R' ? 0 : 1, ex = c.pts.map((p) => p[ax]), lowSide = side === 'L' || side === 'B', tgt = lowSide ? Math.min(...ex) : Math.max(...ex), oth = lowSide ? Math.max(...ex) : Math.min(...ex), nv = q[ax]; if (Math.abs(nv - oth) >= 20) for (const p of c.pts) if (Math.abs(p[ax] - tgt) < 0.5) p[ax] = nv; changed(); return; }
     if (c.pts.length === 4 && c.pts.every((p, j) => { const n = c.pts[(j + 1) % 4]; return Math.abs(p[0] - n[0]) < 0.5 || Math.abs(p[1] - n[1]) < 0.5; })) { for (const p of c.pts) { if (Math.abs(p[0] - old[0]) < 0.5) p[0] = q[0]; if (Math.abs(p[1] - old[1]) < 0.5) p[1] = q[1]; } } else c.pts[i] = q;
     changed();
   }, true);
@@ -2386,7 +2387,15 @@
     return h;
   }
   function wcOutlines() { /* viền các lỗ mở trên tường (luôn hiện trong 3D để chọn / nhận biết) */
-    let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === 'h' + c.id; h += '<path d="M' + c.pts.map((q) => { const a = wcScr(W, f, q); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z" fill="none" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1) + '" stroke-dasharray="' + (sel ? '' : '4 3') + '"/>'; if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="5" fill="#fff" stroke="#1f4fc2" stroke-width="2"/>'; } } return h;
+    let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === 'h' + c.id; h += '<path d="M' + c.pts.map((q) => { const a = wcScr(W, f, q); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z" fill="none" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1) + '" stroke-dasharray="' + (sel ? '' : '4 3') + '"/>'; if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="5" fill="#fff" stroke="#1f4fc2" stroke-width="2"/>'; } if (sel) for (const g of wcArrows(c, W, f)) { const tri = g.tri.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'); h += '<path d="M' + tri + 'Z" fill="#3f66c8" stroke="#fff" stroke-width="1"/>'; } } return h;
+  }
+  /* 4 mũi tên co kéo (trái / phải / dưới / trên) ở giữa mỗi cạnh khung bao của lỗ mở */
+  function wcArrows(c, W, f) {
+    const ts = c.pts.map((q) => q[0]), vs = c.pts.map((q) => q[1]), t0 = Math.min(...ts), t1 = Math.max(...ts), v0 = Math.min(...vs), v1 = Math.max(...vs), tm = (t0 + t1) / 2, vm = (v0 + v1) / 2, out = [];
+    for (const [side, q, d] of [['L', [t0, vm], [-1, 0]], ['R', [t1, vm], [1, 0]], ['B', [tm, v0], [0, -1]], ['T', [tm, v1], [0, 1]]]) {
+      const A = wcScr(W, f, q), B = wcScr(W, f, [q[0] + d[0] * 100, q[1] + d[1] * 100]); let dx = B[0] - A[0], dy = B[1] - A[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; const cx = A[0] + dx * 14, cy = A[1] + dy * 14, nx = -dy, ny = dx;
+      out.push({ side, c: [cx, cy], tri: [[cx + dx * 8, cy + dy * 8], [cx - dx * 6 + nx * 7, cy - dy * 6 + ny * 7], [cx - dx * 6 - nx * 7, cy - dy * 6 - ny * 7]] }); }
+    return out;
   }
   function pickWcut(e) { if (S.view !== '3d' || !(doc.wcuts || []).length) return null; const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; placeCamera(); let best = null, bd = 7; for (const c of doc.wcuts) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W); for (let i = 0; i < c.pts.length; i++) { const A = wcScr(W, f, c.pts[i]), B = wcScr(W, f, c.pts[(i + 1) % c.pts.length]), dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((mx - A[0]) * dx + (my - A[1]) * dy) / L2)), d = Math.hypot(mx - A[0] - dx * t, my - A[1] - dy * t); if (d < bd) { bd = d; best = 'h' + c.id; } } } return best; }
   function createSimilarSel() {
