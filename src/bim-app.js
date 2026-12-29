@@ -106,7 +106,7 @@
     const ax = new T.Group(), mk = (c, a, b) => { const g = new T.BufferGeometry().setFromPoints([new T.Vector3(...a), new T.Vector3(...b)]); return new T.Line(g, new T.LineBasicMaterial({ color: c })); };
     ax.add(mk(0xe5484d, [0, 0.002, 0], [3, 0.002, 0]), mk(0x46c37b, [0, 0.002, 0], [0, 0.002, -3]), mk(0x4c8dff, [0, 0, 0], [0, 3, 0])); gridGroup.add(ax); }
   scene.add(gridGroup);
-  const wallsGroup = new T.Group(), ghostGroup = new T.Group(), gridsGroup = new T.Group(), knifeGroup = new T.Group(), scopeGroup = new T.Group(); scene.add(wallsGroup, ghostGroup, gridsGroup, knifeGroup); const scopeScene = new T.Scene(); scopeScene.add(scopeGroup);
+  const wallsGroup = new T.Group(), ghostGroup = new T.Group(), gridsGroup = new T.Group(), knifeGroup = new T.Group(), scopeGroup = new T.Group(); scene.add(wallsGroup, ghostGroup, gridsGroup, knifeGroup); const scopeScene = new T.Scene(); scopeScene.add(scopeGroup); const levelGroup = new T.Group(); scene.add(levelGroup);
   const V = { tx: 0, ty: 0, tz: 0, yaw: -0.65, pitch: 0.55, dist: 16, half: 7 };
   const VIEWS = new Proxy({ '3d': '3D', plan: 'Plan', front: 'Front elevation', right: 'Right elevation', back: 'Rear elevation', left: 'Left elevation' }, { get: (t, k) => (k === '3d' && doc && doc.viewProps && doc.viewProps['3d'] && doc.viewProps['3d'].name ? doc.viewProps['3d'].name : k in t ? t[k] : /^sec:/.test(k) ? (doc.section(+k.slice(4)) || {}).name : /^sheet:/.test(k) ? (doc.sheet(+k.slice(6)) || {}).name : /^sch:/.test(k) ? (doc.schedule(+k.slice(4)) || {}).name : undefined) });
   const ODIR = { plan: [[0, 100, 0], [0, 0, -1]], front: [[0, 0, 100], [0, 1, 0]], back: [[0, 0, -100], [0, 1, 0]], right: [[100, 0, 0], [0, 1, 0]], left: [[-100, 0, 0], [0, 1, 0]] };
@@ -288,10 +288,20 @@
   }
   /* ---------- lưới trục: đường nét đứt + bong bóng tên ở hai đầu ---------- */
   let bubs = [];
+  /* mặt phẳng Level trong 3D: trong suốt; chỉ khi chọn vào mặt phẳng mới hiện xanh, giới hạn theo scope box của Level (kéo cạnh scope box để dài ra / co lại) */
+  function rebuildLevelPlanes() {
+    disposeGroup(levelGroup); if (S.view !== '3d' || !vis('levels')) return;
+    for (const l of doc.levels) {
+      const r = doc.levelRect(l.id), m = new T.Mesh(new T.PlaneGeometry((r[2] - r[0]) * MM, (r[3] - r[1]) * MM), new T.MeshBasicMaterial({ color: 0x7f9fe6, opacity: 0.5, transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+      m.rotation.x = -Math.PI / 2; m.position.set((r[0] + r[2]) / 2 * MM, l.elev * MM + 0.002, -(r[1] + r[3]) / 2 * MM); m.visible = S.lsel === l.id; m.userData.lvl = l.id; m.renderOrder = 4; levelGroup.add(m);
+    }
+  }
+  function pickLevel3d(e) { if (S.view !== '3d') return 0; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const h = raycaster.intersectObjects(levelGroup.children, false)[0]; return h ? h.object.userData.lvl : 0; }
+  function selectLevel3d(id) { const sc = doc.levelScope(id, true); S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.mgs = null; S.lsel = id; S.scsel = sc ? sc.id : null; rebuild(); renderAll(); }
   function rebuildScopes() { /* hộp phạm vi hiện trong 3D bằng khung nét đứt xanh lá */
     disposeGroup(scopeGroup);
     for (const sb of doc.scopes) {
-      if (!doc.scopeVisible(sb.id, '3d')) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, yb = (sb.z0 || 0) * MM, y1 = ((sb.z0 || 0) + sb.h) * MM, c = [[x0, yb, z0], [x1, yb, z0], [x1, yb, z1], [x0, yb, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
+      if (!doc.scopeVisible(sb.id, '3d') && S.scsel !== sb.id) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, yb = (sb.z0 || 0) * MM, y1 = ((sb.z0 || 0) + sb.h) * MM, c = [[x0, yb, z0], [x1, yb, z0], [x1, yb, z1], [x0, yb, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
       const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.hoverS === sb.id ? 0x22c7ff : S.scsel === sb.id ? 0x4da3ff : 0x3fd06a, dashSize: 0.6, gapSize: 0.4, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
     }
@@ -1050,7 +1060,7 @@
       if (o.fam && doc.family(o.fam)) { for (const q of doc.openingFamParts(o)) { const m2 = addSolid(q.poly, q.z0, q.z1, q.color || '#999', { key: k }, { ekey: k }, S.esel === k); if (q.glass && m2.material.color && isShd()) { m2.material.transparent = true; m2.material.opacity = 0.45; m2.material.depthWrite = false; } } continue; }
       const m = addSolid(poly, g.z0, g.z1, o.color || (o.kind === 'door' ? '#8a6a4a' : '#8fb8d8'), { key: k }, { ekey: k }, S.esel === k); if (o.kind === 'window' && m.material.color && isShd()) { m.material.transparent = true; m.material.opacity = o.glaze === undefined ? 0.5 : o.glaze; m.material.depthWrite = false; }
     }
-    curMat = null; gridGroup.visible = S.showGrid; wallsGroup.visible = S.view !== 'plan'; rebuildGrids(); applyLighting(); applyHover(); redraw(); if (isVec()) vecRender(false);
+    curMat = null; rebuildLevelPlanes(); gridGroup.visible = S.showGrid; wallsGroup.visible = S.view !== 'plan'; rebuildGrids(); applyLighting(); applyHover(); redraw(); if (isVec()) vecRender(false);
   }
   function ghostSegs(list, lines) {
     disposeGroup(ghostGroup);
@@ -1450,7 +1460,7 @@
       const r = [o.x0, o.y0, o.x1, o.y1]; let ok = true;
       if (k === 'x0') r[0] = o.x0 + t; else if (k === 'x1') r[2] = o.x1 + t; else if (k === 'y0') r[1] = o.y0 + t; else if (k === 'y1') r[3] = o.y1 + t;
       if (k[0] === 'x' || k[0] === 'y') { if (!doc.setScopeRect(sb.id, r)) ok = false; } else if (k === 'zt') ok = doc.setScopeZ(sb.id, o.z0, o.h + t); else ok = doc.setScopeZ(sb.id, o.z0 + t, o.h - t);
-      if (ok) { rebuildScopes(); redraw(); }
+      if (ok) { rebuildScopes(); rebuildLevelPlanes(); redraw(); }
     }, upH = () => { b.removeEventListener('pointermove', mvH); b.removeEventListener('pointerup', upH); b.removeEventListener('pointercancel', upH); if (pushed) { changed(); } };
     b.addEventListener('pointermove', mvH); b.addEventListener('pointerup', upH); b.addEventListener('pointercancel', upH);
   }
@@ -1486,7 +1496,7 @@
     if (S.tool === 'select' && (S.view === 'plan' || S.view === '3d')) {
       const hs = hitScope(e);
       if (hs) { S.scsel = hs; S.sel = []; S.esel = null; S.gsel = null; S.dsel = null; S.mgs = null; S.lsel = null; rebuild(); renderAll(); e.preventDefault(); return; }
-      if (S.scsel) { S.scsel = null; rebuild(); renderProps(); }
+      if (S.scsel) { S.scsel = null; if (S.view === '3d') S.lsel = null; rebuild(); renderProps(); }
     }
     if (S.tool === 'scope') {
       const raw = groundAt(e); if (!raw) return; S.gripRef = null; const sn = snapPlan(e, raw);
@@ -1834,7 +1844,7 @@
     const ek = hit2d(e) || (hit && hit.object.userData.key);
     if (e.altKey) { const key = ek || (hit && hit.object.userData.id ? 'w' + hit.object.userData.id : null), g = key && doc.mgroupOf(key); if (g) { selectMGroup(g.id); return; } }
     if (ek) { setE(ek); return; }
-    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) setSel([]); return; }
+    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) { const lv3 = pickLevel3d(e); if (lv3) { selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
     const id = hit.object.userData.id; setSel(add ? (S.sel.includes(id) ? S.sel.filter((x) => x !== id) : S.sel.concat(id)) : [id]);
   }
   const JNAME = { w: 'Wall', c: 'Column', f: 'Floor/Ceiling/Roof' };
@@ -2776,7 +2786,7 @@
   function renderProps() {
     syncDefs();
     if (isSheet()) { renderSheetProps(); return; }
-    if (S.scsel && S.tool === 'select' && doc.scope(S.scsel)) {
+    if (S.scsel && !S.lsel && S.tool === 'select' && doc.scope(S.scsel)) {
       const sb = doc.scope(S.scsel), ni = (k, v, st) => '<input type="number" data-sc="' + k + '" step="' + (st || 100) + '" value="' + v + '">';
       $('#props').innerHTML = etype('Scope Box', 'plan', 'Scope Boxes (1)') + psec('Extents', prow('Views Visible', '<button class="pbtn" id="scvv">Edit...</button>') + prow('Base elevation (mm)', ni('z0', sb.z0 || 0)) + prow('Height (mm)', ni('h', sb.h)))
         + psec('Position & size (mm)', prow('Min X', ni('x0', sb.x0)) + prow('Min Y', ni('y0', sb.y0)) + prow('Max X', ni('x1', sb.x1)) + prow('Max Y', ni('y1', sb.y1)) + prow('Width × length', ((sb.x1 - sb.x0) / 1000).toFixed(2) + ' × ' + ((sb.y1 - sb.y0) / 1000).toFixed(2) + ' m', 'ro'))

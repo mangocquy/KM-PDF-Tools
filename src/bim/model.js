@@ -163,7 +163,19 @@
     setScopeH(id, h) { const s = this.scope(id); h = +h; if (!s || !(h >= 100)) return false; s.h = Math.round(h); return true; }
     /* 'show' | 'hide' | undefined: ghi đè hiển thị hộp trong từng view (khóa view: '3d', 'plan'+tầng, 'front'..., 'sec:id') */
     setScopeVis(id, viewKey, ov) { const s = this.scope(id); if (!s) return false; if (ov === 'show' || ov === 'hide') s.vis[viewKey] = ov; else delete s.vis[viewKey]; return true; }
-    scopeVisible(id, viewKey) { const s = this.scope(id); return !!s && s.vis[viewKey] !== 'hide'; }
+    scopeVisible(id, viewKey) { const s = this.scope(id); return !!s && !s.lv && s.vis[viewKey] !== 'hide'; } /* hộp của Level (s.lv) chỉ hiện khi chọn mặt phẳng Level */
+    /* mặt phẳng Level: giới hạn (scope box riêng của Level) quyết định phần mặt phẳng trải rộng */
+    levelRectDefault() {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const add = (p) => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); };
+      for (const w of this.walls) { add(w.a); add(w.b); } for (const f of this.floors) for (const p of f.pts || []) add(p); if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; x1 = 9000; y1 = 6000; }
+      x0 -= 3000; y0 -= 3000; x1 += 3000; y1 += 3000; const W = Math.max(12000, x1 - x0), H = Math.max(9000, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; return [cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2].map(Math.round);
+    }
+    levelScope(id, create) {
+      const l = this.levels.find((x) => x.id === id); if (!l) return null; let s = l.scope ? this.scope(l.scope) : null;
+      if (!s && create) { const r = this.levelRectDefault(); s = this.addScope([r[0], r[1]], [r[2], r[3]], 'Level scope - ' + l.name); if (s) { s.lv = l.id; s.z0 = l.elev - 600; s.h = 1200; l.scope = s.id; } }
+      return s || null;
+    }
+    levelRect(id) { const s = this.levelScope(id, false); return s ? [s.x0, s.y0, s.x1, s.y1] : this.levelRectDefault(); }
     renameScope(id, name) { const s = this.scope(id); name = String(name || '').trim(); if (!s || !name || this.scopes.some((x) => x.id !== id && x.name === name)) return false; s.name = name; return true; }
     /* lỗi nếu thứ tự không đúng: mặt trên ≥ mặt cắt ≥ mặt dưới ≥ độ sâu nhìn */
     vrError(lvId, vr) {
@@ -173,7 +185,7 @@
     setViewProp(key, patch) { this.viewProps[key] = Object.assign({}, this.viewProps[key], patch); }
     nextLevelName() { let n = this.levels.length + 1; while (this.levels.some((l) => l.name === 'Level ' + n)) n++; return 'Level ' + n; }
     addLevel(elev, name) { elev = Math.round(+elev); if (!Number.isFinite(elev) || this.levels.some((l) => Math.abs(l.elev - elev) < 1)) return null; const l = { id: Math.max(0, ...this.levels.map((x) => x.id)) + 1, name: name || this.nextLevelName(), elev }; this.levels.push(l); this.levels.sort((p, q) => p.elev - q.elev); return l; }
-    setLevel(id, p) { const l = this.levels.find((x) => x.id === id); if (!l) return false; const nm = p.name === undefined ? l.name : String(p.name).trim(), el = p.elev === undefined ? l.elev : Math.round(+p.elev); if (!nm || !Number.isFinite(el) || this.levels.some((x) => x.id !== id && (x.name === nm || Math.abs(x.elev - el) < 1))) return false; l.name = nm; l.elev = el; this.levels.sort((a, b) => a.elev - b.elev); return applyExtra(l, p, ['comments', 'story']); }
+    setLevel(id, p) { const l = this.levels.find((x) => x.id === id); if (!l) return false; const nm = p.name === undefined ? l.name : String(p.name).trim(), el = p.elev === undefined ? l.elev : Math.round(+p.elev); if (!nm || !Number.isFinite(el) || this.levels.some((x) => x.id !== id && (x.name === nm || Math.abs(x.elev - el) < 1))) return false; l.name = nm; l.elev = el; { const sc = l.scope ? this.scope(l.scope) : null; if (sc) sc.z0 = el - 600; } this.levels.sort((a, b) => a.elev - b.elev); return applyExtra(l, p, ['comments', 'story']); }
     levelUsed(id) { return this.walls.filter((w) => w.base === id || w.top === id).length + this.floors.filter((f) => f.base === id).length + this.columns.filter((c) => c.base === id || c.top === id).length; }
     removeLevel(id) { if (this.levels.length <= 1 || this.levelUsed(id) || !this.levels.some((l) => l.id === id)) return false; this.levels = this.levels.filter((l) => l.id !== id); delete this.viewRanges[id]; delete this.viewProps['plan' + id]; return true; }
     renameLevel(id, name) { name = String(name || '').trim(); if (!name || this.levels.some((l) => l.id !== id && l.name === name)) return false; this.level(id).name = name; return true; }
