@@ -283,7 +283,7 @@
   function disposeGroup(g) { for (const c of g.children.slice()) { g.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } }
   function prism(poly, hMm, color, opts) {
     const sh = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))), geo = new T.ExtrudeGeometry(sh, { depth: hMm * MM, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
-    const mat = S.bw ? new T.MeshBasicMaterial(Object.assign({ color: (opts && opts.transparent) ? 0xb8b8b8 : 0xffffff, wireframe: S.wire }, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: S.wire }, opts || {}));
+    const mat = S.bw ? new T.MeshBasicMaterial(Object.assign({ color: (opts && opts.transparent) ? 0xb8b8b8 : 0xffffff, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {}));
     return { geo, mesh: new T.Mesh(geo, mat) };
   }
   /* ---------- lưới trục: đường nét đứt + bong bóng tên ở hai đầu ---------- */
@@ -324,7 +324,7 @@
     for (const c of wallsGroup.children) {
       if (c.isMesh) { const hv = c.userData.key ? S.hoverE === c.userData.key : S.hoverW !== null && c.userData.id === S.hoverW; if (!c.userData.on && c.material.emissive) c.material.emissive.setHex(hv ? 0x0a3a55 : 0x000000); continue; }
       let hv, on; if (c.userData.ekey) { hv = S.hoverE === c.userData.ekey; on = S.esel === c.userData.ekey; } else if (c.userData.wid !== undefined) { hv = S.hoverW === c.userData.wid; on = S.sel.includes(c.userData.wid); } else continue;
-      c.material.color.setHex(hv ? HOVER_EDGE : on ? 0x6aa6ff : edgeBase()); c.visible = S.showEdges || hv || S.view !== '3d';
+      c.material.color.setHex(hv ? HOVER_EDGE : on ? 0x6aa6ff : edgeBase()); c.visible = S.showEdges || hv || S.wire || S.view !== '3d';
       /* ở 3D: vật thể đang trỏ/chọn hiện TOÀN BỘ nét, kể cả phần khuất (không bị che bởi khối khác) */
       if (c.userData.dt0 === undefined) c.userData.dt0 = c.material.depthTest; const hi = S.view === '3d' && (hv || on); c.material.depthTest = hi ? false : c.userData.dt0; c.renderOrder = hi ? 20 : 0;
       /* nét khuất: xanh nhạt; nét nhìn thấy: xanh đậm (bản sao có kiểm tra độ sâu vẽ đè lên) */
@@ -879,6 +879,7 @@
     const up = () => { window.removeEventListener('pointermove', mv2); window.removeEventListener('pointerup', up); if (moved) { changed(); } };
     window.addEventListener('pointermove', mv2); window.addEventListener('pointerup', up); });
   function selectGrid(id) { S.esel = null; S.lsel = null; S.sel = []; S.dsel = null; S.gsel = id; rebuild(); renderAll(); }
+  const edgesOn = () => S.showEdges || S.view !== '3d' || S.wire; /* wireframe: luôn hiện cạnh thật */
   const styleOf = () => (S.wire ? 'wire' : (doc.viewProp(vkey()).style || (S.view === '3d' ? 'shaded' : 'hidden')));
   const edgeBase = () => { if (S.bw) return 0x000000; const s = styleOf(); return s === 'shaded' || s === 'consistent' ? 0x1b1f27 : 0x2a303b; };
   /* chế độ đen trắng: đổi màu vật liệu sang thang xám (giữ độ sáng tương đối) */
@@ -894,7 +895,7 @@
   function prismGeo(poly, hMm, rise, holes, cuts) { const shp = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))); for (const h of holes || []) shp.holes.push(new T.Path(h.map((p) => new T.Vector2(p[0] * MM, p[1] * MM)))); const geo = bandGeo(shp, hMm, cuts); if (rise) { const ps = geo.attributes.position; for (let i = 0; i < ps.count; i++) ps.setY(i, ps.getY(i) + rise(ps.getX(i) / MM, -ps.getZ(i) / MM) * MM); geo.computeVertexNormals(); } return geo; }
   function solidMat(color) {
     const st = styleOf(), flat = S.view !== '3d';
-    if (st === 'wire') return flat ? new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : new T.MeshStandardMaterial({ color, wireframe: true });
+    if (st === 'wire') return flat ? new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     const m = (st === 'hidden' || S.bw) ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: st === 'consistent' ? (S.bw ? 0xdcdcdc : 0xaeb6c4) : bwCol(color), roughness: 0.92, metalness: 0 });
     m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
   }
@@ -956,7 +957,7 @@
     const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } /* chọn đối tượng → tô xanh kiểu Revit (hơi trong) cho mọi loại đối tượng */ wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
-    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); } const ed = new T.LineSegments(eg1, em); ed.visible = S.showEdges || S.view !== '3d'; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
+    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn(); Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
   }
   function rebuild() {
     doc.syncFloors(); joinVolCache = new Map(); slabCache = new Map();
@@ -3351,7 +3352,7 @@
       const out = [d[1], -d[0], 0]; for (let j = 0; j + 1 < ts.length; j++) { if (ts[j + 1] - ts[j] < 1) continue; const p0 = [a[0] + d[0] * ts[j], a[1] + d[1] * ts[j]], p1 = [a[0] + d[0] * ts[j + 1], a[1] + d[1] * ts[j + 1]], h0 = top(p0[0], p0[1]), h1 = top(p1[0], p1[1]); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[1]], [p1[0], p1[1], h1[0]], out); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[0]], [p0[0], p0[1], h0[0]], out); } }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); const on = S.esel === k, mesh = new T.Mesh(geo, solidMat(f.color)); mesh.position.y = z.z0 * MM; Object.assign(mesh.userData, { key: k, on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } wallsGroup.add(mesh);
-    const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false; const ed = new T.LineSegments(new T.EdgesGeometry(geo, 8), em); ed.visible = S.showEdges || S.view !== '3d'; ed.userData.ekey = k; ed.position.y = z.z0 * MM + 0.003; wallsGroup.add(ed); return true;
+    const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false; const ed = new T.LineSegments(new T.EdgesGeometry(geo, 8), em); ed.visible = edgesOn(); ed.userData.ekey = k; ed.position.y = z.z0 * MM + 0.003; wallsGroup.add(ed); return true;
   }
   /* nạp mái cũ vào phác thảo để sửa; mái không phải kiểu chu vi được chuyển sang dạng chu vi */
   function roofEditSel() { const f = S.esel && S.esel[0] === 'f' ? doc.floor(+S.esel.slice(1)) : null; if (!f || f.sub !== 'roof') return toast('Select a roof, then click Edit Footprint.', 'err'); rfStart(f); }
