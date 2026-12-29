@@ -4,6 +4,7 @@ const M = require('../../src/bim/model.js');
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) <= e, `expected ${a} ≈ ${b}`);
 const nearP = (p, q) => { near(p[0], q[0], 1e-6); near(p[1], q[1], 1e-6); };
 
+const oneLevel = () => { const d = new M.BimDoc(); d.levels = [{ id: 1, name: 'Level 1', elev: 0 }]; return d; }; /* các test cũ giả định 1 level */
 test('nhóm tường mặc định 220/3000, tên chạy theo độ dày, tự gõ tên thì giữ nguyên', () => {
   const d = new M.BimDoc(); const g = d.groups[0];
   assert.equal(g.name, 'Wall 220'); d.setGroup(g.id, { thickMm: 140 }); assert.equal(g.name, 'Wall 140');
@@ -51,7 +52,7 @@ test('nearestOnSeg và rayHitSeg', () => {
 });
 
 test('thông số tường: mức, lệch, đường định vị, dời đầu mút, lưu/đọc', () => {
-  const BimDoc = M.BimDoc, d = new BimDoc(); d.addLevel(3000); const a = d.addWall([0, 0], [1000, 0], 1), b = d.addWall([1000, 0], [1000, 1000], 1);
+  const BimDoc = M.BimDoc, d = new BimDoc(); d.levels = [{ id: 1, name: "Level 1", elev: 0 }]; d.addLevel(3000); const a = d.addWall([0, 0], [1000, 0], 1), b = d.addWall([1000, 0], [1000, 1000], 1);
   let z = d.wallZ(a); assert.equal(z.z0, 0); assert.equal(z.z1, 3000); assert.equal(a.loc, 'center');
   d.setWallProps([a.id], { baseOff: 100, h: 2500 }); z = d.wallZ(a); assert.equal(z.z0, 100); assert.equal(z.z1, 2600);
   d.setWallProps([a.id], { top: 2, topOff: -200 }); assert.equal(d.wallZ(a).z1, 2800);
@@ -106,7 +107,7 @@ test('Thuộc tính view: mặc định, lưu theo view, đổi tên mức, JSON
 });
 
 test('Tầng: mặc định Tầng 1 = 0, thêm theo cao độ, tên tự tăng, không trùng, xóa khi không dùng', () => {
-  const d = new M.BimDoc(); assert.deepEqual(d.levels.map((l) => [l.name, l.elev]), [['Level 1', 0]]);
+  const d = oneLevel(); assert.deepEqual(d.levels.map((l) => [l.name, l.elev]), [['Level 1', 0]]);
   const l2 = d.addLevel(3200), l3 = d.addLevel(6400); assert.equal(l2.name, 'Level 2'); assert.equal(l3.name, 'Level 3'); assert.equal(d.addLevel(3200), null);
   const l4 = d.addLevel(1600); assert.equal(l4.name, 'Level 4'); assert.deepEqual(d.levels.map((l) => l.elev), [0, 1600, 3200, 6400]); // luôn xếp theo cao độ
   assert.equal(d.setLevel(l2.id, { name: 'Level 1' }), false); assert.equal(d.setLevel(l2.id, { elev: 6400 }), false); assert.ok(d.setLevel(l2.id, { name: 'Level lửng', elev: 3300 }));
@@ -127,7 +128,7 @@ test('Cửa: khoét tường thành các khối, không chồng nhau, tự xóa 
 });
 
 test('Sàn và cột: z, diện tích, chu vi từ tường, đa giác cột, JSON', () => {
-  const d = new M.BimDoc(); d.addLevel(3000); const a = d.addWall([0, 0], [4000, 0], 1), b = d.addWall([4000, 0], [4000, 3000], 1), c = d.addWall([4000, 3000], [0, 3000], 1), e = d.addWall([0, 3000], [0, 0], 1);
+  const d = oneLevel(); d.addLevel(3000); const a = d.addWall([0, 0], [4000, 0], 1), b = d.addWall([4000, 0], [4000, 3000], 1), c = d.addWall([4000, 3000], [0, 3000], 1), e = d.addWall([0, 3000], [0, 0], 1);
   const lp = d.loopFromWalls([a.id, b.id, c.id, e.id]); assert.equal(lp.length, 4); const f = d.addFloor(lp, { base: 2, thick: 200 });
   assert.equal(d.floorArea(f), 12e6); assert.deepEqual(d.floorZ(f), { z0: 2800, z1: 3000 }); assert.equal(d.loopFromWalls([a.id, b.id, c.id]), null);
   const col = d.addColumn([100, 100], { w: 300, d: 500 }); assert.deepEqual(d.columnZ(col), { z0: 0, z1: 3000 }); assert.ok(d.setColumn(col.id, { top: 2, topOff: 100 })); assert.equal(d.columnZ(col).z1, 3100);
@@ -520,4 +521,9 @@ test('Align 3D: đưa mặt trên/dưới tường, cột, mặt sàn và mặt 
   assert.ok(d.align3({ n: [0, 0, -1], c: -500 }, { key: 'w' + b.id, n: [0, 0, -1], p: [0, 3000, 0] }).ok); near(d.wallZ(b).z0, 500); near(d.wallZ(b).z1, 3000);
   const w3 = d.addWall([0, 6000], [4000, 6000], 1); const y0 = w3.a[1], hw = d.group(w3.grp).thickMm / 2; assert.ok(d.align3({ n: [0, 1, 0], c: 5000 }, { key: 'w' + w3.id, n: [0, 1, 0], p: [0, 6000 + hw, 0] }).ok); near(w3.a[1], y0 - 1000 - hw, 1e-6);
   const f = d.addFloor([[0, 0], [1000, 0], [1000, 1000], [0, 1000]], 1); const z1 = d.floorZ(f).z1; assert.ok(d.align3(zf(z1 + 250), { key: 'f' + f.id, n: up, p: [500, 500, z1] }).ok); near(d.floorZ(f).z1, z1 + 250);
+});
+
+test('Mặc định khi mở file mới: 2 level — Level 1 cốt 0, Level 2 cốt 3600; kéo Level đổi cao độ', () => {
+  const d = new M.BimDoc(); assert.deepEqual(d.levels.map((l) => [l.name, l.elev]), [['Level 1', 0], ['Level 2', 3600]]);
+  assert.ok(d.setLevel(2, { elev: 4000 })); assert.equal(d.level(2).elev, 4000);
 });

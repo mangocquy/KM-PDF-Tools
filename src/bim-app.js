@@ -1311,7 +1311,7 @@
   /* tạo tường mới theo các tùy chọn ở thanh Options: đường định vị, độ lệch, trạng thái nối */
   function newWall(a, b) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); let A = a, B = b; if (S.woff && L > 1) { const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; A = [a[0] + n[0] * S.woff, a[1] + n[1] * S.woff]; B = [b[0] + n[0] * S.woff, b[1] + n[1] * S.woff]; }
-    const w = doc.addWall(A, B, S.cur); if (w) { if (S.wloc && S.wloc !== 'center') w.loc = S.wloc; if (S.wjoin === 'no') w.noJoin = true; } return w;
+    const w = doc.addWall(A, B, S.cur); if (w && S.view === 'plan' && doc.level(S.planLevel)) { /* chân tường lấy mặt phẳng Level của mặt bằng đang vẽ làm gốc; đỉnh mặc định lên Level kế tiếp (nếu có) */ w.base = S.planLevel; const L0 = doc.level(S.planLevel).elev, up = doc.levels.filter((l) => l.elev > L0 + 1).sort((x, y) => x.elev - y.elev)[0]; if (up) { w.top = up.id; w.topOff = 0; } } if (w) { if (S.wloc && S.wloc !== 'center') w.loc = S.wloc; if (S.wjoin === 'no') w.noJoin = true; } return w;
   }
   function createShape(sh) {
     commit(() => {
@@ -1603,7 +1603,7 @@
       const first = S.fp && S.fp[0]; if (S.fp && S.fp.length >= 3) { const s0 = toScreen(first), s1 = toScreen(sn.p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { const pts = S.fp; S.fp = null; S.gripRef = null; finishFloor(pts); return; } }
       S.fp = (S.fp || []).concat([sn.p]); S.gripRef = sn.p; syncTools(); redraw(); return;
     }
-    if (S.tool === 'select' && S.view !== 'plan' && S.view !== '3d') { const lv = pickLevel(e); if (lv) { S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.lsel = lv.id; rebuild(); renderAll(); return; } }
+    if (S.tool === 'select' && S.view !== 'plan' && S.view !== '3d') { const lv = pickLevel(e); if (lv) { S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.lsel = lv.id; rebuild(); renderAll(); startLevelDrag(e, lv); return; } }
     if (S.tool === 'move' || S.tool === 'copy') {
       if (S.view === 'front' || S.view === 'back' || S.view === 'left' || S.view === 'right') return toast('Move / copy in Plan or 3D.', 'err');
       if (!hasSelection()) { pickWall(e); if (hasSelection()) syncTools(); return; }
@@ -1703,6 +1703,14 @@
   }
   function finishFloor(pts, bound) { if (S.fsub === 'area') { commit(() => { doc.addArea(pts, { base: S.planLevel }); }); return; } let f; commit(() => { f = doc.addFloor(pts, Object.assign({ base: S.planLevel, off: S.fdef.off }, doc.typeProps('floor', S.ftype), S.fsub === 'ceiling' ? { sub: 'ceiling', thick: 20, off: 2700, color: '#e9e6df' } : S.fsub === 'roof' ? { sub: 'roof', thick: 150, off: 3000, color: '#b5654a' } : {}, bound ? { bound } : {})); }); if (!f) toast('Invalid floor boundary (needs ≥ 3 points with an area).', 'err'); }
   function levelZ(e) { const z = zAt(e, 0, 0); return z === null ? null : Math.round(z / 50) * 50; }
+  /* kéo thả Level lên/xuống trong mặt đứng: Level là một mặt phẳng, mọi vật thể có chân/đỉnh theo Level sẽ đi theo */
+  function startLevelDrag(e, lv) {
+    const id = lv.id, y0s = e.clientY; let pushed = false; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    const mv = (ev) => { if (!pushed && Math.abs(ev.clientY - y0s) < 3) return; const r = canvas.getBoundingClientRect(), y = ev.clientY - r.top; placeCamera(); const a = proj3(0, 0, 0)[1], b = proj3(0, 0, 1000)[1]; if (Math.abs(a - b) < 1e-6) return; let z = Math.round(((a - y) / (a - b) * 1000) / 10) * 10; for (const q of doc.levels) if (q.id !== id && Math.abs(q.elev - z) < 30) return;
+      if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; } if (doc.setLevel(id, { elev: z })) { rebuild(); renderProps(); redraw(); } };
+    const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); };
+    canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  }
   function pickLevel(e) { const r = canvas.getBoundingClientRect(), y = e.clientY - r.top; placeCamera(); return doc.levels.find((l) => Math.abs(proj3(0, 0, l.elev)[1] - y) < 6) || null; }
   function zSnap(v) { let best = Math.round(v / 10) * 10; for (const l of doc.levels) if (Math.abs(l.elev - v) < 80) best = l.elev; return best; }
   for (const [el, which] of [[$('#zgripT'), 'top'], [$('#zgripB'), 'bot']]) {
@@ -3319,7 +3327,7 @@
   Object.assign(ICONS, { rfcheck: '<path d="M4 12.5l5 5L20 6.5" stroke="#2e9e4f" stroke-width="3"/>', rfx: '<path d="M5 5l14 14M19 5L5 19" stroke="#d33" stroke-width="3"/>', rfarrow: '<path d="M4 20L19 5"/><path d="M11 5h8v8"/>', rfslope: '<path d="M3 19h18L3 7z"/>' });
   const RF_COL = '#c026d3', RF_SEL = '#2563eb';
   function rfNew(f) {
-    const lv = S.planLevel; S.rf = { id: f ? f.id : null, lines: [], arrow: null, mode: 'line', p0: null, first: null, sel: [], selArrow: false, ov: 0, ext: false, def: true, slope: 30, base: lv, off: 3000, thick: 150, color: '#b5654a', fn: null };
+    const lv = S.planLevel; S.rf = { id: f ? f.id : null, lines: [], arrow: null, mode: 'line', p0: null, first: null, sel: [], selArrow: false, ov: 0, ext: false, def: true, slope: 30, base: lv, off: 0, thick: 150, color: '#b5654a', fn: null };
     if (f) { const R = S.rf; R.base = f.base; R.off = f.off; R.thick = f.thick; R.color = f.color; R.slope = f.slope > 0 ? f.slope : 30; R.mode = 'sel';
       const n = f.pts.length; for (let i = 0; i < n; i++) { const ed = f.edges && f.edges[i]; R.lines.push({ a: f.pts[i].slice(), b: f.pts[(i + 1) % n].slice(), def: f.form === 'fp' ? !!(ed && ed.def) : f.form === 'hip', slope: ed && ed.slope > 0 ? ed.slope : R.slope, off: (ed && ed.off) || 0 }); }
       if (f.arrow) { const c = doc._centroid(f.pts); R.arrow = { a: [c[0] + f.arrow.a[0], c[1] + f.arrow.a[1]], b: [c[0] + f.arrow.b[0], c[1] + f.arrow.b[1]], slope: f.arrow.slope, h0: f.arrow.h0 || 0 }; } }
