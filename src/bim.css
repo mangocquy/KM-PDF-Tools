@@ -501,3 +501,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .vctl::before{box-shadow:none;outline:2px solid rgba(47,111,223,.45);outline-offset:3px}
 
 #planSvg .lv3 line{stroke:#2a2a2a;stroke-dasharray:14 5 2 5}#planSvg .lv3 .lhd path{fill:#2f6fdf;stroke:none}#planSvg .lv3 .lhd line.lh{stroke:#2f6fdf;stroke-width:1.5}#planSvg .lv3 text{fill:#2a2a2a;font-size:11px}#planSvg .lv3.sel line{stroke:#6aa6ff}body.bw #planSvg .lv3 text{fill:#000}
+
+.zgrip.zsh{background:transparent;border:0;color:#1f4fc2;font-size:20px;width:22px;height:20px;line-height:20px;text-shadow:0 0 2px #fff}
