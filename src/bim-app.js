@@ -2391,6 +2391,7 @@
       else ob.innerHTML = lab;
       ob.hidden = false;
     } else { ob.hidden = false; ob.innerHTML = '<b class="obl idle">Modify</b>'; } // luôn giữ thanh Options để khung làm việc không bị nhảy
+    for (const b of $$('[data-rfm]')) b.classList.toggle('on', !!S.rf && b.dataset.rfm === S.rf.mode);
     resize();
   }
   $('#optbar').addEventListener('click', (e) => { if (e.target.id === 'optAlUnlock') { commit(() => { doc.locks = []; }); toast('All alignment locks removed.'); syncRibbon(); } });

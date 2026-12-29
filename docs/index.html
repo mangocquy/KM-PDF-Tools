@@ -11942,6 +11942,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       else ob.innerHTML = lab;
       ob.hidden = false;
     } else { ob.hidden = false; ob.innerHTML = &#39;&lt;b class=&quot;obl idle&quot;&gt;Modify&lt;/b&gt;&#39;; } // luôn giữ thanh Options để khung làm việc không bị nhảy
+    for (const b of $$(&#39;[data-rfm]&#39;)) b.classList.toggle(&#39;on&#39;, !!S.rf &amp;&amp; b.dataset.rfm === S.rf.mode);
     resize();
   }
   $(&#39;#optbar&#39;).addEventListener(&#39;click&#39;, (e) =&gt; { if (e.target.id === &#39;optAlUnlock&#39;) { commit(() =&gt; { doc.locks = []; }); toast(&#39;All alignment locks removed.&#39;); syncRibbon(); } });
