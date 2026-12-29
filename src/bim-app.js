@@ -877,7 +877,7 @@
     m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
   }
   /* mỗi khối: một mesh (để chọn / che nét khuất) + các cạnh; mud / eud: userData của mesh và của cạnh */
-  let joinVolCache = new Map();
+  let joinVolCache = new Map(), slabCache = new Map();
   function joinEdges(eg, key, z0, own) {
     if (!key || !doc.joins.length) return eg; let vols = joinVolCache.get(key); if (!vols) { vols = doc.joinedVolumes(key); joinVolCache.set(key, vols); } if (!vols.length) return eg;
     const P = eg.attributes.position, segs = []; for (let i = 0; i + 1 < P.count; i += 2) segs.push([[P.getX(i) / MM, -P.getZ(i) / MM, P.getY(i) / MM + z0], [P.getX(i + 1) / MM, -P.getZ(i + 1) / MM, P.getY(i + 1) / MM + z0]]);
@@ -902,6 +902,28 @@
     }
     if (!cut) return eg; eg.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g;
   }
+  /* hai mặt nằm trên cùng một mặt phẳng và liền nhau (tường này đi tới mép ngoài tường kia, hoặc hai tường thẳng hàng) thì nét đứng ở chỗ nối biến mất — chỉ còn nét ở chỗ các mặt thật sự giao nhau */
+  function coplanarEdges(eg, eud, poly, z0, z1) {
+    const wid = eud && eud.wid, w = wid && doc.wall(wid); if (!w || w.bulge || !poly) return eg;
+    const un = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; }, dot = (a, b) => a[0] * b[0] + a[1] * b[1], hide = [];
+    for (const o of doc.walls) {
+      if (o === w || o.bulge) continue; let sl = slabCache.get(o.id); if (!sl) { sl = doc.wallSlabs(o); slabCache.set(o.id, sl); }
+      for (const q of sl) { const lo = Math.max(z0, q.z0), hi = Math.min(z1, q.z1); if (hi - lo < 0.5) continue;
+        for (let i = 0; i < poly.length; i++) { const p = poly[i], dW = [un(p, poly[(i + poly.length - 1) % poly.length]), un(p, poly[(i + 1) % poly.length])];
+          for (let j = 0; j < q.poly.length; j++) { const c = q.poly[j]; if (Math.abs(c[0] - p[0]) > 1 || Math.abs(c[1] - p[1]) > 1) continue; const dO = [un(c, q.poly[(j + q.poly.length - 1) % q.poly.length]), un(c, q.poly[(j + 1) % q.poly.length])];
+            for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) if (dot(dW[a], dO[b]) < -0.9995 && dot(dW[1 - a], dO[1 - b]) > 0.9995) hide.push([p[0], p[1], lo, hi]); } } }
+    }
+    if (!hide.length) return eg;
+    const A = eg.attributes.position, pos = [], push = (a, b) => pos.push(a[0] * MM, (a[2] - z0) * MM, -a[1] * MM, b[0] * MM, (b[2] - z0) * MM, -b[1] * MM); let cut = 0;
+    for (let i = 0; i + 1 < A.count; i += 2) {
+      const a = [A.getX(i) / MM, -A.getZ(i) / MM, A.getY(i) / MM + z0], b = [A.getX(i + 1) / MM, -A.getZ(i + 1) / MM, A.getY(i + 1) / MM + z0];
+      if (Math.abs(a[0] - b[0]) > 0.5 || Math.abs(a[1] - b[1]) > 0.5) { push(a, b); continue; }
+      let pieces = [[Math.min(a[2], b[2]), Math.max(a[2], b[2])]];
+      for (const h of hide) if (Math.abs(h[0] - a[0]) <= 1 && Math.abs(h[1] - a[1]) <= 1) { const nx = []; for (const [u, v] of pieces) { if (h[3] <= u + 0.01 || h[2] >= v - 0.01) { nx.push([u, v]); continue; } cut++; if (h[2] > u + 0.5) nx.push([u, h[2]]); if (h[3] < v - 0.5) nx.push([h[3], v]); } pieces = nx; }
+      for (const [u, v] of pieces) push([a[0], a[1], u], [a[0], a[1], v]);
+    }
+    if (!cut) return eg; eg.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g;
+  }
   function flatEdges(eg, fv, z0) {
     const P = eg.attributes.position, segs = []; for (let i = 0; i + 1 < P.count; i += 2) segs.push([[P.getX(i) / MM, -P.getZ(i) / MM, P.getY(i) / MM + z0], [P.getX(i + 1) / MM, -P.getZ(i + 1) / MM, P.getY(i + 1) / MM + z0]]);
     const keep = MD.flatFilterSegs(segs, fv.vols, fv.u), pos = []; for (const [a, b] of keep) pos.push(a[0] * MM, (a[2] - z0) * MM, -a[1] * MM, b[0] * MM, (b[2] - z0) * MM, -b[1] * MM);
@@ -912,10 +934,10 @@
     const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } /* chọn đối tượng → tô xanh kiểu Revit (hơi trong) cho mọi loại đối tượng */ wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
-    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) eg1 = seamEdges(eg1, eud.wid, z0); const ed = new T.LineSegments(eg1, em); ed.visible = S.showEdges || S.view !== '3d'; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
+    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); } const ed = new T.LineSegments(eg1, em); ed.visible = S.showEdges || S.view !== '3d'; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
   }
   function rebuild() {
-    doc.syncFloors(); joinVolCache = new Map();
+    doc.syncFloors(); joinVolCache = new Map(); slabCache = new Map();
     disposeGroup(wallsGroup);
     if (vis('walls')) for (const w of doc.walls.filter(ph)) {
       const g = doc.group(w.grp), on = S.sel.includes(w.id), pm = w.parts ? (doc.viewProp('3d').partsVis || 'orig') : 'orig';
