@@ -51,7 +51,9 @@
   function renderPlan(doc, lvId, vis, N, ph, detail) {
     const items = [], z = doc.vrZ(lvId), cutPolys = [];
     const add = (it) => items.push(it);
-    if (vis('floors')) for (const f of doc.floors.filter(ph)) { const c = doc.classZ(doc.floorZ(f), lvId, z); if (c && c !== 'beyond') add({ k: 'poly', pts: f.pts, fill: 'none', lw: 'thin' }); }
+    if (vis('floors')) for (const f of doc.floors.filter(ph)) { const fz = doc.floorZv(f); const c = doc.classZ(fz, lvId, z); if (c && c !== 'beyond') { add({ k: 'poly', pts: f.pts, fill: 'none', lw: 'thin' });
+      /* mái dốc: vẽ thêm đường sống mái / diềm / máng nước (cạnh các mặt phẳng mái) như Revit */
+      if (f.sub === 'roof' && f.form === 'fp') { const F = doc.roofFacets(f); if (F && F.facets) for (const fc of F.facets) for (let i = 0; i < fc.poly.length; i++) { const p = fc.poly[i], q = fc.poly[(i + 1) % fc.poly.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 1) add({ k: 'line', a: [p[0], p[1]], b: [q[0], q[1]], lw: 'proj' }); } } } }
     if (vis('stairs')) for (const s of (doc.stairs || []).filter(ph)) { const zz = doc.stairZ(s), c = doc.classZ(zz, lvId, z); if (!c || c === 'beyond') continue; const g = doc.stairGeom(s); if (g.form === 'ramp') add({ k: 'poly', pts: g.outline, fill: 'none', lw: 'proj' }); else for (const st of g.steps) add({ k: 'poly', pts: st.poly, fill: 'none', lw: st.landing ? 'proj' : 'thin' }); for (let i = 0; i + 1 < g.line.length; i++) add({ k: 'line', a: g.line[i], b: g.line[i + 1], lw: 'thin' }); }
     if (vis('railings')) for (const r of (doc.railings || []).filter(ph)) { const c = doc.classZ(doc.railZ(r), lvId, z); if (c && c !== 'beyond') add({ k: 'poly', pts: doc.railPoly(r), fill: 'none', lw: 'proj' }); }
     const consider = (poly, t, cls, dem) => { const c = doc.classZ(t, lvId, z); if (c === 'cut') cutPolys.push(dem ? { pts: poly, dem: true } : poly); else if (c === 'proj') add({ k: 'poly', pts: poly, fill: 'none', lw: 'proj', dash: dem ? '1.5 1' : undefined }); };

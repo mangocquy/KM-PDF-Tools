@@ -520,6 +520,8 @@
     },
     /* ----- sàn ----- */
     floor(id) { return this.floors.find((f) => f.id === id); },
+    /* khoảng cao dùng để xét View Range trong mặt bằng: mái dốc tính cả phần dốc cao lên trên */
+    floorZv(f) { const z = this.floorZ(f); if (f.sub === 'roof' && f.form === 'fp') { const F = this.roofFacets(f); if (F && F.facets) { let hm = 0; for (const fc of F.facets) for (const q of fc.poly) hm = Math.max(hm, this.roofHeightAt(f, q[0], q[1])); return { z0: z.z0, z1: z.z1 + hm }; } } return z; },
     floorZ(f) { const z1 = this.level(f.base).elev + (f.off || 0); return { z0: z1 - f.thick, z1 }; },
     /* diện tích sàn/mái/trần NET (trừ phần shaft khoét xuyên qua) — như Revit */
     floorGross(f) { return Math.abs(shoelace(f.pts)); },

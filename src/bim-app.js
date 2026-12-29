@@ -618,7 +618,9 @@
   }
   function planUnder(z) {
     let h = ''; if (!vis('floors')) return h;
-    for (const f of doc.floors.filter(ph)) { let c = doc.classZ(doc.floorZ(f), S.planLevel, z); if (c === 'beyond') c = 'proj'; if (c) h += '<g class="pw ' + c + eCls('f' + f.id) + '"><path class="pl" d="M' + f.pts.map(sp2).map(fx).join('L') + 'Z"/></g>'; }
+    for (const f of doc.floors.filter(ph)) { let c = doc.classZ(doc.floorZv(f), S.planLevel, z); if (c === 'beyond') c = 'proj'; if (c) { h += '<g class="pw ' + c + eCls('f' + f.id) + '"><path class="pl" d="M' + f.pts.map(sp2).map(fx).join('L') + 'Z"/>';
+      if (f.sub === 'roof' && f.form === 'fp') { const F = doc.roofFacets(f); if (F && F.facets) for (const fc of F.facets) h += '<path class="pl" d="M' + fc.poly.map(sp2).map(fx).join('L') + 'Z"/>'; } /* đường sống mái / diềm / máng nước */
+      h += '</g>'; } }
     return h;
   }
   /* ký hiệu cửa trong mặt bằng: khoét nền chỗ cửa, hai mép cửa, cửa sổ có 4 nét, cửa đi có cánh và cung mở */

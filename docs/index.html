@@ -7813,6 +7813,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     },
     /* ----- sàn ----- */
     floor(id) { return this.floors.find((f) =&gt; f.id === id); },
+    /* khoảng cao dùng để xét View Range trong mặt bằng: mái dốc tính cả phần dốc cao lên trên */
+    floorZv(f) { const z = this.floorZ(f); if (f.sub === &#39;roof&#39; &amp;&amp; f.form === &#39;fp&#39;) { const F = this.roofFacets(f); if (F &amp;&amp; F.facets) { let hm = 0; for (const fc of F.facets) for (const q of fc.poly) hm = Math.max(hm, this.roofHeightAt(f, q[0], q[1])); return { z0: z.z0, z1: z.z1 + hm }; } } return z; },
     floorZ(f) { const z1 = this.level(f.base).elev + (f.off || 0); return { z0: z1 - f.thick, z1 }; },
     /* diện tích sàn/mái/trần NET (trừ phần shaft khoét xuyên qua) — như Revit */
     floorGross(f) { return Math.abs(shoelace(f.pts)); },
@@ -9334,7 +9336,9 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function renderPlan(doc, lvId, vis, N, ph, detail) {
     const items = [], z = doc.vrZ(lvId), cutPolys = [];
     const add = (it) =&gt; items.push(it);
-    if (vis(&#39;floors&#39;)) for (const f of doc.floors.filter(ph)) { const c = doc.classZ(doc.floorZ(f), lvId, z); if (c &amp;&amp; c !== &#39;beyond&#39;) add({ k: &#39;poly&#39;, pts: f.pts, fill: &#39;none&#39;, lw: &#39;thin&#39; }); }
+    if (vis(&#39;floors&#39;)) for (const f of doc.floors.filter(ph)) { const fz = doc.floorZv(f); const c = doc.classZ(fz, lvId, z); if (c &amp;&amp; c !== &#39;beyond&#39;) { add({ k: &#39;poly&#39;, pts: f.pts, fill: &#39;none&#39;, lw: &#39;thin&#39; });
+      /* mái dốc: vẽ thêm đường sống mái / diềm / máng nước (cạnh các mặt phẳng mái) như Revit */
+      if (f.sub === &#39;roof&#39; &amp;&amp; f.form === &#39;fp&#39;) { const F = doc.roofFacets(f); if (F &amp;&amp; F.facets) for (const fc of F.facets) for (let i = 0; i &lt; fc.poly.length; i++) { const p = fc.poly[i], q = fc.poly[(i + 1) % fc.poly.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) &gt; 1) add({ k: &#39;line&#39;, a: [p[0], p[1]], b: [q[0], q[1]], lw: &#39;proj&#39; }); } } } }
     if (vis(&#39;stairs&#39;)) for (const s of (doc.stairs || []).filter(ph)) { const zz = doc.stairZ(s), c = doc.classZ(zz, lvId, z); if (!c || c === &#39;beyond&#39;) continue; const g = doc.stairGeom(s); if (g.form === &#39;ramp&#39;) add({ k: &#39;poly&#39;, pts: g.outline, fill: &#39;none&#39;, lw: &#39;proj&#39; }); else for (const st of g.steps) add({ k: &#39;poly&#39;, pts: st.poly, fill: &#39;none&#39;, lw: st.landing ? &#39;proj&#39; : &#39;thin&#39; }); for (let i = 0; i + 1 &lt; g.line.length; i++) add({ k: &#39;line&#39;, a: g.line[i], b: g.line[i + 1], lw: &#39;thin&#39; }); }
     if (vis(&#39;railings&#39;)) for (const r of (doc.railings || []).filter(ph)) { const c = doc.classZ(doc.railZ(r), lvId, z); if (c &amp;&amp; c !== &#39;beyond&#39;) add({ k: &#39;poly&#39;, pts: doc.railPoly(r), fill: &#39;none&#39;, lw: &#39;proj&#39; }); }
     const consider = (poly, t, cls, dem) =&gt; { const c = doc.classZ(t, lvId, z); if (c === &#39;cut&#39;) cutPolys.push(dem ? { pts: poly, dem: true } : poly); else if (c === &#39;proj&#39;) add({ k: &#39;poly&#39;, pts: poly, fill: &#39;none&#39;, lw: &#39;proj&#39;, dash: dem ? &#39;1.5 1&#39; : undefined }); };
@@ -10234,7 +10238,9 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   }
   function planUnder(z) {
     let h = &#39;&#39;; if (!vis(&#39;floors&#39;)) return h;
-    for (const f of doc.floors.filter(ph)) { let c = doc.classZ(doc.floorZ(f), S.planLevel, z); if (c === &#39;beyond&#39;) c = &#39;proj&#39;; if (c) h += &#39;&lt;g class=&quot;pw &#39; + c + eCls(&#39;f&#39; + f.id) + &#39;&quot;&gt;&lt;path class=&quot;pl&quot; d=&quot;M&#39; + f.pts.map(sp2).map(fx).join(&#39;L&#39;) + &#39;Z&quot;/&gt;&lt;/g&gt;&#39;; }
+    for (const f of doc.floors.filter(ph)) { let c = doc.classZ(doc.floorZv(f), S.planLevel, z); if (c === &#39;beyond&#39;) c = &#39;proj&#39;; if (c) { h += &#39;&lt;g class=&quot;pw &#39; + c + eCls(&#39;f&#39; + f.id) + &#39;&quot;&gt;&lt;path class=&quot;pl&quot; d=&quot;M&#39; + f.pts.map(sp2).map(fx).join(&#39;L&#39;) + &#39;Z&quot;/&gt;&#39;;
+      if (f.sub === &#39;roof&#39; &amp;&amp; f.form === &#39;fp&#39;) { const F = doc.roofFacets(f); if (F &amp;&amp; F.facets) for (const fc of F.facets) h += &#39;&lt;path class=&quot;pl&quot; d=&quot;M&#39; + fc.poly.map(sp2).map(fx).join(&#39;L&#39;) + &#39;Z&quot;/&gt;&#39;; } /* đường sống mái / diềm / máng nước */
+      h += &#39;&lt;/g&gt;&#39;; } }
     return h;
   }
   /* ký hiệu cửa trong mặt bằng: khoét nền chỗ cửa, hai mép cửa, cửa sổ có 4 nét, cửa đi có cánh và cung mở */
