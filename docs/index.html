@@ -9213,7 +9213,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   /* ---------- three.js ---------- */
   const vp = $(&#39;#vp&#39;), canvas = $(&#39;#gl&#39;);
   let renderer = null;
-  try { renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); } catch (e) { renderer = null; }
+  try { renderer = new T.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) &gt;= 2, preserveDrawingBuffer: true }); } catch (e) { renderer = null; }
   if (!renderer) { $(&#39;#noGl&#39;).hidden = false; }
   const scene = new T.Scene(); scene.background = new T.Color(0xffffff);
   const hemi = new T.HemisphereLight(0xdfe8ff, 0x3a4252, 0.85); scene.add(hemi); const sun = new T.DirectionalLight(0xffffff, 0.85); sun.position.set(6, 12, 8); scene.add(sun);

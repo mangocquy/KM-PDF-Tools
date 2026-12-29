@@ -89,7 +89,7 @@
   /* ---------- three.js ---------- */
   const vp = $('#vp'), canvas = $('#gl');
   let renderer = null;
-  try { renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true }); } catch (e) { renderer = null; }
+  try { renderer = new T.WebGLRenderer({ canvas, antialias: (window.devicePixelRatio || 1) >= 2, preserveDrawingBuffer: true }); } catch (e) { renderer = null; }
   if (!renderer) { $('#noGl').hidden = false; }
   const scene = new T.Scene(); scene.background = new T.Color(0xffffff);
   const hemi = new T.HemisphereLight(0xdfe8ff, 0x3a4252, 0.85); scene.add(hemi); const sun = new T.DirectionalLight(0xffffff, 0.85); sun.position.set(6, 12, 8); scene.add(sun);
