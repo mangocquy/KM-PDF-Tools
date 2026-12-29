@@ -721,6 +721,7 @@
     if (S.tool === 'railing' && S.rp && S.curP) { const pv = doc.railPoly({ a: S.rp, b: S.curP, t: S.rdef.t }); h += '<g class="pw proj ghostok"><path class="pl" d="M' + pv.map(sp2).map(fx).join('L') + 'Z"/></g>'; }
     if (S.tool === 'stair' && S.stp && S.curP) { const a0 = S.stp, b0 = S.curP; if (Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) > 50) { const g = doc.stairGeom({ a: a0, b: b0, w: S.sdef.w, base: S.planLevel, baseOff: 0, top: 'unc', h: S.sdef.h, riser: S.sdef.riser, form: S.sdef.form, flip: S.sdef.flip }); h += '<g class="pw proj ghostok"><path class="pl" d="' + g.steps.map((st) => 'M' + st.poly.map(sp2).map(fx).join('L') + 'Z').join('') + '"/></g>'; } }
     if (S.tool === 'rooffp') h += rfSvg();
+    h += wcPlanOutlines(); if (S.wc) h += wcPlanSvg();
     if ((S.tool === 'face' || S.tool === 'dormer') && S.fsHp && S.view === 'plan') h += '<path d="M' + S.fsHp.map(sp2).map(fx).join('L') + 'Z" style="fill:rgba(34,197,94,.35);stroke:#16a34a;stroke-width:1.6;vector-effect:non-scaling-stroke;pointer-events:none"/>';
     if (S.tool === 'floor' && S.fp && S.fp.length && S.curP) {
       const pts = S.fshape === 'rect' ? (() => { const a0 = S.fp[0], b0 = S.curP; return [[a0[0], a0[1]], [b0[0], a0[1]], [b0[0], b0[1]], [a0[0], b0[1]]]; })() : S.fp.concat([S.curP]);
@@ -1881,6 +1882,19 @@
     placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const n = sd.n, nv = new T.Vector3(n[0], n[2], -n[1]), pl = new T.Plane().setFromNormalAndCoplanarPoint(nv, sd.pt), t = new T.Vector3();
     return raycaster.ray.intersectPlane(pl, t) ? [t.x / MM, -t.z / MM] : null;
   }
+  /* kéo đỉnh của lỗ mở đang chọn (3D); hình chữ nhật giữ vuông góc */
+  let wcg = null;
+  function wcGripAt(e) { const k = S.esel; if (S.view !== '3d' || !k || k[0] !== 'h') return null; const c = doc.wcut(+k.slice(1)), W = c && doc.wall(c.wall); if (!W) return null; const f = wcFrame(W), r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; placeCamera(); for (let i = 0; i < c.pts.length; i++) { const a = wcScr(W, f, c.pts[i]); if (Math.hypot(a[0] - mx, a[1] - my) < 9) return { c, W, f, i }; } return null; }
+  canvas.addEventListener('pointerdown', (e) => { if (e.button !== 0 || S.tool !== 'select') return; const g = wcGripAt(e); if (!g) return; e.stopImmediatePropagation(); e.preventDefault(); pushUndo(); wcg = g; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); }, true);
+  canvas.addEventListener('pointermove', (e) => {
+    if (!wcg) { const g = wcGripAt(e); if (g) canvas.style.cursor = 'move'; return; } e.stopImmediatePropagation(); const { c, W, f, i } = wcg; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
+    const pl = new T.Plane(new T.Vector3(-f.u[1], 0, -f.u[0]), 0); pl.constant = -pl.normal.dot(new T.Vector3(W.a[0] * MM, 0, -W.a[1] * MM)); const t = new T.Vector3(); if (!raycaster.ray.intersectPlane(pl, t)) return;
+    const q = [Math.max(0, Math.min(f.L, Math.round(((t.x / MM - W.a[0]) * f.u[0] + (-t.z / MM - W.a[1]) * f.u[1]) / 10) * 10)), Math.max(0, Math.min(f.H, Math.round((t.y / MM - f.z0) / 10) * 10))], old = c.pts[i].slice();
+    if (c.pts.length === 4 && c.pts.every((p, j) => { const n = c.pts[(j + 1) % 4]; return Math.abs(p[0] - n[0]) < 0.5 || Math.abs(p[1] - n[1]) < 0.5; })) { for (const p of c.pts) { if (Math.abs(p[0] - old[0]) < 0.5) p[0] = q[0]; if (Math.abs(p[1] - old[1]) < 0.5) p[1] = q[1]; } } else c.pts[i] = q;
+    changed();
+  }, true);
+  const wcgEnd = (e) => { if (!wcg) return; wcg = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* */ } renderAll(); };
+  canvas.addEventListener('pointerup', wcgEnd, true); canvas.addEventListener('pointercancel', wcgEnd, true);
   canvas.addEventListener('pointerdown', (e) => {
     sd = null; if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || S.tool !== 'select' || (S.view !== 'plan' && S.view !== '3d')) return;
     const r = sdKey(e); if (!r) return; let n = [0, 0, 1];
@@ -2104,7 +2118,7 @@
       redraw(); return;
     }
     if (S.tool === 'dim') { updateDimHover(e); if (S.dr && (S.dr.refs.length >= 2 || ((S.dkind === 'radial' || S.dkind === 'diameter') && S.dr.refs.length >= 1))) { S.curRaw = groundAt(e); redraw(); } }
-    if (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw') { S.wc.cur = wcPoint(e); redraw(); } updateHover(e); if ((S.tool === 'trim' && S.mp) || S.tool === 'split' || S.tool === 'splitg') { S.pvP = pointAt(e); redraw(); knife3d(); }
+    if (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw') { S.wc.cur = S.view === 'plan' ? wcPlanT(e) : wcPoint(e); redraw(); } updateHover(e); if ((S.tool === 'trim' && S.mp) || S.tool === 'split' || S.tool === 'splitg') { S.pvP = pointAt(e); redraw(); knife3d(); }
     if (S.tool === 'level' && S.view !== 'plan' && S.view !== '3d') { S.lghost = levelZ(e); redraw(); }
     if (S.tool === 'door' || S.tool === 'window') { S.og = wallUnder(e); const r = S.og; $('#stSnap').innerHTML = r ? '<b>Wall ' + r.w.id + '</b>' : ''; ghostOpening(); redraw(); }
     if ((S.tool === 'move' || S.tool === 'copy') && S.esel && S.view === '3d' && S.emv && !nav) { let q = planeAt(e, S.mvY || 0); if (q) { if (e.shiftKey) { const dx = q[0] - S.emv.base[0], dy = q[1] - S.emv.base[1]; q = Math.abs(dx) >= Math.abs(dy) ? [q[0], S.emv.base[1]] : [S.emv.base[0], q[1]]; } S.curP = q; drawMvLine(); } }
@@ -2319,8 +2333,7 @@
   /* ===== Opening → Wall (Revit Wall Opening): chọn tường (hover sáng) → vẽ tự do trên mặt tường → Finish ===== */
   const WCV = { rect: 'Rectangle', line: 'Line', circle: 'Circle' };
   function wcStart() {
-    if (S.view === 'plan' || S.view === '3d' === false && S.view !== '3d') { /* chỉ cần 3D để hover tường */ }
-    if (S.view !== '3d') setView('3d'); S.esel = null; S.sel = []; setTool('wallcut'); S.wc = { step: 'pick', wall: null, pts: [], loops: [], mode: 'rect', cur: null }; syncTools(); renderAll();
+    if (S.view !== '3d' && S.view !== 'plan') setView('3d'); S.esel = null; S.sel = []; setTool('wallcut'); S.wc = { step: 'pick', wall: null, pts: [], loops: [], mode: 'rect', cur: null }; syncTools(); renderAll();
   }
   function wcFrame(w) { const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], z = doc.wallZ(w); return { L, u, z0: z.z0, H: z.z1 - z.z0 }; }
   const wcXYZ = (w, f, q) => [w.a[0] + f.u[0] * q[0], w.a[1] + f.u[1] * q[0], f.z0 + q[1]];
@@ -2335,13 +2348,22 @@
     for (const c of S.wc.pts) { if (Math.abs(wcScr(W, f, [c[0], q[1]])[0] - sc[0]) < 5 && Math.abs(c[0] - q[0]) < f.L) { /* thẳng đứng cùng điểm trước */ if (Math.hypot(wcScr(W, f, [c[0], q[1]])[0] - sc[0], 0) < 5) q[0] = c[0]; } if (Math.abs(wcScr(W, f, [q[0], c[1]])[1] - sc[1]) < 5) q[1] = c[1]; }
     return q;
   }
+  function wcPlanT(e) { const W = S.wc && doc.wall(S.wc.wall); const g = groundAt(e); if (!W || !g) return null; const L = doc.length(W); return Math.max(0, Math.min(L, Math.round(doc.tOnWall(W, g) / 10) * 10)); }
+  function wcPlanSvg() {
+    const C = S.wc; let h = ''; const W = C && C.step === 'draw' ? doc.wall(C.wall) : null; if (W) { const f = wcFrame(W), P = (t, d) => proj3(W.a[0] + f.u[0] * t - f.u[1] * d, W.a[1] + f.u[1] * t + f.u[0] * d, 0), th = doc.group(W.grp).thickMm / 2 + 120;
+      const seg = (t) => { const A = P(t, -th), B = P(t, th); return 'M' + A[0].toFixed(1) + ' ' + A[1].toFixed(1) + 'L' + B[0].toFixed(1) + ' ' + B[1].toFixed(1); };
+      if (C.pa !== null && C.pa !== undefined) { const t = C.cur === null || C.cur === undefined ? C.pa : C.cur, a = Math.min(C.pa, t), b = Math.max(C.pa, t); h += '<path d="' + seg(a) + seg(b) + '" stroke="#e8317a" stroke-width="2" fill="none"/>'; const A = P(a, 0), B = P(b, 0); h += '<path d="M' + A[0].toFixed(1) + ' ' + A[1].toFixed(1) + 'L' + B[0].toFixed(1) + ' ' + B[1].toFixed(1) + '" stroke="#2f6fdf" stroke-width="3" opacity=".6" fill="none"/><text x="' + ((A[0] + B[0]) / 2).toFixed(1) + '" y="' + (((A[1] + B[1]) / 2) - 8).toFixed(1) + '" fill="#2f6fdf" font-size="12" text-anchor="middle">' + Math.round(b - a) + '</text>'; } }
+    return h;
+  }
+  function wcPlanOutlines() { let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), th = doc.group(W.grp).thickMm / 2, ts = c.pts.map((q) => q[0]), a = Math.min(...ts), b = Math.max(...ts), P = (t, d) => proj3(W.a[0] + f.u[0] * t - f.u[1] * d, W.a[1] + f.u[1] * t + f.u[0] * d, 0), sel = S.esel === 'h' + c.id; for (const t of [a, b]) { const A = P(t, -th), B = P(t, th); h += '<path d="M' + A[0].toFixed(1) + ' ' + A[1].toFixed(1) + 'L' + B[0].toFixed(1) + ' ' + B[1].toFixed(1) + '" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1.2) + '" fill="none"/>'; } } return h; }
   function wcShape(a, b) {
     if (S.wc.mode === 'rect') return [a, [b[0], a[1]], b, [a[0], b[1]]];
     const r = Math.hypot(b[0] - a[0], b[1] - a[1]), n = 48, out = []; for (let i = 0; i < n; i++) { const k = i / n * Math.PI * 2; out.push([a[0] + r * Math.cos(k), a[1] + r * Math.sin(k)]); } return out;
   }
   function wcClick(e) {
     const C = S.wc; if (!C) return;
-    if (C.step === 'pick') { if (S.hoverW === null || !doc.wall(S.hoverW)) return toast('Hover a wall (drawn with the Wall tool) and click it.', 'err'); C.wall = S.hoverW; C.step = 'draw'; S.sel = [C.wall]; S.hoverW = null; syncTools(); rebuild(); renderAll(); return; }
+    if (C.step === 'pick') { if (S.hoverW === null || !doc.wall(S.hoverW)) return toast('Hover a wall (drawn with the Wall tool) and click it.', 'err'); C.wall = S.hoverW; C.step = 'draw'; C.pa = null; S.sel = [C.wall]; S.hoverW = null; syncTools(); rebuild(); renderAll(); return; }
+    if (S.view === 'plan') { const t = wcPlanT(e); if (t === null) return; if (C.pa === null || C.pa === undefined) { C.pa = t; redraw(); return; } if (Math.abs(t - C.pa) < 20) return; const a = Math.min(C.pa, t), b = Math.max(C.pa, t), H = wcFrame(doc.wall(C.wall)).H; let cut = null; commit(() => { cut = doc.addWallCut(C.wall, [[a, 0], [b, 0], [b, Math.min(2000, H)], [a, Math.min(2000, H)]]); }); setTool('select'); if (cut) { setE('h' + cut.id); toast('Wall opening created (door-size, 2000 high). Open 3D and select it to edit the shape.', 'ok'); } return; }
     const q = wcPoint(e); if (!q) return; const f = wcFrame(doc.wall(C.wall));
     if (C.mode === 'line') { if (C.pts.length >= 3) { const a = wcScr(doc.wall(C.wall), f, C.pts[0]), b = wcScr(doc.wall(C.wall), f, q); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 9) { C.loops.push(C.pts); C.pts = []; redraw(); return; } } if (C.pts.length && C.pts[C.pts.length - 1][0] === q[0] && C.pts[C.pts.length - 1][1] === q[1]) return; C.pts.push(q); }
     else { if (!C.pts.length) C.pts = [q]; else { const lp = wcShape(C.pts[0], q); if (Math.abs(shoelaceA(lp)) < 1) return; C.loops.push(lp); C.pts = []; } }
@@ -2364,7 +2386,7 @@
     return h;
   }
   function wcOutlines() { /* viền các lỗ mở trên tường (luôn hiện trong 3D để chọn / nhận biết) */
-    let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === 'h' + c.id; h += '<path d="M' + c.pts.map((q) => { const a = wcScr(W, f, q); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z" fill="none" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1) + '" stroke-dasharray="' + (sel ? '' : '4 3') + '"/>'; } return h;
+    let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === 'h' + c.id; h += '<path d="M' + c.pts.map((q) => { const a = wcScr(W, f, q); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z" fill="none" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1) + '" stroke-dasharray="' + (sel ? '' : '4 3') + '"/>'; if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="5" fill="#fff" stroke="#1f4fc2" stroke-width="2"/>'; } } return h;
   }
   function pickWcut(e) { if (S.view !== '3d' || !(doc.wcuts || []).length) return null; const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; placeCamera(); let best = null, bd = 7; for (const c of doc.wcuts) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W); for (let i = 0; i < c.pts.length; i++) { const A = wcScr(W, f, c.pts[i]), B = wcScr(W, f, c.pts[(i + 1) % c.pts.length]), dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((mx - A[0]) * dx + (my - A[1]) * dy) / L2)), d = Math.hypot(mx - A[0] - dx * t, my - A[1] - dy * t); if (d < bd) { bd = d; best = 'h' + c.id; } } } return best; }
   function createSimilarSel() {
@@ -2848,7 +2870,7 @@
   function showTab(id) { S.rt = id; for (const x of $$('.rt')) x.classList.toggle('on', x.dataset.rt === id); for (const x of $$('.rtab')) x.classList.toggle('on', x.dataset.rtab === id); }
   $('#rtabs').addEventListener('click', (e) => { const t = e.target.closest('.rt'); if (t) showTab(t.dataset.rt); });
   function syncRibbon() {
-    const mode = S.tool === 'wallcut' && S.wc && S.wc.step === 'draw' ? 'wcut' : S.tool === 'rooffp' && S.rf ? (S.rf.open ? 'ofp' : 'rfp') : S.tool === 'wall' ? 'place' : S.tool === 'door' || S.tool === 'window' ? 'oplace' : S.tool === 'column' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['align', 'offset', 'split', 'trim', 'mtype', 'trimm', 'splitg', 'measure', 'mirpick', 'mirdraw', 'array', 'comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'joingeo', 'unjoingeo', 'jswitch'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? (S.esel[0] === 'f' && (doc.floor(+S.esel.slice(1)) || {}).sub === 'roof' ? 'rsel' : 'esel') : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
+    const mode = S.tool === 'wallcut' && S.wc && S.wc.step === 'draw' && S.view === '3d' ? 'wcut' : S.tool === 'rooffp' && S.rf ? (S.rf.open ? 'ofp' : 'rfp') : S.tool === 'wall' ? 'place' : S.tool === 'door' || S.tool === 'window' ? 'oplace' : S.tool === 'column' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['align', 'offset', 'split', 'trim', 'mtype', 'trimm', 'splitg', 'measure', 'mirpick', 'mirdraw', 'array', 'comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'joingeo', 'unjoingeo', 'jswitch'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? (S.esel[0] === 'f' && (doc.floor(+S.esel.slice(1)) || {}).sub === 'roof' ? 'rsel' : 'esel') : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
     if (mode !== S.ctx) {
       if (mode) { tab.hidden = false; tab.textContent = CTX[mode].label; pane.innerHTML = CTX[mode].panels.map(panelHtml).join(''); injectIcons(pane); if (!S.ctx && S.rt !== 'ctx') S.prevRt = S.rt; showTab('ctx'); }
       else { tab.hidden = true; if (S.rt === 'ctx') showTab(S.prevRt || 'arch'); }
@@ -2908,7 +2930,7 @@
     $('#stHint').textContent = S.tool === 'wall' && S.shape !== 'line' ? ({ rect: S.sp ? 'Click the opposite corner' : 'Click the first corner of the rectangle', polygon: S.sp ? 'Click a vertex (sets radius and direction)' : 'Click the polygon center (' + S.sides + ' sides)', circle: S.sp ? 'Click to choose the radius' : 'Click the circle center', arc: S.sp ? (S.sp.length === 1 ? 'Click the arc end point' : 'Click a point on the arc') : 'Click the arc start point' }[S.shape] + ' · Esc / right-click: cancel') : S.tool === 'wall' ? (S.draft ? 'Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°' : 'Click to set the wall start point · Alt: snapping off') : 'Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan';
     $('#hint').textContent = S.tool === 'move' ? 'MOVE' : S.tool === 'copy' ? 'COPY' : S.tool === 'paste' ? 'PASTE' : S.tool === 'dim' ? 'PLACE DIMENSION' : S.tool === 'wall' ? 'PLACE WALL' : S.tool === 'grid' ? 'PLACE GRID' : '';
     if (S.tool === 'move' || S.tool === 'copy') $('#stHint').textContent = (!hasSelection() ? 'Click the object to ' + (S.tool === 'move' ? 'move' : 'copy') : mv ? 'Click the destination point · Shift: lock axis · Alt: snapping off' : 'Click the origin point') + ' · Esc / right-click: cancel';
-    if (S.tool === 'wallcut' && S.wc) $('#stHint').textContent = S.wc.step === 'pick' ? 'Wall Opening: hover a wall (it lights up) and click it · Esc: cancel' : 'Sketch the opening on the wall face (' + WCV[S.wc.mode] + ') · Finish ✓ to cut · Esc: cancel';
+    if (S.tool === 'wallcut' && S.wc) $('#stHint').textContent = S.wc.step === 'pick' ? 'Wall Opening: hover a wall (it lights up) and click it · Esc: cancel' : (S.view === 'plan' ? 'Click point A then point B along the wall: a door-size opening (0 → 2000 mm) is created · Esc: cancel' : 'Sketch the opening on the wall face (' + WCV[S.wc.mode] + ') · Finish ✓ to cut · Esc: cancel');
     if (S.tool === 'attach') $('#stHint').textContent = 'Attach ' + (S.attK === 'base' ? 'Base' : 'Top') + ': hover a roof / floor / ceiling (it lights up) and click it · Esc: cancel';
     if (S.tool === 'paste') $('#stHint').textContent = 'Click to paste (can paste many times) · Esc: done';
     if (S.tool === 'dim') $('#stHint').textContent = (S.dr ? (S.dr.entire || S.dkind === 'radial' || S.dkind === 'diameter' || S.dkind === 'angular' && S.dr.refs.length >= 2 ? 'Click the position of the dimension line' : S.dr.refs.length === 1 ? 'Click the next edge' : S.dkind === 'angular' ? 'Click the second edge' : 'Click more edges to extend the chain, or click an empty spot to place the dimension line (Enter)') : S.dpick === 'wall' ? 'Hover over a wall and click: its ends, openings and joining walls are dimensioned together' : S.dkind === 'radial' || S.dkind === 'diameter' ? 'Hover over a curved wall and click on its face or centerline' : S.dkind === 'angular' ? 'Click the first edge' : 'Hover over an edge (it highlights) and click to pick the first edge') + ' · Esc / right-click: cancel';
@@ -3198,6 +3220,11 @@
   function renderProps() {
     syncDefs();
     if (isSheet()) { renderSheetProps(); return; }
+    if (S.tool === 'select' && S.esel && S.esel[0] === 'h' && doc.wcut(+S.esel.slice(1))) {
+      const c = doc.wcut(+S.esel.slice(1)), ts = c.pts.map((q) => q[0]), vs = c.pts.map((q) => q[1]), W = doc.wall(c.wall);
+      $('#props').innerHTML = etype('Wall Opening', 'shaft', 'Wall Openings (1)') + psec('Constraints', prow('Host wall', 'Wall ' + c.wall, 'ro') + prow('Start along wall (mm)', Math.round(Math.min(...ts)), 'ro') + prow('Bottom (mm)', Math.round(Math.min(...vs)), 'ro')) + psec('Dimensions', prow('Width (mm)', Math.round(Math.max(...ts) - Math.min(...ts)), 'ro') + prow('Height (mm)', Math.round(Math.max(...vs) - Math.min(...vs)), 'ro') + prow('Vertices', c.pts.length, 'ro')) + '<p class="hintp">Open 3D and drag the round grips to reshape the opening. Del: delete.' + (W ? '' : ' (host wall missing)') + '</p>';
+      return;
+    }
     if (S.scsel && !S.lsel && S.tool === 'select' && doc.scope(S.scsel)) {
       const sb = doc.scope(S.scsel), ni = (k, v, st) => '<input type="number" data-sc="' + k + '" step="' + (st || 100) + '" value="' + v + '">';
       $('#props').innerHTML = etype('Scope Box', 'plan', 'Scope Boxes (1)') + psec('Extents', prow('Views Visible', '<button class="pbtn" id="scvv">Edit...</button>') + prow('Base elevation (mm)', ni('z0', sb.z0 || 0)) + prow('Height (mm)', ni('h', sb.h)))
