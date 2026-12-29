@@ -1025,7 +1025,7 @@
       if (!cut) return eg; eg.dispose(); const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g2;
     }
     if (!w || !(doc.isJoined(w, 'a') || doc.isJoined(w, 'b'))) return eg;
-    const P = doc.wallPolygon(w), ends = [], mit = (e) => { const j = doc._join(w, e); return !!j && !j.kind; }; /* chỉ bỏ nét ở đầu vát góc; đầu đi xuyên / dừng ở mặt tường kia vẫn còn mặt đầu lộ ra nên giữ nét */ if (mit('a')) ends.push([P[3], P[0]]); if (mit('b')) ends.push([P[1], P[2]]); if (!ends.length) return eg;
+    const P = doc.wallPolygon(w), ends = [], mit = (e) => { const j = doc._join(w, e); return !!j && (!j.kind || !!w.attTop); }; /* tường gắn mái: mọi đầu đã nối đều bỏ nét chéo/ngang ở mặt đầu, chỉ còn nét đứng ở góc */ /* chỉ bỏ nét ở đầu vát góc; đầu đi xuyên / dừng ở mặt tường kia vẫn còn mặt đầu lộ ra nên giữ nét */ if (mit('a')) ends.push([P[3], P[0]]); if (mit('b')) ends.push([P[1], P[2]]); if (!ends.length) return eg;
     const near = (p, q) => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1, onCap = (r, p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, t = ((r[0] - p[0]) * dx + (r[1] - p[1]) * dy) / L2; return t > -0.001 && t < 1.001 && Math.hypot(r[0] - p[0] - dx * t, r[1] - p[1] - dy * t) < 1; }, A = eg.attributes.position, pos = []; let cut = 0;
     for (let i = 0; i + 1 < A.count; i += 2) {
       const a = [A.getX(i) / MM, -A.getZ(i) / MM, A.getY(i) / MM + z0], b = [A.getX(i + 1) / MM, -A.getZ(i + 1) / MM, A.getY(i + 1) / MM + z0];
@@ -1073,7 +1073,7 @@
     const rf = doc.wallRoofFn(w), rt = rf && doc.wallRoofTop(w); if (!rt) return; const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], P = doc.wallPolygon(w), zw0 = doc.wallZ(w).z0, pr = (q) => (q[0] - w.a[0]) * u[0] + (q[1] - w.a[1]) * u[1];
     const faces = [[P[0], P[1]], [P[3], P[2]]], pos = [];
     for (const [a, b] of faces) { const t0 = pr(a), t1 = pr(b), ts = rt.map((q) => q[0] * L).filter((t) => t > Math.min(t0, t1) + 1 && t < Math.max(t0, t1) - 1); ts.push(t0, t1); ts.sort((x, y) => x - y);
-      const at = (t) => { const k = (t - t0) / ((t1 - t0) || 1), x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k; return [x * MM, (zw0 + rf(x, y)) * MM + 0.004, -y * MM]; };
+      const at = (t) => { const k = (t - t0) / ((t1 - t0) || 1), x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k; return [x * MM, (zw0 + rf(x, y)) * MM - 0.005, -y * MM]; };
       for (let i = 0; i + 1 < ts.length; i++) { const p0 = at(ts[i]), p1 = at(ts[i + 1]); pos.push(...p0, ...p1); } }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
     const ln = new T.LineSegments(g, em); ln.visible = edgesOn() || !!on; ln.userData.wid = w.id; wallsGroup.add(ln);
