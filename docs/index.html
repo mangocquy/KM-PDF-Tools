@@ -6706,7 +6706,7 @@ table.pt{width:100%;border-collapse:collapse}
 .bn,.bl{display:flex;align-items:center;gap:6px;padding:3px 8px;font-size:12.5px;cursor:default;white-space:nowrap}
 .bl{cursor:pointer;color:#1a202b}.bl:hover{background:var(--panel2)}.bl.on{background:#cad6ed;color:#000000;font-weight:600}
 .bn .tg{width:14px;height:14px;line-height:12px;text-align:center;border:1px solid #8f9bb5;border-radius:2px;font-size:11px;cursor:pointer;flex:none;color:#293245}.bn .tg.none{border-color:transparent;cursor:default}
-.bn.dim{color:#5c6780}.bnote{color:var(--muted);font-size:12px;padding:3px 0}
+.bn.dim{color:#98a1b3}.bn.dim span{color:inherit}.bnote{color:var(--muted);font-size:12px;padding:3px 0}
 .bn .sw,.bl .sw{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
 #planSvg .lv.sel line{stroke:#6aa6ff;stroke-width:2}#planSvg .lv.sel text{fill:#6aa6ff}#planSvg .lv.ghost line{stroke:#ffb04d;stroke-dasharray:6 4}#planSvg .lv.ghost text{fill:#ffb04d}
 
@@ -12619,10 +12619,17 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     if (tab === &#39;views&#39;) {
       const plans = doc.levels.slice().sort((x, y) =&gt; x.elev - y.elev).map((l) =&gt; nd(&#39;pl&#39; + l.id, esc(l.name), [], { leaf: 1, on: S.view === &#39;plan&#39; &amp;&amp; S.planLevel === l.id, attr: &#39;data-v=&quot;plan&quot; data-lv=&quot;&#39; + l.id + &#39;&quot;&#39;, txt: l.name })); /* mỗi Level có đúng một mặt bằng */
       const elev = [&#39;front&#39;, &#39;right&#39;, &#39;back&#39;, &#39;left&#39;].map((v) =&gt; nd(&#39;e&#39; + v, VIEWS[v], [], { leaf: 1, on: S.view === v, attr: &#39;data-v=&quot;&#39; + v + &#39;&quot;&#39;, txt: VIEWS[v] }));
-      return [nd(&#39;vroot&#39;, &#39;View direction (Discipline)&#39;, [
-        nd(&#39;arch&#39;, &#39;Architecture&#39;, [nd(&#39;fp&#39;, &#39;Plan (Architectural Plan)&#39;, plans, { open: 1 }), nd(&#39;el&#39;, &#39;Elevation (Building Elevation)&#39;, elev, { open: 1 }), ...(doc.sections.length ? [nd(&#39;sc&#39;, &#39;Section (Working Section)&#39;, doc.sections.map((s) =&gt; nd(&#39;sc&#39; + s.id, esc(s.name), [], { leaf: 1, on: S.view === &#39;sec:&#39; + s.id, attr: &#39;data-v=&quot;sec:&#39; + s.id + &#39;&quot;&#39;, txt: s.name })), { open: 1 })] : [])], { open: 1 }),
-        nd(&#39;coor&#39;, &#39;Coordination&#39;, [nd(&#39;v3&#39;, &#39;3D Views&#39;, [nd(&#39;v3d&#39;, &#39;3D&#39;, [], { leaf: 1, on: S.view === &#39;3d&#39;, attr: &#39;data-v=&quot;3d&quot;&#39;, txt: &#39;3D&#39; })], { open: 1 })], { open: 1 }),
-      ], { open: 1 })];
+      const lvs = doc.levels.slice().sort((x, y) =&gt; x.elev - y.elev), per = (pre, suf) =&gt; lvs.map((l) =&gt; empty(pre + l.id, esc(l.name) + &#39; - &#39; + suf)); /* mục chưa có view thật: làm mờ */
+      const grp = (k, label, kids) =&gt; nd(k, label, kids, { dim: 1 });
+      const sections = doc.sections.length ? [nd(&#39;sc&#39;, &#39;Sections (Working Section)&#39;, doc.sections.map((s) =&gt; nd(&#39;sc&#39; + s.id, esc(s.name), [], { leaf: 1, on: S.view === &#39;sec:&#39; + s.id, attr: &#39;data-v=&quot;sec:&#39; + s.id + &#39;&quot;&#39;, txt: s.name })), { open: 1 })] : [];
+      const disc = (k, label, subs) =&gt; nd(k, label, subs.map((x) =&gt; grp(k + x[0], x[1], per(k + x[0] + &#39;_&#39;, x[2]))), { dim: 1 });
+      return [nd(&#39;vroot&#39;, &#39;Views (Discipline)&#39;, [
+        nd(&#39;arch&#39;, &#39;Architectural&#39;, [nd(&#39;fp&#39;, &#39;Floor Plans (Architectural Plan)&#39;, plans, { open: 1 }), grp(&#39;fps&#39;, &#39;Floor Plans (Site Plan)&#39;, [empty(&#39;site&#39;, &#39;Site&#39;)]), grp(&#39;cp&#39;, &#39;Ceiling Plans (Architectural Ceiling Plan)&#39;, per(&#39;cp_&#39;, &#39;Architectural&#39;)), nd(&#39;el&#39;, &#39;Elevations (Building Elevation)&#39;, elev, { open: 1 })].concat(sections), { open: 1 }),
+        nd(&#39;coor&#39;, &#39;Coordination&#39;, [grp(&#39;fpw&#39;, &#39;Floor Plans (Working Plan)&#39;, per(&#39;fpw_&#39;, &#39;Working&#39;)), nd(&#39;v3&#39;, &#39;3D Views&#39;, [nd(&#39;v3d&#39;, &#39;{3D}&#39;, [], { leaf: 1, on: S.view === &#39;3d&#39;, attr: &#39;data-v=&quot;3d&quot;&#39;, txt: &#39;3D&#39; })], { open: 1 })], { open: 1 }),
+        disc(&#39;ele&#39;, &#39;Electrical&#39;, [[&#39;a&#39;, &#39;Floor Plans (Lighting Plan)&#39;, &#39;Lighting&#39;], [&#39;b&#39;, &#39;Floor Plans (Power Plan)&#39;, &#39;Power&#39;], [&#39;c&#39;, &#39;Ceiling Plans (Electrical Ceiling Plan)&#39;, &#39;Lighting&#39;]]),
+        disc(&#39;mec&#39;, &#39;Mechanical&#39;, [[&#39;a&#39;, &#39;Floor Plans (Mechanical Plan)&#39;, &#39;Mechanical&#39;], [&#39;b&#39;, &#39;Ceiling Plans (Mechanical Ceiling Plan)&#39;, &#39;Mechanical&#39;]]),
+        disc(&#39;plu&#39;, &#39;Plumbing&#39;, [[&#39;a&#39;, &#39;Floor Plans (Plumbing Plan)&#39;, &#39;Plumbing&#39;]]),
+        disc(&#39;str&#39;, &#39;Structural&#39;, [[&#39;a&#39;, &#39;Structural Plans&#39;, &#39;Structural&#39;]])], { open: 1 })];
     }
     if (tab === &#39;legends&#39;) return [nd(&#39;lroot&#39;, &#39;Legends&#39;, [empty(&#39;l1&#39;, &#39;Symbols&#39;), empty(&#39;l2&#39;, &#39;Text and Dimensions&#39;)], { open: 1 })];
     if (tab === &#39;schedules&#39;) return [nd(&#39;sroot&#39;, &#39;Schedules / Quantities&#39;, Object.keys(MD.SCHED_NAME).map((c) =&gt; nd(&#39;sn&#39; + c, &#39;＋ &#39; + esc(MD.SCHED_NAME[c]), [], { leaf: 1, attr: &#39;data-newsch=&quot;&#39; + c + &#39;&quot;&#39;, txt: MD.SCHED_NAME[c] })).concat(doc.schedules.map((s) =&gt; nd(&#39;sc&#39; + s.id, esc(s.name), [], { leaf: 1, on: S.view === &#39;sch:&#39; + s.id, attr: &#39;data-v=&quot;sch:&#39; + s.id + &#39;&quot;&#39;, txt: s.name }))), { open: 1 })];

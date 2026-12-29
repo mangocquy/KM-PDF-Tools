@@ -3004,10 +3004,17 @@
     if (tab === 'views') {
       const plans = doc.levels.slice().sort((x, y) => x.elev - y.elev).map((l) => nd('pl' + l.id, esc(l.name), [], { leaf: 1, on: S.view === 'plan' && S.planLevel === l.id, attr: 'data-v="plan" data-lv="' + l.id + '"', txt: l.name })); /* mỗi Level có đúng một mặt bằng */
       const elev = ['front', 'right', 'back', 'left'].map((v) => nd('e' + v, VIEWS[v], [], { leaf: 1, on: S.view === v, attr: 'data-v="' + v + '"', txt: VIEWS[v] }));
-      return [nd('vroot', 'View direction (Discipline)', [
-        nd('arch', 'Architecture', [nd('fp', 'Plan (Architectural Plan)', plans, { open: 1 }), nd('el', 'Elevation (Building Elevation)', elev, { open: 1 }), ...(doc.sections.length ? [nd('sc', 'Section (Working Section)', doc.sections.map((s) => nd('sc' + s.id, esc(s.name), [], { leaf: 1, on: S.view === 'sec:' + s.id, attr: 'data-v="sec:' + s.id + '"', txt: s.name })), { open: 1 })] : [])], { open: 1 }),
-        nd('coor', 'Coordination', [nd('v3', '3D Views', [nd('v3d', '3D', [], { leaf: 1, on: S.view === '3d', attr: 'data-v="3d"', txt: '3D' })], { open: 1 })], { open: 1 }),
-      ], { open: 1 })];
+      const lvs = doc.levels.slice().sort((x, y) => x.elev - y.elev), per = (pre, suf) => lvs.map((l) => empty(pre + l.id, esc(l.name) + ' - ' + suf)); /* mục chưa có view thật: làm mờ */
+      const grp = (k, label, kids) => nd(k, label, kids, { dim: 1 });
+      const sections = doc.sections.length ? [nd('sc', 'Sections (Working Section)', doc.sections.map((s) => nd('sc' + s.id, esc(s.name), [], { leaf: 1, on: S.view === 'sec:' + s.id, attr: 'data-v="sec:' + s.id + '"', txt: s.name })), { open: 1 })] : [];
+      const disc = (k, label, subs) => nd(k, label, subs.map((x) => grp(k + x[0], x[1], per(k + x[0] + '_', x[2]))), { dim: 1 });
+      return [nd('vroot', 'Views (Discipline)', [
+        nd('arch', 'Architectural', [nd('fp', 'Floor Plans (Architectural Plan)', plans, { open: 1 }), grp('fps', 'Floor Plans (Site Plan)', [empty('site', 'Site')]), grp('cp', 'Ceiling Plans (Architectural Ceiling Plan)', per('cp_', 'Architectural')), nd('el', 'Elevations (Building Elevation)', elev, { open: 1 })].concat(sections), { open: 1 }),
+        nd('coor', 'Coordination', [grp('fpw', 'Floor Plans (Working Plan)', per('fpw_', 'Working')), nd('v3', '3D Views', [nd('v3d', '{3D}', [], { leaf: 1, on: S.view === '3d', attr: 'data-v="3d"', txt: '3D' })], { open: 1 })], { open: 1 }),
+        disc('ele', 'Electrical', [['a', 'Floor Plans (Lighting Plan)', 'Lighting'], ['b', 'Floor Plans (Power Plan)', 'Power'], ['c', 'Ceiling Plans (Electrical Ceiling Plan)', 'Lighting']]),
+        disc('mec', 'Mechanical', [['a', 'Floor Plans (Mechanical Plan)', 'Mechanical'], ['b', 'Ceiling Plans (Mechanical Ceiling Plan)', 'Mechanical']]),
+        disc('plu', 'Plumbing', [['a', 'Floor Plans (Plumbing Plan)', 'Plumbing']]),
+        disc('str', 'Structural', [['a', 'Structural Plans', 'Structural']])], { open: 1 })];
     }
     if (tab === 'legends') return [nd('lroot', 'Legends', [empty('l1', 'Symbols'), empty('l2', 'Text and Dimensions')], { open: 1 })];
     if (tab === 'schedules') return [nd('sroot', 'Schedules / Quantities', Object.keys(MD.SCHED_NAME).map((c) => nd('sn' + c, '＋ ' + esc(MD.SCHED_NAME[c]), [], { leaf: 1, attr: 'data-newsch="' + c + '"', txt: MD.SCHED_NAME[c] })).concat(doc.schedules.map((s) => nd('sc' + s.id, esc(s.name), [], { leaf: 1, on: S.view === 'sch:' + s.id, attr: 'data-v="sch:' + s.id + '"', txt: s.name }))), { open: 1 })];
