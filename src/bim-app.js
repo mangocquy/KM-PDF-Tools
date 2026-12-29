@@ -982,7 +982,8 @@
   /* tường có Profile: đỉnh/đáy của mảnh xiên theo vị trí dọc tường */
   function pieceRise(sl, w) {
     const L = doc.length(w) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, dt = (sl.tb - sl.ta) || 1, r = () => 0;
-    r.prof = (x, y) => { const q = Math.max(0, Math.min(1, (((x - w.a[0]) * ux + (y - w.a[1]) * uy) - sl.ta) / dt)); return [sl.zt[0] + (sl.zt[1] - sl.zt[0]) * q - sl.z1, sl.zb[0] + (sl.zb[1] - sl.zb[0]) * q - sl.z0]; };
+    const rf = sl.zt ? doc.wallRoofFn(w) : null, zw0 = doc.wallZ(w).z0;
+    r.prof = rf ? (x, y) => { const q = Math.max(0, Math.min(1, (((x - w.a[0]) * ux + (y - w.a[1]) * uy) - sl.ta) / dt)); return [zw0 + rf(x, y) - sl.z1, sl.zb[0] + (sl.zb[1] - sl.zb[0]) * q - sl.z0]; } : (x, y) => { const q = Math.max(0, Math.min(1, (((x - w.a[0]) * ux + (y - w.a[1]) * uy) - sl.ta) / dt)); return [sl.zt[0] + (sl.zt[1] - sl.zt[0]) * q - sl.z1, sl.zb[0] + (sl.zb[1] - sl.zb[0]) * q - sl.z0]; };
     return r;
   }
   function prismGeo(poly, hMm, rise, holes, cuts) { const shp = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))); for (const h of holes || []) shp.holes.push(new T.Path(h.map((p) => new T.Vector2(p[0] * MM, p[1] * MM)))); const geo = bandGeo(shp, hMm, cuts); if (rise && rise.prof) { const ps = geo.attributes.position, H = hMm * MM; for (let i = 0; i < ps.count; i++) { const d = rise.prof(ps.getX(i) / MM, -ps.getZ(i) / MM), fr = H > 0 ? Math.max(0, Math.min(1, ps.getY(i) / H)) : 0; ps.setY(i, ps.getY(i) + (d[1] + (d[0] - d[1]) * fr) * MM); } geo.computeVertexNormals(); } else if (rise) { const ps = geo.attributes.position; for (let i = 0; i < ps.count; i++) ps.setY(i, ps.getY(i) + rise(ps.getX(i) / MM, -ps.getZ(i) / MM) * MM); geo.computeVertexNormals(); } return geo; }

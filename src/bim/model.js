@@ -496,9 +496,9 @@
     /* các khối thật của tường sau khi khoét cửa: tường nguyên khối nếu không có cửa */
     /* ----- Edit Profile: hình dạng tường trong mặt đứng. w.prof = {top:[[f,z]..], bot:[[f,z]..]}; f = vị trí dọc tường 0..1, z = cao độ (mm) tính từ chân tường ----- */
     /* độ cao MẶT DƯỚI mái so với mặt dưới mép mái (mm) tại (x,y): rise − dày×(√(1+t²)−1); chưa trừ ngoài chu vi → 0 */
-    roofUnder(f, x, y) {
+    roofUnder(f, x, y, F0) {
       let rise = 0, t = 0;
-      if (f.form === 'fp') { const F = this.roofFacets(f); if (!F || !F.planes.length) return 0; let m = Infinity; for (const A of F.planes) { const h = A.h0 + A.t * (A.n[0] * x + A.n[1] * y + A.k); if (h < m) { m = h; t = A.t; } } rise = m; }
+      if (f.form === 'fp') { const F = F0 || this.roofFacets(f); if (!F || !F.planes.length) return 0; let m = Infinity; for (const A of F.planes) { const h = A.h0 + A.t * (A.n[0] * x + A.n[1] * y + A.k); if (h < m) { m = h; t = A.t; } } rise = m; }
       else { const r = this.roofRise(f); if (!r) return 0; rise = r(x, y); t = Math.tan(Math.min(80, f.slope || 0) * Math.PI / 180); }
       rise = Math.max(0, rise); return Math.max(0, rise - f.thick * (Math.sqrt(1 + t * t) - 1));
     },
@@ -513,7 +513,12 @@
       return pts.some((q) => Math.abs(q[1] - (zw.z1 - zw.z0)) > 0.5) ? pts : null;
     },
     /* profile hiệu lực: thủ công (w.prof) hoặc do ràng buộc mái; đỉnh theo mái, đáy theo w.prof nếu có */
-    effProf(w) { const rt = this.wallRoofTop(w); if (!rt) return w.prof || null; return { top: rt, bot: w.prof ? w.prof.bot : [[0, 0], [1, 0]] }; },
+    /* hàm cao độ đỉnh tường theo (x,y) khi gắn vào mái dốc: mái cắt tường cả theo bề dày (nét tường đi theo đường chéo mái) */
+    wallRoofFn(w) {
+      const f = w.attTop && this.floors.find((x) => x.id === w.attTop); if (!f || f.sub !== 'roof' || w.bulge || !this.wallRoofTop(w)) return null;
+      const F = f.form === 'fp' ? this.roofFacets(f) : null, zw = this.wallZ(w), zr = this.floorZ(f).z0; return (x, y) => Math.max(0, zr + this.roofUnder(f, x, y, F) - zw.z0);
+    },
+    effProf(w) { const rt = this.wallRoofTop(w); if (!rt) return w.prof || null; return { top: rt, bot: w.prof ? w.prof.bot : [[0, 0], [1, 0]], roof: true }; },
     wallPieces(w) { const P = this.effProf(w), r = this._wallPiecesRaw(w); return P && this.length(w) > 1 ? this._profPieces(w, r, P) : r; },
     profEval(pts, f) {
       const n = pts.length; if (!n) return 0; if (f <= pts[0][0]) return pts[0][1]; if (f >= pts[n - 1][0]) return pts[n - 1][1];
@@ -548,7 +553,7 @@
           let T0 = Math.min(qz1, zw.z0 + this.profEval(P.top, fa + e)), T1 = Math.min(qz1, zw.z0 + this.profEval(P.top, fb - e)), B0 = Math.max(qz0, zw.z0 + this.profEval(P.bot, fa + e)), B1 = Math.max(qz0, zw.z0 + this.profEval(P.bot, fb - e));
           if (T0 - B0 <= 0.5 && T1 - B1 <= 0.5) continue; T0 = Math.max(T0, B0); T1 = Math.max(T1, B1);
           const poly = [at(Q[0], Q[1], ta), at(Q[0], Q[1], tb), at(Q[3], Q[2], tb), at(Q[3], Q[2], ta)], pc = { poly, z0: Math.min(B0, B1), z1: Math.max(T0, T1) };
-          if (Math.abs(T0 - T1) > 0.5 || Math.abs(B0 - B1) > 0.5) { pc.ta = ta; pc.tb = tb; pc.zt = [T0, T1]; pc.zb = [B0, B1]; } else { pc.z0 = B0; pc.z1 = T0; }
+          if (Math.abs(T0 - T1) > 0.5 || Math.abs(B0 - B1) > 0.5 || (P.roof && q.z1 >= zw.z1 - 0.5)) { pc.ta = ta; pc.tb = tb; pc.zt = [T0, T1]; pc.zb = [B0, B1]; } else { pc.z0 = B0; pc.z1 = T0; }
           out.push(pc);
         }
       }
@@ -556,8 +561,12 @@
     },
     /* như wallPieces nhưng các mảnh có đỉnh/đáy xiên được chia thành các dải nhỏ (≈100 mm) để bản vẽ 2D (mặt đứng, mặt cắt) hiện đúng hình */
     wallPiecesFine(w) {
-      const out = []; for (const q of this.wallPieces(w)) {
+      const out = [], rf = this.wallRoofFn(w); for (const q of this.wallPieces(w)) {
         if (!q.zt) { out.push(q); continue; } const n = Math.max(1, Math.min(60, Math.ceil((q.tb - q.ta) / 100))), P = q.poly, lp = (a, b, s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+        if (rf) { const zw0 = this.wallZ(w).z0, m = Math.max(1, Math.min(8, Math.ceil(Math.hypot(P[0][0] - P[3][0], P[0][1] - P[3][1]) / 40)));
+          for (let k = 0; k < n; k++) { const s0 = k / n, s1 = (k + 1) / n, A0 = lp(P[0], P[1], s0), A1 = lp(P[0], P[1], s1), B0 = lp(P[3], P[2], s0), B1 = lp(P[3], P[2], s1);
+            for (let j = 0; j < m; j++) { const r0 = j / m, r1 = (j + 1) / m, poly = [lp(A0, B0, r0), lp(A1, B1, r0), lp(A1, B1, r1), lp(A0, B0, r1)], cx = (poly[0][0] + poly[2][0]) / 2, cy = (poly[0][1] + poly[2][1]) / 2, b0 = q.zb[0] + (q.zb[1] - q.zb[0]) * (s0 + s1) / 2; out.push({ poly, z0: b0, z1: Math.max(b0 + 1, zw0 + rf(cx, cy)) }); } }
+          continue; }
         for (let k = 0; k < n; k++) { const s0 = k / n, s1 = (k + 1) / n, t0 = q.zt[0] + (q.zt[1] - q.zt[0]) * s0, t1 = q.zt[0] + (q.zt[1] - q.zt[0]) * s1, b0 = q.zb[0] + (q.zb[1] - q.zb[0]) * s0, b1 = q.zb[0] + (q.zb[1] - q.zb[0]) * s1; out.push({ poly: [lp(P[0], P[1], s0), lp(P[0], P[1], s1), lp(P[3], P[2], s1), lp(P[3], P[2], s0)], z0: Math.min(b0, b1), z1: Math.max(t0, t1) }); }
       }
       return out;
