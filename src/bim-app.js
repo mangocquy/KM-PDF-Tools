@@ -2504,13 +2504,52 @@
     if (a === 'delsheet') { const id = sh.id; commit(() => doc.removeSheet(id)); setView('plan'); return; }
     if (a.startsWith('rmvp:')) { const id = +a.slice(5); if (S.vpSel === id) S.vpSel = null; commit(() => doc.removeViewport(sh.id, id)); }
   }
+  /* hộp thoại "Select Export As IFC Entity" (giống Revit): cây entity IFC4X3 có tìm kiếm, bên phải là Predefined Type */
+  function openIfcPicker(keys) {
+    const old = document.getElementById('ifcModal'); if (old) old.remove(); keys = keys.filter((k) => doc.ifcEl(k)); if (!keys.length) return;
+    const I = keys.map((k) => doc.ifcInfo(k)), same = (f) => I.every((x) => f(x) === f(I[0])), N = MD.IFC_NODES;
+    const st = { sel: same((x) => x.as) ? I[0].as : '', pre: same((x) => x.pre) ? I[0].pre : '', q: '', open: new Set(['IfcProduct', 'IfcTypeProduct', 'IfcGroup']) };
+    const curDef = same((x) => x.def.as) ? I[0].def.as : I[0].def.as, shown = () => st.sel || curDef;
+    const reveal = (cls) => { const n = N.find((x) => x.name === cls && !x.head); for (let p = n && n.parent; p; p = p.parent) st.open.add(p.name + (p.head ? '#h' : '')); };
+    const key = (n) => n.name + (n.head ? '#h' : ''); st.open = new Set(['IfcProduct#h', 'IfcTypeProduct#h', 'IfcGroup#h']); reveal(shown());
+    const m = document.createElement('div'); m.id = 'ifcModal'; m.className = 'modal'; m.style.zIndex = 70;
+    function draw() {
+      const q = st.q.trim().toLowerCase(), kids = N.map((n, i) => { let j = i + 1; while (j < N.length && N[j].depth > n.depth) j++; return j; }), ok = N.map((n, i) => !q || N.slice(i, kids[i]).some((x) => x.name.toLowerCase().includes(q)));
+      let rows = '', skip = -1;
+      N.forEach((n, i) => { if (skip >= 0 && n.depth > skip) return; skip = -1; if (!ok[i]) return; const hasKids = kids[i] > i + 1, open = q ? true : st.open.has(key(n)), isSel = !n.head && !n.abs && n.name === (st.sel || curDef);
+        rows += '<div class="ifr' + (n.head ? ' ifh' : '') + (isSel ? ' on' : '') + '" style="padding-left:' + (6 + n.depth * 16) + 'px" data-n="' + esc(key(n)) + '">'
+          + (hasKids ? '<span class="ifc" data-tg="' + esc(key(n)) + '">' + (open ? '▾' : '▸') + '</span>' : '<span class="ifc"></span>')
+          + (n.head || n.abs ? '' : '<input type="radio" name="ifcc" value="' + n.name + '"' + (isSel ? ' checked' : '') + '>') + '<span class="ifn' + (q && n.name.toLowerCase().includes(q) ? ' hit' : '') + '">' + n.name + '</span>' + (n.x3 && !n.abs ? '<span class="ifx" title="Only exists in IFC4X3">4X3</span>' : '') + '</div>';
+        if (hasKids && !open) skip = n.depth; });
+      const eff = shown(), list = MD.IFC_CLASSES[eff] || ['NOTDEFINED'], rs = MD.ifcResolve(eff), dp = st.sel ? 'NOTDEFINED' : I[0].def.pre;
+      let note = ''; if (rs.fallback) note = 'Will be written to the file as <b>IfcBuildingElementProxy</b> (a class that cannot stand alone as a model element).'; else if (rs.via) note = rs.via + ' is a type class: the element will be written as <b>' + rs.cls + '</b>.'; else if (rs.x3) note = 'This class only exists in IFC4X3: the file will be written as IFC4X3_ADD2.';
+      const pr = [['', 'By Type (' + (st.sel ? 'NOTDEFINED' : dp) + ')']].concat(list.map((v) => [v, v]));
+      m.innerHTML = '<div class="dlg ifd"><div class="dh">Select Export As IFC Entity</div><div class="ifs"><label>IFC Schema version</label><select disabled><option>IFC4X3</option></select><label>Search</label><input type="text" id="ifQ" value="' + esc(st.q) + '" spellcheck="false"></div>'
+        + '<div class="ifb"><button data-ia="exp">Expand All</button><button data-ia="col">Collapse All</button></div><div class="ifm"><div class="ift">' + (rows || '<div class="mut" style="padding:8px">No matching IFC entity.</div>') + '</div>'
+        + '<div class="ifp"><div class="mh">Predefined Type — ' + esc(eff) + '</div>' + pr.map(([v, l]) => '<label class="ifpr"><input type="radio" name="ifcp" value="' + v + '"' + (v === st.pre ? ' checked' : '') + '> ' + esc(l) + '</label>').join('') + (note ? '<div class="ifnote">' + note + '</div>' : '') + '</div></div>'
+        + '<div class="df"><span class="mut" style="margin-right:auto">' + (keys.length > 1 ? keys.length + ' elements selected' : '') + '</span><button data-ia="reset">Reset</button><button data-ia="ok" class="pri">OK</button><button data-ia="cancel">Cancel</button></div></div>';
+      const qi = m.querySelector('#ifQ'); if (st.focusQ) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } const sel = m.querySelector('.ifr.on'); if (sel && !st.noScroll) sel.scrollIntoView({ block: 'center' }); st.noScroll = true;
+    }
+    m.addEventListener('input', (e) => { if (e.target.id === 'ifQ') { st.q = e.target.value; st.focusQ = true; draw(); } });
+    m.addEventListener('click', (e) => {
+      const t = e.target, tg = t.closest('[data-tg]'); if (tg) { const k = tg.dataset.tg; st.open.has(k) ? st.open.delete(k) : st.open.add(k); st.focusQ = false; return draw(); }
+      const ia = t.closest('[data-ia]'); if (ia) { const a = ia.dataset.ia;
+        if (a === 'cancel') return m.remove(); if (a === 'exp') { for (const n of N) st.open.add(key(n)); st.focusQ = false; return draw(); } if (a === 'col') { st.open = new Set(); st.focusQ = false; return draw(); }
+        if (a === 'reset') { st.sel = ''; st.pre = ''; st.focusQ = false; return draw(); }
+        if (a === 'ok') { const snap = snapshot(); let ok = true; for (const k of keys) if (!doc.ifcSet(k, { as: st.sel, pre: st.pre })) ok = false; restore(snap); if (!ok) { toast('This value is not valid for the selected IFC class.', 'err'); return; } const sel = st.sel, pre = st.pre; m.remove(); commit(() => { for (const k of keys) doc.ifcSet(k, { as: sel, pre }); }); return; } }
+      const row = t.closest('.ifr'); if (row && !t.closest('[data-tg]')) { const nm = row.dataset.n; if (nm.endsWith('#h')) return; const n = N.find((x) => x.name === nm && !x.head); if (n && !n.abs) { if (st.sel !== n.name) { st.sel = n.name; if (st.pre && !(MD.IFC_CLASSES[n.name] || []).includes(st.pre)) st.pre = ''; } st.focusQ = false; draw(); } return; }
+      const pr = t.closest('.ifpr'); if (pr) { st.pre = pr.querySelector('input').value; st.focusQ = false; draw(); }
+    });
+    m.addEventListener('dblclick', (e) => { if (e.target.closest('.ifr') && !e.target.closest('[data-tg]')) { const b = m.querySelector('[data-ia=ok]'); if (b) b.click(); } });
+    m.addEventListener('mousedown', (e) => { if (e.target === m) m.remove(); }); document.body.appendChild(m); draw();
+  }
   /* nhóm tham số IFC (như Revit: IFC Parameters) cho wall / cửa / sàn / cột / thang / lan can / phòng / đồ rời / vách kính */
   function ifcSec(keys) {
     keys = keys.filter((k) => doc.ifcEl(k)); if (!keys.length) return ''; const I = keys.map((k) => doc.ifcInfo(k)), one = keys.length === 1, same = (f) => I.every((x) => f(x) === f(I[0])), kd = keys.join(' ');
     const sel = (a, opts, v) => '<select data-ifc="' + a + '" data-ik="' + kd + '">' + opts.map(([o, l]) => '<option value="' + o + '"' + (String(o) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
-    const d0 = I[0].def, asV = same((x) => x.as) ? I[0].as : '__mixed', preV = same((x) => x.pre) ? I[0].pre : '__mixed', cls = Object.keys(MD.IFC_CLASSES), curAs = same((x) => x.effAs) ? I[0].effAs : d0.as;
+    const d0 = I[0].def, asV = same((x) => x.as) ? I[0].as : '__mixed', preV = same((x) => x.pre) ? I[0].pre : '__mixed', curAs = same((x) => x.effAs) ? I[0].effAs : d0.as;
     return psec('IFC Parameters', prow('Export to IFC', sel('exp', [['type', 'By Type'], ['yes', 'Yes'], ['no', 'No']], same((x) => x.exp) ? I[0].exp : '__mixed'))
-      + prow('Export to IFC As', sel('as', [['', 'By Type (' + d0.as + ')']].concat(asV === '__mixed' ? [['__mixed', '— varies —']] : []).concat(cls.map((c) => [c, c])), asV))
+      + prow('Export to IFC As', '<button class="matb" data-ifcpick="' + kd + '" title="Choose the IFC entity this element is exported as">' + esc(asV === '__mixed' ? '— varies —' : asV || 'By Type (' + d0.as + ')') + '<span class="mdots">…</span></button>')
       + prow('IFC Predefined Type', sel('pre', [['', 'By Type (' + (same((x) => x.effPre) ? I[0].effPre : '…') + ')']].concat(preV === '__mixed' ? [['__mixed', '— varies —']] : []).concat((MD.IFC_CLASSES[curAs] || []).map((c) => [c, c])), preV))
       + prow('IfcGUID', one ? '<input type="text" data-ifc="guid" data-ik="' + kd + '" value="' + esc(I[0].guid) + '" spellcheck="false" title="22-character IFC GUID. Clear the box to regenerate it automatically."' + (I[0].custom ? ' style="font-style:italic"' : '') + '>' : '*varies*', one ? '' : 'ro'));
   }
@@ -2848,6 +2887,7 @@
   });
   props.addEventListener('click', (e) => {
     const t = e.target; if (t.id === 'vrEdit' || t.id === 'exVR') { openViewRange(); return; } if (t.id === 'exDC') { openDepthClip(); return; } if (t.id === 'exSC') { openScopes(); return; } if (t.id === 'scvv') { openScopeVis(S.scsel); return; } if (t.id === 'vvEdit') { openVV(); return; } if (t.id === 'gdoEdit') { openGDO(); return; } if (t.id === 'sgEdit') { openShowGrids(); return; } if (t.id === 'secEdit') { openSecBox(); return; } if (t.id === 'addGrp') { let g; commit(() => { g = newGroupFrom(S.cur); }); S.cur = g.id; renderAll(); return; }
+    { const ip = t.closest && t.closest('[data-ifcpick]'); if (ip) return openIfcPicker(ip.dataset.ifcpick.split(' ')); }
     if (t.id === 'editType') return openWallType(+t.dataset.gid);
     if (t.id === 'selDel') return delSel();
     if (t.id === 'delGrp') { const id = S.cur; if (doc.groups.length <= 1) return toast('At least one wall group must remain', 'err'); if (doc.groupUsed(id)) return toast('This group still has walls; move the walls to another group before deleting', 'err'); commit(() => doc.removeGroup(id)); if (!doc.group(S.cur)) S.cur = doc.groups[0].id; renderAll(); return; }

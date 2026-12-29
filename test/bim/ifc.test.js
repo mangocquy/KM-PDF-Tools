@@ -41,3 +41,30 @@ test('xuất IFC4: đủ loại element, GUID khớp, đối tượng ẩn khôn
   const ids = [...t.matchAll(/^#(\d+)=/gm)].map((m) => +m[1]); assert.equal(new Set(ids).size, ids.length);
   for (const m of t.matchAll(/#(\d+)/g)) assert.ok(+m[1] <= ids.length, 'tham chiếu thực thể không tồn tại #' + m[1]);
 });
+
+test('bảng entity IFC4X3: đủ cây như Revit, ẩn lớp Revit không liệt kê, mỗi lớp có Predefined Type', () => {
+  const names = Object.keys(M.IFC_CLASSES);
+  assert.ok(names.length >= 320, 'phải có đủ ~330 entity chọn được');
+  for (const c of ['IfcBeam', 'IfcKerb', 'IfcPile', 'IfcChiller', 'IfcCableCarrierSegment', 'IfcFurniture', 'IfcSpace', 'IfcZone', 'IfcStructuralCurveMember', 'IfcWallType', 'IfcDistributionPort', 'IfcGroup']) assert.ok(M.IFC_CLASSES[c], c + ' phải có trong danh sách');
+  for (const c of ['IfcAnnotation', 'IfcWallStandardCase', 'IfcBuilding', 'IfcBuildingStorey', 'IfcElement', 'IfcProduct']) assert.equal(M.IFC_CLASSES[c], undefined, c + ' không được chọn');
+  assert.ok(M.IFC_CLASSES.IfcWall.includes('PARTITIONING')); assert.ok(M.IFC_CLASSES.IfcKerb.includes('NOTDEFINED'));
+  assert.equal(M.IFC_NODES[0].name, 'IfcProduct'); assert.equal(M.IFC_NODES[0].head, true);
+});
+
+test('ifcResolve: element giữ nguyên, xxxType → xxx, lớp không đứng riêng → IfcBuildingElementProxy', () => {
+  assert.deepEqual([M.ifcResolve('IfcBeam').cls, M.ifcResolve('IfcBeam').fallback], ['IfcBeam', false]);
+  assert.equal(M.ifcResolve('IfcWallType').cls, 'IfcWall'); assert.equal(M.ifcResolve('IfcSpaceType').cls, 'IfcSpace');
+  for (const c of ['IfcZone', 'IfcDistributionPort', 'IfcStructuralPointAction', 'IfcOpeningElement', 'IfcSite', 'IfcGroup']) { const r = M.ifcResolve(c); assert.equal(r.cls, 'IfcBuildingElementProxy', c); assert.equal(r.fallback, true, c); }
+  assert.equal(M.ifcResolve('IfcKerb').x3, true); assert.equal(M.ifcResolve('IfcWall').x3, false);
+});
+
+test('xuất IFC với lớp tuỳ chọn: IFC4X3 khi cần, USERDEFINED có ObjectType, lớp fallback đếm riêng, mọi lớp ghi được', () => {
+  const d = scene(); assert.ok(d.ifcSet('w1', { as: 'IfcKerb' })); assert.ok(d.ifcSet('w2', { as: 'IfcChiller', pre: 'USERDEFINED' })); assert.ok(d.ifcSet('w3', { as: 'IfcZone' }));
+  const r = I.exportIfc(d, { now: 1700000000 }), t = r.text;
+  assert.match(t, /FILE_SCHEMA\(\('IFC4X3_ADD2'\)\)/); assert.equal(r.stats.IfcKerb, 1); assert.equal(r.stats.IfcChiller, 1); assert.equal(r.stats.fallback, 1); assert.equal(r.stats.IfcBuildingElementProxy, 1);
+  assert.match(t, /IFCCHILLER\('[^']+',#\d+,'[^']*',\$,'[^']*',#\d+,#\d+,'[^']*',\.USERDEFINED\.\)/);
+  assert.match(I.exportIfc(scene(), { now: 1 }).text, /FILE_SCHEMA\(\('IFC4'\)\)/, 'mô hình mặc định vẫn là IFC4');
+  const all = new M.BimDoc(); Object.keys(M.IFC_CLASSES).forEach((c, i) => { const w = all.addWall([i * 1500, 0], [i * 1500 + 1000, 0]); assert.ok(all.ifcSet('w' + w.id, { as: c }), c); });
+  const ra = I.exportIfc(all, { now: 1 }); const ids = [...ra.text.matchAll(/^#(\d+)=/gm)].map((m) => +m[1]); assert.equal(new Set(ids).size, ids.length); assert.ok(ra.count > 300);
+  for (const m of ra.text.matchAll(/#(\d+)/g)) assert.ok(+m[1] <= ids.length);
+});

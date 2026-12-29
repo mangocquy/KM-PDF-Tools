@@ -1,4 +1,4 @@
-/* KM BIM — xuất file IFC4 (STEP, .ifc): dự án, địa điểm, công trình, tầng, và các element có hình khối đùn (extruded).
+/* KM BIM — xuất file IFC4 hoặc IFC4X3 (STEP, .ifc): dự án, địa điểm, công trình, tầng, và các element có hình khối đùn (extruded).
    exportIfc(doc, opts) -> chuỗi nội dung file. Chỉ xuất element có "Export to IFC" bật; lớp/kiểu IFC và IfcGUID lấy từ doc.ifcInfo(key). */
 (function (root) {
   'use strict';
@@ -35,15 +35,19 @@
     const shape = (solids) => { const s = solids.filter(Boolean); return s.length ? add('IFCPRODUCTDEFINITIONSHAPE($,$,' + L([add('IFCSHAPEREPRESENTATION(' + R(sub) + ",'Body','SweptSolid'," + L(s) + ')')]) + ')') : null; };
     const place = (lvId) => add('IFCLOCALPLACEMENT(' + R((stor[lvId] || Object.values(stor)[0]).pl) + ',' + R(world) + ')');
     const ex = (lvId, polys) => { const S = stor[lvId] || Object.values(stor)[0], e = S.lv.elev; return shape(polys.map((q) => solid2(q.poly, q.z0 - e, q.z1 - q.z0))); };
-    const pre = (info) => '.' + (info.effPre || 'NOTDEFINED') + '.';
     const made = {}, stats = {};
     const prop = (name, kind, val) => add('IFCPROPERTYSINGLEVALUE(' + enc(name) + ',$,' + kind + '(' + val + '),$)');
     const pset = (key, name, props, target) => { if (!props.length) return; const ps = add('IFCPROPERTYSET(' + G(key + '|' + name) + ',' + R(oh) + ',' + enc(name) + ',$,' + L(props) + ')'); add('IFCRELDEFINESBYPROPERTIES(' + G(key + '|rel|' + name) + ',' + R(oh) + ',$,$,' + L([target]) + ',' + R(ps) + ')'); };
     const matRel = (key, target, name) => { if (name && doc.material(name)) add('IFCRELASSOCIATESMATERIAL(' + G(key + '|mat') + ',' + R(oh) + ',$,$,' + L([target]) + ',' + R(matOf(name)) + ')'); };
-    const generic = (info, key, name, tag, pl, ds) => add(info.effAs.toUpperCase() + '(' + G(key) + ',' + R(oh) + ',' + enc(name) + ',$,$,' + R(pl) + ',' + (ds ? R(ds) : '$') + ',' + enc(tag || '') + ',' + pre(info) + ')');
+    let needX3 = false;
+    /* lớp thực sự ghi ra file (xxxType → xxx; cổng/kết cấu/nhóm → IfcBuildingElementProxy) + nhận biết lớp/giá trị chỉ có ở IFC4X3 */
+    const resolve = (info) => { const r = M.ifcResolve ? M.ifcResolve(info.effAs) : { cls: info.effAs, kind: 'el' }, nd = (M.IFC_NODES || []).find((q) => q.name === r.cls && !q.head);
+      let pre = r.fallback ? 'NOTDEFINED' : info.effPre; if (r.fallback) stats.fallback = (stats.fallback || 0) + 1; if (r.x3 || (nd && nd.x3pre.includes(pre))) needX3 = true; return { cls: r.cls, kind: r.kind, pre, nd }; };
+    const generic = (res, key, name, tag, pl, ds) => { const lay = (res.nd && res.nd.lay) || 'TP'; let tail = ''; for (const ch of lay) tail += ',' + (ch === 'T' ? enc(tag || '') : ch === 'P' ? '.' + res.pre + '.' : '$');
+      return add(res.cls.toUpperCase() + '(' + G(key) + ',' + R(oh) + ',' + enc(name) + ',$,' + (res.pre === 'USERDEFINED' ? enc(name) : '$') + ',' + R(pl) + ',' + (ds ? R(ds) : '$') + tail + ')'); };
     const b2 = (v) => (v ? '.T.' : '.F.');
     for (const { key, el } of doc.ifcElements()) {
-      const info = doc.ifcInfo(key); if (!info.on) continue; const k = key[0]; let id = null, lvId = el.base, polys = null, name = '', tag = el.mark || '';
+      const info = doc.ifcInfo(key); if (!info.on) continue; const res = resolve(info), k = key[0]; let id = null, lvId = el.base, polys = null, name = '', tag = el.mark || '';
       if (k === 'w') { const g = doc.group(el.grp); lvId = el.base; name = g ? g.name : 'Wall'; polys = doc.wallSlabs(el).map((q) => ({ poly: q.poly, z0: q.z0, z1: q.z1 })); }
       else if (k === 'o') { const w = doc.wall(el.wall), g = doc.openingGeom(el); if (!w || !g) continue; lvId = w.base; name = (el.kind === 'door' ? 'Door ' : 'Window ') + el.id; const hw = el.kind === 'door' ? 25 : 40, u = g.u, nn = g.n; polys = [{ poly: [[g.p0[0] + nn[0] * hw, g.p0[1] + nn[1] * hw], [g.p1[0] + nn[0] * hw, g.p1[1] + nn[1] * hw], [g.p1[0] - nn[0] * hw, g.p1[1] - nn[1] * hw], [g.p0[0] - nn[0] * hw, g.p0[1] - nn[1] * hw]], z0: g.z0, z1: g.z1 }]; void u; }
       else if (k === 'f') { const z = doc.floorZ(el); name = el.sub === 'roof' ? 'Roof ' + el.id : 'Floor ' + el.id; polys = [{ poly: el.pts, z0: z.z0, z1: z.z1 }]; }
@@ -54,10 +58,10 @@
       else if (k === 'k') { name = (el.kind || 'Component') + ' ' + el.id; polys = doc.compParts(el).map((q) => ({ poly: q.poly, z0: q.z0, z1: q.z1 })); }
       else if (k === 'v') { const cb = doc.curtainBoxes(el), nn = [-cb.u[1], cb.u[0]]; name = 'Curtain wall ' + el.id; polys = cb.boxes.map((b) => { const P = (s, o) => [el.a[0] + cb.u[0] * s + nn[0] * o, el.a[1] + cb.u[1] * s + nn[1] * o], d = (b.d || 50) / 2; return { poly: [P(b.s0, -d), P(b.s1, -d), P(b.s1, d), P(b.s0, d)], z0: b.z0, z1: b.z1 }; }); }
       if (!polys) continue; if (!stor[lvId]) lvId = doc.levels[0].id; const pl = place(lvId), ds = ex(lvId, polys);
-      if (info.effAs === 'IfcDoor' || info.effAs === 'IfcWindow') { const g = doc.openingGeom(el), H = el.h, W = el.w; id = add(info.effAs.toUpperCase() + '(' + G(key) + ',' + R(oh) + ',' + enc(name) + ',$,$,' + R(pl) + ',' + (ds ? R(ds) : '$') + ',' + enc(tag) + ',' + f(H) + ',' + f(W) + ',' + pre(info) + ',.NOTDEFINED.,$)'); void g; }
-      else if (info.effAs === 'IfcSpace') id = add('IFCSPACE(' + G(key) + ',' + R(oh) + ',' + enc(name) + ',$,$,' + R(pl) + ',' + (ds ? R(ds) : '$') + ',' + enc(el.fn || '') + ',.ELEMENT.,' + pre(info) + ',$)');
-      if (id === null) id = generic(info, key, name, tag, pl, ds);
-      made[key] = id; stats[info.effAs] = (stats[info.effAs] || 0) + 1; (info.effAs === 'IfcSpace' ? stor[lvId].spaces : stor[lvId].els).push(id);
+      if (res.cls === 'IfcDoor' || res.cls === 'IfcWindow') { const g = k === 'o' ? doc.openingGeom(el) : null, bb = polys[0], xs = bb.poly.map((q) => q[0]), ys = bb.poly.map((q) => q[1]), H = el.h || (bb.z1 - bb.z0), W = el.w || Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys)); id = add(res.cls.toUpperCase() + '(' + G(key) + ',' + R(oh) + ',' + enc(name) + ',$,' + (res.pre === 'USERDEFINED' ? enc(name) : '$') + ',' + R(pl) + ',' + (ds ? R(ds) : '$') + ',' + enc(tag) + ',' + f(H) + ',' + f(W) + ',.' + res.pre + '.,.NOTDEFINED.,$)'); void g; }
+      else if (res.cls === 'IfcSpace') id = add('IFCSPACE(' + G(key) + ',' + R(oh) + ',' + enc(name) + ',$,' + (res.pre === 'USERDEFINED' ? enc(name) : '$') + ',' + R(pl) + ',' + (ds ? R(ds) : '$') + ',' + enc(el.fn || '') + ',.ELEMENT.,.' + res.pre + '.,$)');
+      if (id === null) id = generic(res, key, name, tag, pl, ds);
+      made[key] = id; stats[res.cls] = (stats[res.cls] || 0) + 1; (res.cls === 'IfcSpace' ? stor[lvId].spaces : stor[lvId].els).push(id);
       if (k === 'w') { const g = doc.group(el.grp); matRel(key, id, g ? doc.groupMat(g) : ''); pset(key, 'Pset_WallCommon', [prop('IsExternal', 'IFCBOOLEAN', b2(g && g.func === 'ext')), prop('LoadBearing', 'IFCBOOLEAN', b2(el.struct)), prop('Reference', 'IFCIDENTIFIER', enc(name))], id); }
       if (k === 'o') pset(key, el.kind === 'door' ? 'Pset_DoorCommon' : 'Pset_WindowCommon', [prop('FireRating', 'IFCLABEL', enc(el.fire || '')), prop('Reference', 'IFCIDENTIFIER', enc(name))], id);
       if (k === 'f' || k === 'c') { matRel(key, id, el.mat); }
@@ -72,7 +76,7 @@
     }
     for (const S of Object.values(stor)) { if (S.els.length) add('IFCRELCONTAINEDINSPATIALSTRUCTURE(' + G('cont' + S.lv.id) + ',' + R(oh) + ',$,$,' + L(S.els) + ',' + R(S.id) + ')'); if (S.spaces.length) add('IFCRELAGGREGATES(' + G('spc' + S.lv.id) + ',' + R(oh) + ',$,$,' + R(S.id) + ',' + L(S.spaces) + ')'); }
     const d = new Date(now * 1000).toISOString().slice(0, 19);
-    const head = 'ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((\'ViewDefinition [CoordinationView]\'),\'2;1\');\nFILE_NAME(' + enc((opts.fileName || 'model') + '.ifc') + ',\'' + d + '\',(\'KM BIM\'),(\'KM PDF Tools\'),\'KM BIM tool\',\'KM BIM tool\',\'\');\nFILE_SCHEMA((\'IFC4\'));\nENDSEC;\nDATA;\n';
+    const head = 'ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((\'ViewDefinition [CoordinationView]\'),\'2;1\');\nFILE_NAME(' + enc((opts.fileName || 'model') + '.ifc') + ',\'' + d + '\',(\'KM BIM\'),(\'KM PDF Tools\'),\'KM BIM tool\',\'KM BIM tool\',\'\');\nFILE_SCHEMA((\'' + (needX3 ? 'IFC4X3_ADD2' : 'IFC4') + '\'));\nENDSEC;\nDATA;\n';
     return { text: head + lines.join('\n') + '\nENDSEC;\nEND-ISO-10303-21;\n', stats, count: n };
   }
   const api = { exportIfc, enc };

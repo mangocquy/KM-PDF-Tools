@@ -434,3 +434,11 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .mbody{height:384px;overflow:auto;border:1px solid var(--line);border-radius:4px;background:#e8ecf4;padding:6px 10px}.mh{font-weight:600;font-size:12px;margin:8px 0 3px;color:#333f55;border-bottom:1px solid #c5cedc}
 .mt{width:100%;border-collapse:collapse}.mt td{padding:3px 4px;font-size:12px}.mt td.tl{width:46%;color:#333f55}.mt input[type=text],.mt select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:3px 5px;color:var(--text)}
 .mprev{width:110px;height:110px;border-radius:50%;border:1px solid #889;margin:10px auto}
+
+/* hộp thoại chọn entity IFC */
+.ifd{width:860px;max-width:94vw}.ifd .dh{padding:8px 12px;font-weight:600;border-bottom:1px solid var(--line)}
+.ifs{display:grid;grid-template-columns:150px 260px;gap:8px 10px;align-items:center;padding:10px 12px 4px}.ifs input,.ifs select{padding:3px 6px;border:1px solid var(--line);border-radius:3px}
+.ifb{display:flex;gap:6px;padding:6px 12px}.ifb button,.ifd .df button{padding:3px 12px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--text);cursor:pointer}.ifd .df button.pri{background:#4a7bd8;color:#fff;border-color:#3a63b0}
+.ifm{display:flex;gap:8px;padding:0 12px;height:420px}.ift{flex:1;overflow:auto;background:#fff;border:1px solid var(--line);color:#000;font-size:12px;padding:2px 0}.ifp{width:280px;overflow:auto;background:#fff;border:1px solid var(--line);color:#000;font-size:12px;padding:6px 8px}
+.ifr{display:flex;align-items:center;gap:4px;height:19px;cursor:default;white-space:nowrap}.ifr:hover{background:#e8f0ff}.ifr.on{background:#cfe0ff}.ifr.ifh .ifn{font-weight:700}.ifc{width:14px;text-align:center;cursor:pointer;color:#334}.ifr input{margin:0}.ifn.hit{background:#ffe27a}
+.ifx{font-size:9px;color:#fff;background:#8a6fd0;border-radius:3px;padding:0 3px;margin-left:4px}.ifpr{display:flex;gap:6px;align-items:center;padding:1px 0;cursor:pointer}.ifnote{margin-top:10px;padding:6px;background:#fff6dd;border:1px solid #e6cf8a;border-radius:3px;color:#5a4400;line-height:1.4}.ifp .mh{margin:0 0 6px}
