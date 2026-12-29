@@ -775,8 +775,8 @@
     if (!html && S.view === 'plan' && S.curP && !S.tdEdit && (DRAW_TOOLS.has(S.tool) || S.gdMv || (mv && mv.moved))) html = previewDimsHtml(S.gdMv ? S.gripRef : (mv && mv.moved ? mv.base : lineRef()), S.curP);
     if (!html && S.view === 'plan' && !S.tdEdit && S.tool === 'select') { const ok = S.od ? S.od.id : (S.esel && S.esel[0] === 'o' ? +S.esel.slice(1) : null); if (ok) html = openingDimsHtml(doc.opening(ok)); }
     if (!html && S.view === '3d' && !S.tdEdit && S.tool === 'select' && S.esel && S.esel[0] === 'o') html = openingDims3Html(doc.opening(+S.esel.slice(1)));
-    if (S.axG && S.gdMv && S.view === 'plan') { /* đường tim (trục) hiện tại của tường khi đang kéo dọc trục */
-      placeCamera(); const A = S.axG, sp = (q) => proj3(q[0], q[1], 0), P0 = sp([A.o[0] - A.d[0] * 60000, A.o[1] - A.d[1] * 60000]), P1 = sp([A.o[0] + A.d[0] * 60000, A.o[1] + A.d[1] * 60000]), l = (c) => '<line x1="' + P0[0].toFixed(1) + '" y1="' + P0[1].toFixed(1) + '" x2="' + P1[0].toFixed(1) + '" y2="' + P1[1].toFixed(1) + '" class="' + c + '"/>', g = l('aclh') + l('acl');
+    if (S.axG && S.gdMv && (S.view === 'plan' || S.view === '3d')) { /* đường tim (trục) hiện tại của tường khi đang kéo dọc trục */
+      placeCamera(); const A = S.axG, zz = S.view === '3d' && S.sel.length === 1 && doc.wall(S.sel[0]) ? doc.wallZ(doc.wall(S.sel[0])).z0 : 0, R = S.view === '3d' ? 12000 : 60000, sp = (q) => proj3(q[0], q[1], zz), P0 = sp([A.o[0] - A.d[0] * R, A.o[1] - A.d[1] * R]), P1 = sp([A.o[0] + A.d[0] * R, A.o[1] + A.d[1] * R]), l = (c) => '<line x1="' + P0[0].toFixed(1) + '" y1="' + P0[1].toFixed(1) + '" x2="' + P1[0].toFixed(1) + '" y2="' + P1[1].toFixed(1) + '" class="' + c + '"/>', g = l('aclh') + l('acl');
       html = html ? html.replace('<svg>', '<svg>' + g) : '<svg>' + g + '</svg>';
     }
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
