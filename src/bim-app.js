@@ -1007,6 +1007,16 @@
     eg.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g;
   }
   /* đầu tường đã nối với tường khác (góc vát / chữ T): bỏ nét ngang trên mặt đầu tường (đường chéo ở mặt trên và mặt dưới) — giống Revit */
+  /* tường gắn mái dốc: chỉ giữ nét song song hoặc vuông góc với tường (và nét đứng); bỏ nét chéo do chia mảnh / vát góc / đường hông cắt qua */
+  function orthoEdges(eg, w, z0) {
+    const L = doc.length(w) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, A = eg.attributes.position, pos = []; let cut = 0;
+    for (let i = 0; i + 1 < A.count; i += 2) {
+      const dx = (A.getX(i + 1) - A.getX(i)) / MM, dy = -(A.getZ(i + 1) - A.getZ(i)) / MM, l = Math.hypot(dx, dy);
+      if (l > 1) { const c = Math.abs((dx * ux + dy * uy) / l), s2 = Math.abs((-dx * uy + dy * ux) / l); if (c < 0.999 && s2 < 0.999) { cut++; continue; } }
+      pos.push(A.getX(i), A.getY(i), A.getZ(i), A.getX(i + 1), A.getY(i + 1), A.getZ(i + 1));
+    }
+    if (!cut) return eg; eg.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g;
+  }
   function seamEdges(eg, wid, z0) {
     const w = doc.wall(wid); if (w && w.bulge) { /* tường cong: bỏ mọi nét ở đầu tường đã nối với tường khác (nét đứng + nét ngang) */
       const F = doc.arcFaces(w); if (!F) return eg; const caps = []; for (const [end, f] of [['a', 0], ['b', 1]]) if (doc.capJoined(w, end)) caps.push([doc.arcPt(F, F.rl, f), doc.arcPt(F, F.rr, f)]);
@@ -1016,10 +1026,10 @@
     }
     if (!w || !(doc.isJoined(w, 'a') || doc.isJoined(w, 'b'))) return eg;
     const P = doc.wallPolygon(w), ends = [], mit = (e) => { const j = doc._join(w, e); return !!j && !j.kind; }; /* chỉ bỏ nét ở đầu vát góc; đầu đi xuyên / dừng ở mặt tường kia vẫn còn mặt đầu lộ ra nên giữ nét */ if (mit('a')) ends.push([P[3], P[0]]); if (mit('b')) ends.push([P[1], P[2]]); if (!ends.length) return eg;
-    const near = (p, q) => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1, A = eg.attributes.position, pos = []; let cut = 0;
+    const near = (p, q) => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1, onCap = (r, p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, t = ((r[0] - p[0]) * dx + (r[1] - p[1]) * dy) / L2; return t > -0.001 && t < 1.001 && Math.hypot(r[0] - p[0] - dx * t, r[1] - p[1] - dy * t) < 1; }, A = eg.attributes.position, pos = []; let cut = 0;
     for (let i = 0; i + 1 < A.count; i += 2) {
       const a = [A.getX(i) / MM, -A.getZ(i) / MM, A.getY(i) / MM + z0], b = [A.getX(i + 1) / MM, -A.getZ(i + 1) / MM, A.getY(i + 1) / MM + z0];
-      if (Math.abs(a[2] - b[2]) < 0.5 && ends.some(([p, q]) => (near(a, p) && near(b, q)) || (near(a, q) && near(b, p)))) { cut++; continue; }
+      if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 1 && ends.some(([p, q]) => onCap(a, p, q) && onCap(b, p, q))) { cut++; continue; } /* mọi nét nằm trên đường vát (kể cả đỉnh xiên theo mái, nét bị chia nhỏ) đều bỏ; nét đứng ở góc vẫn giữ */
       pos.push(A.getX(i), A.getY(i), A.getZ(i), A.getX(i + 1), A.getY(i + 1), A.getZ(i + 1));
     }
     if (!cut) return eg; eg.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g;
@@ -1056,7 +1066,7 @@
     const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } /* chọn đối tượng → tô xanh kiểu Revit (hơi trong) cho mọi loại đối tượng */ wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
-    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
+    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); { const ww = doc.wall(eud.wid); if (ww && ww.attTop) eg1 = orthoEdges(eg1, ww, z0); } } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
   }
   /* tường gắn đỉnh vào mái dốc: vẽ đường giao giữa mặt tường và mặt dưới mái (cả hai mặt tường) */
   function roofContactLines(w, on) {
