@@ -11432,7 +11432,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     updateScopeGrips(); updateRoofGrips();
     updatePlanSvg(); updateDims(); updateTemp(); const mk = $(&#39;#snapMark&#39;), lb = $(&#39;#dimLbl&#39;);
     const one = S.tool === &#39;select&#39; &amp;&amp; S.sel.length === 1 ? doc.wall(S.sel[0]) : null;
-    const zT = $(&#39;#zgripT&#39;), zB = $(&#39;#zgripB&#39;), zw = one &amp;&amp; S.view !== &#39;plan&#39; ? one : null; zT.hidden = zB.hidden = !zw;
+    const zT = $(&#39;#zgripT&#39;), zB = $(&#39;#zgripB&#39;), zw = one &amp;&amp; S.view !== &#39;plan&#39; ? one : null, zs = !zw &amp;&amp; S.view === &#39;3d&#39; &amp;&amp; S.tool === &#39;select&#39; &amp;&amp; typeof S.esel === &#39;string&#39; &amp;&amp; S.esel[0] === &#39;g&#39; &amp;&amp; !S.sel.length ? doc.shaft(+S.esel.slice(1)) : null, zsh = zs &amp;&amp; !zs.floor &amp;&amp; zs.pts ? zs : null; zT.hidden = zB.hidden = !(zw || zsh);
+    if (zsh) { const zz = doc.shaftZ(zsh), c = doc._centroid(zsh.pts), t = proj3(c[0], c[1], zz.z1), b = proj3(c[0], c[1], zz.z0); zT.style.left = t[0] + &#39;px&#39;; zT.style.top = (t[1] - 22) + &#39;px&#39;; zB.style.left = b[0] + &#39;px&#39;; zB.style.top = (b[1] + 22) + &#39;px&#39;; }
     if (zw) { const z = doc.wallZ(zw), mx = (zw.a[0] + zw.b[0]) / 2, my = (zw.a[1] + zw.b[1]) / 2, t = proj3(mx, my, z.z1), b = proj3(mx, my, z.z0); zT.style.left = t[0] + &#39;px&#39;; zT.style.top = (t[1] - 12) + &#39;px&#39;; zB.style.left = b[0] + &#39;px&#39;; zB.style.top = (b[1] + 12) + &#39;px&#39;; }
     { const zR = $(&#39;#zgripR&#39;), ef = S.tool === &#39;select&#39; &amp;&amp; S.view !== &#39;plan&#39; &amp;&amp; typeof S.esel === &#39;string&#39; &amp;&amp; S.esel[0] === &#39;f&#39; &amp;&amp; !S.sel.length ? doc.floor(+S.esel.slice(1)) : null; zR.hidden = !ef; /* mũi tên kéo lên/xuống của mái, sàn: chỉ đổi cao độ Z */
       if (ef) { const rp = roofApex(ef), c = rp ? rp.p : doc._centroid(ef.pts), z = doc.floorZv(ef).z1, q = proj3(c[0], c[1], z); zR.style.left = q[0] + &#39;px&#39;; zR.style.top = Math.max(18, Math.min(size()[1] - 18, q[1] - 16)) + &#39;px&#39;; } }
@@ -11727,12 +11728,17 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function zSnap(v) { let best = Math.round(v / 10) * 10; for (const l of doc.levels) if (Math.abs(l.elev - v) &lt; 80) best = l.elev; return best; }
   for (const [el, which] of [[$(&#39;#zgripT&#39;), &#39;top&#39;], [$(&#39;#zgripB&#39;), &#39;bot&#39;]]) {
     el.addEventListener(&#39;pointerdown&#39;, (e) =&gt; {
+      const sh = !S.sel.length &amp;&amp; typeof S.esel === &#39;string&#39; &amp;&amp; S.esel[0] === &#39;g&#39; ? doc.shaft(+S.esel.slice(1)) : null;
+      if (e.button === 0 &amp;&amp; sh &amp;&amp; !sh.floor &amp;&amp; sh.pts) { e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId); const c = doc._centroid(sh.pts), zz = doc.shaftZ(sh), h0 = zAt(e, c[0], c[1]); if (h0 === null) return; zd = { shaft: sh.id, which, mx: c[0], my: c[1], off: h0 - (which === &#39;top&#39; ? zz.z1 : zz.z0), moved: false }; pushUndo(); return; }
       if (e.button !== 0 || S.sel.length !== 1) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
       const w = doc.wall(S.sel[0]), mx = (w.a[0] + w.b[0]) / 2, my = (w.a[1] + w.b[1]) / 2, zz = doc.wallZ(w), h0 = zAt(e, mx, my); if (h0 === null) return;
       zd = { id: w.id, which, mx, my, off: h0 - (which === &#39;top&#39; ? zz.z1 : zz.z0), z1: zz.z1, moved: false }; pushUndo();
     });
     el.addEventListener(&#39;pointermove&#39;, (e) =&gt; {
-      if (!zd || zd.which !== which) return; const w = doc.wall(zd.id), h = zAt(e, zd.mx, zd.my); if (h === null) return; const v = zSnap(h - zd.off), zz = doc.wallZ(w);
+      if (zd &amp;&amp; zd.shaft &amp;&amp; zd.which === which) { const sh = doc.shaft(zd.shaft), h = zAt(e, zd.mx, zd.my); if (!sh || h === null) return; const v = zSnap(h - zd.off), zz = doc.shaftZ(sh), bt = which === &#39;top&#39; ? sh.top : sh.base;
+        if (which === &#39;top&#39;) { if (v - zz.z0 &lt; 10) return; sh.topOff = v - doc.level(sh.top).elev; } else { if (zz.z1 - v &lt; 10) return; sh.baseOff = v - doc.level(sh.base).elev; } void bt;
+        zd.moved = true; rebuild(); renderProps(); redraw(); const lb = $(&#39;#dimLbl&#39;), z2 = doc.shaftZ(sh), c = proj3(zd.mx, zd.my, which === &#39;top&#39; ? z2.z1 : z2.z0); lb.hidden = false; lb.style.left = c[0] + &#39;px&#39;; lb.style.top = (c[1] - (which === &#39;top&#39; ? 40 : -20)) + &#39;px&#39;; lb.textContent = (which === &#39;top&#39; ? &#39;Top &#39; : &#39;Base &#39;) + Math.round(which === &#39;top&#39; ? z2.z1 : z2.z0) + &#39; mm&#39;; return; }
+      if (!zd || zd.which !== which || zd.shaft) return; const w = doc.wall(zd.id), h = zAt(e, zd.mx, zd.my); if (h === null) return; const v = zSnap(h - zd.off), zz = doc.wallZ(w);
       if (which === &#39;top&#39;) { if (v - zz.z0 &lt; 10) return; if (w.top === &#39;unc&#39;) w.h = v - zz.z0; else w.topOff = v - doc.level(w.top).elev; }
       else { if (zd.z1 - v &lt; 10) return; w.baseOff = v - doc.level(w.base).elev; if (w.top === &#39;unc&#39;) w.h = zd.z1 - v; } // kéo chân: giữ nguyên cao độ đỉnh
       zd.moved = true; rebuild(); renderProps(); redraw();
