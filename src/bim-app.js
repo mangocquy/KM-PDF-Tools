@@ -258,16 +258,16 @@
   }
   function tabLabel(t) { const base = VIEWS[t.view] || t.view; if (t.view !== 'plan') return base; const l = doc.levels.find((q) => q.id === t.lv); return base + (l ? ' – ' + l.name : ''); }
   function pinPlanTab() { /* tab Mặt bằng luôn là tab đầu tiên và không đóng được */
-    const cur = S.tabs[S.tab]; let pl = S.tabs.filter((t) => t.view === 'plan'); if (!pl.length) pl = [{ view: 'plan', lv: S.planLevel || doc.levels[0].id, cam: null, vv: null }];
-    S.tabs = pl.slice(0, 1).concat(S.tabs.filter((t) => t.view !== 'plan' && !pl.slice(0, 1).includes(t))); const i = S.tabs.indexOf(cur); S.tab = i < 0 ? (S.view === 'plan' ? 0 : S.tab) : i;
+    /* mỗi view có tab riêng (mỗi Level một tab mặt bằng); không ghim, chỉ đảm bảo luôn còn ít nhất một tab */
+    if (!S.tabs.length) { S.tabs = [{ view: S.view || 'plan', lv: S.planLevel || doc.levels[0].id, cam: null, vv: null }]; S.tab = 0; }
   }
   function renderTabs() {
     const el = $('#vtabs'); if (!el) return; pinPlanTab();
-    el.innerHTML = S.tabs.map((t, i) => '<div class="vt' + (i === S.tab ? ' on' : '') + '" data-vt="' + i + '" title="' + esc(tabLabel(t)) + '"><span class="vtl">' + esc(tabLabel(t)) + '</span>' + (i === 0 && t.view === 'plan' ? '<span class="vtp" title="Plan tab is pinned">🔒</span>' : '<span class="vtx" data-vtx="' + i + '" title="Close tab">×</span>') + '</div>').join('');
+    el.innerHTML = S.tabs.map((t, i) => '<div class="vt' + (i === S.tab ? ' on' : '') + '" data-vt="' + i + '" title="' + esc(tabLabel(t)) + '"><span class="vtl">' + esc(tabLabel(t)) + '</span>' + '<span class="vtx" data-vtx="' + i + '" title="Close tab">×</span>' + '</div>').join('');
     const on = el.querySelector('.vt.on'); if (on && on.scrollIntoView) { const l = on.offsetLeft, r = l + on.offsetWidth; if (l < el.scrollLeft) el.scrollLeft = l; else if (r > el.scrollLeft + el.clientWidth) el.scrollLeft = r - el.clientWidth; }
   }
   function closeTab(i) {
-    if (S.tabs.length <= 1 || (i === 0 && S.tabs[0].view === 'plan')) return toast('The Plan tab is pinned and cannot be closed.', 'err'); tabSave(); const wasAct = i === S.tab, t = S.tabs[i]; S.tabs.splice(i, 1);
+    if (S.tabs.length <= 1) return toast('At least one view must stay open.', 'err'); tabSave(); const wasAct = i === S.tab, t = S.tabs[i]; S.tabs.splice(i, 1);
     if (!wasAct) { S.tab = S.tabs.indexOf(S.tabs.find((q) => q.view === S.view && (S.view !== 'plan' || q.lv === S.planLevel))); renderTabs(); return; }
     const n = S.tabs[Math.min(i, S.tabs.length - 1)]; S.tab = -1; setView(n.view, false, n.view === 'plan' ? n.lv : 0);
   }
@@ -1976,7 +1976,7 @@
     el.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
     el.addEventListener('wheel', (e) => { el.scrollLeft += e.deltaY; });
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); const t = e.target.closest('[data-vt]'); if (!t) return; const i = +t.dataset.vt;
-      showCtx(e.clientX, e.clientY, [{ label: 'Close', off: i === 0 && S.tabs[0].view === 'plan', fn: () => closeTab(i) }, { label: 'Close other tabs', off: S.tabs.length < 2, fn: () => { const q = S.tabs[i]; tabSave(); S.tabs = S.tabs.filter((x, j) => j === i || (j === 0 && x.view === 'plan')); S.tab = S.tabs.indexOf(q); setView(q.view, false, q.view === 'plan' ? q.lv : 0); } }, { label: 'Close tabs to the right', off: i >= S.tabs.length - 1, fn: () => { const q = S.tabs[S.tab]; S.tabs.splice(i + 1); if (S.tab > i) { S.tab = i; setView(S.tabs[i].view, false, S.tabs[i].view === 'plan' ? S.tabs[i].lv : 0); } else renderTabs(); } }]); });
+      showCtx(e.clientX, e.clientY, [{ label: 'Close', off: S.tabs.length <= 1, fn: () => closeTab(i) }, { label: 'Close other tabs', off: S.tabs.length < 2, fn: () => { const q = S.tabs[i]; tabSave(); S.tabs = S.tabs.filter((x, j) => j === i); S.tab = S.tabs.indexOf(q); setView(q.view, false, q.view === 'plan' ? q.lv : 0); } }, { label: 'Close tabs to the right', off: i >= S.tabs.length - 1, fn: () => { const q = S.tabs[S.tab]; S.tabs.splice(i + 1); if (S.tab > i) { S.tab = i; setView(S.tabs[i].view, false, S.tabs[i].view === 'plan' ? S.tabs[i].lv : 0); } else renderTabs(); } }]); });
   })();
   function selectMGroup(id) { S.esel = null; S.lsel = null; S.sel = []; S.gsel = null; S.dsel = null; S.mgs = id; rebuild(); renderAll(); }
   const memberOk = (k) => k[0] === 'w' ? !!doc.wall(+k.slice(1)) : !!elemOf(k);
@@ -3005,9 +3005,9 @@
       const plans = doc.levels.slice().sort((x, y) => x.elev - y.elev).map((l) => nd('pl' + l.id, esc(l.name), [], { leaf: 1, on: S.view === 'plan' && S.planLevel === l.id, attr: 'data-v="plan" data-lv="' + l.id + '"', txt: l.name })); /* mỗi Level có đúng một mặt bằng */
       const elev = ['front', 'right', 'back', 'left'].map((v) => nd('e' + v, VIEWS[v], [], { leaf: 1, on: S.view === v, attr: 'data-v="' + v + '"', txt: VIEWS[v] }));
       return [nd('vroot', 'View direction (Discipline)', [
-        nd('arch', 'Architecture', [nd('fp', 'Plan (Architectural Plan)', plans, { open: 1 }), empty('fps', 'Plan (Site Plan)'), empty('cp', 'Ceiling (Architectural Ceiling)'), nd('el', 'Elevation (Building Elevation)', elev, { open: 1 }), nd('sc', 'Section (Working Section)', doc.sections.map((s) => nd('sc' + s.id, esc(s.name), [], { leaf: 1, on: S.view === 'sec:' + s.id, attr: 'data-v="sec:' + s.id + '"', txt: s.name })), { open: 1 })], { open: 1 }),
-        nd('coor', 'Coordination', [empty('fpw', 'Plan (Working Plan)'), nd('v3', '3D Views', [nd('v3d', '3D', [], { leaf: 1, on: S.view === '3d', attr: 'data-v="3d"', txt: '3D' })], { open: 1 })], { open: 1 }),
-        empty('ele', 'Electrical'), empty('mec', 'Mechanical'), empty('plu', 'Plumbing'), empty('str', 'Structure')], { open: 1 })];
+        nd('arch', 'Architecture', [nd('fp', 'Plan (Architectural Plan)', plans, { open: 1 }), nd('el', 'Elevation (Building Elevation)', elev, { open: 1 }), ...(doc.sections.length ? [nd('sc', 'Section (Working Section)', doc.sections.map((s) => nd('sc' + s.id, esc(s.name), [], { leaf: 1, on: S.view === 'sec:' + s.id, attr: 'data-v="sec:' + s.id + '"', txt: s.name })), { open: 1 })] : [])], { open: 1 }),
+        nd('coor', 'Coordination', [nd('v3', '3D Views', [nd('v3d', '3D', [], { leaf: 1, on: S.view === '3d', attr: 'data-v="3d"', txt: '3D' })], { open: 1 })], { open: 1 }),
+      ], { open: 1 })];
     }
     if (tab === 'legends') return [nd('lroot', 'Legends', [empty('l1', 'Symbols'), empty('l2', 'Text and Dimensions')], { open: 1 })];
     if (tab === 'schedules') return [nd('sroot', 'Schedules / Quantities', Object.keys(MD.SCHED_NAME).map((c) => nd('sn' + c, '＋ ' + esc(MD.SCHED_NAME[c]), [], { leaf: 1, attr: 'data-newsch="' + c + '"', txt: MD.SCHED_NAME[c] })).concat(doc.schedules.map((s) => nd('sc' + s.id, esc(s.name), [], { leaf: 1, on: S.view === 'sch:' + s.id, attr: 'data-v="sch:' + s.id + '"', txt: s.name }))), { open: 1 })];
