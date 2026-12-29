@@ -1870,10 +1870,13 @@
   }
   /* đỉnh mái: điểm cao nhất (x,y) và độ cao so với mặt trên mép mái. Mái phẳng / sàn: null */
   function roofApex(f) {
-    if (!f || f.sub !== 'roof') return null; let best = null, hm = 0;
-    if (f.form === 'fp') { const F = doc.roofFacets(f); if (!F || !F.facets) return null; for (const fc of F.facets) for (const q of fc.poly) { const h = doc.roofHeightAt(f, q[0], q[1]); if (h > hm + 0.5) { hm = h; best = q.slice(); } } }
-    else { const r = doc.roofRise(f); if (!r) return null; for (const q of f.pts) { const h = r(q[0], q[1]); if (h > hm + 0.5) { hm = h; best = q.slice(); } } const c = doc._centroid(f.pts), hc = r(c[0], c[1]); if (hc > hm) { hm = hc; best = c; } }
-    return hm > 1 && best ? { p: best, hm } : null;
+    if (!f || f.sub !== 'roof') return null; let hm = 0, cand = [];
+    const add = (q, h) => { if (h > hm + 1) { hm = h; cand = [q.slice()]; } else if (h > 1 && Math.abs(h - hm) <= 1) cand.push(q.slice()); };
+    if (f.form === 'fp') { const F = doc.roofFacets(f); if (!F || !F.facets) return null; for (const fc of F.facets) for (const q of fc.poly) add(q, doc.roofHeightAt(f, q[0], q[1])); }
+    else { const r = doc.roofRise(f); if (!r) return null; for (const q of f.pts) add(q, r(q[0], q[1])); const c = doc._centroid(f.pts); add(c, r(c[0], c[1])); }
+    if (!(hm > 1) || !cand.length) return null; let A = cand[0], B = cand[0], d = -1; /* nóc mái: lấy điểm GIỮA đoạn đỉnh (hai đầu xa nhau nhất) */
+    for (const p of cand) for (const q of cand) { const e = Math.hypot(p[0] - q[0], p[1] - q[1]); if (e > d) { d = e; A = p; B = q; } }
+    return { p: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], hm };
   }
   { const el = $('#zgripR'); let rd = null;
     el.addEventListener('pointerdown', (e) => {
