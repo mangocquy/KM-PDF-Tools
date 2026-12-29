@@ -1404,20 +1404,52 @@
     const snap = snapshot(), ok = run(); restore(snap); if (!ok) { toast('Cannot do this (the door must be on a wall with enough room).', 'err'); S.emv = null; redraw(); return; }
     commit(run); S.esel = null; S.emv = null; renderAll();
   }
-  function hasSelection() { return S.sel.length > 0 || !!S.gsel; }
-  function copyToClip() {
+  /* ---------- Clipboard đa đối tượng (kiểu Revit): Copy / Cut + Paste, Aligned to Selected Levels / Same Place / Picked Level ---------- */
+  const lvSorted = () => doc.levels.slice().sort((a, b) => a.elev - b.elev);
+  const lvIdx = (id) => lvSorted().findIndex((l) => l.id === id);
+  function lvShiftId(id, k) { if (typeof id !== 'number') return id; const L = lvSorted(), i = L.findIndex((l) => l.id === id); if (i < 0) return id; return L[i + k] ? L[i + k].id : null; }
+  function shiftLevels(o, k) { if (!k || !o || typeof o !== 'object') return true; let ok = true; for (const f of ['base', 'top']) if (typeof o[f] === 'number') { const n = lvShiftId(o[f], k); if (n === null) ok = false; else o[f] = n; } return ok; }
+  function clipKeys() { const m = esMulti(); return m || (S.esel && S.esel[0] !== 'P' && elemOf(S.esel) ? [S.esel] : []); }
+  function hasSelection() { return S.sel.length > 0 || !!S.gsel || clipKeys().length > 0; }
+  const keyPt = (k) => { const E = elemOf(k); if (!E) return null; return E.p || E.a || (E.pts && E.pts.length ? doc._centroid(E.pts) : null); };
+  function keyOutline(k, d) { const E = elemOf(k); if (!E) return null; const sh = (q) => [q[0] + d[0], q[1] + d[1]]; if (E.pts && E.pts.length > 1) return E.pts.concat([E.pts[0]]).map(sh); if (E.a && E.b) return [sh(E.a), sh(E.b)]; if (E.p) return [[-250, -250], [250, -250], [250, 250], [-250, 250], [-250, -250]].map((q) => sh([E.p[0] + q[0], E.p[1] + q[1]])); return null; }
+  function copyToClip(cut) {
     if (!hasSelection()) return toast('Select objects before copying (Ctrl+C).', 'err');
-    const walls = S.sel.map((id) => doc.wall(id)).filter(Boolean).map((w) => JSON.parse(JSON.stringify(w))), grids = S.gsel ? [JSON.parse(JSON.stringify(doc.grid(S.gsel)))] : [], pts = [];
-    for (const w of walls) pts.push(w.a, w.b); for (const g of grids) pts.push(g.a, g.b);
-    const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]); S.clip = { walls, grids, ref: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] };
-    toast('Copied ' + (walls.length + grids.length) + ' objects to the clipboard. Ctrl+V to paste.', 'ok');
+    const walls = S.sel.map((id) => doc.wall(id)).filter(Boolean).map((w) => JSON.parse(JSON.stringify(w))), grids = S.gsel ? [JSON.parse(JSON.stringify(doc.grid(S.gsel)))] : [], keys = clipKeys().filter((k) => elemOf(k)), pts = [], lvs = [];
+    for (const w of walls) { pts.push(w.a, w.b); lvs.push(lvIdx(w.base)); } for (const g of grids) pts.push(g.a, g.b);
+    for (const k of keys) { const q = keyPt(k); if (q) pts.push(q); const b = elemOf(k).base; if (typeof b === 'number') lvs.push(lvIdx(b)); }
+    if (!pts.length) return toast('Nothing to copy.', 'err'); const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), lv = lvs.filter((x) => x >= 0).length ? Math.min(...lvs.filter((x) => x >= 0)) : lvIdx(S.planLevel);
+    S.clip = { walls, grids, keys, ref: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], cut: cut === true, lv };
+    const n = walls.length + grids.length + keys.length; toast((cut === true ? 'Cut ' : 'Copied ') + n + ' objects. ' + (cut === true ? 'Paste to move them (the originals are removed on paste).' : 'Ctrl+V or the Paste menu to paste.'), 'ok');
   }
   function startPaste() { if (!S.clip) return toast('Clipboard is empty. Select objects, then Ctrl+C.', 'err'); setTool('paste'); }
-  function pasteAt(p) {
-    const c = S.clip, d = [p[0] - c.ref[0], p[1] - c.ref[1]]; pushUndo(); const r = cloneObjects(c.walls, c.grids, d);
-    S.sel = r.nw; S.gsel = r.ng.length && !r.nw.length ? r.ng[0] : null; ghost(null); changed();
+  function removeElemKey(k) { const id = +k.slice(1), c = k[0]; if (c === 'f') doc.removeFloor(id); else if (c === 'c') doc.removeColumn(id); else if (c === 't') doc.removeStair(id); else if (c === 'r') doc.removeRailing(id); else if (c === 'm') doc.removeRoom(id); else if (c === 'a') doc.removeArea(id); else if (c === 'n') doc.removeNote(id); else if (c === 'k') doc.removeComp(id); else if (c === 'g') doc.removeShaft(id); else if (c === 'u') doc.removeUnder(id); else if (c === 'v') doc.removeCurtain(id); else if (c === 'l') doc.removeMLine(id); else if (c === 'p') doc.removeRef(id); else if (c === 'x') doc.removeText3d(id); else if (c === 's') doc.removeSection(id); else if (c === 'o') doc.removeOpening(id); }
+  /* targets: [[d, levelShift], ...]; trả về số vật thể đã dán */
+  function pasteRun(targets) {
+    const c = S.clip; if (!c) return toast('Clipboard is empty.', 'err');
+    for (const [, lk] of targets) { if (!lk) continue; const bad = c.walls.some((w) => lvShiftId(w.base, lk) === null || (typeof w.top === 'number' && lvShiftId(w.top, lk) === null)) || c.keys.some((k) => { const E = elemOf(k); return E && ((typeof E.base === 'number' && lvShiftId(E.base, lk) === null) || (typeof E.top === 'number' && lvShiftId(E.top, lk) === null)); }); if (bad) return toast('Cannot paste: there is no level at that offset for some objects.', 'err'); }
+    pushUndo(); let n = 0; const newKeys = [], newWalls = [];
+    for (const [d, lk] of targets) {
+      const r = cloneObjects(c.walls, c.grids, d); for (const id of r.nw) { const w = doc.wall(id); if (w) { shiftLevels(w, lk); newWalls.push(id); n++; } } n += r.ng.length;
+      for (const k of c.keys) { if (!elemOf(k)) continue; const o = elemMoveRun(k, d, true)(); if (o) { n++; if (typeof o === 'object') { shiftLevels(o, lk); if (o.id !== undefined) newKeys.push(k[0] + o.id); } } }
+    }
+    if (c.cut) { const ids = c.walls.map((w) => w.id).filter((id) => doc.wall(id) && !newWalls.includes(id)); if (ids.length) doc.removeWalls(ids); for (const g of c.grids) if (doc.grid(g.id)) doc.removeGrid(g.id); for (const k of c.keys) removeElemKey(k); S.clip = null; }
+    S.sel = newWalls; S.gsel = null; S.es = []; S.esel = null; if (!newWalls.length && newKeys.length) { S.es = newKeys.length > 1 ? newKeys : []; S.esel = newKeys[newKeys.length - 1]; if (newKeys.length > 1) S.es = newKeys; }
+    ghost(null); changed(); toast('Pasted ' + n + ' objects.', 'ok'); return n;
   }
-  function previewPaste(p) { const c = S.clip, d = [p[0] - c.ref[0], p[1] - c.ref[1]]; previewCopy(d, c.walls, c.grids); }
+  function pasteAt(p) { const c = S.clip; if (!c) return; pasteRun([[[p[0] - c.ref[0], p[1] - c.ref[1]], 0]]); if (!S.clip) setTool('select'); }
+  function previewPaste(p) { const c = S.clip, d = [p[0] - c.ref[0], p[1] - c.ref[1]], lines = c.grids.map((g) => doc.gridPoints(g).map((q) => [q[0] + d[0], q[1] + d[1]])); for (const k of c.keys) { const o = keyOutline(k, d); if (o) lines.push(o); } ghostSegs(c.walls.map((w) => [[w.a[0] + d[0], w.a[1] + d[1]], [w.b[0] + d[0], w.b[1] + d[1]], w.grp]), lines); }
+  function levelDialog(multi, title, cb) {
+    const old = document.getElementById('plModal'); if (old) old.remove(); const m = document.createElement('div'); m.id = 'plModal'; m.className = 'modal';
+    const rows = lvSorted().reverse().map((l) => '<label style="display:block;padding:3px 0;font-size:13px"><input type="' + (multi ? 'checkbox' : 'radio') + '" name="plv" value="' + l.id + '"> ' + esc(l.name) + ' <span style="color:#7a859c">(' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + ' m)</span></label>').join('');
+    m.innerHTML = '<div class="dlg" style="min-width:0;width:360px"><div class="dh">' + esc(title) + '<button class="x" data-pl="x">✕</button></div><div class="db" style="display:block"><div style="max-height:260px;overflow:auto">' + rows + '</div><div style="text-align:right;margin-top:10px"><button class="pbtn" data-pl="ok">OK</button> <button class="pbtn" data-pl="x">Cancel</button></div></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', (e) => { const b = e.target.closest('[data-pl]'); if (!b) { if (e.target === m) m.remove(); return; } if (b.dataset.pl === 'ok') { const ids = [...m.querySelectorAll('input:checked')].map((x) => +x.value); if (!ids.length) return toast('Select a level.', 'err'); m.remove(); cb(ids); return; } m.remove(); });
+    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') m.remove(); });
+  }
+  const pasteNeed = () => { if (S.clip) return true; toast('Clipboard is empty. Select objects, then Ctrl+C.', 'err'); return false; };
+  function pasteSame() { if (!pasteNeed()) return; pasteRun([[[0, 0], 0]]); }
+  function pasteLevels(multi) { if (!pasteNeed()) return; levelDialog(multi, multi ? 'Select Levels' : 'Select Level', (ids) => { const c = S.clip; if (!c) return; pasteRun(ids.map((id) => [[0, 0], lvIdx(id) - c.lv])); }); }
   /* ---------- dạng vẽ: chữ nhật, đa giác, hình tròn, cung (xấp xỉ bằng các đoạn tường thẳng) ---------- */
   const ang = (c, p) => Math.atan2(p[1] - c[1], p[0] - c[0]);
   function ringPts(c, r, a0, n) { const out = []; for (let i = 0; i < n; i++) { const t = a0 + 2 * Math.PI * i / n; out.push([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)]); } return out; }
@@ -2198,7 +2230,7 @@
       if (isW || (one && 'cf'.includes(one[0]))) its.push({ label: 'Join geometry', sub: [{ label: 'Join', fn: CMD.joingeo }, { label: 'Unjoin', fn: CMD.unjoingeo }, { label: 'Switch join order', fn: CMD.jswitch }] });
       its.push('-');
     }
-    if (isW) its.push({ label: 'Copy to clipboard', hint: 'Ctrl+C', fn: copyToClip }); its.push({ label: 'Paste', hint: 'Ctrl+V', off: !S.clip, fn: startPaste });
+    if (isW) its.push({ label: 'Copy to clipboard', hint: 'Ctrl+C', fn: () => copyToClip() }); its.push({ label: 'Paste', hint: 'Ctrl+V', off: !S.clip, fn: startPaste });
     if (one && one[0] === 's') its.push({ label: 'Open section view', fn: () => setView('sec:' + one.slice(1)) });
     its.push('-', { label: 'Delete', hint: 'Del', fn: delSel }, '-', { label: 'Zoom to selection', fn: zoomSel });
     return its;
@@ -2242,6 +2274,7 @@
     if (ctrl && (k === 'z' || k === 'Z')) { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
     if (ctrl && (k === 'y' || k === 'Y')) { e.preventDefault(); redo(); return; }
     if (ctrl && (k === 'c' || k === 'C')) { e.preventDefault(); copyToClip(); return; }
+    if (ctrl && (k === 'x' || k === 'X')) { e.preventDefault(); if (hasSelection()) copyToClip(true); return; }
     if (ctrl && (k === 'v' || k === 'V')) { e.preventDefault(); startPaste(); return; }
     if (ctrl) return;
     if (S.tool === 'mgroup' && k === 'Enter') { e.preventDefault(); CMD.mgmake(); return; }
@@ -2453,7 +2486,7 @@
     attachtop: () => attachDlg('top'), attachbase: () => attachDlg('base'),
     detachwalls: () => { if (!S.sel.length) return toast('Select the wall to detach.', 'err'); let n = 0; commit(() => { n = doc.attachWalls(S.sel, 'top', null) + doc.attachWalls(S.sel, 'base', null); }); toast(n ? 'Detached top/base.' : 'The wall is not attached.', n ? 'ok' : ''); },
     overrides: () => { const k = selOrWarn('Select the wall whose graphics to override in this view.'); if (!k) return; const vk = vkey(), cur = ((doc.viewProp(vk).ov || {})[k[0]]) || {}; askForm('Graphic overrides — ' + k.length + ' objects (this view only)', [{ k: 'color', label: 'Line/fill color', type: 'color', value: cur.color || '#ff8a3d' }, { k: 'w', label: 'Line weight (px, 0 = keep)', value: cur.w || 0, step: 0.5 }, { k: 'clear', label: 'Action', type: 'select', value: 'set', options: [['set', 'Apply override'], ['clear', 'Clear overrides']] }], (v) => { commit(() => { doc.setOverride(vk, k, v.clear === 'clear' ? null : { color: v.color, w: v.w }); }); }); },
-    clipcopy: copyToClip, clipcut: () => { if (!S.sel.length && !S.esel) return toast('Select an object, then click Cut.', 'err'); copyToClip(); delSel(); }, createsimilar: createSimilarSel,
+    clipcopy: copyToClip, clipcut: () => { if (!hasSelection()) return toast('Select an object, then click Cut.', 'err'); copyToClip(true); }, pastesame: pasteSame, pastelv: () => pasteLevels(true), pastepick: () => pasteLevels(false), createsimilar: createSimilarSel,
     createparts: () => { const ids = S.sel.length ? S.sel.slice() : S.esel && S.esel[0] === 'P' ? [+S.esel.slice(1).split('.')[0]] : []; if (!ids.length) return toast('Select the wall(s), then click Create Parts.', 'err'); let n = 0; commit(() => { n = doc.createParts(ids); }); toast(n ? n + ' wall(s) divided into parts by layer. Set Parts Visibility to Show Parts or Show Both in View Properties.' : 'Nothing to divide: the wall already has parts, or it is a curved wall (not supported yet).', n ? 'ok' : 'err'); },
     revertparts: () => { const ids = S.sel.length ? S.sel.slice() : S.esel && S.esel[0] === 'P' ? [+S.esel.slice(1).split('.')[0]] : []; if (!ids.length) return toast('Select the wall or part to revert.', 'err'); let n = 0; if (S.esel && S.esel[0] === 'P') { S.esel = null; setSel(ids); } commit(() => { n = doc.revertParts(ids); }); toast(n ? 'Reverted to the original wall.' : 'This wall has no parts.', n ? 'ok' : 'err'); }, wall: () => setTool('wall'), gridtool: () => setTool('grid'), delete: delSel, undo, redo, fit,
     thin: () => { S.thin = !S.thin; planHtmlLast = ''; syncTools(); redraw(); toast(S.thin ? 'Thin lines: all lines have the same thin weight.' : 'Line weights on: cut walls show bold lines.'); },
@@ -2618,6 +2651,7 @@
   const SH = (label, ico, k, title) => ({ label, ico, shape: k, title });
   const MENUS = {
     wall: [SH('Wall by line', 'line', 'line', 'Draw walls along straight lines, click each point'), SH('Rectangular wall', 'rect', 'rect', 'Click two opposite corners'), SH('Polygon wall', 'polygon', 'polygon', 'Click the center, then a vertex; set the number of sides in the options bar'), SH('Circular wall', 'circle', 'circle', 'Click the center, then the radius'), SH('Arc wall', 'arc', 'arc', 'Click the start point, end point, then a point on the arc')],
+    paste: [{ label: 'Paste from Clipboard', ico: 'm_paste', cmd: 'paste', title: 'Paste from Clipboard (Ctrl+V): click to place' }, { label: 'Aligned to Selected Levels', ico: 'm_paste', cmd: 'pastelv', title: 'Paste at the same location on each level you tick' }, { label: 'Aligned to Selected Views', ico: 'm_paste', soon: true }, { label: 'Aligned to Current View', ico: 'm_paste', soon: true }, { label: 'Aligned to Same Place', ico: 'm_paste', cmd: 'pastesame', title: 'Paste at exactly the original location' }, { label: 'Aligned to Picked Level', ico: 'm_paste', cmd: 'pastepick', title: 'Paste at the same location on one level you choose' }],
     roof: [I.roof, I.roofQ], floor: [I.floor, I.floorW], curtain: [I.curtain, I.cgrid, I.cmull], rail: [I.rail, I.railF], stair: [I.stair, I.stairL, I.stairU],
     room: [I.room, I.roomSep, I.roomTag], area: [I.area, I.areaB], open: [I.shaft, I.byFace, I.wallOp, I.vert, I.dormer], ref: [I.ref, I.wpShow],
     dim: [I.dimA, I.dimL, I.dimAng, I.dimAng3, I.dimR, I.dimD, I.dimArc], pt: [I.elevP, I.coordP, I.slopeP], mir: [I.mirV, I.mirH, { label: 'Mirror — pick axis', ico: 'm_mirror', cmd: 'mirpicktool', tool: 'mirpick', title: 'Select a wall first, then click the wall to use as the mirror axis' }, { label: 'Mirror — draw axis', ico: 'mirror', cmd: 'mirdrawtool', tool: 'mirdraw', title: 'Select a wall first, then click 2 points to draw the axis' }], join: [I.join, I.unjoin, I.jsw], elev: [I.vFront, I.vRight, I.vBack, I.vLeft], cpy: [I.cpy, I.clip, I.paste]
@@ -2639,7 +2673,7 @@
   const RIB = [
     { id: 'arch', label: 'Architecture', panels: [
       { label: 'Select', btns: [{ label: 'Modify', ico: 'm_modify', cmd: 'select', tool: 'select', big: true, title: 'Modify / select objects (V)' }], foot: 'Select ▾' },
-      { label: 'Clipboard', btns: [{ label: 'Paste', ico: 'm_paste', cmd: 'paste', title: 'Paste (Ctrl+V)' }] },
+      { label: 'Clipboard', btns: [{ label: 'Paste', ico: 'm_paste', cmd: 'paste', menu: 'paste', title: 'Paste (Ctrl+V)' }] },
       { label: 'Build', btns: [G(I.wall, 'wall'), I.door, I.window, I.comp, I.column, G(I.roof, 'roof'), I.ceil, G(I.floor, 'floor'), G(I.curtain, 'curtain')] },
       { label: 'Circulation', btns: [G(I.rail, 'rail'), I.ramp, G(Object.assign({}, I.stair, { label: 'Stairs' }), 'stair')] },
       { label: 'Model', btns: [{ label: '3D Text', ico: 'text3d', cmd: 't3dtool', tool: 't3d', title: '3D extruded text' }, { label: 'Model line', ico: 'mline', cmd: 'mlinetool', tool: 'mline', title: '3D model line' }, { label: 'Model group', ico: 'm_group', cmd: 'grouptool', tool: 'mgroup', title: 'Group objects (click each object, Enter)' }] },
@@ -2668,7 +2702,7 @@
     { id: 'mod', label: 'Modify', panels: [
       { label: 'Select', btns: [{ label: 'Modify', ico: 'm_modify', cmd: 'select', tool: 'select', big: true, title: 'Modify / select objects (V)' }], foot: 'Select ▾' },
       { label: 'Properties', btns: [{ label: 'Properties', ico: 'm_properties', cmd: 'togprops', big: true, title: 'Show / hide the Properties panel' }] },
-      { label: 'Clipboard', btns: [{ label: 'Paste', ico: 'm_paste', cmd: 'paste', big: true, title: 'Paste (Ctrl+V)' }, { stack: [{ label: 'Cut', ico: 'm_cut', cmd: 'clipcut', title: 'Cut: copy to clipboard, then delete (Ctrl+X)', ic: true }, { label: 'Copy to clipboard', ico: 'm_copy', cmd: 'clipcopy', title: 'Copy to clipboard (Ctrl+C)', ic: true }, { label: 'Match Type', ico: 'match', cmd: 'mtypetool', tool: 'mtype', title: 'Match Type (MA): click the source object, then the objects of the same kind to change to the same type', ic: true }] }] },
+      { label: 'Clipboard', btns: [{ label: 'Paste', ico: 'm_paste', cmd: 'paste', big: true, menu: 'paste', title: 'Paste (Ctrl+V)' }, { stack: [{ label: 'Cut', ico: 'm_cut', cmd: 'clipcut', title: 'Cut: copy to clipboard, then delete (Ctrl+X)', ic: true }, { label: 'Copy to clipboard', ico: 'm_copy', cmd: 'clipcopy', title: 'Copy to clipboard (Ctrl+C)', ic: true }, { label: 'Match Type', ico: 'match', cmd: 'mtypetool', tool: 'mtype', title: 'Match Type (MA): click the source object, then the objects of the same kind to change to the same type', ic: true }] }] },
       { label: 'Geometry', btns: [{ stack: [so('Cope', 'm_cope'), so('Cut', 'm_cutgeom'), G(Object.assign({}, I.join, { ico: 'm_join' }), 'join')] }] },
       { label: 'Controls', btns: [Object.assign(so('Activate', 'm_activate'), { big: true })] },
       { label: 'Modify', cls: 'ico', btns: [{ label: 'Align', ico: 'm_align', cmd: 'aligntool', tool: 'align', title: 'Align (AL): face-face, center-center; move walls, columns, floors, grids to coincide with the reference line', ic: true }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV)', ic: true }, { label: 'Rotate', ico: 'm_rotate', cmd: 'wrot', title: 'Rotate the selected objects by the angle in the adjacent box (RO)', ic: true },
