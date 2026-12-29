@@ -1984,7 +1984,7 @@
     if (S.tool === 'select' && S.view === '3d' && !nav) { const g3 = crop3GripAt(e); if (g3) { canvas.style.cursor = g3.e === 'l' || g3.e === 'r' ? 'ew-resize' : 'ns-resize'; S.cr3 = true; } else if (S.cr3) { S.cr3 = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'select' && S.view === 'plan' && !nav && !S.crd) { const cg = cropGripAt(e); if (cg) { canvas.style.cursor = cg.e === 'l' || cg.e === 'r' ? 'ew-resize' : 'ns-resize'; S.crCur = true; } else if (S.crCur) { S.crCur = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'section') { const rw = groundAt(e); if (rw) { S.gripRef = S.secp || null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
-    if (S.view === '3d' && S.rf && S.rf.fs && S.tool === 'rooffp') { const q = fsPoint(e); if (q) { S.curP = q; S.curRaw = q; S.snap = null; redraw(); } return; }
+    if (S.view === '3d' && S.rf && S.rf.fs && S.tool === 'rooffp') { const q = fsPoint(e); canvas.style.cursor = fsCursor(S.rf.mode); if (q) { S.curP = q; S.curRaw = q; S.snap = null; redraw(); } return; }
     if (S.view === '3d' && (S.tool === 'face' || S.tool === 'dormer') && !S.rf) { fsHover(e); return; }
     if ((S.tool === 'rooffp' || S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = S.tool === 'rooffp' ? rfSnap(e, rw) : snapPlan(e, rw); S.curP = sn.p; S.curRaw = rw; S.snap = sn; redraw(); } }
     if ((S.tool === 'room' || S.tool === 'area') && S.view === 'plan') { const rw = groundAt(e); const pv = rw ? doc.faceAt(S.planLevel, rw, S.tool === 'room') : null; if (JSON.stringify(pv) !== JSON.stringify(S.rprev)) { S.rprev = pv; redraw(); } }
@@ -3594,6 +3594,14 @@
     const A = sp2(a), B = sp2(b), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); if (L < 18) return ''; const ux = dx / L, uy = dy / L, nx = -uy * off, ny = ux * off, F = (x, y) => x.toFixed(1) + ' ' + y.toFixed(1);
     let ang = Math.atan2(dy, dx) * 180 / Math.PI; if (ang > 90 || ang < -90) ang += 180; const mx = (A[0] + B[0]) / 2 + nx, my = (A[1] + B[1]) / 2 + ny, col = '#2f6fdf';
     return '<path d="M' + F(A[0] + nx, A[1] + ny) + 'L' + F(B[0] + nx, B[1] + ny) + 'M' + F(A[0], A[1]) + 'L' + F(A[0] + nx * 1.15, A[1] + ny * 1.15) + 'M' + F(B[0], B[1]) + 'L' + F(B[0] + nx * 1.15, B[1] + ny * 1.15) + '" style="fill:none;stroke:' + col + ';stroke-width:1;vector-effect:non-scaling-stroke"/><circle cx="' + A[0].toFixed(1) + '" cy="' + A[1].toFixed(1) + '" r="3.2" fill="#6f93d8"/><circle cx="' + B[0].toFixed(1) + '" cy="' + B[1].toFixed(1) + '" r="3.2" fill="#6f93d8"/><text transform="translate(' + F(mx + nx * 0.25, my + ny * 0.25) + ') rotate(' + ang.toFixed(1) + ')" text-anchor="middle" style="fill:' + col + ';font:600 11px Segoe UI,Arial,sans-serif">' + f2(fsLen(a, b)) + '</text>';
+  }
+  /* con trỏ trong khung vẽ: dấu thập + hình nhỏ cho biết đang vẽ gì (chữ nhật / đường) */
+  const _fsCur = {};
+  function fsCursor(mode) {
+    if (mode === 'sel') return 'default'; if (_fsCur[mode]) return _fsCur[mode];
+    const ic = mode === 'rect' ? '<rect x="21" y="21" width="13" height="9" fill="none" stroke="#111" stroke-width="1.6"/><rect x="22" y="22" width="11" height="7" fill="none" stroke="#fff" stroke-width=".8"/>' : '<path d="M21 31L34 21" stroke="#111" stroke-width="2.4"/><path d="M21 31L34 21" stroke="#fff" stroke-width="1"/>';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M12 2V22M2 12H22" stroke="#fff" stroke-width="3.4"/><path d="M12 2V22M2 12H22" stroke="#111" stroke-width="1.4"/>' + ic + '</svg>';
+    return (_fsCur[mode] = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '") 12 12, crosshair');
   }
   function fsPoint(e) { const F = S.rf && S.rf.fs; if (!F) return null; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const pl = new T.Plane(new T.Vector3(F.n[0], F.n[2], -F.n[1]), -F.c * MM), t = new T.Vector3(); if (!raycaster.ray.intersectPlane(pl, t)) return null; return [t.x / MM, -t.z / MM]; }
   function openStart(kind, host, face) {
