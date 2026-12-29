@@ -79,3 +79,18 @@ test('project: nạp family, đặt instance, đổi type / tham số instance, 
   assert.ok(d.compParts({ kind: 'fam', fam: 'Mất', ftype: 'x', p: [0, 0], base: 1 }).length === 0, 'thiếu family không làm hỏng');
   assert.equal(d.loadFamily({ name: 'x' }).err, 'invalid');
 });
+
+test('cửa/cửa sổ family gắn tường: lỗ mở theo Width/Height/Sill, đổi type, hình 3D, lưu-đọc', () => {
+  const d = new M.BimDoc(); d.addWall([0, 0], [6000, 0]); const door = F.SAMPLES().find((f) => f.category === 'Doors'), win = F.SAMPLES().find((f) => f.category === 'Windows');
+  d.loadFamily(door); d.loadFamily(win); const wid = d.walls[0].id;
+  const o = d.addFamOpening(door.name, '1000 x 2200', wid, 1500); assert.ok(o); assert.equal(o.kind, 'door'); near(o.w, 1000); near(o.h, 2200); near(o.sill, 0);
+  const parts = d.openingFamParts(o); assert.equal(parts.length, 4); const xs = parts.flatMap((q) => q.poly.map((p) => p[0])); near(Math.min(...xs), 1000, 1); near(Math.max(...xs), 2000, 1); near(Math.max(...parts.map((q) => q.z1)) - Math.min(...parts.map((q) => q.z0)), 2200, 1);
+  const w2 = d.addFamOpening(win.name, '1800 x 1500', wid, 4200); assert.ok(w2); near(w2.sill, 900); assert.equal(w2.kind, 'window'); assert.ok(d.openingFamParts(w2).some((q) => q.glass));
+  assert.equal(d.addFamOpening(win.name, '1800 x 1500', wid, 4300), null, 'chồng cửa kia → từ chối');
+  assert.equal(d.setOpenFamType(o.id, '800 x 2100'), true); near(o.w, 800); near(o.h, 2100);
+  assert.equal(d.setOpenFamType(o.id, 'không có'), false); assert.equal(d.setOpenFamInst(o.id, 'Wall_Thick', 5), false); assert.equal(d.setOpenFamInst(o.id, 'Width', 5), false);
+  assert.equal(d.addFamOpening('Ban_lam_viec', 'x', wid, 100), null, 'family không có host tường');
+  assert.equal(d.familyUses(door.name), 1); assert.equal(d.removeFamily(door.name), false);
+  const e = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(e.openings.length, 2); assert.equal(e.openingFamParts(e.openings[0]).length, 4);
+  const g = JSON.parse(JSON.stringify(d.family(door.name))); g.types.find((t) => t.name === '800 x 2100').v.Width = 850; assert.ok(d.updateFamily(door.name, g).ok); near(o.w, 850, 1e-6);
+});

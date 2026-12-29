@@ -1153,7 +1153,7 @@
       const f = JSON.parse(JSON.stringify(fam)); f.rev = (old.rev || 1) + 1; delete this.families[oldName]; this.families[f.name] = f;
       for (const c of this.comps) if (c.kind === 'fam' && c.fam === oldName) { c.fam = f.name; if (!f.types.some((t) => t.name === c.ftype)) c.ftype = f.types[0].name; }
       for (const o of this.openings) if (o.fam === oldName) { o.fam = f.name; if (!f.types.some((t) => t.name === o.ftype)) o.ftype = f.types[0].name; }
-      this._famCache = null; return { ok: true, name: f.name };
+      this._famCache = null; for (const o of this.openings) if (o.fam === f.name) this.syncFamOpening(o); return { ok: true, name: f.name };
     },
     /* kết quả dựng (có nhớ đệm) của một instance: c.fam / c.ftype / c.fp */
     famBuild(c) {
@@ -1168,6 +1168,27 @@
       if (!f.types.some((t) => t.name === c.ftype)) c.ftype = ty; if (!c.fp) c.fp = {}; const b = this.famBuild(c).bbox; c.w = b.w; c.d = b.d; c.h = b.h; this.comps.push(c); return c;
     },
     setFamType(id, typeName) { const c = this.comp(id); if (!c || c.kind !== 'fam') return false; const f = this.families[c.fam]; if (!f || !f.types.some((t) => t.name === typeName)) return false; c.ftype = typeName; const b = this.famBuild(c).bbox; c.w = b.w; c.d = b.d; c.h = b.h; return true; },
+    /* ----- cửa đi / cửa sổ dạng family (host = tường): lỗ mở lấy Width/Height/Sill từ tham số family ----- */
+    _openFamArgs(o) { const w = this.wall(o.wall), g = w && this.group(w.grp), fp = Object.assign({}, o.fp); const f = this.families[o.fam]; if (f && f.params.some((q) => q.name === 'Wall_Thick' && q.inst) && g) fp.Wall_Thick = g.thickMm; return { fam: o.fam, ftype: o.ftype, fp }; },
+    famOpenBuild(o) { return this.famBuild(this._openFamArgs(o)); },
+    _famOpenSize(o) { const b = this.famOpenBuild(o), v = b.vals; return { w: +v.Width > 0 ? +v.Width : b.bbox.w, h: +v.Height > 0 ? +v.Height : b.bbox.h, sill: +v.Sill >= 0 ? +v.Sill : 0 }; },
+    addFamOpening(famName, ftype, wallId, t, props) {
+      const f = this.families[famName]; if (!f) return null; const host = FAM.CATEGORIES[f.category]; if (!host || host.host !== 'wall') return null;
+      const kind = f.category === 'Doors' ? 'door' : 'window', tn = f.types.some((q) => q.name === ftype) ? ftype : f.types[0].name, tmp = { wall: wallId, fam: famName, ftype: tn, fp: {} }, sz = this._famOpenSize(tmp);
+      const o = this.addOpening(kind, wallId, t, Object.assign({ fam: famName, ftype: tn, fp: {} }, sz, props || {})); return o;
+    },
+    /* đồng bộ lỗ mở theo tham số family; false nếu không đủ chỗ (giữ nguyên) */
+    syncFamOpening(o) { const sz = this._famOpenSize(o), n = Object.assign({}, o, sz); if (!this._openFits(n, n.t, o.id)) return false; Object.assign(o, sz); return true; },
+    setOpenFamType(id, typeName) { const o = this.opening(id), f = o && this.families[o.fam]; if (!f || !f.types.some((t) => t.name === typeName)) return false; const keep = o.ftype; o.ftype = typeName; if (!this.syncFamOpening(o)) { o.ftype = keep; return false; } return true; },
+    setOpenFamInst(id, name, value) {
+      const o = this.opening(id), f = o && this.families[o.fam], pr = f && f.params.find((q) => q.name === name && q.inst); if (!pr || pr.formula || name === 'Wall_Thick') return false;
+      let v; try { v = FAM.coerce(pr.kind, value); } catch (e) { return false; } const keep = o.fp; o.fp = Object.assign({}, o.fp, { [name]: v }); if (!this.syncFamOpening(o)) { o.fp = keep; return false; } return true;
+    },
+    /* khối 3D của family cửa trong khung tường: x dọc tường, y ngang tường, z từ ngưỡng cửa */
+    openingFamParts(o) {
+      const g = this.openingGeom(o); if (!g) return []; const b = this.famOpenBuild(o), P = (q) => [g.c[0] + g.u[0] * q[0] + g.n[0] * q[1], g.c[1] + g.u[1] * q[0] + g.n[1] * q[1]];
+      return b.solids.map((q) => ({ poly: q.poly.map(P), z0: g.z0 + q.z0, z1: g.z0 + q.z1, color: q.color || (q.mat ? this.matShade(q.mat, o.color) : o.color), glass: /k[ií]nh|glass/i.test(q.name || '') }));
+    },
     setFamInst(id, name, value) {
       const c = this.comp(id); if (!c || c.kind !== 'fam') return false; const f = this.families[c.fam], pr = f && f.params.find((q) => q.name === name && q.inst); if (!pr || pr.formula) return false;
       let v; try { v = FAM.coerce(pr.kind, value); } catch (e) { return false; } c.fp = Object.assign({}, c.fp, { [name]: v }); const b = this.famBuild(c).bbox; c.w = b.w; c.d = b.d; c.h = b.h; return true;
