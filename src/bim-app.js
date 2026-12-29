@@ -1885,7 +1885,7 @@
   /* kéo đỉnh của lỗ mở đang chọn (3D); hình chữ nhật giữ vuông góc */
   let wcg = null;
   function wcGripAt(e) { const k = S.esel; if (S.view !== '3d' || !k || k[0] !== 'h') return null; const c = doc.wcut(+k.slice(1)), W = c && doc.wall(c.wall); if (!W) return null; const f = wcFrame(W), r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; placeCamera(); for (const g of wcArrows(c, W, f)) if (Math.hypot(g.c[0] - mx, g.c[1] - my) < 12) return { c, W, f, side: g.side }; for (let i = 0; i < c.pts.length; i++) { const a = wcScr(W, f, c.pts[i]); if (Math.hypot(a[0] - mx, a[1] - my) < 9) return { c, W, f, i }; } return null; }
-  canvas.addEventListener('pointerdown', (e) => { if (e.button !== 0 || S.tool !== 'select') return; const g = wcGripAt(e); if (!g) return; e.stopImmediatePropagation(); e.preventDefault(); pushUndo(); wcg = g; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); }, true);
+  canvas.addEventListener('pointerdown', (e) => { if (e.button !== 0 || S.tool !== 'select') return; if (wcDimEdit(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; } const g = wcGripAt(e); if (!g) return; e.stopImmediatePropagation(); e.preventDefault(); pushUndo(); wcg = g; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); }, true);
   canvas.addEventListener('pointermove', (e) => {
     if (!wcg) { const g = wcGripAt(e); if (g) canvas.style.cursor = 'move'; return; } e.stopImmediatePropagation(); const { c, W, f, i, side } = wcg; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
     const pl = new T.Plane(new T.Vector3(-f.u[1], 0, -f.u[0]), 0); pl.constant = -pl.normal.dot(new T.Vector3(W.a[0] * MM, 0, -W.a[1] * MM)); const t = new T.Vector3(); if (!raycaster.ray.intersectPlane(pl, t)) return;
@@ -2387,7 +2387,7 @@
     return h;
   }
   function wcOutlines() { /* viền các lỗ mở trên tường (luôn hiện trong 3D để chọn / nhận biết) */
-    let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === 'h' + c.id; h += '<path d="M' + c.pts.map((q) => { const a = wcScr(W, f, q); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z" fill="none" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1) + '" stroke-dasharray="' + (sel ? '' : '4 3') + '"/>'; if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="5" fill="#fff" stroke="#1f4fc2" stroke-width="2"/>'; } if (sel) for (const g of wcArrows(c, W, f)) { const tri = g.tri.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'); h += '<path d="M' + tri + 'Z" fill="#3f66c8" stroke="#fff" stroke-width="1"/>'; } } return h;
+    let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === 'h' + c.id; h += '<path d="M' + c.pts.map((q) => { const a = wcScr(W, f, q); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z" fill="none" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1) + '" stroke-dasharray="' + (sel ? '' : '4 3') + '"/>'; if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="5" fill="#fff" stroke="#1f4fc2" stroke-width="2"/>'; } if (sel) h += wcDimSvg(c, W, f); for (const g of wcArrows(c, W, f)) { const tri = g.tri.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'); h += '<path d="M' + tri + 'Z" fill="#3f66c8" stroke="#fff" stroke-width="1"/>'; } } return h;
   }
   /* 4 mũi tên co kéo (trái / phải / dưới / trên) ở giữa mỗi cạnh khung bao của lỗ mở */
   function wcArrows(c, W, f) {
@@ -2396,6 +2396,35 @@
       const A = wcScr(W, f, q), B = wcScr(W, f, [q[0] + d[0] * 100, q[1] + d[1] * 100]); let dx = B[0] - A[0], dy = B[1] - A[1]; const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L; const cx = A[0] + dx * 14, cy = A[1] + dy * 14, nx = -dy, ny = dx;
       out.push({ side, c: [cx, cy], tri: [[cx + dx * 8, cy + dy * 8], [cx - dx * 6 + nx * 7, cy - dy * 6 + ny * 7], [cx - dx * 6 - nx * 7, cy - dy * 6 - ny * 7]] }); }
     return out;
+  }
+  /* kích thước tạm (xanh) của lỗ mở đang chọn: bấm vào số để gõ giá trị */
+  function wcDims(c, W, f) {
+    const ts = c.pts.map((q) => q[0]), vs = c.pts.map((q) => q[1]), t0 = Math.min(...ts), t1 = Math.max(...ts), v0 = Math.min(...vs), v1 = Math.max(...vs), o1 = v0 - 350, o2 = v0 - 750, out = [];
+    out.push({ k: 'width', a: [t0, o1], b: [t1, o1], val: t1 - t0, e: [[t0, v0], [t1, v0]] });
+    if (t0 > 0.5) out.push({ k: 'left', a: [0, o2], b: [t0, o2], val: t0, e: [[0, v0], [t0, v0]] });
+    if (f.L - t1 > 0.5) out.push({ k: 'right', a: [t1, o2], b: [f.L, o2], val: f.L - t1, e: [[t1, v0], [f.L, v0]] });
+    out.push({ k: 'height', a: [t0 - 350, v0], b: [t0 - 350, v1], val: v1 - v0, e: [[t0, v0], [t0, v1]] });
+    if (v0 > 0.5) out.push({ k: 'bot', a: [t0 - 750, 0], b: [t0 - 750, v0], val: v0, e: [[t0, 0], [t0, v0]] });
+    for (const d of out) { const A = wcScr(W, f, d.a), B = wcScr(W, f, d.b); d.A = A; d.B = B; d.m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; d.ea = wcScr(W, f, d.e[0]); d.eb = wcScr(W, f, d.e[1]); } return out;
+  }
+  function wcDimSvg(c, W, f) {
+    let h = ''; const F = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1);
+    for (const d of wcDims(c, W, f)) { const dx = d.B[0] - d.A[0], dy = d.B[1] - d.A[1]; let ang = Math.atan2(dy, dx) * 180 / Math.PI; if (ang > 90 || ang < -90) ang += 180; const wa = wcScr(W, f, [d.e[0][0], d.a[1]]), wb = wcScr(W, f, [d.e[1][0], d.a[1]]);
+      h += '<path d="M' + F(d.A) + 'L' + F(d.B) + 'M' + F(d.ea) + 'L' + F(d.A) + 'M' + F(d.eb) + 'L' + F(d.B) + '" fill="none" stroke="#6f93d8" stroke-width="1"/><circle cx="' + d.A[0].toFixed(1) + '" cy="' + d.A[1].toFixed(1) + '" r="3" fill="#6f93d8"/><circle cx="' + d.B[0].toFixed(1) + '" cy="' + d.B[1].toFixed(1) + '" r="3" fill="#6f93d8"/><text transform="translate(' + d.m[0].toFixed(1) + ' ' + (d.m[1] - 4).toFixed(1) + ') rotate(' + ang.toFixed(1) + ')" fill="#1f4fc2" font-size="12" text-anchor="middle">' + Math.round(d.val * 10) / 10 + '</text>'; }
+    return h;
+  }
+  function wcSetDim(c, k, val) {
+    const L = wcFrame(doc.wall(c.wall)), ts = c.pts.map((q) => q[0]), vs = c.pts.map((q) => q[1]), t0 = Math.min(...ts), t1 = Math.max(...ts), v0 = Math.min(...vs), v1 = Math.max(...vs); if (!(val >= 0)) return;
+    const mv = (dt, dv) => { for (const p of c.pts) { p[0] += dt; p[1] += dv; } }, sc = (ax, from, to) => { const lo = ax === 0 ? t0 : v0, hi = ax === 0 ? t1 : v1; for (const p of c.pts) p[ax] = hi - lo < 1e-6 ? p[ax] : from + (p[ax] - lo) * (to - from) / (hi - lo); };
+    if (k === 'width') { if (val < 20) return; sc(0, t0, t0 + val); } else if (k === 'height') { if (val < 20) return; sc(1, v0, v0 + val); } else if (k === 'left') mv(val - t0, 0); else if (k === 'right') mv((L.L - val) - t1, 0); else if (k === 'bot') mv(0, val - v0); else if (k === 'base') { if (v1 - val < 20) return; sc(1, val, v1); } else if (k === 'top') { if (val - v0 < 20) return; sc(1, v0, val); } else if (k === 'start') mv(val - t0, 0);
+    for (const p of c.pts) { p[0] = Math.max(0, Math.min(L.L, p[0])); p[1] = Math.max(0, Math.min(L.H, p[1])); }
+  }
+  function wcDimEdit(e) {
+    const k = S.esel; if (S.view !== '3d' || !k || k[0] !== 'h') return false; const c = doc.wcut(+k.slice(1)), W = c && doc.wall(c.wall); if (!W) return false; const f = wcFrame(W), r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; placeCamera();
+    const d = wcDims(c, W, f).find((q) => Math.hypot(q.m[0] - mx, q.m[1] - my) < 22); if (!d) return false;
+    const inp = document.createElement('input'); inp.type = 'number'; inp.value = Math.round(d.val * 10) / 10; inp.style.cssText = 'position:fixed;z-index:99999;width:84px;font:12px sans-serif;border:2px solid #1f4fc2;padding:1px 3px;left:' + (r.left + d.m[0] - 42) + 'px;top:' + (r.top + d.m[1] - 12) + 'px'; document.body.appendChild(inp); setTimeout(() => { inp.focus(); inp.select(); }, 60);
+    let fin = false; const end = (ok) => { if (fin) return; fin = true; const v = parseFloat(inp.value); inp.remove(); if (ok && isFinite(v)) { pushUndo(); wcSetDim(c, d.k, v); changed(); } };
+    inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') end(true); else if (ev.key === 'Escape') end(false); }); inp.addEventListener('blur', () => end(true)); return true;
   }
   function pickWcut(e) { if (S.view !== '3d' || !(doc.wcuts || []).length) return null; const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; placeCamera(); let best = null, bd = 7; for (const c of doc.wcuts) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W); for (let i = 0; i < c.pts.length; i++) { const A = wcScr(W, f, c.pts[i]), B = wcScr(W, f, c.pts[(i + 1) % c.pts.length]), dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((mx - A[0]) * dx + (my - A[1]) * dy) / L2)), d = Math.hypot(mx - A[0] - dx * t, my - A[1] - dy * t); if (d < bd) { bd = d; best = 'h' + c.id; } } } return best; }
   function createSimilarSel() {
@@ -3231,7 +3260,11 @@
     if (isSheet()) { renderSheetProps(); return; }
     if (S.tool === 'select' && S.esel && S.esel[0] === 'h' && doc.wcut(+S.esel.slice(1))) {
       const c = doc.wcut(+S.esel.slice(1)), ts = c.pts.map((q) => q[0]), vs = c.pts.map((q) => q[1]), W = doc.wall(c.wall);
-      $('#props').innerHTML = etype('Wall Opening', 'shaft', 'Wall Openings (1)') + psec('Constraints', prow('Host wall', 'Wall ' + c.wall, 'ro') + prow('Start along wall (mm)', Math.round(Math.min(...ts)), 'ro') + prow('Bottom (mm)', Math.round(Math.min(...vs)), 'ro')) + psec('Dimensions', prow('Width (mm)', Math.round(Math.max(...ts) - Math.min(...ts)), 'ro') + prow('Height (mm)', Math.round(Math.max(...vs) - Math.min(...vs)), 'ro') + prow('Vertices', c.pts.length, 'ro')) + '<p class="hintp">Open 3D and drag the round grips to reshape the opening. Del: delete.' + (W ? '' : ' (host wall missing)') + '</p>';
+      const lv = W ? doc.level(W.base !== undefined ? W.base : S.planLevel) : null, ni = (k, v) => '<input type="number" data-wc="' + k + '" step="10" value="' + Math.round(v * 10) / 10 + '">';
+      $('#props').innerHTML = etype('Rectangular Straight Wall Opening', 'shaft', 'Wall Openings (1)') + psec('Constraints', prow('Top Offset', ni('top', Math.max(...vs))) + prow('Base Offset', ni('base', Math.min(...vs))) + prow('Unconnected Height', Math.round((Math.max(...vs) - Math.min(...vs)) * 10) / 10, 'ro') + prow('Base Constraint', esc(lv ? lv.name : ''), 'ro') + prow('Top Constraint', 'Up to level: ' + esc(lv ? lv.name : ''), 'ro'))
+        + psec('Dimensions', prow('Start along wall (mm)', ni('start', Math.min(...ts))) + prow('Width (mm)', ni('width', Math.max(...ts) - Math.min(...ts))) + prow('Host wall', 'Wall ' + c.wall, 'ro'))
+        + psec('Phasing', prow('Phase Created', 'New Construction', 'ro') + prow('Phase Demolished', 'None', 'ro')) + '<p class="hintp">Drag the arrows / grips in 3D, or click a blue dimension to type. Del: delete.</p>';
+      for (const inp of $('#props').querySelectorAll('input[data-wc]')) inp.addEventListener('change', () => { const v = parseFloat(inp.value); if (!isFinite(v)) return; pushUndo(); wcSetDim(c, inp.dataset.wc, v); changed(); });
       return;
     }
     if (S.scsel && !S.lsel && S.tool === 'select' && doc.scope(S.scsel)) {
