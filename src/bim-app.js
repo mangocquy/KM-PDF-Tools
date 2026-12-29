@@ -2570,14 +2570,14 @@
       + prow('Default Analysis Display Style', sc('analysis', [['none', 'None']], 'none', true)) + prow('Sun Path', ck('sun', vp.sun)) + prow('Show Grids', btn('sgEdit')));
     if (plan) h += psec('Underlay', prow('Range: Base Level', sc('ulBase', [[0, 'None']].concat(doc.levels.filter((l) => l.id !== S.planLevel).map((l) => [l.id, l.name])), ulB)) + prow('Range: Top Level', ulB ? (ulUp ? esc(ulUp.name) : 'Unbounded') : 'None', 'ro dis') + prow('Underlay Orientation', sc('ulDir', [['down', 'Look down'], ['up', 'Look up']], up.ulDir, !ulB)));
     if (plan) h += psec('Extents', prow('Crop View', exc('on', cr.on)) + prow('Crop Region Visible', exc('show', cr.show, !cr.on)) + prow('Annotation Crop', exc('annot', cr.annot, !cr.on))
-      + (cr.on && cr.annot ? prow('Annotation crop margin (mm)', '<input type="number" data-ex="am" min="0" step="50" value="' + cr.am + '">') : '')
       + prow('View Range', btn('exVR')) + prow('Associated Level', esc(lvN), 'ro dis')
       + prow('Scope Box', '<select data-ex="scope"><option value="0">None</option>' + doc.scopes.map((x) => '<option value="' + x.id + '"' + (x.id === cr.scope ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>')
-      + (doc.scopes.length ? prow('Manage scope boxes', btn('exSC')) : '') + prow('Depth Clipping', '<button class="pbtn" id="exDC">' + dcN[cr.dc] + (cr.dc !== 'none' ? ' · ' + cr.dcOff + ' mm' : '') + '</button>'));
+      + prow('Depth Clipping', '<button class="pbtn" id="exDC">' + dcN[cr.dc] + (cr.dc !== 'none' ? ' · ' + cr.dcOff + ' mm' : '') + '</button>'));
     else h += psec('Extents', prow('Crop View', ck('crop', false, true)) + prow('Crop Region Visible', ck('cropShow', false, true)) + prow('Annotation Crop', ck('annot', false, true)) + prow('Scope Box', 'Whole model', 'ro dis') + prow('Far Clip Active', ck('farOn', false, true)));
     h += psec('Identity Data', prow('View Template', '&lt;None&gt;', 'ro') + prow('View Name', plan ? '<input type="text" data-vp="name" value="' + esc(lvN) + '">' : esc(nm), plan ? '' : 'ro') + prow('Dependency', 'Independent', 'ro dis') + prow('Title on Sheet', '<input type="text" data-vp="titleOnSheet" value="' + esc(vp.titleOnSheet) + '">')
       + prow('Sheet Collection', '&lt;None&gt;', 'ro dis') + prow('Sheet Number', sh ? esc(sh.number) : '---', 'ro dis') + prow('Sheet Name', sh ? esc(sh.name) : '---', 'ro dis') + prow('View notes', '<input type="text" data-vp="comments" value="' + esc(vp.comments) + '">'));
     h += psec('Phasing', prow('Phase Filter', sc('phaseFilter', [['all', 'Show all'], ['new', 'New construction only'], ['exist', 'Existing only']], vp.phaseFilter)) + prow('Phase', 'New Construction', 'ro'));
+    h += psec('View to Sheet Positioning', prow('Saved Position', sc('savedPos', [['none', '&lt;None&gt;']], vp.savedPos || 'none')));
     return h;
   }
   function secDefault() { const b = bbox(), sp = (lo, hi) => { const m = (hi - lo) * 0.15; let a = lo + m, c = hi - m; if (c - a < 2000) { const mid = (lo + hi) / 2; a = mid - 1000; c = mid + 1000; } return [Math.round(a), Math.round(c)]; }, X = sp(b.x0, b.x1), Y = sp(b.y0, b.y1); return { on: true, x0: X[0], y0: Y[0], x1: X[1], y1: Y[1], z0: -500, z1: Math.round(b.hmax + 500) }; }
