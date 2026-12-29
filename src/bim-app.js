@@ -3390,9 +3390,9 @@
     R.lines.forEach((l, i) => {
       h += ln(l.a, l.b, sel(i) ? RF_SEL : RF_COL, sel(i) ? 2 : 1.2);
       if (l.def) { const m = [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], q = sp2(m), A = sp2(l.a), B = sp2(l.b), ex = B[0] - A[0], ey = B[1] - A[1], el = Math.hypot(ex, ey) || 1, tx = ex / el, ty = ey / el, cx = (R.cx !== undefined ? R.cx : null);
-        /* hướng "ra ngoài" = phía xa tâm chu vi */ const ctr = sp2(rfCenter()), sgn = ((q[0] - ctr[0]) * -ty + (q[1] - ctr[1]) * tx) >= 0 ? 1 : -1, nx = -ty * sgn, ny = tx * sgn, d = 20, hh = 12, w = 14, col = sel(i) ? RF_SEL : RF_COL, P = (u, v) => (q[0] + tx * u + nx * v).toFixed(1) + ' ' + (q[1] + ty * u + ny * v).toFixed(1);
-        h += '<path d="M' + P(-w, d) + 'L' + P(w, d) + 'L' + P(w, d - hh) + 'Z" style="fill:none;stroke:' + col + ';stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round"/>';
-        if (sel(i)) h += '<text x="' + (q[0] + tx * 0 + nx * (d + 14)).toFixed(1) + '" y="' + (q[1] + ny * (d + 14) + 4).toFixed(1) + '" text-anchor="middle" style="font:11px sans-serif;fill:' + RF_SEL + ';paint-order:stroke;stroke:#fff;stroke-width:3px">' + (Math.round(l.slope * 100) / 100) + '°</text>'; }
+        /* hướng "ra ngoài" = phía xa tâm chu vi; biểu tượng độ dốc là MỘT loại duy nhất, không xoay theo cạnh (luôn đáy nằm ngang) */ const ctr = sp2(rfCenter()), sgn = ((q[0] - ctr[0]) * -ty + (q[1] - ctr[1]) * tx) >= 0 ? 1 : -1, nx = -ty * sgn, ny = tx * sgn, col = sel(i) ? RF_SEL : RF_COL, hw = 12, hh = 10, dd = 8 + Math.abs(nx) * hw + Math.abs(ny) * hh, ax = q[0] + nx * dd, ay = q[1] + ny * dd, F = (x, y) => x.toFixed(1) + ' ' + y.toFixed(1);
+        h += '<path d="M' + F(ax - hw, ay + hh / 2) + 'L' + F(ax + hw, ay + hh / 2) + 'L' + F(ax + hw, ay - hh / 2) + 'Z" style="fill:' + (sel(i) ? 'rgba(37,99,235,.15)' : 'none') + ';stroke:' + col + ';stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round"/>';
+        if (sel(i)) h += '<text x="' + (ax + nx * (hw + 12)).toFixed(1) + '" y="' + (ay + ny * (hh + 6) + 4).toFixed(1) + '" text-anchor="middle" style="font:11px sans-serif;fill:' + RF_SEL + ';paint-order:stroke;stroke:#fff;stroke-width:3px">' + (Math.round(l.slope * 100) / 100) + '°</text>'; }
       h += '<circle cx="' + sp2(l.a)[0].toFixed(1) + '" cy="' + sp2(l.a)[1].toFixed(1) + '" r="1.8" fill="' + RF_COL + '"/>';
     });
     if (R.arrow) { const a = R.arrow.a, b = R.arrow.b, col = R.selArrow ? RF_SEL : '#0e7490', A = sp2(a), B = sp2(b), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; h += ln(a, b, col, R.selArrow ? 2 : 1.2) + '<path d="M' + B[0] + ' ' + B[1] + 'L' + (B[0] - ux * 14 - uy * 6) + ' ' + (B[1] - uy * 14 + ux * 6) + 'L' + (B[0] - ux * 14 + uy * 6) + ' ' + (B[1] - uy * 14 - ux * 6) + 'Z" fill="' + col + '"/>'; }
@@ -3417,9 +3417,11 @@
     const nd = R.lines.filter((l) => l.def).length; h += psec('Sketch', prow('Boundary lines', R.lines.length, 'ro') + prow('Lines defining slope', nd, 'ro') + prow('Slope arrow', R.arrow ? 'Yes' : 'No', 'ro'));
     return h + '<p class="hintp">Modify mode: click a line (Shift = add) to change <b>Defines slope</b> / slope. Delete removes the selection. Esc leaves the draw tool. ✓ Finish creates the roof.</p>';
   }
+  /* đổi độ dốc mặc định: các cạnh đang dùng độ dốc mặc định cũ (chưa chỉnh riêng) đổi theo → hình khối thay đổi ngay */
+  function rfDefSlope(v) { const R = S.rf, old = R.slope; for (const l of R.lines) if (Math.abs((+l.slope || 0) - old) < 1e-6) l.slope = v; R.slope = v; }
   function rfProp(t) {
     const R = S.rf; if (!R) return; const k = t.dataset.rf, v = t.type === 'checkbox' ? t.checked : t.value, num = parseFloat(String(v).replace(',', '.'));
-    if (k === 'base') R.base = +v; else if (k === 'color') R.color = v; else if (k === 'off' && Number.isFinite(num)) R.off = num; else if (k === 'thick' && num > 0) R.thick = num; else if (k === 'slope' && num > 0 && num < 80) R.slope = num;
+    if (k === 'base') R.base = +v; else if (k === 'color') R.color = v; else if (k === 'off' && Number.isFinite(num)) R.off = num; else if (k === 'thick' && num > 0) R.thick = num; else if (k === 'slope' && num > 0 && num < 80) { rfDefSlope(num); }
     else if (k === 'seldef') R.sel.forEach((i) => { if (R.lines[i]) R.lines[i].def = !!v; }); else if (k === 'selslope' && num > 0 && num < 80) R.sel.forEach((i) => { if (R.lines[i]) R.lines[i].slope = num; }); else if (k === 'seloff' && Number.isFinite(num)) R.sel.forEach((i) => { if (R.lines[i]) R.lines[i].off = num; });
     else if (k === 'arslope' && R.arrow && num > 0 && num < 80) R.arrow.slope = num; else if (k === 'arh0' && R.arrow && Number.isFinite(num)) R.arrow.h0 = num;
     syncRibbon(); renderProps(); redraw();
@@ -3446,7 +3448,7 @@
   document.addEventListener('click', (e) => { if (e.target.closest('#rfEdit')) roofEditSel(); });
   $('#optbar').addEventListener('change', (e) => {
     const t = e.target, R = S.rf; if (!R || !t.id || t.id.indexOf('optRf') !== 0) return; const num = parseFloat(String(t.value).replace(',', '.')), sl = R.sel.map((i) => R.lines[i]).filter(Boolean);
-    if (t.id === 'optRfDef') { if (sl.length) sl.forEach((l) => { l.def = t.checked; }); else R.def = t.checked; } else if (t.id === 'optRfSlope' && num > 0 && num < 80) { if (sl.length) sl.forEach((l) => { l.slope = num; }); else R.slope = num; }
+    if (t.id === 'optRfDef') { if (sl.length) sl.forEach((l) => { l.def = t.checked; }); else R.def = t.checked; } else if (t.id === 'optRfSlope' && num > 0 && num < 80) { if (sl.length) sl.forEach((l) => { l.slope = num; }); else rfDefSlope(num); }
     else if (t.id === 'optRfOv' && Number.isFinite(num)) R.ov = num; else if (t.id === 'optRfExt') R.ext = t.checked; syncRibbon(); renderProps(); redraw();
   });
   CMD.roofFp = () => rfStart(null); CMD.editroof = roofEditSel; CMD.rffinish = rfFinish; CMD.rfcancel = () => rfCancel(false); CMD.rfdel = rfDelete;
