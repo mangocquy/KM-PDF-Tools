@@ -7038,6 +7038,9 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #wpSvg{user-select:none;-webkit-user-select:none}#wpSvg text{pointer-events:none}
 
 .vctl{display:grid;grid-template-columns:repeat(3,auto);gap:3px;flex-direction:initial}
+/* vòng tròn mờ quanh nút 3D: trục quay để gọi các view (Top / Front / Right / Back / Bottom / Left) */
+.vctl{position:absolute}.vctl::before{content:&#39;&#39;;position:absolute;left:50%;top:50%;width:var(--vcr,94px);height:var(--vcr,94px);transform:translate(-50%,-50%);border-radius:50%;border:2px solid rgba(47,111,223,.38);background:radial-gradient(circle,rgba(47,111,223,.10),rgba(47,111,223,.03));pointer-events:none;z-index:0}
+.vctl button{position:relative;z-index:1}
 
 &lt;/style&gt;
 &lt;/head&gt;
