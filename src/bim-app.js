@@ -1314,7 +1314,7 @@
   /* ---------- vẽ tường ---------- */
   function startDraft(p) { pushUndo(); S.draft = { first: p, last: p, added: 0 }; S.num = ''; renderAll(); }
   function endDraft() {
-    if (S.rp || S.stp || S.sp || S.np || S.mp || S.mlp || S.rfp || S.shp || S.cup || S.fhp || S.alr || S.tk || S.msr) { S.tk = null; S.msr = null; S.alr = null; S.alh = null; S.shp = null; S.cup = null; S.fhp = null; S.jp = null; S.mlp = null; S.rfp = null; S.shp = null; S.cup = null; S.fhp = null; if (S.tool !== 'mgroup') S.gp = null; S.rp = null; S.stp = null; S.sp = null; S.np = null; if (S.mp) { S.mp = null; S.sel = []; rebuild(); renderAll(); } redraw(); }
+    if (S.rp || S.stp || S.sp || S.np || S.mp || S.mlp || S.rfp || S.shp || S.cup || S.fhp || S.alr || S.al3 || S.tk || S.msr) { S.tk = null; S.msr = null; S.alr = null; S.alh = null; if (S.al3 || S.al3h) { S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); renderAll(); } S.shp = null; S.cup = null; S.fhp = null; S.jp = null; S.mlp = null; S.rfp = null; S.shp = null; S.cup = null; S.fhp = null; if (S.tool !== 'mgroup') S.gp = null; S.rp = null; S.stp = null; S.sp = null; S.np = null; if (S.mp) { S.mp = null; S.sel = []; rebuild(); renderAll(); } redraw(); }
     if (S.sp) { S.sp = null; ghost(null); hideMarks(); renderAll(); }
     if (mv) { cancelMove(); }
     if (S.dr) { S.dr = null; S.dhover = null; renderAll(); redraw(); }
@@ -1453,6 +1453,12 @@
       if (!S[key]) { S[key] = sn.p; redraw(); return; } const a0 = S[key]; let ok = false; commit(() => { ok = S.tool === 'mline' ? !!doc.addMLine(a0, sn.p, { base: S.planLevel }) : !!doc.addRef(a0, sn.p); }); if (S.tool === 'mline' && ok) S[key] = sn.p; else S[key] = null; return;
     }
     if (S.tool === 'align') {
+      if (S.view === '3d') {
+        const f = faceAt(e); if (!f) return toast('Hover over a face (wall, floor, column...) and click.', 'err'); if (S.al3 && Math.abs(f.n[0] * S.al3.n[0] + f.n[1] * S.al3.n[1] + f.n[2] * S.al3.n[2]) < 0.9995) return toast('Pick a face parallel to the reference face.', 'err');
+        if (!S.al3) { S.al3 = f; drawAl3(); toast('Reference face selected. Click the face to move so that it is coplanar.'); return; }
+        const ref = al3Desc(S.al3); let res = null; commit(() => { res = doc.align3(ref, al3Desc(f)); }); if (!S.alMulti) S.al3 = null; S.al3h = null; al3Cache = null; drawAl3();
+        if (!res.ok) toast({ par: 'The two faces must be parallel.', fit: 'Cannot move: the wall would shrink or the door no longer fits.', slope: 'Sloped faces are not supported.', type: 'This element type cannot be aligned by face yet.', mid: 'Only the top/bottom face of a wall or column can be aligned.', neg: 'Cannot move: the element would have zero or negative height.', none: 'Could not align.' }[res.err] || 'Could not align.', 'err'); return;
+      }
       if (!view2or3()) return toast('Use this tool in Plan.', 'err'); { const lk = lockAt(e); if (lk) { commit(() => { doc.removeAlignLock(lk.tgt); }); toast('Alignment unlocked.'); return; } } const c = alignPick(e); if (!c) return toast('Hover close to a line (wall face, grid, floor edge, column edge...) and click. Tab: switch to another line.', 'err');
       if (!S.alr) { S.alr = c; S.alh = null; redraw(); toast('Reference line selected. Click the line to move so that it coincides.'); return; }
       let res = null; const ref = S.alr; commit(() => { res = doc.alignApply(ref, c); if (res.ok && S.alLock) doc.addAlignLock(ref, c, S.planLevel, doc.vrZ(S.planLevel), S.alPref || 'face'); }); if (!S.alMulti) S.alr = null; S.alh = null;
@@ -1631,6 +1637,38 @@
     for (const c of doc.alignCands(S.planLevel, z, S.alPref || 'face')) { const dx = c.b[0] - c.a[0], dy = c.b[1] - c.a[1], L2 = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((raw[0] - c.a[0]) * dx + (raw[1] - c.a[1]) * dy) / L2)), d = Math.hypot(raw[0] - c.a[0] - dx * t, raw[1] - c.a[1] - dy * t); if (d <= tol) list.push({ c, d }); }
     return list.sort((x, y) => x.d - y.d).map((x) => x.c);
   }
+  /* ===== Align trong 3D: chọn MẶT (cụm tam giác đồng phẳng liền nhau của một khối) — rê chuột: viền sáng; bấm mặt gốc: tô xanh; rê mặt cần căn: viền xanh; bấm: về cùng mặt phẳng ===== */
+  const alOv = new T.Group(); alOv.renderOrder = 40; scene.add(alOv);
+  let al3Cache = null;
+  function clearAl3() { disposeGroup(alOv); al3Cache = null; }
+  function faceAt(e) {
+    if (cropOut(e)) return null; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
+    const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh && c.visible), false)[0]; if (!hit || hit.faceIndex == null) return null;
+    const obj = hit.object, ud = obj.userData || {}, key = ud.key || (ud.id ? 'w' + ud.id : null); if (!key) return null;
+    if (al3Cache && al3Cache.obj === obj && al3Cache.tris.has(hit.faceIndex)) return al3Cache.face;
+    const geo = obj.geometry, pos = geo.attributes.position, idx = geo.index, nT = idx ? idx.count / 3 : pos.count / 3; obj.updateMatrixWorld(true);
+    const V = (k) => new T.Vector3().fromBufferAttribute(pos, k).applyMatrix4(obj.matrixWorld), vi = (t, j) => (idx ? idx.getX(t * 3 + j) : t * 3 + j);
+    const info = (t) => { const a = V(vi(t, 0)), b = V(vi(t, 1)), c = V(vi(t, 2)), n = new T.Vector3().crossVectors(b.clone().sub(a), c.clone().sub(a)); const ar = n.length(); if (ar < 1e-12) return null; n.divideScalar(ar); return { a, b, c, n, d: n.dot(a) }; };
+    const h0 = info(hit.faceIndex); if (!h0) return null; const cand = new Map(), q = (v) => Math.round(v.x * 2000) + ',' + Math.round(v.y * 2000) + ',' + Math.round(v.z * 2000), byV = new Map();
+    for (let t = 0; t < nT; t++) { const f = info(t); if (!f || f.n.dot(h0.n) < 0.9999 || Math.abs(f.d - h0.d) > 0.0004) continue; cand.set(t, f); for (const v of [f.a, f.b, f.c]) { const k = q(v); if (!byV.has(k)) byV.set(k, []); byV.get(k).push(t); } }
+    const comp = new Set([hit.faceIndex]), stack = [hit.faceIndex]; while (stack.length) { const t = stack.pop(), f = cand.get(t); for (const v of [f.a, f.b, f.c]) for (const u of byV.get(q(v)) || []) if (!comp.has(u)) { comp.add(u); stack.push(u); } }
+    const ec = new Map(), eKey = (u, v) => { const a = q(u), b = q(v); return a < b ? a + '|' + b : b + '|' + a; };
+    for (const t of comp) { const f = cand.get(t); for (const [u, v] of [[f.a, f.b], [f.b, f.c], [f.c, f.a]]) { const k = eKey(u, v), r = ec.get(k); if (r) r.n++; else ec.set(k, { n: 1, u, v }); } }
+    const segs = [...ec.values()].filter((r) => r.n === 1).map((r) => [r.u, r.v]), tris = [...comp].map((t) => { const f = cand.get(t); return [f.a, f.b, f.c]; }), toM = (v) => [v.x / MM, -v.z / MM, v.y / MM];
+    const face = { key, obj, segs, tris, n: [h0.n.x, -h0.n.z, h0.n.y], p: toM(h0.a) }; face.c = face.n[0] * face.p[0] + face.n[1] * face.p[1] + face.n[2] * face.p[2];
+    al3Cache = { obj, tris: comp, face }; return face;
+  }
+  function drawAl3() {
+    disposeGroup(alOv); const add = (f, col, fillOp, lineCol) => {
+      if (!f) return; const lp = []; for (const [u, v] of f.segs) lp.push(u.x, u.y, u.z, v.x, v.y, v.z);
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(lp, 3)); const ln = new T.LineSegments(g, new T.LineBasicMaterial({ color: lineCol || col, depthTest: false, transparent: true })); ln.renderOrder = 42; alOv.add(ln);
+      if (fillOp > 0) { const tp = []; for (const [a, b, c] of f.tris) tp.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(tp, 3)); const m = new T.Mesh(g2, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: fillOp, depthTest: false, depthWrite: false, side: T.DoubleSide })); m.renderOrder = 41; alOv.add(m); }
+    };
+    if (S.al3) add(S.al3, 0x2f6fdf, 0.55, 0x1d4ed8);
+    if (S.al3h && !(S.al3 && S.al3h.obj === S.al3.obj && Math.abs(S.al3h.c - S.al3.c) < 1e-6 && S.al3h.n.every((x, i) => Math.abs(x - S.al3.n[i]) < 1e-6))) add(S.al3h, S.al3 ? 0x2f6fdf : 0xffb020, S.al3 ? 0.12 : 0.18, S.al3 ? 0x1d4ed8 : 0xff9500);
+    redraw();
+  }
+  const al3Desc = (f) => ({ key: f.key, n: f.n, p: f.p, c: f.c });
   const alKey = (c) => c.t + c.id + ':' + c.i;
   /* ổ khóa căn chỉnh: vị trí giữa đường bị khóa; bấm vào ổ khóa (khi dùng Align) để mở khóa */
   function lockMarks() { const out = []; for (const l of doc.locks || []) { const ln = doc.lockLines(l); if (ln) out.push({ tgt: ln.tgt, p: [(ln.tgt.a[0] + ln.tgt.b[0]) / 2, (ln.tgt.a[1] + ln.tgt.b[1]) / 2] }); } return out; }
@@ -1639,6 +1677,7 @@
   canvas.addEventListener('pointermove', (e) => {
     if (S.od && !nav) { updateOd(e); return; }
     if (mv && !nav) { updateMove(e); return; }
+    if (S.tool === 'align' && S.view === '3d' && !nav) { let f = faceAt(e); if (f && S.al3 && Math.abs(f.n[0] * S.al3.n[0] + f.n[1] * S.al3.n[1] + f.n[2] * S.al3.n[2]) < 0.9995) f = null; /* chỉ mặt song song với mặt gốc (cùng hướng XY / XZ / YZ) mới sáng */ const k = f ? f.obj.uuid + ':' + f.c.toFixed(3) + f.n.map((x) => x.toFixed(3)).join() : ''; if (k !== S.al3k) { S.al3k = k; S.al3h = f; drawAl3(); } return; }
     if (S.tool === 'align' && view2or3() && !nav) { const l = alignList(e), k = l.length ? alKey(l[0]) : ''; if (k !== S.alK) { S.alK = k; S.alTab = 0; } const h = l.length ? l[(S.alTab || 0) % l.length] : null; if ((h ? alKey(h) : '') !== (S.alh ? alKey(S.alh) : '')) { S.alh = h; redraw(); } }
     if (S.tool === 'paste' && S.clip && !nav) { const raw = groundAt(e); if (raw) { S.curP = snapPlan(e, raw).p; previewPaste(S.curP); } }
     if (selBox && !selBox.moved && Math.hypot(e.clientX - selBox.x0, e.clientY - selBox.y0) >= 5) selBox.moved = true;
@@ -1860,7 +1899,7 @@
     window.pdfjsLib.GlobalWorkerOptions.workerSrc = L.worker; return window.pdfjsLib;
   }
   function pickFile(accept, cb) { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => { const f = i.files[0]; if (f) cb(f); }; i.click(); }
-  function setTool(t) { if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = ['wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'; if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
+  function setTool(t) { if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = ['wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'; if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
   function createSimilarSel() {
     if (S.sel.length === 1 && doc.wall(S.sel[0])) { const w = doc.wall(S.sel[0]); S.cur = w.grp; setTool('wall'); toast('Create Similar: draw a wall of the same type "' + doc.group(w.grp).name + '".'); return; }
     const k = S.esel; if (k && k[0] === 'o') { const o = doc.openings.find((q) => q.id === +k.slice(1)); if (o) { setTool(o.kind === 'door' ? 'door' : 'window'); toast('Create Similar: place ' + (o.kind === 'door' ? 'door' : 'window') + '.'); return; } }

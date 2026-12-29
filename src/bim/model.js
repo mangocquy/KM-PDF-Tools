@@ -971,6 +971,37 @@
       else return { ok: false, err: 'none' };
       return { ok: true, moved: Math.abs(d) };
     },
+    /* ===== Align trong 3D: đưa MẶT của phần tử tgt về cùng mặt phẳng với mặt tham chiếu ref.
+       ref = {n:[x,y,z] pháp tuyến đơn vị (hệ mô hình: x,y mặt bằng, z cao độ, mm), c: n·p của mặt}; tgt = {key, n, p:[x,y,z] một điểm trên mặt}.
+       Mặt nằm ngang → đổi cao độ (đỉnh/đáy tường, đỉnh/đáy cột, mặt sàn); mặt đứng → tịnh tiến ngang tường/cột/sàn. Trả {ok, err?, moved?} */
+    align3(ref, tgt) {
+      if (!ref || !tgt || !tgt.key) return { ok: false, err: 'none' }; const dn = ref.n[0] * tgt.n[0] + ref.n[1] * tgt.n[1] + ref.n[2] * tgt.n[2]; if (Math.abs(dn) < 0.9995) return { ok: false, err: 'par' };
+      const delta = ref.c - (ref.n[0] * tgt.p[0] + ref.n[1] * tgt.p[1] + ref.n[2] * tgt.p[2]); if (Math.abs(delta) < 0.01) return { ok: true, moved: 0 };
+      let key = tgt.key; if (key[0] === 'P') key = 'w' + key.slice(1).split('.')[0]; const e = this.elemOf(key); if (!e) return { ok: false, err: 'none' };
+      const horiz = Math.abs(ref.n[2]) > 0.9995, vert = Math.abs(ref.n[2]) < 0.02;
+      if (!horiz && !vert) return { ok: false, err: 'slope' };
+      if (vert) {
+        const v = [ref.n[0] * delta, ref.n[1] * delta];
+        if (key[0] === 'w') return this.shiftWall(e.id, v) ? { ok: true, moved: Math.abs(delta) } : { ok: false, err: 'fit' };
+        if (key[0] === 'c') { e.p = [e.p[0] + v[0], e.p[1] + v[1]]; return { ok: true, moved: Math.abs(delta) }; }
+        if (key[0] === 'f') { e.pts = e.pts.map((q) => [q[0] + v[0], q[1] + v[1]]); return { ok: true, moved: Math.abs(delta) }; }
+        return { ok: false, err: 'type' };
+      }
+      const dz = delta * ref.n[2], zNew = tgt.p[2] + dz, up = tgt.n[2] > 0;   // mặt hướng lên = mặt trên; hướng xuống = mặt dưới
+      if (key[0] === 'f') { e.off = (e.off || 0) + dz; return { ok: true, moved: Math.abs(delta) }; }
+      if (key[0] === 'w' || key[0] === 'c') {
+        const isW = key[0] === 'w', z = isW ? this.wallZ(e) : this.columnZ(e), tol = 2, top = up ? Math.abs(tgt.p[2] - z.z1) < tol : false, bot = !up ? Math.abs(tgt.p[2] - z.z0) < tol : false;
+        if (!top && !bot) return { ok: false, err: 'mid' };
+        const el = (id) => this.level(id).elev, baseOffKey = 'baseOff', baseZ = el(e.base);
+        if (top) {
+          if (e.top === 'unc' || !e.top) { const h = zNew - (baseZ + (e.baseOff || 0)); if (!(h >= 1)) return { ok: false, err: 'neg' }; e.h = h; } else { if (!(zNew - z.z0 >= 1)) return { ok: false, err: 'neg' }; e.topOff = zNew - el(e.top); }
+        } else {
+          if (!(z.z1 - zNew >= 1)) return { ok: false, err: 'neg' }; e[baseOffKey] = zNew - baseZ; if (e.top === 'unc' || !e.top) e.h = z.z1 - zNew;
+        }
+        return { ok: true, moved: Math.abs(delta) };
+      }
+      return { ok: false, err: 'type' };
+    },
     /* ===== Khóa căn chỉnh (ổ khóa của Align): tường/cột/sàn... đã căn với đường tham chiếu sẽ luôn đi theo đường đó ===== */
     lkKey(c) { return c.t + c.id + ':' + c.i + ':' + c.kind; },
     addAlignLock(ref, tgt, lv, z, pref) {

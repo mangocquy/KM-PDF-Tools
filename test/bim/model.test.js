@@ -510,3 +510,14 @@ test('Align như Revit: căn theo mặt/tim lõi, khóa căn chỉnh (padlock) g
   const e = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(e.locks.length, 1);
   assert.ok(d.removeAlignLock(tgt)); assert.equal(d.locks.length, 0); d.addAlignLock(ref, tgt, 1, z, 'face'); d.removeWalls([B.id]); d.enforceLocks(); assert.equal(d.locks.length, 0);
 });
+
+test('Align 3D: đưa mặt trên/dưới tường, cột, mặt sàn và mặt đứng về cùng mặt phẳng với mặt gốc', () => {
+  const d = new M.BimDoc(), a = d.addWall([0, 0], [4000, 0], 1), b = d.addWall([0, 3000], [4000, 3000], 1); d.setWallProps([a.id], { h: 3000 }); d.setWallProps([b.id], { h: 2000 });
+  const up = [0, 0, 1], zf = (z) => ({ n: up, c: z });
+  assert.ok(d.align3(zf(3000), { key: 'w' + b.id, n: up, p: [0, 3000, 2000] }).ok); near(d.wallZ(b).z1, 3000);
+  assert.equal(d.align3(zf(3000), { key: 'w' + b.id, n: [0, 1, 0], p: [0, 3000, 2000] }).err, 'par');
+  assert.equal(d.align3(zf(1000), { key: 'w' + b.id, n: up, p: [0, 3000, 1500] }).err, 'mid');
+  assert.ok(d.align3({ n: [0, 0, -1], c: -500 }, { key: 'w' + b.id, n: [0, 0, -1], p: [0, 3000, 0] }).ok); near(d.wallZ(b).z0, 500); near(d.wallZ(b).z1, 3000);
+  const w3 = d.addWall([0, 6000], [4000, 6000], 1); const y0 = w3.a[1], hw = d.group(w3.grp).thickMm / 2; assert.ok(d.align3({ n: [0, 1, 0], c: 5000 }, { key: 'w' + w3.id, n: [0, 1, 0], p: [0, 6000 + hw, 0] }).ok); near(w3.a[1], y0 - 1000 - hw, 1e-6);
+  const f = d.addFloor([[0, 0], [1000, 0], [1000, 1000], [0, 1000]], 1); const z1 = d.floorZ(f).z1; assert.ok(d.align3(zf(z1 + 250), { key: 'f' + f.id, n: up, p: [500, 500, z1] }).ok); near(d.floorZ(f).z1, z1 + 250);
+});
