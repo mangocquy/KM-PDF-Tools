@@ -547,3 +547,16 @@ test('Shaft: diện tích và thể tích host = host − shaft', () => {
   assert.ok(Math.abs(d.floorArea(f) * f.thick - (40e6 - 2e6) * 200) < 1);
   const n = d.roofNet(f); assert.ok(Math.abs(n.vol - 38e6 * 200) < 1);
 });
+
+test('Attach Top vào mái dốc: đỉnh tường theo mặt dưới mái, thể tích tăng, đổi dốc thì tường đổi theo', () => {
+  const d = new M.BimDoc(), g = d.groups[0] || d.addGroup({ thickMm: 200, heightMm: 3600 });
+  const a = d.addWall([0, 2000], [8000, 2000], g.id) || d.walls[d.walls.length - 1];
+  const w = d.walls[d.walls.length - 1]; const V0 = d.wallNet(w).vol;
+  const L = [[0, 0], [8000, 0], [8000, 6000], [0, 6000]].map((p, i, A) => ({ a: p, b: A[(i + 1) % 4], def: true, slope: 30, off: 0 }));
+  const r = d.addRoofFootprint(L, { base: 2, thick: 150, slope: 30 }); assert.ok(r);
+  d.attachWalls([w.id], 'top', r.id); const V1 = d.wallNet(w).vol;
+  assert.ok(d.effProf(w), 'có profile từ mái'); assert.ok(V1 > V0, 'thể tích tăng ' + V0 + ' -> ' + V1);
+  const hmid = d.effProf(w).top.reduce((m, q) => Math.max(m, q[1]), 0);
+  for (const e of r.edges) e.slope = 45; const V2 = d.wallNet(w).vol; assert.ok(V2 > V1, 'dốc lớn hơn → tường cao hơn');
+  d.attachWalls([w.id], 'top', null); assert.ok(Math.abs(d.wallNet(w).vol - V0) < 1);
+});

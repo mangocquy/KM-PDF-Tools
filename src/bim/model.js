@@ -325,7 +325,7 @@
       return out;
     }
     /* diện tích mặt (mm²) và thể tích (mm³) của tường sau khi trừ lỗ khoét */
-    wallNet(w) { const g = this.group(w.grp), gross = w.prof ? this.profArea(w) : this.length(w) * this.wallH(w); let cut = 0; for (const c of this.wallCuts(w)) cut += c.area; cut = Math.min(cut, gross); const area = gross - cut; return { gross, cut, area, vol: area * g.thickMm }; }
+    wallNet(w) { const g = this.group(w.grp), gross = this.effProf(w) ? this.profArea(w) : this.length(w) * this.wallH(w); let cut = 0; for (const c of this.wallCuts(w)) cut += c.area; cut = Math.min(cut, gross); const area = gross - cut; return { gross, cut, area, vol: area * g.thickMm }; }
     length(w) { const A = w.bulge ? this.arcInfo(w) : null; return A ? A.r * Math.abs(A.sw) : dist(w.a, w.b); }
     /* thống kê */
     stats(ids) {
@@ -495,7 +495,26 @@
     removeOpening(id) { const n = this.openings.length; this.openings = this.openings.filter((o) => o.id !== id); return n !== this.openings.length; },
     /* các khối thật của tường sau khi khoét cửa: tường nguyên khối nếu không có cửa */
     /* ----- Edit Profile: hình dạng tường trong mặt đứng. w.prof = {top:[[f,z]..], bot:[[f,z]..]}; f = vị trí dọc tường 0..1, z = cao độ (mm) tính từ chân tường ----- */
-    wallPieces(w) { const r = this._wallPiecesRaw(w); return w.prof && this.length(w) > 1 ? this._profPieces(w, r) : r; },
+    /* độ cao MẶT DƯỚI mái so với mặt dưới mép mái (mm) tại (x,y): rise − dày×(√(1+t²)−1); chưa trừ ngoài chu vi → 0 */
+    roofUnder(f, x, y) {
+      let rise = 0, t = 0;
+      if (f.form === 'fp') { const F = this.roofFacets(f); if (!F || !F.planes.length) return 0; let m = Infinity; for (const A of F.planes) { const h = A.h0 + A.t * (A.n[0] * x + A.n[1] * y + A.k); if (h < m) { m = h; t = A.t; } } rise = m; }
+      else { const r = this.roofRise(f); if (!r) return 0; rise = r(x, y); t = Math.tan(Math.min(80, f.slope || 0) * Math.PI / 180); }
+      rise = Math.max(0, rise); return Math.max(0, rise - f.thick * (Math.sqrt(1 + t * t) - 1));
+    },
+    /* tường gắn đỉnh (Attach Top) vào mái dốc: đỉnh tường = mặt dưới mái. Trả về mảng [f,z] (z tính từ chân tường) hoặc null */
+    wallRoofTop(w) {
+      const f = w.attTop && this.floors.find((x) => x.id === w.attTop); if (!f || f.sub !== 'roof' || w.bulge) return null; const L = this.length(w); if (!(L > 1)) return null;
+      const probe = f.form === 'fp' ? (this.roofFacets(f) || {}).planes : (this.roofRise(f) ? [1] : null); if (!probe || !probe.length) return null;
+      const zw = this.wallZ(w), zr = this.floorZ(f).z0, u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], ts = new Set([0, L]);
+      if (f.form === 'fp') { const F = this.roofFacets(f); for (const fc of F.facets) for (let i = 0; i < fc.poly.length; i++) { const p = fc.poly[i], q = fc.poly[(i + 1) % fc.poly.length], d = [q[0] - p[0], q[1] - p[1]], den = u[0] * d[1] - u[1] * d[0]; if (Math.abs(den) < 1e-9) continue; const t = ((p[0] - w.a[0]) * d[1] - (p[1] - w.a[1]) * d[0]) / den, r = ((p[0] - w.a[0]) * u[1] - (p[1] - w.a[1]) * u[0]) / den; if (t > 0.5 && t < L - 0.5 && r >= -1e-6 && r <= 1 + 1e-6) ts.add(+t.toFixed(3)); } }
+      else for (let i = 1; i < 48; i++) ts.add(L * i / 48);
+      const pts = [...ts].sort((a, b) => a - b).map((t) => [t / L, Math.max(0, zr + this.roofUnder(f, w.a[0] + u[0] * t, w.a[1] + u[1] * t) - zw.z0)]);
+      return pts.some((q) => Math.abs(q[1] - (zw.z1 - zw.z0)) > 0.5) ? pts : null;
+    },
+    /* profile hiệu lực: thủ công (w.prof) hoặc do ràng buộc mái; đỉnh theo mái, đáy theo w.prof nếu có */
+    effProf(w) { const rt = this.wallRoofTop(w); if (!rt) return w.prof || null; return { top: rt, bot: w.prof ? w.prof.bot : [[0, 0], [1, 0]] }; },
+    wallPieces(w) { const P = this.effProf(w), r = this._wallPiecesRaw(w); return P && this.length(w) > 1 ? this._profPieces(w, r, P) : r; },
     profEval(pts, f) {
       const n = pts.length; if (!n) return 0; if (f <= pts[0][0]) return pts[0][1]; if (f >= pts[n - 1][0]) return pts[n - 1][1];
       for (let i = 0; i + 1 < n; i++) { const a = pts[i], b = pts[i + 1]; if (f >= a[0] && f <= b[0] && b[0] - a[0] > 1e-9) return a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]); }
@@ -513,12 +532,12 @@
     profBreaks(P) { const s = new Set([0, 1]); for (const a of [P.top, P.bot]) for (const q of a) s.add(+q[0].toFixed(9)); return [...s].sort((x, y) => x - y); },
     profValid(P) { const br = this.profBreaks(P), e = 1e-7; for (let i = 0; i + 1 < br.length; i++) { if (br[i + 1] - br[i] < 1e-9) continue; for (const [f, d] of [[br[i] + e, 0], [br[i + 1] - e, 1]]) if (this.profEval(P.top, f) < this.profEval(P.bot, f) - 0.5) return false; } return true; },
     profArea(w) {
-      const P = w.prof, L = this.length(w), br = this.profBreaks(P), e = 1e-7; let a = 0;
+      const P = this.effProf(w), L = this.length(w), br = this.profBreaks(P), e = 1e-7; let a = 0;
       for (let i = 0; i + 1 < br.length; i++) { const f0 = br[i], f1 = br[i + 1]; if (f1 - f0 < 1e-9) continue; const h0 = Math.max(0, this.profEval(P.top, f0 + e) - this.profEval(P.bot, f0 + e)), h1 = Math.max(0, this.profEval(P.top, f1 - e) - this.profEval(P.bot, f1 - e)); a += (h0 + h1) / 2 * (f1 - f0) * L; }
       return a;
     },
-    _profPieces(w, base) {
-      const P = w.prof, L = this.length(w), zw = this.wallZ(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], e = 1e-7;
+    _profPieces(w, base, PP) {
+      const P = PP || w.prof, L = this.length(w), zw = this.wallZ(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], e = 1e-7;
       const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); t = Math.max(Math.min(t0, t1), Math.min(Math.max(t0, t1), t)); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
       let zmax = 0, zmin = 0; for (const q of P.top) zmax = Math.max(zmax, q[1]); for (const q of P.bot) zmin = Math.min(zmin, q[1]); const out = [];
       for (const q of base) {

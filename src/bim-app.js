@@ -2380,7 +2380,7 @@
     if (!S.sel.length) return toast('Select the wall to attach ' + (kind === 'top' ? 'top' : 'bottom') + ' first.', 'err');
     const fl = doc.floors; if (!fl.length) return toast('There is no floor, ceiling or roof to attach to. Draw one first.', 'err');
     const nm = (f) => ({ roof: 'Roof', ceil: 'Ceiling', ceiling: 'Ceiling' }[f.sub] || 'Floor') + ' #' + f.id + ' (bottom ' + Math.round(doc.floorZ(f).z0) + ' / face ' + Math.round(doc.floorZ(f).z1) + ' mm)';
-    askForm('Attach ' + (kind === 'top' ? 'top' : 'bottom') + ' walls into…', [{ k: 'f', label: kind === 'top' ? 'Attach to the underside of' : 'Attach to the top of', type: 'select', value: fl[0].id, options: fl.map((f) => [f.id, nm(f)]) }], (v) => { let n = 0; commit(() => { n = doc.attachWalls(S.sel, kind, +v.f); }); toast(n ? 'Attached ' + n + ' walls (horizontal plane; sloped roofs are treated as flat).' : 'Could not attach.', n ? 'ok' : 'err'); });
+    askForm('Attach ' + (kind === 'top' ? 'top' : 'bottom') + ' walls into…', [{ k: 'f', label: kind === 'top' ? 'Attach to the underside of' : 'Attach to the top of', type: 'select', value: (fl.find((f) => f.sub === 'roof') || fl[0]).id, options: fl.map((f) => [f.id, nm(f)]) }], (v) => { let n = 0; commit(() => { n = doc.attachWalls(S.sel, kind, +v.f); }); toast(n ? 'Attached ' + n + ' walls' + (kind === 'top' && (doc.floor(+v.f) || {}).sub === 'roof' ? ': the wall top follows the underside of the roof (updates when the roof slope changes).' : '.') : 'Could not attach.', n ? 'ok' : 'err'); renderAll(); rebuild(); });
   }
   const selOrWarn = (m) => { const k = selKeys(); if (!k.length) { toast(m || 'Select an object first.', 'err'); return null; } return k; };
   const props = $('#props');
