@@ -84,7 +84,14 @@
     changed(); guardOpenings(b0);
   }
   function changed() { rebuild(); renderAll(); }
-  function toast(msg, kind) { const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4200); }
+  /* tiếng "bump" nhẹ khi có cảnh báo: sóng sin trầm tụt nhanh (~0.16s), tạo bằng WebAudio nên không cần file âm thanh */
+  let audioCtx = null, lastBump = 0;
+  function bump() {
+    try { const now = Date.now(); if (now - lastBump < 150) return; lastBump = now; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; audioCtx = audioCtx || new AC(); if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(170, t0); o.frequency.exponentialRampToValueAtTime(70, t0 + 0.14);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.22, t0 + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.17); o.connect(g); g.connect(audioCtx.destination); o.start(t0); o.stop(t0 + 0.18); } catch (e) { /* trình duyệt chặn âm thanh: bỏ qua */ }
+  }
+  function toast(msg, kind) { if (kind === 'err' || kind === 'warn') bump(); const t = document.createElement('div'); t.className = 'toast ' + (kind || ''); t.textContent = msg; $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4200); }
 
   /* ---------- three.js ---------- */
   const vp = $('#vp'), canvas = $('#gl');
