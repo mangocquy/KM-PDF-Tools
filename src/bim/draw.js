@@ -23,7 +23,7 @@
   /* gom các vật thể dạng lăng trụ: {poly, z0, z1, cls, fill} */
   function solids(doc, vis, ph) {
     const out = [];
-    if (vis('walls')) for (const w of doc.walls.filter(ph)) for (const s of doc.wallPieces(w)) out.push({ poly: s.poly, z0: s.z0, z1: s.z1, cls: 'wall', key: 'w' + w.id });
+    if (vis('walls')) for (const w of doc.walls.filter(ph)) for (const s of doc.wallPiecesFine(w)) out.push({ poly: s.poly, z0: s.z0, z1: s.z1, cls: 'wall', key: 'w' + w.id });
     if (vis('floors')) for (const f of doc.floors.filter(ph)) {
       const z = doc.floorZ(f), rise = doc.roofRise ? doc.roofRise(f) : null; let ps = [f.pts];
       for (const h of (doc.holesFor ? doc.holesFor(f) : [])) { const x0 = Math.min(...h.map((q) => q[0])), x1 = Math.max(...h.map((q) => q[0])), y0 = Math.min(...h.map((q) => q[1])), y1 = Math.max(...h.map((q) => q[1])), nx = []; for (const P of ps) { const sl = [clip(P, (q) => -q[0], -x0), clip(P, (q) => q[0], x1)], mid = clip(clip(P, (q) => q[0], x0), (q) => -q[0], -x1); sl.push(clip(mid, (q) => -q[1], -y0), clip(mid, (q) => q[1], y1)); for (const Q of sl) if (Q.length >= 3) nx.push(Q); } ps = nx; }
@@ -57,7 +57,7 @@
     if (vis('stairs')) for (const s of (doc.stairs || []).filter(ph)) { const zz = doc.stairZ(s), c = doc.classZ(zz, lvId, z); if (!c || c === 'beyond') continue; const g = doc.stairGeom(s); if (g.form === 'ramp') add({ k: 'poly', pts: g.outline, fill: 'none', lw: 'proj' }); else for (const st of g.steps) add({ k: 'poly', pts: st.poly, fill: 'none', lw: st.landing ? 'proj' : 'thin' }); for (let i = 0; i + 1 < g.line.length; i++) add({ k: 'line', a: g.line[i], b: g.line[i + 1], lw: 'thin' }); }
     if (vis('railings')) for (const r of (doc.railings || []).filter(ph)) { const c = doc.classZ(doc.railZ(r), lvId, z); if (c && c !== 'beyond') add({ k: 'poly', pts: doc.railPoly(r), fill: 'none', lw: 'proj' }); }
     const consider = (poly, t, cls, dem) => { const c = doc.classZ(t, lvId, z); if (c === 'cut') cutPolys.push(dem ? { pts: poly, dem: true } : poly); else if (c === 'proj') add({ k: 'poly', pts: poly, fill: 'none', lw: 'proj', dash: dem ? '1.5 1' : undefined }); };
-    if (vis('walls')) for (const w of doc.walls.filter(ph)) for (const s of doc.wallPieces(w)) consider(s.poly, s, 'wall', doc.demolished(w));
+    if (vis('walls')) for (const w of doc.walls.filter(ph)) for (const s of doc.wallPiecesFine(w)) consider(s.poly, s, 'wall', doc.demolished(w));
     if (vis('columns')) for (const c of doc.columns.filter(ph)) consider(doc.columnPolygon(c), doc.columnZ(c), 'col', doc.demolished(c));
     // viền ngoài của phần cắt: vẽ nét dày gấp đôi rồi phủ nền lên → chỉ còn viền ở biên hợp
     for (const q of cutPolys) { const p = q.pts || q; add({ k: 'poly', pts: p, fill: 'none', lw: 'cut', mul: 2, dash: q.dem ? '1.5 1' : undefined }); }

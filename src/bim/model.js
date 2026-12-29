@@ -325,7 +325,7 @@
       return out;
     }
     /* diện tích mặt (mm²) và thể tích (mm³) của tường sau khi trừ lỗ khoét */
-    wallNet(w) { const g = this.group(w.grp), gross = this.length(w) * this.wallH(w); let cut = 0; for (const c of this.wallCuts(w)) cut += c.area; cut = Math.min(cut, gross); const area = gross - cut; return { gross, cut, area, vol: area * g.thickMm }; }
+    wallNet(w) { const g = this.group(w.grp), gross = w.prof ? this.profArea(w) : this.length(w) * this.wallH(w); let cut = 0; for (const c of this.wallCuts(w)) cut += c.area; cut = Math.min(cut, gross); const area = gross - cut; return { gross, cut, area, vol: area * g.thickMm }; }
     length(w) { const A = w.bulge ? this.arcInfo(w) : null; return A ? A.r * Math.abs(A.sw) : dist(w.a, w.b); }
     /* thống kê */
     stats(ids) {
@@ -494,7 +494,56 @@
     },
     removeOpening(id) { const n = this.openings.length; this.openings = this.openings.filter((o) => o.id !== id); return n !== this.openings.length; },
     /* các khối thật của tường sau khi khoét cửa: tường nguyên khối nếu không có cửa */
-    wallPieces(w) {
+    /* ----- Edit Profile: hình dạng tường trong mặt đứng. w.prof = {top:[[f,z]..], bot:[[f,z]..]}; f = vị trí dọc tường 0..1, z = cao độ (mm) tính từ chân tường ----- */
+    wallPieces(w) { const r = this._wallPiecesRaw(w); return w.prof && this.length(w) > 1 ? this._profPieces(w, r) : r; },
+    profEval(pts, f) {
+      const n = pts.length; if (!n) return 0; if (f <= pts[0][0]) return pts[0][1]; if (f >= pts[n - 1][0]) return pts[n - 1][1];
+      for (let i = 0; i + 1 < n; i++) { const a = pts[i], b = pts[i + 1]; if (f >= a[0] && f <= b[0] && b[0] - a[0] > 1e-9) return a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]); }
+      return pts[n - 1][1];
+    },
+    wallProfileDefault(w) { const H = this.wallH(w); return { top: [[0, H], [1, H]], bot: [[0, 0], [1, 0]] }; },
+    setWallProfile(id, prof) {
+      const w = this.wall(id); if (!w) return false; if (!prof) { delete w.prof; return true; }
+      const cl = (a) => a.map((q) => [Math.max(0, Math.min(1, q[0])), q[1]]).sort((x, y) => x[0] - y[0]);
+      const P = { top: cl(prof.top), bot: cl(prof.bot) }; if (P.top.length < 2 || P.bot.length < 2) return false;
+      for (const a of [P.top, P.bot]) { a[0][0] = 0; a[a.length - 1][0] = 1; }
+      const H = this.wallH(w), flat = (a, z) => a.every((q) => Math.abs(q[1] - z) < 0.5);
+      if (flat(P.top, H) && flat(P.bot, 0)) delete w.prof; else w.prof = P; return true;
+    },
+    profBreaks(P) { const s = new Set([0, 1]); for (const a of [P.top, P.bot]) for (const q of a) s.add(+q[0].toFixed(9)); return [...s].sort((x, y) => x - y); },
+    profValid(P) { const br = this.profBreaks(P), e = 1e-7; for (let i = 0; i + 1 < br.length; i++) { if (br[i + 1] - br[i] < 1e-9) continue; for (const [f, d] of [[br[i] + e, 0], [br[i + 1] - e, 1]]) if (this.profEval(P.top, f) < this.profEval(P.bot, f) - 0.5) return false; } return true; },
+    profArea(w) {
+      const P = w.prof, L = this.length(w), br = this.profBreaks(P), e = 1e-7; let a = 0;
+      for (let i = 0; i + 1 < br.length; i++) { const f0 = br[i], f1 = br[i + 1]; if (f1 - f0 < 1e-9) continue; const h0 = Math.max(0, this.profEval(P.top, f0 + e) - this.profEval(P.bot, f0 + e)), h1 = Math.max(0, this.profEval(P.top, f1 - e) - this.profEval(P.bot, f1 - e)); a += (h0 + h1) / 2 * (f1 - f0) * L; }
+      return a;
+    },
+    _profPieces(w, base) {
+      const P = w.prof, L = this.length(w), zw = this.wallZ(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], e = 1e-7;
+      const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); t = Math.max(Math.min(t0, t1), Math.min(Math.max(t0, t1), t)); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
+      let zmax = 0, zmin = 0; for (const q of P.top) zmax = Math.max(zmax, q[1]); for (const q of P.bot) zmin = Math.min(zmin, q[1]); const out = [];
+      for (const q of base) {
+        const qz0 = q.z0 <= zw.z0 + 0.5 ? zw.z0 + zmin : q.z0, qz1 = q.z1 >= zw.z1 - 0.5 ? zw.z0 + zmax : q.z1, Q = q.poly, ts = Q.map(pr), tmin = Math.min(...ts), tmax = Math.max(...ts), br = [tmin, tmax];
+        for (const a of [P.top, P.bot]) for (const v of a) { const t = v[0] * L; if (t > tmin + 0.5 && t < tmax - 0.5) br.push(t); } br.sort((x, y) => x - y);
+        for (let i = 0; i + 1 < br.length; i++) {
+          const ta = br[i], tb = br[i + 1]; if (tb - ta < 0.5) continue; const fa = Math.min(1, Math.max(0, ta / L)), fb = Math.min(1, Math.max(0, tb / L));
+          let T0 = Math.min(qz1, zw.z0 + this.profEval(P.top, fa + e)), T1 = Math.min(qz1, zw.z0 + this.profEval(P.top, fb - e)), B0 = Math.max(qz0, zw.z0 + this.profEval(P.bot, fa + e)), B1 = Math.max(qz0, zw.z0 + this.profEval(P.bot, fb - e));
+          if (T0 - B0 <= 0.5 && T1 - B1 <= 0.5) continue; T0 = Math.max(T0, B0); T1 = Math.max(T1, B1);
+          const poly = [at(Q[0], Q[1], ta), at(Q[0], Q[1], tb), at(Q[3], Q[2], tb), at(Q[3], Q[2], ta)], pc = { poly, z0: Math.min(B0, B1), z1: Math.max(T0, T1) };
+          if (Math.abs(T0 - T1) > 0.5 || Math.abs(B0 - B1) > 0.5) { pc.ta = ta; pc.tb = tb; pc.zt = [T0, T1]; pc.zb = [B0, B1]; } else { pc.z0 = B0; pc.z1 = T0; }
+          out.push(pc);
+        }
+      }
+      return out;
+    },
+    /* như wallPieces nhưng các mảnh có đỉnh/đáy xiên được chia thành các dải nhỏ (≈100 mm) để bản vẽ 2D (mặt đứng, mặt cắt) hiện đúng hình */
+    wallPiecesFine(w) {
+      const out = []; for (const q of this.wallPieces(w)) {
+        if (!q.zt) { out.push(q); continue; } const n = Math.max(1, Math.min(60, Math.ceil((q.tb - q.ta) / 100))), P = q.poly, lp = (a, b, s) => [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
+        for (let k = 0; k < n; k++) { const s0 = k / n, s1 = (k + 1) / n, t0 = q.zt[0] + (q.zt[1] - q.zt[0]) * s0, t1 = q.zt[0] + (q.zt[1] - q.zt[0]) * s1, b0 = q.zb[0] + (q.zb[1] - q.zb[0]) * s0, b1 = q.zb[0] + (q.zb[1] - q.zb[0]) * s1; out.push({ poly: [lp(P[0], P[1], s0), lp(P[0], P[1], s1), lp(P[3], P[2], s1), lp(P[3], P[2], s0)], z0: Math.min(b0, b1), z1: Math.max(t0, t1) }); }
+      }
+      return out;
+    },
+    _wallPiecesRaw(w) {
       const slabs = this.wallSlabs(w), ops = this.openingsOf(w.id); if (!ops.length) return slabs.map((s) => ({ poly: s.poly, z0: s.z0, z1: s.z1 }));
       const L = this.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], zw = this.wallZ(w), out = [];
       const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); t = Math.max(Math.min(t0, t1), Math.min(Math.max(t0, t1), t)); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
@@ -992,7 +1041,8 @@
       for (const w of this.walls) {
         if (w.bulge || !this.planClass(w, lv, z)) continue; const L = this.length(w); if (L < 1) continue; const { eL, eR } = this.edges(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], off = (e) => ({ a: [w.a[0] + n[0] * e, w.a[1] + n[1] * e], b: [w.b[0] + n[0] * e, w.b[1] + n[1] * e] });
         if (pref === 'coreface' || pref === 'corecenter') { const c = this.corePos(this.group(w.grp)); if (pref === 'coreface') { push(Object.assign({ t: 'w', id: w.id, i: 'CL', kind: 'coreface' }, off(eL - c.e0))); push(Object.assign({ t: 'w', id: w.id, i: 'CR', kind: 'coreface' }, off(eL - c.e1))); } else push(Object.assign({ t: 'w', id: w.id, i: 'CC', kind: 'corecenter' }, off(eL - (c.e0 + c.e1) / 2))); continue; }
-        if (face) { push(Object.assign({ t: 'w', id: w.id, i: 'L', kind: 'face' }, off(eL))); push(Object.assign({ t: 'w', id: w.id, i: 'R', kind: 'face' }, off(eR))); } else push({ t: 'w', id: w.id, i: 'C', kind: 'center', a: w.a.slice(), b: w.b.slice() });
+        if (face) { push(Object.assign({ t: 'w', id: w.id, i: 'L', kind: 'face' }, off(eL))); push(Object.assign({ t: 'w', id: w.id, i: 'R', kind: 'face' }, off(eR)));
+          /* mặt đầu tường (đường vuông góc ở hai đầu) cũng chọn được để căn */ for (const [k, P] of [['EA', w.a], ['EB', w.b]]) push({ t: 'w', id: w.id, i: k, kind: 'face', a: [P[0] + n[0] * eL, P[1] + n[1] * eL], b: [P[0] + n[0] * eR, P[1] + n[1] * eR] }); } else push({ t: 'w', id: w.id, i: 'C', kind: 'center', a: w.a.slice(), b: w.b.slice() });
       }
       for (const g of this.grids) if (g.kind !== 'arc') push({ t: 'g', id: g.id, i: 0, kind: 'grid', a: g.a.slice(), b: g.b.slice() });
       for (const r of this.refs || []) push({ t: 'p', id: r.id, i: 0, kind: 'ref', a: r.a.slice(), b: r.b.slice() });
@@ -1011,7 +1061,13 @@
       if (Math.abs(v[0] * n[0] + v[1] * n[1]) > 0.02) return { ok: false, err: 'par' };
       const d = (ref.a[0] - tgt.a[0]) * n[0] + (ref.a[1] - tgt.a[1]) * n[1]; if (Math.abs(d) < 0.01) return { ok: true, moved: 0 }; const mv = (p) => [p[0] + n[0] * d, p[1] + n[1] * d], near = (p, q) => dist(p, q) < 2;
       if (tgt.t === 'w') {
-        const W = this.wall(tgt.id); if (!W) return { ok: false, err: 'none' }; const oa = W.a.slice(), ob = W.b.slice(), snap = this.walls.map((o) => [o, o.a.slice(), o.b.slice()]);
+        const W = this.wall(tgt.id); if (!W) return { ok: false, err: 'none' };
+        if (tgt.i === 'EA' || tgt.i === 'EB') { /* căn MẶT ĐẦU tường: chỉ dời đầu đó (kéo dài / rút ngắn tường) */
+          const k = tgt.i === 'EA' ? 'a' : 'b', bk = W[k].slice(); W[k] = mv(W[k]);
+          if (!(this.length(W) > 1 && this.openingsOf(W.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(W) + 0.5))) { W[k] = bk; return { ok: false, err: 'fit' }; }
+          return { ok: true, moved: Math.abs(d) };
+        }
+        const oa = W.a.slice(), ob = W.b.slice(), snap = this.walls.map((o) => [o, o.a.slice(), o.b.slice()]);
         W.a = mv(W.a); W.b = mv(W.b); for (const o of this.walls) { if (o === W) continue; if (near(o.a, oa) || near(o.a, ob)) o.a = mv(o.a); if (near(o.b, oa) || near(o.b, ob)) o.b = mv(o.b); }
         const fits = (w) => this.length(w) > 1 && this.openingsOf(w.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(w) + 0.5);
         if (!this.walls.every(fits)) { for (const [o, a, b] of snap) { o.a = a; o.b = b; } return { ok: false, err: 'fit' }; }
