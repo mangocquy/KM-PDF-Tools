@@ -2005,7 +2005,7 @@
     const ek = hit2d(e) || (hit && hit.object.userData.key);
     if (e.altKey) { const key = ek || (hit && hit.object.userData.id ? 'w' + hit.object.userData.id : null), g = key && doc.mgroupOf(key); if (g) { selectMGroup(g.id); return; } }
     if (ek) { setE(ek); return; }
-    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) { const lv3 = pickLevelLine3d(e) || pickLevel3d(e); if (lv3) { selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
+    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) { const lv3 = pickLevelLine3d(e); if (lv3) { selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
     const id = hit.object.userData.id; setSel(add ? (S.sel.includes(id) ? S.sel.filter((x) => x !== id) : S.sel.concat(id)) : [id]);
   }
   const JNAME = { w: 'Wall', c: 'Column', f: 'Floor/Ceiling/Roof' };

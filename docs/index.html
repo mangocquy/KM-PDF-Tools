@@ -11757,7 +11757,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const ek = hit2d(e) || (hit &amp;&amp; hit.object.userData.key);
     if (e.altKey) { const key = ek || (hit &amp;&amp; hit.object.userData.id ? &#39;w&#39; + hit.object.userData.id : null), g = key &amp;&amp; doc.mgroupOf(key); if (g) { selectMGroup(g.id); return; } }
     if (ek) { setE(ek); return; }
-    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) { const lv3 = pickLevelLine3d(e) || pickLevel3d(e); if (lv3) { selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
+    if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } if (!add) { const lv3 = pickLevelLine3d(e); if (lv3) { selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
     const id = hit.object.userData.id; setSel(add ? (S.sel.includes(id) ? S.sel.filter((x) =&gt; x !== id) : S.sel.concat(id)) : [id]);
   }
   const JNAME = { w: &#39;Wall&#39;, c: &#39;Column&#39;, f: &#39;Floor/Ceiling/Roof&#39; };
