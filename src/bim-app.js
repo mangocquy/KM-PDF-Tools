@@ -468,7 +468,8 @@
     for (const c of dimCands()) { if (S.dpick === 'wall' && c.ref.t !== 'w') continue; const a = proj3(c.a[0], c.a[1], 0), b = proj3(c.b[0], c.b[1], 0), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); let d = Math.hypot(x - (a[0] + dx * u), y - (a[1] + dy * u)); const pref = S.dprefer === 'center' ? (c.ref.t === 'w' && c.ref.e === 4) : (c.ref.t === 'w' && (c.ref.e === 0 || c.ref.e === 2)); if (pref) d -= 3; if (c.ref.t === 'o' && c.ref.e !== 0) d += 2; if (d < bd) { bd = d; best = c.ref; } }
     if (!sameRef(best, S.dhover) || (best === null) !== (S.dhover === null)) { S.dhover = best; redraw(); }
   }
-  const sp2 = (q) => proj3(q[0], q[1], 0);
+  const fsZ = (q) => { const F = S.rf && S.rf.fs; return F ? (F.c - F.n[0] * q[0] - F.n[1] * q[1]) / F.n[2] : 0; };
+  const sp2 = (q) => proj3(q[0], q[1], fsZ(q));
   /* Tỷ lệ view kiểu Revit: chữ và nét ghi chú có kích thước cố định trên giấy (mm), nên khi tỷ lệ đổi (1:50 → 1:200) hay thu phóng thì chữ / nét đổi theo */
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   function annot() {
@@ -793,6 +794,7 @@
         h = (defs ? '<defs>' + defs + '</defs>' : '') + h + hAnn + cropSvg(S.planLevel); }
     } else if (S.view === '3d') {
       if (vis('levels')) h += levelLines3d();
+      if (S.tool === 'rooffp' && S.rf && S.rf.fs) h += rfSvg();
     } else if (S.view !== '3d') {
       placeCamera(); const [w] = size();
       if (vis('levels') && S.view !== 'bottom') for (const l of doc.levels) { const y = proj3(0, 0, l.elev)[1]; h += '<g class="lv' + (S.lsel === l.id ? ' sel' : '') + '"><line x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/><text x="' + (w - 8) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + esc(l.name) + '  ' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + '</text></g>'; }
@@ -1670,7 +1672,8 @@
       commit(() => { ok = S.tool === 'cgrid' ? doc.addCurtainCut(t.id, 'u', s) : doc.toggleCurtainMull(t.id, s); }); if (!ok) toast(S.tool === 'cgrid' ? 'Too close to an existing mullion.' : 'Click near a mullion (within 400 mm).', 'err'); return;
     }
     if (S.tool === 'face' || S.tool === 'dormer') {
-      if (S.view !== 'plan') return toast('Draw in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw);
+      if (S.view === '3d') { const F = fsFace(e); if (!F) return toast(S.tool === 'dormer' ? 'Hover a roof face (it turns green) and click it.' : 'Hover a floor / ceiling / roof face (it turns green) and click it.', 'err'); openStart(S.tool === 'dormer' ? 'dormer' : (S.fkind || 'face'), F.host, F.face); return; }
+      if (S.view !== 'plan') return toast('Pick the face in 3D or Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw);
       { const f = openHostAt(raw); if (!f) return toast(S.tool === 'dormer' ? 'Click a roof to cut the dormer opening in it.' : 'Click a floor / ceiling / roof to cut the opening in it.', 'err'); openStart(S.tool === 'dormer' ? 'dormer' : (S.fkind || 'face'), f); return; }
       return;
     }
@@ -1981,6 +1984,8 @@
     if (S.tool === 'select' && S.view === '3d' && !nav) { const g3 = crop3GripAt(e); if (g3) { canvas.style.cursor = g3.e === 'l' || g3.e === 'r' ? 'ew-resize' : 'ns-resize'; S.cr3 = true; } else if (S.cr3) { S.cr3 = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'select' && S.view === 'plan' && !nav && !S.crd) { const cg = cropGripAt(e); if (cg) { canvas.style.cursor = cg.e === 'l' || cg.e === 'r' ? 'ew-resize' : 'ns-resize'; S.crCur = true; } else if (S.crCur) { S.crCur = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'section') { const rw = groundAt(e); if (rw) { S.gripRef = S.secp || null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
+    if (S.view === '3d' && S.rf && S.rf.fs && S.tool === 'rooffp') { const q = fsPoint(e); if (q) { S.curP = q; S.curRaw = q; S.snap = null; redraw(); } return; }
+    if (S.view === '3d' && (S.tool === 'face' || S.tool === 'dormer') && !S.rf) { fsHover(e); return; }
     if ((S.tool === 'rooffp' || S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = S.tool === 'rooffp' ? rfSnap(e, rw) : snapPlan(e, rw); S.curP = sn.p; S.curRaw = rw; S.snap = sn; redraw(); } }
     if ((S.tool === 'room' || S.tool === 'area') && S.view === 'plan') { const rw = groundAt(e); const pv = rw ? doc.faceAt(S.planLevel, rw, S.tool === 'room') : null; if (JSON.stringify(pv) !== JSON.stringify(S.rprev)) { S.rprev = pv; redraw(); } }
     const raw = groundAt(e); if (raw) $('#stPos').textContent = 'X: ' + f2(raw[0] / 1000) + '  Y: ' + f2(raw[1] / 1000);
@@ -2174,7 +2179,7 @@
   }
   function pickFile(accept, cb) { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => { const f = i.files[0]; if (f) cb(f); }; i.click(); }
   const odefOf = (k) => { if (S.ofam && doc.family(S.ofam.fam)) { const sz = doc._famOpenSize({ wall: 0, fam: S.ofam.fam, ftype: S.ofam.ftype, fp: {} }); return { w: sz.w, h: sz.h, sill: sz.sill }; } return S.odef[k]; };
-  function setTool(t) { S.ofam = null; if (S.rf && t !== 'rooffp') S.rf = null; if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); disposeGroup(mvOv); S.emv = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = t === 'move' ? 'move' : toolCursor(t) || (['rooffp', 'wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'); if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
+  function setTool(t) { if (S.fsH && t !== 'face' && t !== 'dormer') clearFs(); S.ofam = null; if (S.rf && t !== 'rooffp') S.rf = null; if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); disposeGroup(mvOv); S.emv = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = t === 'move' ? 'move' : toolCursor(t) || (['rooffp', 'wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'); if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
   function createSimilarSel() {
     if (S.sel.length === 1 && doc.wall(S.sel[0])) { const w = doc.wall(S.sel[0]); S.cur = w.grp; setTool('wall'); toast('Create Similar: draw a wall of the same type "' + doc.group(w.grp).name + '".'); return; }
     const k = S.esel; if (k && k[0] === 'o') { const o = doc.openings.find((q) => q.id === +k.slice(1)); if (o) { setTool(o.kind === 'door' ? 'door' : 'window'); toast('Create Similar: place ' + (o.kind === 'door' ? 'door' : 'window') + '.'); return; } }
@@ -3560,8 +3565,39 @@
   const RF_COL = '#c026d3', RF_SEL = '#2563eb';
   /* ===== Nhóm Opening (như Revit): By Face / Shaft / Wall / Vertical / Dormer. Chọn host (sàn/mái) rồi PHÁC THẢO biên lỗ bằng Line / Rectangle / Pick Walls, Finish ✓ ===== */
   function openHostAt(raw) { const fl = doc.floors.filter((f) => f.base === S.planLevel && ph(f) && pinPoly(raw, f.pts) && (S.tool !== 'dormer' || f.sub === 'roof')); return fl.find((x) => x.sub === 'roof') || fl[0] || null; }
-  function openStart(kind, host) {
-    if (S.view !== 'plan') setView('plan'); S.esel = null; S.sel = []; rfNew(null); setTool('rooffp'); const R = S.rf, up = doc.levels.filter((l) => l.elev > doc.level(S.planLevel).elev + 1).sort((x, y) => x.elev - y.elev)[0];
+  /* ---- Opening by Face (Revit): rê chuột -> mặt xanh; bấm mặt -> phác thảo ngay trên mặt đó (3D) ---- */
+  function fsFace(e) {
+    const f = faceAt(e); if (!f || f.key[0] !== 'f') return null; const host = doc.floor(+f.key.slice(1)); if (!host || Math.abs(f.n[2]) < 0.05) return null;
+    if (S.tool === 'dormer' && host.sub !== 'roof') return null; return { face: f, host };
+  }
+  function drawFs() {
+    disposeGroup(alOv); const F = S.fsH; if (!F) { redraw(); return; }
+    const lp = []; for (const [u, v] of F.segs) lp.push(u.x, u.y, u.z, v.x, v.y, v.z); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(lp, 3));
+    const ln = new T.LineSegments(g, new T.LineBasicMaterial({ color: 0x16a34a, depthTest: false, transparent: true })); ln.renderOrder = 42; alOv.add(ln);
+    const tp = []; for (const [a, b, c] of F.tris) tp.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(tp, 3));
+    const m = new T.Mesh(g2, new T.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.35, depthTest: false, depthWrite: false, side: T.DoubleSide })); m.renderOrder = 41; alOv.add(m); redraw();
+  }
+  function clearFs() { S.fsH = null; disposeGroup(alOv); al3Cache = null; }
+  function fsHover(e) {
+    const r = fsFace(e), f = r && r.face, o = S.fsH; if (!f && !o) return; if (f && o && f.obj === o.obj && Math.abs(f.c - o.c) < 1e-6 && f.n.every((x, i) => Math.abs(x - o.n[i]) < 1e-6)) return;
+    S.fsH = f || null; drawFs(); canvas.style.cursor = f ? 'pointer' : (toolCursor(S.tool) || 'crosshair');
+  }
+  /* hình chữ nhật nằm TRONG mặt: cạnh u nằm ngang theo mặt, cạnh v theo hướng dốc (chiếu xuống mặt bằng ra hình bình hành/chữ nhật co theo dốc) */
+  function fsAxes() { const n = S.rf.fs.n, h = Math.hypot(n[0], n[1]); const u = h < 1e-6 ? [1, 0, 0] : [-n[1] / h, n[0] / h, 0]; return { u, v: [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]] }; }
+  function fsRect(a, p) {
+    const A = fsAxes(), n = S.rf.fs.n, dx = p[0] - a[0], dy = p[1] - a[1], dz = (-n[0] * dx - n[1] * dy) / n[2], s = dx * A.u[0] + dy * A.u[1] + dz * A.u[2], t = dx * A.v[0] + dy * A.v[1] + dz * A.v[2];
+    return [a.slice(), [a[0] + s * A.u[0], a[1] + s * A.u[1]], [a[0] + s * A.u[0] + t * A.v[0], a[1] + s * A.u[1] + t * A.v[1]], [a[0] + t * A.v[0], a[1] + t * A.v[1]]];
+  }
+  const fsLen = (a, b) => { const F = S.rf && S.rf.fs, dx = b[0] - a[0], dy = b[1] - a[1], dz = F ? (-F.n[0] * dx - F.n[1] * dy) / F.n[2] : 0; return Math.hypot(dx, dy, dz); };
+  /* kích thước tạm (xanh) như Revit: dây kích thước song song cạnh, số đo thật theo mặt */
+  function fsDim(a, b, off) {
+    const A = sp2(a), B = sp2(b), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); if (L < 18) return ''; const ux = dx / L, uy = dy / L, nx = -uy * off, ny = ux * off, F = (x, y) => x.toFixed(1) + ' ' + y.toFixed(1);
+    let ang = Math.atan2(dy, dx) * 180 / Math.PI; if (ang > 90 || ang < -90) ang += 180; const mx = (A[0] + B[0]) / 2 + nx, my = (A[1] + B[1]) / 2 + ny, col = '#2f6fdf';
+    return '<path d="M' + F(A[0] + nx, A[1] + ny) + 'L' + F(B[0] + nx, B[1] + ny) + 'M' + F(A[0], A[1]) + 'L' + F(A[0] + nx * 1.15, A[1] + ny * 1.15) + 'M' + F(B[0], B[1]) + 'L' + F(B[0] + nx * 1.15, B[1] + ny * 1.15) + '" style="fill:none;stroke:' + col + ';stroke-width:1;vector-effect:non-scaling-stroke"/><circle cx="' + A[0].toFixed(1) + '" cy="' + A[1].toFixed(1) + '" r="3.2" fill="#6f93d8"/><circle cx="' + B[0].toFixed(1) + '" cy="' + B[1].toFixed(1) + '" r="3.2" fill="#6f93d8"/><text transform="translate(' + F(mx + nx * 0.25, my + ny * 0.25) + ') rotate(' + ang.toFixed(1) + ')" text-anchor="middle" style="fill:' + col + ';font:600 11px Segoe UI,Arial,sans-serif">' + f2(fsLen(a, b)) + '</text>';
+  }
+  function fsPoint(e) { const F = S.rf && S.rf.fs; if (!F) return null; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const pl = new T.Plane(new T.Vector3(F.n[0], F.n[2], -F.n[1]), -F.c * MM), t = new T.Vector3(); if (!raycaster.ray.intersectPlane(pl, t)) return null; return [t.x / MM, -t.z / MM]; }
+  function openStart(kind, host, face) {
+    if (!face && S.view !== 'plan') setView('plan'); S.esel = null; S.sel = []; S.fsH = null; clearFs(); rfNew(null); setTool('rooffp'); const R = S.rf; if (face) R.fs = { n: face.n.slice(), c: face.c, key: face.key }; const up = doc.levels.filter((l) => l.elev > doc.level(S.planLevel).elev + 1).sort((x, y) => x.elev - y.elev)[0];
     const NM = { shaft: 'Shaft', face: 'Opening by face', vert: 'Vertical opening', dormer: 'Roof opening' };
     R.open = { kind, name: NM[kind], host: host ? host.id : null, hostBase: host ? host.base : S.planLevel, base: S.planLevel, top: up ? up.id : S.planLevel }; R.mode = 'rect'; R.def = false;
     syncRibbon(); renderProps(); renderAll(); toast(NM[kind] + ': sketch the boundary (Line / Rectangle / Pick Walls), then Finish ✓.', 'ok');
@@ -3570,7 +3606,7 @@
     const R = S.rf, O = R.open, lp = doc.roofLoop(R.lines.map((l) => ({ a: l.a, b: l.b })));
     if (!lp) return toast('The boundary must be one closed loop (lines that touch). Check for gaps, branches or duplicate lines.', 'err');
     let sh = null; commit(() => { sh = doc.addShaft(lp.pts, O.kind === 'shaft' ? { base: O.base, top: O.top, name: O.name } : { floor: O.host, base: O.hostBase, top: O.hostBase, name: O.name }); });
-    if (!sh) return toast('The opening is too small.', 'err'); S.rf = null; setTool('select'); S.esel = 'g' + sh.id; rebuild(); renderAll(); toast(O.name + ' created.', 'ok');
+    if (!sh) return toast('The opening is too small.', 'err'); S.rf = null; clearFs(); setTool('select'); S.esel = 'g' + sh.id; rebuild(); renderAll(); toast(O.name + ' created.', 'ok');
   }
   function rfOpenProps() {
     const R = S.rf, O = R.open, lv = (sel) => doc.levels.map((l) => '<option value="' + l.id + '"' + (l.id === sel ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.elev + ' mm)</option>').join('');
@@ -3590,7 +3626,7 @@
     if (S.view !== 'plan') setView('plan'); S.esel = null; S.sel = []; rfNew(f || null); setTool('rooffp'); S.rf.mode = f ? 'sel' : 'line'; syncRibbon(); renderProps(); renderAll();
     toast(f ? 'Editing roof footprint. Finish ✓ to apply, ✕ to cancel.' : 'Roof by Footprint: draw the boundary (Line / Rectangle / Pick Walls), set "Defines slope" per edge, then Finish ✓.', 'ok');
   }
-  function rfCancel(quiet) { if (!S.rf) return; const R0 = S.rf; S.rf = null; if (S.tool === 'rooffp') setTool('select'); if (!quiet) toast(R0 && R0.open ? 'Opening sketch cancelled.' : 'Roof sketch cancelled.'); renderAll(); }
+  function rfCancel(quiet) { if (!S.rf) return; const R0 = S.rf; S.rf = null; clearFs(); if (S.tool === 'rooffp') setTool('select'); if (!quiet) toast(R0 && R0.open ? 'Opening sketch cancelled.' : 'Roof sketch cancelled.'); renderAll(); }
   /* Revit: vẽ xong mái, nếu bên dưới có tường thì hỏi "Would you like to attach the highlighted walls to the roof?" (tường được tô sáng) */
   function attachAsk(f) {
     let skip = null; try { skip = localStorage.getItem('kmNoAttachAsk'); } catch (e) { /* bỏ qua */ }
@@ -3663,17 +3699,17 @@
     syncRibbon(); renderProps(); redraw();
   }
   function rfClick(e) {
-    const R = S.rf; if (!R) return; if (R.noClick) { R.noClick = false; return; } if (S.view !== 'plan') return toast('Sketch the roof in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = rfSnap(e, raw), p = sn.p; S.curP = p;
+    const R = S.rf; if (!R) return; if (R.noClick) { R.noClick = false; return; } let raw, p; if (R.fs) { if (S.view !== '3d') return toast('Sketch on the face in 3D.', 'err'); raw = fsPoint(e); if (!raw) return; p = raw; S.curP = p; } else { if (S.view !== 'plan') return toast('Sketch the roof in Plan.', 'err'); raw = groundAt(e); if (!raw) return; const sn = rfSnap(e, raw); p = sn.p; S.curP = p; }
     const mk = (a, b) => ({ a: a.slice(), b: b.slice(), def: R.open ? false : R.def, slope: R.slope, off: 0 });
     if (R.mode === 'sel') { rfPick(p, e.shiftKey || e.ctrlKey); return; }
     if (R.mode === 'line') {
       if (!R.p0) { R.p0 = p; R.first = p; R.loopStart = R.lines.length; redraw(); return; } if (MD.dist(R.p0, p) < 1) return; R.lines.push(mk(R.p0, p));
-      if (R.first && R.lines.length - (R.loopStart || 0) >= 2) { const s0 = toScreen(R.first), s1 = toScreen(p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { R.lines[R.lines.length - 1].b = R.first.slice(); rfOffsetLoop(R.loopStart || 0); R.p0 = null; R.first = null; renderProps(); redraw(); return; } }
+      if (R.first && R.lines.length - (R.loopStart || 0) >= 2) { const s0 = R.fs ? sp2(R.first) : toScreen(R.first), s1 = R.fs ? sp2(p) : toScreen(p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { R.lines[R.lines.length - 1].b = R.first.slice(); rfOffsetLoop(R.loopStart || 0); R.p0 = null; R.first = null; renderProps(); redraw(); return; } }
       R.p0 = p; renderProps(); redraw(); return;
     }
     if (R.mode === 'rect') {
       if (!R.p0) { R.p0 = p; redraw(); return; } const a = R.p0; if (Math.abs(a[0] - p[0]) < 1 || Math.abs(a[1] - p[1]) < 1) return; R.p0 = null;
-      const c = rfRectPts(a, p); if (!c) return toast('The offset is larger than the rectangle.', 'err'); for (let i = 0; i < 4; i++) R.lines.push(mk(c[i], c[(i + 1) % 4])); renderProps(); redraw(); return;
+      const c = R.fs ? fsRect(a, p) : rfRectPts(a, p); if (!c) return toast('The offset is larger than the rectangle.', 'err'); for (let i = 0; i < 4; i++) R.lines.push(mk(c[i], c[(i + 1) % 4])); renderProps(); redraw(); return;
     }
     if (R.mode === 'walls') {
       const w = rfWallAt(raw); if (!w) return toast('Hover over a wall edge and click it to offset a roof line from it.', 'err'); const l = rfWallLine(w, raw);
@@ -3701,11 +3737,14 @@
         if (sel(i)) h += '<text x="' + (ax + nx * (hw + 12)).toFixed(1) + '" y="' + (ay + ny * (hh + 6) + 4).toFixed(1) + '" text-anchor="middle" style="font:11px sans-serif;fill:' + RF_SEL + ';paint-order:stroke;stroke:#fff;stroke-width:3px">' + (Math.round(l.slope * 100) / 100) + '°</text>'; }
       h += '<circle cx="' + sp2(l.a)[0].toFixed(1) + '" cy="' + sp2(l.a)[1].toFixed(1) + '" r="1.8" fill="' + RF_COL + '"/>';
     });
+    if (R.open) { const ctr = sp2(rfCenter()); const dd = (a, b) => { const A = sp2(a), B = sp2(b), mx = (A[0] + B[0]) / 2 - ctr[0], my = (A[1] + B[1]) / 2 - ctr[1], nx = -(B[1] - A[1]), ny = B[0] - A[0]; return (mx * nx + my * ny) >= 0 ? 16 : -16; }; for (const l of R.lines) h += fsDim(l.a, l.b, dd(l.a, l.b));
+      if (S.curP && R.p0 && R.mode === 'line') h += fsDim(R.p0, S.curP, 16);
+      if (S.curP && R.p0 && R.mode === 'rect') { const c = R.fs ? fsRect(R.p0, S.curP) : [[R.p0[0], R.p0[1]], [S.curP[0], R.p0[1]], [S.curP[0], S.curP[1]], [R.p0[0], S.curP[1]]]; h += fsDim(c[0], c[1], -16) + fsDim(c[1], c[2], 16); } }
     if (R.arrow) { const a = R.arrow.a, b = R.arrow.b, col = R.selArrow ? RF_SEL : '#0e7490', A = sp2(a), B = sp2(b), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; h += ln(a, b, col, R.selArrow ? 2 : 1.2) + '<path d="M' + B[0] + ' ' + B[1] + 'L' + (B[0] - ux * 14 - uy * 6) + ' ' + (B[1] - uy * 14 + ux * 6) + 'L' + (B[0] - ux * 14 + uy * 6) + ' ' + (B[1] - uy * 14 - ux * 6) + 'Z" fill="' + col + '"/>'; }
     if (S.curP) {
       if (R.mode === 'line' && R.p0) h += ln(R.p0, S.curP, RF_COL, 1.5, '6 4');
       if (R.mode === 'arrow' && R.p0) h += ln(R.p0, S.curP, '#0e7490', 1.5, '6 4');
-      if (R.mode === 'rect' && R.p0) { const a = R.p0, b = S.curP, c0 = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]], c = rfRectPts(a, b) || c0; if (R.ov) for (let i = 0; i < 4; i++) h += ln(c0[i], c0[(i + 1) % 4], '#9aa3b5', 1, '3 4'); for (let i = 0; i < 4; i++) h += ln(c[i], c[(i + 1) % 4], RF_COL, 1.5, '6 4'); }
+      if (R.mode === 'rect' && R.p0) { const a = R.p0, b = S.curP, c0 = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]], c = (R.fs ? fsRect(a, b) : rfRectPts(a, b)) || c0; if (R.ov) for (let i = 0; i < 4; i++) h += ln(c0[i], c0[(i + 1) % 4], '#9aa3b5', 1, '3 4'); for (let i = 0; i < 4; i++) h += ln(c[i], c[(i + 1) % 4], RF_COL, 1.5, '6 4'); }
       if (R.mode === 'walls') { const rp = S.curRaw || S.curP, w = rfWallAt(rp); if (w) { const e0 = rfWallLine(w, rp, 0), l = rfWallLine(w, rp); /* chỉ NÉT cạnh tường phát sáng (không tô mặt tường), đường offset sẽ tạo ra hiện nét đứt */ h += ln(e0.a, e0.b, '#22d3ee', 7, '', 0.35) + ln(e0.a, e0.b, '#06b6d4', 2.4); if (MD.dist(e0.a, l.a) > 1) h += ln(l.a, l.b, '#16a34a', 1.4, '8 5'); } }
     }
     return '<g style="pointer-events:none">' + h + '</g>' + (rfDrag || R.mode !== 'sel' ? snapMarkSvg(S.snap) : '');
@@ -3733,13 +3772,24 @@
     syncRibbon(); renderProps(); redraw();
   }
   /* hình 3D của mái theo chu vi: các mặt phẳng dốc + đáy song song + thành mép mái */
+  const polyArea2 = (P) => { let a = 0; for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; a += P[i][0] * q[1] - q[0] * P[i][1]; } return a / 2; };
+  /* cắt đa giác bằng nửa mặt phẳng bên trái (left=true) / bên phải cạnh a→b */
+  function clipHalf(P, a, b, left) {
+    const sd = (q) => ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0])) * (left ? 1 : -1), out = [];
+    for (let i = 0; i < P.length; i++) { const c = P[i], d = P[(i + 1) % P.length], sc = sd(c), sdd = sd(d); if (sc >= 0) out.push(c); if ((sc > 0 && sdd < 0) || (sc < 0 && sdd > 0)) { const t = sc / (sc - sdd); out.push([c[0] + (d[0] - c[0]) * t, c[1] + (d[1] - c[1]) * t]); } }
+    return out;
+  }
   function roofFpMesh(f, k) {
     const F = doc.roofFacets(f); if (!F || !F.facets.length) return false; const z = doc.floorZ(f), th = f.thick, P = F.P, n = P.length, pos = [], put = (a, b, c, out) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, fl = nx * out[0] + ny * out[1] + nz * out[2] < 0, q = fl ? [a, c, b] : [a, b, c]; for (const p of q) pos.push(p[0] * MM, p[2] * MM, -p[1] * MM); };
     const hTop = (A, x, y) => th + A.h0 + A.t * (A.n[0] * x + A.n[1] * y + A.k), dz = (A) => th * Math.sqrt(1 + A.t * A.t);
-    for (const fc of F.facets) { const A = fc.pl, V = fc.poly; for (let i = 1; i + 1 < V.length; i++) { const t3 = [V[0], V[i], V[i + 1]]; put(...t3.map((p) => [p[0], p[1], hTop(A, p[0], p[1])]), [0, 0, 1]); put(...t3.map((p) => [p[0], p[1], hTop(A, p[0], p[1]) - dz(A)]), [0, 0, -1]); } }
+    const holes = doc.holesFor(f).filter((H) => H && H.length >= 3).map((H) => (polyArea2(H) < 0 ? H.slice().reverse() : H)), hTris = [];
+    for (const H of holes) { const tr = T.ShapeUtils.triangulateShape(H.map((q) => new T.Vector2(q[0], q[1])), []); for (const t of tr) hTris.push(t.map((i) => H[i])); }
+    const piecesOf = (V0) => { let pcs = [V0]; for (const tr of hTris) { const t = polyArea2(tr) < 0 ? tr.slice().reverse() : tr; const nx = []; for (const P0 of pcs) { let rem = P0; for (let e = 0; e < 3 && rem.length >= 3; e++) { const a = t[e], b = t[(e + 1) % 3], outs = clipHalf(rem, a, b, false); if (outs.length >= 3 && Math.abs(polyArea2(outs)) > 1) nx.push(outs); rem = clipHalf(rem, a, b, true); } } pcs = nx; } return pcs; };
+    for (const fc of F.facets) for (const V of piecesOf(fc.poly)) { const A = fc.pl; for (let i = 1; i + 1 < V.length; i++) { const t3 = [V[0], V[i], V[i + 1]]; put(...t3.map((p) => [p[0], p[1], hTop(A, p[0], p[1])]), [0, 0, 1]); put(...t3.map((p) => [p[0], p[1], hTop(A, p[0], p[1]) - dz(A)]), [0, 0, -1]); } }
     const top = (x, y) => { let m = Infinity, A0 = null; for (const A of F.planes) { const h = hTop(A, x, y); if (h < m) { m = h; A0 = A; } } return [m, m - dz(A0)]; };
     for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], ts = [0, L]; for (const fc of F.facets) for (const q of fc.poly) { const t = (q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1], off = Math.abs((q[0] - a[0]) * d[1] - (q[1] - a[1]) * d[0]); if (off < 2 && t > 1 && t < L - 1) ts.push(t); } ts.sort((x, y) => x - y);
       const out = [d[1], -d[0], 0]; for (let j = 0; j + 1 < ts.length; j++) { if (ts[j + 1] - ts[j] < 1) continue; const p0 = [a[0] + d[0] * ts[j], a[1] + d[1] * ts[j]], p1 = [a[0] + d[0] * ts[j + 1], a[1] + d[1] * ts[j + 1]], h0 = top(p0[0], p0[1]), h1 = top(p1[0], p1[1]); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[1]], [p1[0], p1[1], h1[0]], out); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[0]], [p0[0], p0[1], h0[0]], out); } }
+    for (const H of holes) for (let i = 0; i < H.length; i++) { const a = H[i], b = H[(i + 1) % H.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1 || !pinPoly([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], P)) continue; const ha = top(a[0], a[1]), hb = top(b[0], b[1]), out = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L, 0]; put([a[0], a[1], ha[1]], [b[0], b[1], hb[1]], [b[0], b[1], hb[0]], out); put([a[0], a[1], ha[1]], [b[0], b[1], hb[0]], [a[0], a[1], ha[0]], out); }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); const on = S.esel === k, mesh = new T.Mesh(geo, solidMat(f.color)); mesh.position.y = z.z0 * MM; Object.assign(mesh.userData, { key: k, on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false; const ed = new T.LineSegments(new T.EdgesGeometry(geo, 8), em); ed.visible = edgesOn() || !!on; ed.userData.ekey = k; ed.position.y = z.z0 * MM + 0.003; wallsGroup.add(ed); return true;
@@ -3817,7 +3867,7 @@
     e.stopImmediatePropagation(); e.preventDefault(); const sn = rfSnap(e, raw); rfDrag = { start: sn.p, sel: R.sel.slice(), arrow: R.selArrow, orig: JSON.parse(JSON.stringify({ lines: R.lines, arrow: R.arrow })), moved: false }; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'move';
   }, true);
   canvas.addEventListener('pointermove', (e) => {
-    const R = S.rf; if (S.tool !== 'rooffp' || !R) return; const raw = groundAt(e); if (!raw) return;
+    const R = S.rf; if (S.tool !== 'rooffp' || !R) return; if (R.fs && S.view === '3d') return; const raw = groundAt(e); if (!raw) return;
     if (rfDrag) { e.stopImmediatePropagation(); const sn = rfSnap(e, raw); const dl = [sn.p[0] - rfDrag.start[0], sn.p[1] - rfDrag.start[1]]; if (Math.hypot(dl[0], dl[1]) > 1 || rfDrag.moved) { rfDrag.moved = true; rfApplyDrag(dl); renderProps(); redraw(); } return; }
     canvas.style.cursor = rfOverSel(raw) ? 'move' : (R.mode === 'walls' ? 'default' : (toolCursor(S.tool) || (R.mode === 'sel' ? 'default' : 'crosshair')));
   }, true);
