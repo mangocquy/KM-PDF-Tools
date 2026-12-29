@@ -28,7 +28,7 @@
   const WALL_FN = { ext: 'Exterior', int: 'Furniture', found: 'Foundation', retain: 'Retaining wall', soffit: 'Eaves', core: 'Core - shaft' };
   const WALL_DEF = () => ({ base: 1, baseOff: 0, top: 'unc', topOff: 0, h: null, loc: 'center', room: true, struct: false, comments: '', mark: '', phase: 'new', phaseDem: 'none' });
   class BimDoc {
-    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }, { id: 2, name: 'Level 2', elev: 3600 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 0 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.locks = []; this.families = {}; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
+    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }, { id: 2, name: 'Level 2', elev: 3600 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 0 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.locks = []; this.families = {}; this.texts3d = []; this.shafts = []; this.wcuts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
     level(id) { return this.levels.find((l) => l.id === id) || this.levels[0]; }
     /* cao độ chân/đỉnh thực của tường (mm): chân = mức + lệch chân; đỉnh = chiều cao tự do hoặc mức đỉnh + lệch đỉnh */
     wallZ(w) {
@@ -100,7 +100,7 @@
       const g = this.group(grp) || this.groups[0], w = Object.assign({ id: this.nextId++, a: [a[0], a[1]], b: [b[0], b[1]], grp: g.id }, WALL_DEF(), { base: this.levels[0].id }); this.walls.push(w); return w;
     }
     wall(id) { return this.walls.find((w) => w.id === id) || null; }
-    removeWalls(ids) { const s = new Set(ids); const n = this.walls.length; this.walls = this.walls.filter((w) => !s.has(w.id)); this.openings = this.openings.filter((o) => !s.has(o.wall)); return n - this.walls.length; }
+    removeWalls(ids) { const s = new Set(ids); const n = this.walls.length; this.walls = this.walls.filter((w) => !s.has(w.id)); this.openings = this.openings.filter((o) => !s.has(o.wall)); this.wcuts = (this.wcuts || []).filter((c) => !s.has(c.wall)); return n - this.walls.length; }
     /* sửa thông số thể hiện của các tường (patch: base, baseOff, top, topOff, h, loc, room, struct, comments, mark, phase, phaseDem) */
     setWallProps(ids, patch) {
       const set = new Set(ids), P = {}; const num = (v) => (Number.isFinite(+v) ? +v : 0);
@@ -389,7 +389,7 @@
       }
       for (const o of out) o.poly = this.wallPolygon(w, o.ua, o.ub); return out;
     }
-    toJSON() { return { ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, locks: this.locks, families: this.families, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
+    toJSON() { return { ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, locks: this.locks, families: this.families, texts3d: this.texts3d, shafts: this.shafts, wcuts: this.wcuts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
     static fromJSON(data) {
       const d = new BimDoc(); if (!data) return d;
       d.groups = (data.groups && data.groups.length ? data.groups : d.groups).map((g) => JSON.parse(JSON.stringify(g))); if (data.levels && data.levels.length) d.levels = data.levels.map((l) => Object.assign({}, l)); d.walls = (data.walls || []).map((w) => Object.assign(WALL_DEF(), w, { a: w.a.slice(), b: w.b.slice() }));
@@ -398,7 +398,7 @@
       d.viewRanges = JSON.parse(JSON.stringify(data.viewRanges || {})); d.crops = JSON.parse(JSON.stringify(data.crops || {})); if (data.scopes) d.scopes = JSON.parse(JSON.stringify(data.scopes)); for (const sb of d.scopes) { if (!(sb.h > 0)) sb.h = 3000; if (!Number.isFinite(sb.z0)) sb.z0 = 0; if (!sb.vis) sb.vis = {}; } if (!d.crops['3d']) d.crops['3d'] = { scope: d.scopes.length ? d.scopes[0].id : 0 }; d.scopeSeq = data.scopeSeq || d.scopes.reduce((m, x) => Math.max(m, x.id), 0); d.viewProps = JSON.parse(JSON.stringify(data.viewProps || {}));
       d.dims = (data.dims || []).map((x) => JSON.parse(JSON.stringify(x))); d.dimSeq = data.dimSeq || d.dims.reduce((m, x) => Math.max(m, x.id), 0);
       if (data.types) { const dt = defaultTypes(); for (const c of Object.keys(dt)) d.types[c] = (data.types[c] && data.types[c].length ? data.types[c] : dt[c]).map((t) => ({ id: t.id, name: t.name, p: Object.assign({}, t.p) })); }
-      d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of ['rooms', 'areas', 'seps', 'schedules', 'notes', 'comps', 'mlines', 'refs', 'texts3d', 'shafts', 'curtains', 'unders', 'mgroups', 'joins', 'joinOff', 'locks']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.families = JSON.parse(JSON.stringify(data.families || {})); for (const u of d.unders) if (u.kind === 'cad') d.fitUnder(u); for (const k of ['openings', 'floors', 'columns', 'sections', 'sheets']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
+      d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of ['rooms', 'areas', 'seps', 'schedules', 'notes', 'comps', 'mlines', 'refs', 'texts3d', 'shafts', 'wcuts', 'curtains', 'unders', 'mgroups', 'joins', 'joinOff', 'locks']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.families = JSON.parse(JSON.stringify(data.families || {})); for (const u of d.unders) if (u.kind === 'cad') d.fitUnder(u); for (const k of ['openings', 'floors', 'columns', 'sections', 'sheets']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
       d.ifc = data.ifc && typeof data.ifc === 'object' ? JSON.parse(JSON.stringify(data.ifc)) : {}; if (data.uid) d.uid = String(data.uid);
       if (Array.isArray(data.materials) && data.materials.length) d.materials = data.materials.map((m) => normMat(m)).filter(Boolean);
       for (const w of d.walls) { if (!d.group(w.grp)) w.grp = d.groups[0].id; if (!d.levels.some((l) => l.id === w.base)) w.base = d.levels[0].id; }
@@ -478,6 +478,36 @@
         cur = out; }
       return cur;
     },
+
+    wcut(id) { return (this.wcuts || []).find((c) => c.id === id); },
+    /* lỗ mở vẽ tự do trên mặt tường: pts = [[t (mm dọc tường từ đầu a), v (mm trên đáy tường)], ...] */
+    addWallCut(wallId, pts) { const w = this.wall(wallId); if (!w || !pts || pts.length < 3 || Math.abs(shoelace(pts)) < 1) return null; if (!this.wcuts) this.wcuts = []; const id = (this.eseq.wcut = (this.eseq.wcut || 0) + 1), c = { id, wall: wallId, pts: pts.map((p) => [p[0], p[1]]) }; this.wcuts.push(c); return c; },
+    removeWallCut(id) { const n = (this.wcuts || []).length; this.wcuts = (this.wcuts || []).filter((c) => c.id !== id); return n !== this.wcuts.length; },
+    /* trừ các lỗ vẽ tự do khỏi các mảnh tường: cắt theo dải t, mỗi dải còn phần dưới + phần trên (đáy/đỉnh xiên tuyến tính) */
+    _cutWallCuts(w, pieces) {
+      const cuts = (this.wcuts || []).filter((c) => c.wall === w.id); if (!cuts.length) return pieces; const L = this.length(w); if (L < 1) return pieces;
+      const zw = this.wallZ(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1];
+      const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
+      const norm = (q) => { const ts = q.poly.map(pr), ta = q.ta !== undefined ? q.ta : Math.min(...ts), tb = q.tb !== undefined ? q.tb : Math.max(...ts); return { q, ta, tb, zt: q.zt || [q.z1, q.z1], zb: q.zb || [q.z0, q.z0] }; };
+      const mk = (n, a, b, zt, zb) => { const Q = n.q.poly, ta0 = n.ta, tb0 = n.tb, side = (t) => [at(Q[0], Q[1], t), at(Q[3], Q[2], t)]; const A = side(a), B = side(b), poly = [A[0], B[0], B[1], A[1]], pc = Object.assign({}, n.q, { poly });
+        if (Math.abs(zt[0] - zt[1]) > 0.5 || Math.abs(zb[0] - zb[1]) > 0.5) { pc.ta = a; pc.tb = b; pc.zt = zt; pc.zb = zb; pc.z0 = Math.min(zb[0], zb[1]); pc.z1 = Math.max(zt[0], zt[1]); } else { delete pc.ta; delete pc.tb; delete pc.zt; delete pc.zb; pc.z0 = zb[0]; pc.z1 = zt[0]; } return pc; };
+      let cur = pieces.map(norm);
+      for (const c of cuts) for (const T of triangulate(c.pts.map((p) => [p[0], zw.z0 + p[1]]))) {
+        const tr = (t) => { const r = []; for (let i = 0; i < 3; i++) { const a = T[i], b = T[(i + 1) % 3]; if ((a[0] <= t && b[0] >= t) || (b[0] <= t && a[0] >= t)) { if (Math.abs(b[0] - a[0]) < 1e-9) { r.push(a[1], b[1]); } else r.push(a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])); } } return r.length ? [Math.min(...r), Math.max(...r)] : null; };
+        const tmin = Math.min(T[0][0], T[1][0], T[2][0]), tmax = Math.max(T[0][0], T[1][0], T[2][0]), br0 = [T[0][0], T[1][0], T[2][0]], out = [];
+        for (const n of cur) { if (n.tb <= tmin + 0.01 || n.ta >= tmax - 0.01) { out.push(n); continue; }
+          const br = [n.ta, n.tb]; for (const t of br0) if (t > n.ta + 0.01 && t < n.tb - 0.01) br.push(t); br.sort((x, y) => x - y);
+          const lerp = (a, t) => a[0] + (a[1] - a[0]) * ((t - n.ta) / ((n.tb - n.ta) || 1));
+          for (let i = 0; i + 1 < br.length; i++) { const a = br[i], b = br[i + 1]; if (b - a < 0.01) continue; const e = Math.min(0.001, (b - a) / 10);
+            const zt = [lerp(n.zt, a), lerp(n.zt, b)], zb = [lerp(n.zb, a), lerp(n.zb, b)], mid = (a + b) / 2;
+            if (mid <= tmin || mid >= tmax) { out.push(norm(mk(n, a, b, zt, zb))); continue; }
+            const ra = tr(Math.max(tmin, a + e)), rb = tr(Math.min(tmax, b - e)); if (!ra || !rb) { out.push(norm(mk(n, a, b, zt, zb))); continue; }
+            const cl = (v, i2) => Math.max(zb[i2], Math.min(zt[i2], v)), lo = [cl(ra[0], 0), cl(rb[0], 1)], hi = [cl(ra[1], 0), cl(rb[1], 1)];
+            if (lo[0] - zb[0] > 0.5 || lo[1] - zb[1] > 0.5) out.push(norm(mk(n, a, b, lo, zb)));
+            if (zt[0] - hi[0] > 0.5 || zt[1] - hi[1] > 0.5) out.push(norm(mk(n, a, b, zt, hi))); } }
+        cur = out; }
+      return cur.map((n) => n.q);
+    },
     openingsOf(wid) { return this.openings.filter((o) => o.wall === wid).sort((a, b) => a.t - b.t); },
     opening(id) { return this.openings.find((o) => o.id === id); },
     /* vị trí t (mm tính từ đầu a của tường) của điểm p chiếu lên tường */
@@ -556,7 +586,7 @@
       return pts.some((q) => q[1] > 0.5) ? pts : null;
     },
     effProf(w) { const rt = this.wallRoofTop(w), rb = this.wallRoofBase(w); if (!rt && !rb) return w.prof || null; const H = (() => { const z = this.wallZ(w); return z.z1 - z.z0; })(); return { top: rt || (w.prof ? w.prof.top : [[0, H], [1, H]]), bot: rb || (w.prof ? w.prof.bot : [[0, 0], [1, 0]]), roof: true }; },
-    wallPieces(w) { const P = this.effProf(w), r = this._wallPiecesRaw(w); return this._cutShafts(P && this.length(w) > 1 ? this._profPieces(w, r, P) : r); },
+    wallPieces(w) { const P = this.effProf(w), r = this._wallPiecesRaw(w); return this._cutWallCuts(w, this._cutShafts(P && this.length(w) > 1 ? this._profPieces(w, r, P) : r)); },
     profEval(pts, f) {
       const n = pts.length; if (!n) return 0; if (f <= pts[0][0]) return pts[0][1]; if (f >= pts[n - 1][0]) return pts[n - 1][1];
       for (let i = 0; i + 1 < n; i++) { const a = pts[i], b = pts[i + 1]; if (f >= a[0] && f <= b[0] && b[0] - a[0] > 1e-9) return a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]); }
@@ -1224,8 +1254,8 @@
     },
     /* đảo mặt trong / mặt ngoài của tường: đảo hướng a↔b (mặt ngoài nằm bên trái hướng a→b); cửa giữ nguyên vị trí vật lý */
     /* ---- Ghim, khớp kiểu, tỷ lệ, tách có khe, cắt tới tường, gắn đỉnh/đáy ---- */
-    elemOf(key) { const C = { w: 'walls', o: 'openings', f: 'floors', c: 'columns', k: 'comps', t: 'stairs', r: 'railings', v: 'curtains', g: 'shafts', l: 'mlines', x: 'texts3d' }[key[0]]; return C && this[C] ? this[C].find((e) => e.id === +key.slice(1)) : null; },
-    pinKeys() { const out = []; for (const [c, k] of [['walls', 'w'], ['openings', 'o'], ['floors', 'f'], ['columns', 'c'], ['comps', 'k'], ['stairs', 't'], ['railings', 'r'], ['curtains', 'v'], ['shafts', 'g'], ['mlines', 'l'], ['texts3d', 'x']]) for (const e of this[c] || []) if (e.pin) out.push(k + e.id); return out; },
+    elemOf(key) { const C = { w: 'walls', o: 'openings', f: 'floors', c: 'columns', k: 'comps', t: 'stairs', r: 'railings', v: 'curtains', g: 'shafts', h: 'wcuts', l: 'mlines', x: 'texts3d' }[key[0]]; return C && this[C] ? this[C].find((e) => e.id === +key.slice(1)) : null; },
+    pinKeys() { const out = []; for (const [c, k] of [['walls', 'w'], ['openings', 'o'], ['floors', 'f'], ['columns', 'c'], ['comps', 'k'], ['stairs', 't'], ['railings', 'r'], ['curtains', 'v'], ['shafts', 'g'], ['wcuts', 'h'], ['mlines', 'l'], ['texts3d', 'x']]) for (const e of this[c] || []) if (e.pin) out.push(k + e.id); return out; },
     setPin(keys, on) { let n = 0; for (const k of keys) { const e = this.elemOf(k); if (e && !!e.pin !== !!on) { if (on) e.pin = true; else delete e.pin; n++; } } return n; },
     /* chụp trạng thái các phần tử đã ghim (không tính cờ ghim) để biết thao tác nào làm đổi chúng */
     pinState() { const m = new Map(); for (const k of this.pinKeys()) { const e = this.elemOf(k), c = Object.assign({}, e); delete c.pin; m.set(k, JSON.stringify(c)); } return m; },

@@ -592,3 +592,13 @@ test('Attach Base to a sloped roof: wall bottom follows the roof surface, top st
   assert.ok(pcs.length >= 1); assert.ok(maxB >= minB);
   assert.ok(d.wallRoofBase(w) === null || d.wallRoofBase(w).some((q) => q[1] > 100), 'roof surface rises along the wall');
 });
+
+test('Wall cut (free sketch on wall face) removes the profile from the wall', () => {
+  const d = oneLevel(); const g = d.addGroup({ thickMm: 200, heightMm: 3000 }); const w = d.addWall([0, 0], [4000, 0], g.id);
+  const area0 = d.wallPieces(w).reduce((s, q) => s + Math.abs(q.poly.reduce((a, p, i) => { const r = q.poly[(i + 1) % q.poly.length]; return a + p[0] * r[1] - r[0] * p[1]; }, 0)) / 2 * (q.z1 - q.z0), 0);
+  assert.ok(d.addWallCut(w.id, [[1000, 500], [2000, 500], [2000, 1500], [1000, 1500]]));
+  assert.ok(d.addWallCut(w.id, [[3000, 500], [3600, 500], [3000, 2000]]));
+  const vol = d.wallPieces(w).reduce((s, q) => { const A = Math.abs(q.poly.reduce((a, p, i) => { const r = q.poly[(i + 1) % q.poly.length]; return a + p[0] * r[1] - r[0] * p[1]; }, 0)) / 2; const h = q.zt ? ((q.zt[0] - q.zb[0]) + (q.zt[1] - q.zb[1])) / 2 : q.z1 - q.z0; return s + A * h; }, 0);
+  const cut = 200 * (1000 * 1000 + 0.5 * 600 * 1500);
+  assert.ok(Math.abs((area0 - vol) - cut) < cut * 0.01, 'removed ' + (area0 - vol) + ' vs ' + cut);
+});
