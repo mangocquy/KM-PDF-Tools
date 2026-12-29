@@ -7389,8 +7389,9 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       if (dist(left, P) &gt; lim * 1.5 || dist(right, P) &gt; lim * 1.5) return null; // góc quá nhọn: để cụt, tránh mũi nhọn dài
       return { left, right, other: o };
     }
-    /* khoảng cao độ [z0,z1] mà tường w chồng lên tường nối ở đầu end; ngoài khoảng này đầu tường cắt vuông góc (không vát) */
-    joinRange(w, end) { const j = this._join(w, end); if (!j) return null; const a = this.wallZ(w), b = this.wallZ(j.other), lo = Math.max(a.z0, b.z0), hi = Math.min(a.z1, b.z1); return hi - lo &gt; 0.5 ? [lo, hi] : null; }
+    /* khoảng cao độ [z0,z1] mà tường w được nối (merge) ở đầu end với tường kia: nếu hai tường có chồng nhau về cao độ thì nối trên TOÀN bộ chiều cao của w
+       (tường cao hơn vẫn vát góc tiếp phía trên tường thấp → một đường giao cắt liên tục, không có nấc/nét cụt); hai tường không chồng nhau về cao độ thì không nối */
+    joinRange(w, end) { const j = this._join(w, end); if (!j) return null; const a = this.wallZ(w), b = this.wallZ(j.other), lo = Math.max(a.z0, b.z0), hi = Math.min(a.z1, b.z1); return hi - lo &gt; 0.5 ? [a.z0, a.z1] : null; }
     /* chia tường thành các khối theo chiều cao: chỗ giao với tường khác thì vát góc, phần nhô ra ngoài thì cắt vuông góc */
     wallSlabs(w) {
       const z = this.wallZ(w), ra = this.joinRange(w, &#39;a&#39;), rb = this.joinRange(w, &#39;b&#39;), br = [z.z0, z.z1];

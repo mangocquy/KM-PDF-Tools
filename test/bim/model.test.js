@@ -69,12 +69,12 @@ test('lưới trục: tên tự tăng, cung, lưu/đọc', () => {
   assert.equal(M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))).grids.length, 3);
 });
 
-test('tường nhô cao hơn tường nối: phần giao vát góc, phần nhô cắt vuông góc', () => {
+test('tường nhô cao hơn tường nối: vẫn nối (merge) vát góc suốt chiều cao, không còn nấc cắt vuông', () => {
   const d = new M.BimDoc(), a = d.addWall([0, 0], [1000, 0], 1); d.addWall([1000, 0], [1000, 1000], 1);
   assert.equal(d.wallSlabs(a).length, 1); d.setWallProps([a.id], { h: 5000 });
-  const sl = d.wallSlabs(a); assert.equal(sl.length, 2); assert.equal(sl[0].ub, true); assert.equal(sl[1].ub, false); assert.equal(sl[1].z0, 3000);
-  nearP(sl[1].poly[1], [1000, 110]); nearP(sl[1].poly[2], [1000, -110]); // phần nhô: đầu tường vuông góc
-  assert.ok(sl[0].poly[2][0] > 1000 + 1); // phần giao: mép vát chạy ra ngoài tim góc
+  const sl = d.wallSlabs(a); assert.equal(sl.length, 1); assert.equal(sl[0].ub, true); assert.equal(sl[0].z0, 0); assert.equal(sl[0].z1, 5000);
+  assert.ok(sl[0].poly[2][0] > 1000 + 1); // mép vát chạy ra ngoài tim góc, liên tục từ chân đến đỉnh
+  d.setWallProps([a.id], { h: 5000, base: 1, baseOff: 4000 }); assert.equal(d.joinRange(a, 'b'), null); // không chồng nhau về cao độ → không nối
 });
 
 test('kích thước: thẳng hàng giữa hai mặt tường, tuyến tính giữa hai đầu, tự mất khi tường bị xóa', () => {
