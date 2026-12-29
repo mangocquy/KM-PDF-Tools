@@ -546,7 +546,7 @@
     if (vis('comps')) for (const c of doc.comps.filter(on)) h += '<g class="cmp' + eCls('k' + c.id) + '"><path class="pl" style="' + (styleOf() === 'shaded' ? 'fill:' + c.color + ';fill-opacity:.35' : 'fill:none') + '" d="M' + doc.compOutline(c).map(sp2).map(fx).join('L') + 'Z' + doc.compParts(c).map((q) => 'M' + q.poly.map(sp2).map(fx).join('L') + 'Z').join('') + '"/></g>';
     if (vis('mlines')) for (const m of doc.mlines.filter(on)) h += '<g class="mln' + eCls('l' + m.id) + '"><path d="M' + fx(sp2(m.a)) + 'L' + fx(sp2(m.b)) + '" style="stroke:' + m.color + '"/></g>';
     if (vis('t3d')) for (const t of doc.texts3d.filter(on)) { const o = t3dOutline(t), q = sp2(t.p), K = S.ann.fs * 0.9; h += '<g class="t3d' + eCls('x' + t.id) + '"><path d="M' + o.map(sp2).map(fx).join('L') + 'Z"/><text transform="translate(' + q[0].toFixed(1) + ' ' + (q[1] - 3).toFixed(1) + ') rotate(' + (-(t.rot || 0)).toFixed(1) + ')" style="font-size:' + K.toFixed(1) + 'px">' + esc(t.text) + '</text></g>'; }
-    if (S.tool === 'comp' && S.curP) { const g = { p: S.curP, rot: S.cmp.rot, w: doc.COMP_DEF(S.cmp.kind).w, d: doc.COMP_DEF(S.cmp.kind).d }; h += '<g class="cmp ghostok"><path class="pl" d="M' + doc.compOutline(g).map(sp2).map(fx).join('L') + 'Z"/></g>'; }
+    if (S.tool === 'comp' && S.curP) { const g = S.cmp.kind === 'fam' ? { kind: 'fam', fam: S.cmp.fam, ftype: S.cmp.ftype, fp: {}, p: S.curP, rot: S.cmp.rot } : { p: S.curP, rot: S.cmp.rot, w: doc.COMP_DEF(S.cmp.kind).w, d: doc.COMP_DEF(S.cmp.kind).d }; h += '<g class="cmp ghostok"><path class="pl" d="M' + doc.compOutline(g).map(sp2).map(fx).join('L') + 'Z"/></g>'; }
     if (S.tool === 'mline' && S.mlp && S.curP) h += '<g class="mln"><path d="M' + fx(sp2(S.mlp)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
     if (S.tool === 'ref' && S.rfp && S.curP) h += '<g class="refl"><path d="M' + fx(sp2(S.rfp)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
     return h;
@@ -1441,7 +1441,7 @@
     }
     if (S.tool === 'comp' || S.tool === 't3d') {
       if (S.view !== 'plan') return toast('Place in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw);
-      commit(() => { if (S.tool === 'comp') { const D = doc.COMP_DEF(S.cmp.kind); doc.addComp(S.cmp.kind, sn.p, { base: S.planLevel, rot: S.cmp.rot }); } else doc.addText3d(sn.p, S.t3.text, { base: S.planLevel, size: S.t3.size, thick: S.t3.thick }); }); return;
+      commit(() => { if (S.tool === 'comp') { if (S.cmp.kind === 'fam') doc.addFamComp(S.cmp.fam, S.cmp.ftype, sn.p, { base: S.planLevel, rot: S.cmp.rot }); else doc.addComp(S.cmp.kind, sn.p, { base: S.planLevel, rot: S.cmp.rot }); } else doc.addText3d(sn.p, S.t3.text, { base: S.planLevel, size: S.t3.size, thick: S.t3.thick }); }); return;
     }
     if (S.tool === 'joingeo' || S.tool === 'unjoingeo' || S.tool === 'jswitch') { joinTool(e); return; }
     if (S.tool === 'cgrid' || S.tool === 'cmull') {
@@ -1795,7 +1795,7 @@
   function createSimilar(key) {
     if (!key) { const w = doc.wall(S.sel[0]); if (!w) return; S.cur = w.grp; setTool('wall'); return; }
     const k = key[0], E = elemOf(key); if (k === 'o') { setTool(E.kind === 'door' ? 'door' : 'window'); return; } const t = SIMILAR[k]; if (!t) return toast('Not supported yet "Create Similar" for this type.', 'err');
-    const sub = k === 'f' ? E.sub : null; setTool(t); if (k === 'k') S.cmp.kind = E.kind; if (sub) S.fsub = sub; renderAll();
+    const sub = k === 'f' ? E.sub : null; setTool(t); if (k === 'k') { S.cmp.kind = E.kind; if (E.kind === 'fam') { S.cmp.fam = E.fam; S.cmp.ftype = E.ftype; } } if (sub) S.fsub = sub; renderAll();
   }
   function pickAt(e) {
     if (cropOut(e)) return null; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], ek = hit2d(e) || (hit && hit.object.userData.key);
@@ -2095,19 +2095,21 @@
     v3d: () => setView('3d'), vplan: () => setView('plan'), vfront: () => setView('front'), vright: () => setView('right'), vback: () => setView('back'), vleft: () => setView('left'),
     lang: () => { if (window.KMI18n) { KMI18n.toggle(); KMI18n.btn(); } },
     grid: () => toggle('showGrid'), edges: () => toggle('showEdges'), wire: () => toggle('wire'), persp: () => toggle('persp3d'), viewrange: openViewRange, vv: openVV, snapGrid: () => toggle('snapGrid'), snapWall: () => toggle('snapWall'), ortho: () => toggle('ortho'),
-    open: () => $('#fileIn').click(),
-    save: () => download((doc.name || 'bim') + '.bim.json', new Blob([JSON.stringify(doc.toJSON(), null, 1)], { type: 'application/json' })),
+    open: () => $('#fileIn').click(), loadfam: () => $('#famIn').click(), famlib: () => famLibDialog(), newfam: () => openFamilyEditor(null),
+    editfam: () => { const E = S.esel && S.esel[0] === 'k' ? elemOf(S.esel) : null; if (E && E.kind === 'fam') return openFamilyEditor(E.fam); const names = doc.familyNames(); if (names.length === 1) return openFamilyEditor(names[0]); toast(names.length ? 'Select a family component first, or double-click a family in Project Browser ▸ Families.' : 'No family in the project. Use Load Family or Sample Families.', 'err'); },
+    save: () => download((doc.name || 'bim') + '.kbm', new Blob([JSON.stringify(Object.assign({ kbm: 1 }, doc.toJSON()), null, 1)], { type: 'application/json' })),
     png: () => { if (isSheet()) { exportSheet('svg'); return; } if (isSec()) { const sc = curSec(), o = DR.toSvg(DR.render(doc, { kind: 'section', section: sc, flip: sc.flip }, { viewProp: doc.viewProp(vkey()) }), doc.viewProp(vkey()).scale || 100); download(sc.name + '.svg', new Blob([o.svg], { type: 'image/svg+xml' })); return; } if (!renderer) return; dirty = true; placeCamera(); renderer.render(scene, cam); canvas.toBlob((b) => b && download((doc.name || 'bim') + '.png', b), 'image/png'); },
     new: () => { if (doc.walls.length && !window.confirm('Create a new project? Unsaved walls will be lost.')) return; endDraft(); doc = new MD.BimDoc(); S.sel = []; S.tabs = []; S.cur = doc.groups[0].id; S.undo = []; S.redo = []; changed(); fit(); },
     addgroup: () => { let g; commit(() => { g = newGroupFrom(S.cur); }); S.cur = g.id; renderAll(); setTool('wall'); }
   };
   function toggle(k) { S[k] = !S[k]; if (k === 'wire' || k === 'showEdges' || k === 'showGrid') rebuild(); syncTools(); redraw(); }
+  $('#famIn').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; const r = new FileReader(); r.onload = () => openKbfText(r.result, f.name); r.readAsText(f); });
   $('#fileIn').addEventListener('change', (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    const r = new FileReader(); r.onload = () => { try { const d = MD.BimDoc.fromJSON(JSON.parse(r.result)); endDraft(); doc = d; S.sel = []; S.tabs = []; S.cur = doc.groups[0].id; S.undo = []; S.redo = []; changed(); fit(); toast('Opened ' + f.name, 'ok'); } catch (x) { toast('Could not read the file: ' + x.message, 'err'); } };
+    const r = new FileReader(); r.onload = () => { try { const raw = JSON.parse(r.result); if (raw && raw.kbf !== undefined && raw.family) { openKbfText(r.result, f.name); return; } const d = MD.BimDoc.fromJSON(raw); endDraft(); doc = d; S.sel = []; S.tabs = []; S.cur = doc.groups[0].id; S.undo = []; S.redo = []; changed(); fit(); toast('Opened ' + f.name, 'ok'); } catch (x) { toast('Could not read the file: ' + x.message, 'err'); } };
     r.readAsText(f);
   });
-  document.addEventListener('click', (e) => { const jb = e.target.closest('[data-jact]'); if (jb) { const a = jb.dataset.ja, b = jb.dataset.jb; commit(() => { if (jb.dataset.jact === 'unjoin') doc.removeJoin(a, b); else doc.switchJoin(a, b); }); return; } if (e.target.closest('[data-cgreset]') && S.esel && S.esel[0] === 'v') { const id = +S.esel.slice(1); commit(() => doc.resetCurtainGrid(id)); return; } const ga = e.target.closest('[data-gact]'); if (ga) { const a = ga.dataset.gact, g = doc.mgroup(S.mgs); if (a === 'make') { CMD.mgmake(); return; } if (!g) return; if (a === 'move' || a === 'copy') groupMove(g.id, [S.gdx, S.gdy], a === 'copy'); else if (a === 'ungroup') { commit(() => doc.removeMGroup(g.id)); S.mgs = null; renderAll(); } else if (a === 'del') { const mem = g.members.filter(memberOk); commit(() => { for (const k of mem) doc.removeKey(k); doc.removeMGroup(g.id); }); S.mgs = null; S.esel = null; S.sel = []; renderAll(); } return; } const te = e.target.closest('[data-tyedit]'); if (te) { const c = te.dataset.tyedit; openTypeDlg(c, +te.dataset.tyid || (c === 'column' ? S.ctype : c === 'floor' ? S.ftype : S.otype[c])); return; } { if (e.target.closest('[data-arapply]')) { CMD.arrayApply(); return; } const ns = e.target.closest('[data-newsch]'); if (ns) { let sc; commit(() => { sc = doc.addSchedule(ns.dataset.newsch); }); setView('sch:' + sc.id); return; } const sa = e.target.closest('[data-schact]'); if (sa) { const sc = curSch(); if (!sc) return; const act = sa.dataset.schact; if (act === 'del') { commit(() => doc.removeSchedule(sc.id)); setView('plan'); } else if (act === 'csv') { const d = doc.scheduleData(sc.cat), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + CSV([d.cols].concat(d.rows, d.tot ? [d.tot] : []))], { type: 'text/csv' })); a.download = sc.name + '.csv'; a.click(); } else window.print(); return; } }
+  document.addEventListener('click', (e) => { const fe0 = e.target.closest('#props [data-fedit]'); if (fe0) { openFamilyEditor(fe0.dataset.fedit); return; } const jb = e.target.closest('[data-jact]'); if (jb) { const a = jb.dataset.ja, b = jb.dataset.jb; commit(() => { if (jb.dataset.jact === 'unjoin') doc.removeJoin(a, b); else doc.switchJoin(a, b); }); return; } if (e.target.closest('[data-cgreset]') && S.esel && S.esel[0] === 'v') { const id = +S.esel.slice(1); commit(() => doc.resetCurtainGrid(id)); return; } const ga = e.target.closest('[data-gact]'); if (ga) { const a = ga.dataset.gact, g = doc.mgroup(S.mgs); if (a === 'make') { CMD.mgmake(); return; } if (!g) return; if (a === 'move' || a === 'copy') groupMove(g.id, [S.gdx, S.gdy], a === 'copy'); else if (a === 'ungroup') { commit(() => doc.removeMGroup(g.id)); S.mgs = null; renderAll(); } else if (a === 'del') { const mem = g.members.filter(memberOk); commit(() => { for (const k of mem) doc.removeKey(k); doc.removeMGroup(g.id); }); S.mgs = null; S.esel = null; S.sel = []; renderAll(); } return; } const te = e.target.closest('[data-tyedit]'); if (te) { const c = te.dataset.tyedit; openTypeDlg(c, +te.dataset.tyid || (c === 'column' ? S.ctype : c === 'floor' ? S.ftype : S.otype[c])); return; } { if (e.target.closest('[data-arapply]')) { CMD.arrayApply(); return; } const ns = e.target.closest('[data-newsch]'); if (ns) { let sc; commit(() => { sc = doc.addSchedule(ns.dataset.newsch); }); setView('sch:' + sc.id); return; } const sa = e.target.closest('[data-schact]'); if (sa) { const sc = curSch(); if (!sc) return; const act = sa.dataset.schact; if (act === 'del') { commit(() => doc.removeSchedule(sc.id)); setView('plan'); } else if (act === 'csv') { const d = doc.scheduleData(sc.cat), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + CSV([d.cols].concat(d.rows, d.tot ? [d.tot] : []))], { type: 'text/csv' })); a.download = sc.name + '.csv'; a.click(); } else window.print(); return; } }
     if (e.target.closest('[data-newsheet]')) { CMD.newsheet(); return; } const sa = e.target.closest('[data-shact]'); if (sa) { shAct(sa.dataset.shact); return; } const so = e.target.closest('[data-secopen]'); if (so) { setView('sec:' + so.dataset.secopen); return; } const dk = e.target.closest('[data-dkind]'); if (dk && !dk.disabled) { endDraft(); S.dkind = dk.dataset.dkind; if (S.tool !== 'dim') setTool('dim'); else renderAll(); return; } const fs2 = e.target.closest('[data-fshape]'); if (fs2 && !fs2.disabled) { endDraft(); S.fshape = fs2.dataset.fshape; if (S.tool !== 'floor') setTool('floor'); else renderAll(); return; } const gs = e.target.closest('[data-gshape]'); if (gs && !gs.disabled) { endDraft(); S.gshape = gs.dataset.gshape; if (S.tool !== 'grid') setTool('grid'); else renderAll(); return; } const sh = e.target.closest('[data-shape]'); if (sh && !sh.disabled) { setShape(sh.dataset.shape); return; } const b = e.target.closest('[data-cmd]'); if (b && !b.disabled && CMD[b.dataset.cmd]) { CMD[b.dataset.cmd](); return; } const v = e.target.closest('.vctl [data-view]'); if (v) setView(v.dataset.view); });
 
 
@@ -2233,7 +2235,7 @@
       { label: 'Select', btns: [{ label: 'Modify', ico: 'select', cmd: 'select', tool: 'select', big: true }] },
       { label: 'Structure', btns: [so('Structural column', 'column'), so('Beam', 'beam'), so('Brace', 'mline'), so('Foundation', 'floor'), so('Structural floor', 'floor'), so('Structural wall', 'wall')] }
     ] },
-    { id: 'insert', label: 'Insert', panels: [{ label: 'Input', btns: [{ label: 'Link PDF', ico: 'pdf', cmd: 'inspdf', title: 'Insert page 1 of a PDF as the plan underlay' }, { label: 'Link CAD', ico: 'mline', cmd: 'inscad', title: 'Insert a CAD underlay from a DXF file' }, { label: 'Image', ico: 'image', cmd: 'insimg', title: 'Insert an underlay image (PNG/JPG) into the plan' }] }] },
+    { id: 'insert', label: 'Insert', panels: [{ label: 'Input', btns: [{ label: 'Link PDF', ico: 'pdf', cmd: 'inspdf', title: 'Insert page 1 of a PDF as the plan underlay' }, { label: 'Link CAD', ico: 'mline', cmd: 'inscad', title: 'Insert a CAD underlay from a DXF file' }, { label: 'Image', ico: 'image', cmd: 'insimg', title: 'Insert an underlay image (PNG/JPG) into the plan' }] }, { label: 'Family', btns: [{ label: 'Load Family', ico: 'open', cmd: 'loadfam', title: 'Load a family file (.kbf) into the project' }, { label: 'Sample Families', ico: 'component', cmd: 'famlib', title: 'Load a sample family: desk, chair, column, light, door, window' }, { label: 'New Family', ico: 'new', cmd: 'newfam', title: 'Create a new family (parameters, types, parametric geometry)' }, { label: 'Edit Family', ico: 'component', cmd: 'editfam', title: 'Edit the family of the selected component' }] }] },
     { id: 'annot', label: 'Annotate', panels: [{ label: 'Select', btns: [{ label: 'Modify', ico: 'select', cmd: 'select', tool: 'select', big: true }] },
       { label: 'Dimension', btns: [Object.assign({}, I.dimA, { label: 'Aligned' }), Object.assign({}, I.dimL, { label: 'Linear' }), Object.assign({}, I.dimAng, { label: 'Angular' }), Object.assign({}, I.dimAng3, { label: 'Angle (points)' }), Object.assign({}, I.dimR, { label: 'Radial' }), Object.assign({}, I.dimD, { label: 'Diameter' }), Object.assign({}, I.dimArc, { label: 'Arc Length' }), Object.assign({}, I.elevP, { label: 'Spot Elevation' }), Object.assign({}, I.coordP, { label: 'Spot Coordinate' }), Object.assign({}, I.slopeP, { label: 'Spot Slope' })] },
       { label: 'Detail', btns: [{ label: 'Detail Line', ico: 'dline', cmd: 'ndline', tool: 'ndline', title: 'Detail Line: 2D line that exists only in this view' }, { label: 'Region', ico: 'region', cmd: 'nregion', tool: 'nregion', title: 'Filled Region: closed boundary with a hatch pattern' }, { label: 'Component', ico: 'dcomp', cmd: 'ndcomp', tool: 'ndcomp', title: 'Detail Component: 2D detail block (timber, steel plate, concrete block)' }, { label: 'Revision Cloud', ico: 'cloud', cmd: 'ncloud', tool: 'ncloud', title: 'Revision Cloud: closed cloud outline around a changed area' }, { label: 'Insulation', ico: 'insul', cmd: 'ninsul', tool: 'ninsul', title: 'Insulation: batting symbol along a line' }] },
@@ -2502,7 +2504,7 @@
   const etype = (name, ico, sub) => '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + (ICONS[ico] || ICONS.wall) + '</svg></div><div class="psel"><div class="pk">' + name + '</div><b>' + esc(sub || name) + '</b></div></div>';
   function applyElemProp(t) {
     const k = S.esel; if (!k) return; const id = +k.slice(1), f = t.dataset.ep; let v = t.type === 'number' ? parseFloat(String(t.value).replace(',', '.')) : t.type === 'checkbox' ? t.checked : t.value; if (t.type === 'number' && !Number.isFinite(v)) return renderProps();
-    const run = () => (f === 'type' ? doc.setElemType(k[0] === 'c' ? 'column' : k[0] === 'f' ? 'floor' : elemOf(k).kind, elemOf(k), +v) : k[0] === 's' ? doc.setSection(id, { [f]: v }) : k[0] === 'f' ? doc.setFloor(id, { [f]: v }) : k[0] === 't' ? doc.setStair(id, { [f]: v }) : k[0] === 'r' ? doc.setRailing(id, { [f]: v }) : k[0] === 'n' ? doc.setNote(id, { [f]: v }) : k[0] === 'k' ? doc.setComp(id, { [f]: v }) : k[0] === 'g' ? doc.setShaft(id, { [f]: v }) : k[0] === 'u' ? doc.setUnder(id, { [f]: v }) : k[0] === 'v' ? doc.setCurtain(id, { [f]: v }) : k[0] === 'l' ? doc.setMLine(id, { [f]: v }) : k[0] === 'p' ? doc.setRef(id, { [f]: v }) : k[0] === 'x' ? doc.setText3d(id, { [f]: v }) : k[0] === 'm' ? doc.setRoom(id, { [f]: v }) : k[0] === 'a' ? doc.setArea(id, { [f]: v }) : k[0] === 'c' ? doc.setColumn(id, { [f]: v }) : doc.setOpening(id, { [f]: v })), snap = snapshot(), ok = run(); restore(snap);
+    const run = () => (k[0] === 'k' && (f === 'ftype' || f.startsWith('fi:')) ? (f === 'ftype' ? doc.setFamType(id, v) : doc.setFamInst(id, f.slice(3), v)) : f === 'type' ? doc.setElemType(k[0] === 'c' ? 'column' : k[0] === 'f' ? 'floor' : elemOf(k).kind, elemOf(k), +v) : k[0] === 's' ? doc.setSection(id, { [f]: v }) : k[0] === 'f' ? doc.setFloor(id, { [f]: v }) : k[0] === 't' ? doc.setStair(id, { [f]: v }) : k[0] === 'r' ? doc.setRailing(id, { [f]: v }) : k[0] === 'n' ? doc.setNote(id, { [f]: v }) : k[0] === 'k' ? doc.setComp(id, { [f]: v }) : k[0] === 'g' ? doc.setShaft(id, { [f]: v }) : k[0] === 'u' ? doc.setUnder(id, { [f]: v }) : k[0] === 'v' ? doc.setCurtain(id, { [f]: v }) : k[0] === 'l' ? doc.setMLine(id, { [f]: v }) : k[0] === 'p' ? doc.setRef(id, { [f]: v }) : k[0] === 'x' ? doc.setText3d(id, { [f]: v }) : k[0] === 'm' ? doc.setRoom(id, { [f]: v }) : k[0] === 'a' ? doc.setArea(id, { [f]: v }) : k[0] === 'c' ? doc.setColumn(id, { [f]: v }) : doc.setOpening(id, { [f]: v })), snap = snapshot(), ok = run(); restore(snap);
     if (!ok) { toast('Invalid value or not enough room on the wall.', 'err'); return renderProps(); } commit(run);
   }
   function extraSecs(E, k) {
@@ -2697,7 +2699,7 @@
     } else if (S.tool === 'curtain') {
       h += etype('Curtain wall', 'curtain', 'Drawing') + psec('Drawing', prow('Level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">Click 2 points to draw a curtain wall (3000 high, 1500×1000 grid; edit in properties).</p>';
     } else if (S.tool === 'comp') {
-      h += etype('Component', 'component', 'Placing') + psec('Placing', prow('Kind', '<select data-cmp="kind">' + Object.keys(MD.COMP_LIB).map((k) => '<option value="' + k + '"' + (S.cmp.kind === k ? ' selected' : '') + '>' + esc(MD.COMP_LIB[k].name) + '</option>').join('') + '</select>') + prow('Rotate (degrees)', '<input type="number" data-cmp="rot" step="15" value="' + S.cmp.rot + '">') + prow('Level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">Click to place. You can change the size in properties after placing. Esc to finish.</p>';
+      h += etype('Component', 'component', 'Placing') + psec('Placing', (S.cmp.kind === 'fam' ? prow('Family', esc(S.cmp.fam), 'ro') + prow('Type', '<select data-cmp="ftype">' + (doc.family(S.cmp.fam) ? doc.family(S.cmp.fam).types : []).map((t) => '<option value="' + esc(t.name) + '"' + (t.name === S.cmp.ftype ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>') : prow('Kind', '<select data-cmp="kind">' + Object.keys(MD.COMP_LIB).map((k) => '<option value="' + k + '"' + (S.cmp.kind === k ? ' selected' : '') + '>' + esc(MD.COMP_LIB[k].name) + '</option>').join('') + '</select>')) + prow('Rotate (degrees)', '<input type="number" data-cmp="rot" step="15" value="' + S.cmp.rot + '">') + prow('Level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">Click to place. You can change the size in properties after placing. Esc to finish.</p>';
     } else if (S.tool === 't3d') {
       h += etype('3D Text', 'text3d', 'Placing') + psec('Placing', prow('Text', '<input type="text" data-t3="text" value="' + esc(S.t3.text) + '">') + prow('Text height (mm)', '<input type="number" data-t3="size" step="50" value="' + S.t3.size + '">') + prow('Thickness (mm)', '<input type="number" data-t3="thick" step="10" value="' + S.t3.thick + '">')) + '<p class="hintp">Click to place 3D text (the click point is the start of the text line).</p>';
     } else if (S.tool === 'mline' || S.tool === 'ref') {
@@ -2748,6 +2750,8 @@
         h += etype('Curtain wall', 'curtain', 'Curtain wall ' + E.id) + psec('Constraints', prow('Level', ps('base', lvl, E.base)) + prow('Height offset (mm)', pn('baseOff', E.baseOff)) + prow('Cao (mm)', pn('h', E.h, 100)) + prow('Length (mm)', f2(MD.dist(E.a, E.b)), 'ro'))
           + psec('Grid & mullions', prow('Horizontal spacing (mm)', pn('spU', E.spU, 50)) + prow('Vertical spacing (mm)', pn('spV', E.spV, 50)) + prow('Number of mullions', String(doc.curtainGrid(E).us.length - (E.rm || []).length), 'ro') + prow('Add horizontal grid (mm)', '<input type="number" data-cgv="1" step="100" placeholder="elevation from base">') + prow('Grid', '<button class="btn" data-cgreset="1">Reset grid</button>', 'ro') + prow('With mullions', ps('mull', [[1, 'Yes'], [0, 'None']], E.mull ? 1 : 0)) + prow('Mullion width (mm)', pn('mw', E.mw, 5)) + prow('Mullion depth (mm)', pn('md', E.md, 10)))
           + psec('Material', prow('Glass color', pc('color', E.color)) + prow('Transparency (0-1)', pn('glaze', E.glaze, 0.05)) + prow('Mullion color', pc('mcolor', E.mcolor)) + prow('Mark', pt('mark', E.mark)));
+      } else if (k === 'k' && E.kind === 'fam') {
+        h += famCompProps(E, { pn, ps, pt, lvl });
       } else if (k === 'k') {
         const L = MD.COMP_LIB[E.kind] || { name: E.kind };
         h += etype('Component', 'component', L.name + ' ' + E.id) + psec('Constraints', prow('Level', ps('base', lvl, E.base)) + prow('Height offset (mm)', pn('baseOff', E.baseOff)) + prow('Rotate (degrees)', pn('rot', E.rot, 15)) + prow('Position X (mm)', pn('px', E.p[0], 1)) + prow('Position Y (mm)', pn('py', E.p[1], 1)))
@@ -2863,7 +2867,8 @@
     if (tab === 'families') {
       const gs = doc.groups.map((g) => { const ws = doc.walls.filter((w) => w.grp === g.id); return nd('g' + g.id, '<span class="sw" style="background:' + g.color + '"></span>' + esc(g.name) + ' <span class="pill">' + ws.length + '</span>', ws.map((w) => nd('w' + w.id, 'Wall ' + w.id + ' · ' + fmtM(doc.length(w)), [], { leaf: 1, on: S.sel.includes(w.id), attr: 'data-w="' + w.id + '"', txt: 'Wall ' + w.id })), { open: 1, txt: g.name }); });
       const gr = doc.grids.map((g) => nd('gr' + g.id, 'Grid ' + esc(g.name), [], { leaf: 1, on: S.gsel === g.id, attr: 'data-gr="' + g.id + '"', txt: 'Grid ' + g.name }));
-      const cats = ['Door', 'Window', 'Column', 'Floor', 'Roof', 'Ceiling', 'Stairs', 'Railing', 'Room', 'Furniture', 'Electrical fixtures', 'Plumbing fixtures', 'Curtain wall'].map((c, i) => empty('c' + i, c));
+      const famNode = (name) => { const f = doc.family(name); return nd('ff' + name, esc(name) + ' <span class="pill">' + doc.familyUses(name) + '</span>', f.types.map((t) => nd('ft' + name + '|' + t.name, esc(t.name), [], { leaf: 1, attr: 'data-ftype="' + esc(name) + '" data-ftn="' + esc(t.name) + '" title="Click to place"', txt: t.name })).concat([nd('fe' + name, '✎ Edit family…', [], { leaf: 1, attr: 'data-fedit="' + esc(name) + '"', txt: 'Edit family ' + name })]), { txt: name, open: 1 }); };
+      const cats = ['Floor', 'Roof', 'Ceiling', 'Stairs', 'Railing', 'Room', 'Curtain wall'].map((c, i) => empty('c' + i, c)).concat(Object.keys(FM.CATEGORIES).map((c) => { const ns = doc.familyNames().filter((n) => doc.family(n).category === c); return nd('fc' + c, c + ' <span class="pill">' + ns.length + '</span>', ns.map(famNode), { txt: c, dim: !ns.length, open: ns.length ? 1 : 0 }); }));
       return [nd('froot', 'Families', [nd('fw', 'Wall <span class="pill">' + doc.walls.length + '</span>', [nd('fwb', 'Basic wall', gs, { open: 1 })], { open: 1, txt: 'Wall' }), nd('fgr', 'Grid <span class="pill">' + doc.grids.length + '</span>', gr, { txt: 'Grid', dim: !gr.length }), nd('fdm', 'Dimension <span class="pill">' + doc.dims.length + '</span>', [], { txt: 'Dimension', dim: 1 })].concat(cats), { open: 1 })];
     }
     if (tab === 'groups') return [nd('grroot', 'Groups', [empty('gd', 'Detail'), empty('gm', 'Model')], { open: 1 })];
@@ -2910,7 +2915,9 @@
     const tg = e.target.closest('[data-tg]'); if (tg) { const k = tg.dataset.tg; S.bOpen[k] = !(k in S.bOpen ? S.bOpen[k] : openDef(k)); return renderBrowser(); }
     const v = e.target.closest('[data-v]'); if (v) return setView(v.dataset.v, false, v.dataset.lv ? +v.dataset.lv : 0);
     const w = e.target.closest('[data-w]'); if (w) { setTool('select'); setSel([+w.dataset.w]); return; }
-    const gr = e.target.closest('[data-gr]'); if (gr) { setTool('select'); selectGrid(+gr.dataset.gr); }
+    const gr = e.target.closest('[data-gr]'); if (gr) { setTool('select'); selectGrid(+gr.dataset.gr); return; }
+    const ft = e.target.closest('[data-ftype]'); if (ft) return famPlace(ft.dataset.ftype, ft.dataset.ftn);
+    const fe = e.target.closest('[data-fedit]'); if (fe) return openFamilyEditor(fe.dataset.fedit);
   });
   function applyGridProp(t) {
     const g = doc.grid(S.gsel); if (!g) return; const k = t.dataset.gp;
@@ -2957,7 +2964,7 @@
     if (t.dataset.cgv && S.esel && S.esel[0] === 'v') { const v = parseFloat(t.value), id = +S.esel.slice(1); t.value = ''; if (Number.isFinite(v)) { let ok = false; commit(() => { ok = doc.addCurtainCut(id, 'v', v); }); if (!ok) toast('The elevation must be within the curtain wall height and at least 50 mm from other grid lines.', 'err'); } return; }
     if (t.dataset.gname !== undefined) { const g = doc.mgroup(S.mgs); if (g) commit(() => doc.setMGroup(g.id, { name: t.value })); return; }
     if (t.dataset.gd) { const v = parseFloat(t.value); if (Number.isFinite(v)) S[t.dataset.gd] = v; return; }
-    if (t.dataset.cmp) { const k = t.dataset.cmp; if (k === 'kind') { S.cmp.kind = t.value; redraw(); } else { const v = parseFloat(t.value); if (Number.isFinite(v)) S.cmp.rot = v; redraw(); } return; }
+    if (t.dataset.cmp) { const k = t.dataset.cmp; if (k === 'kind') { S.cmp.kind = t.value; redraw(); } else if (k === 'ftype') { S.cmp.ftype = t.value; redraw(); } else { const v = parseFloat(t.value); if (Number.isFinite(v)) S.cmp.rot = v; redraw(); } return; }
     if (t.dataset.t3) { const k = t.dataset.t3; if (k === 'text') { if (t.value.trim()) S.t3.text = t.value; } else { const v = parseFloat(t.value); if (Number.isFinite(v) && v > 0) S.t3[k] = v; } return; }
     if (t.dataset.sgap) { const v = parseFloat(t.value); if (Number.isFinite(v) && v > 0) S.sgap = v; return; }
     if (t.dataset.mircopy) { S.mirCopy = t.checked; return; }
@@ -3023,6 +3030,163 @@
     document.body.appendChild(m); m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') m.remove(); });
     m.addEventListener('click', (e) => { const b = e.target.closest('[data-sp]'); if (!b && e.target !== m) return; if (b && b.dataset.sp === 'fix') { let n = 0; commit(() => { n = doc.spellFix(); }); toast('Fixed ' + n + ' text(s).', 'ok'); renderAll(); } m.remove(); });
   };
-  window.__bim = { cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
+  /* ===================== FAMILY (.kbf): nạp, thư viện mẫu, đặt, trình soạn thảo ===================== */
+  const FM = window.KMBim.family;
+  const famFmt = (v) => (typeof v === 'number' ? String(Math.round(v * 1000) / 1000) : String(v));
+  /* nạp một family vào project; trùng tên thì hỏi ghi đè (instance sẵn có đi theo bản mới) */
+  function loadFamilyUI(fam, quiet) {
+    const exists = !!doc.family(fam.name); if (exists && !window.confirm('Family "' + fam.name + '" already exists in this project. Replace it? (existing instances follow the new version)')) return null;
+    let out = null; commit(() => { out = doc.loadFamily(fam, { replace: exists }); }); if (!out || !out.ok) { toast('Cannot load family: ' + ((out && out.msg) || 'invalid'), 'err'); return null; }
+    if (!quiet) toast((out.replaced ? 'Updated family ' : 'Loaded family ') + out.name + ' (' + fam.types.length + ' types). Project Browser ▸ Families: pick a type to place it.', 'ok'); return out.name;
+  }
+  function openKbfText(text, fname) { let fam; try { fam = FM.parseFile(text); } catch (e) { return toast((fname ? fname + ': ' : '') + e.message, 'err'); } loadFamilyUI(fam); S.bTab = 'families'; renderAll(); }
+  function famPlace(name, ftype) {
+    const f = doc.family(name); if (!f) return; const t = f.types.some((q) => q.name === ftype) ? ftype : f.types[0].name;
+    if (FM.CATEGORIES[f.category].host === 'wall') { S.og = null; return toast('Doors / windows families are placed on walls — coming in the next step.', 'err'); }
+    S.cmp = Object.assign(S.cmp || {}, { kind: 'fam', fam: name, ftype: t, rot: (S.cmp && S.cmp.rot) || 0 }); setTool('comp'); S.cmp.kind = 'fam'; S.cmp.fam = name; S.cmp.ftype = t; renderAll(); toast('Click in Plan to place ' + name + ' – ' + t + '. Esc to finish.');
+  }
+  function famLibDialog() {
+    const old = document.getElementById('famLibModal'); if (old) old.remove(); const m = document.createElement('div'); m.id = 'famLibModal'; m.className = 'modal'; m.style.zIndex = 70; const samples = FM.SAMPLES();
+    m.innerHTML = '<div class="dlg" style="width:560px"><div class="dh">Sample family library<button class="x" data-fl="close">✕</button></div><div class="db" style="display:block"><table class="fe-t"><tr><th>Family</th><th>Category</th><th>Types</th><th></th></tr>'
+      + samples.map((f, i) => '<tr><td><b>' + esc(f.name) + '</b><div class="fe-n">' + esc(f.note) + '</div></td><td>' + esc(f.category) + '</td><td>' + f.types.length + '</td><td><button class="pbtn" data-fl="' + i + '">' + (doc.family(f.name) ? 'Reload' : 'Load') + '</button></td></tr>').join('') + '</table></div></div>';
+    document.body.appendChild(m); m.addEventListener('click', (e) => { const b = e.target.closest('[data-fl]'); if (e.target === m || (b && b.dataset.fl === 'close')) return m.remove(); if (b) { loadFamilyUI(samples[+b.dataset.fl]); m.remove(); } });
+  }
+  /* thuộc tính của một instance family: Type, tham số instance (sửa được), tham số type (xem), kích thước */
+  function famCompProps(E, H) {
+    const f = doc.family(E.fam), b = doc.famBuild(E), fv = (v) => (typeof v === 'boolean' ? (v ? 'Yes' : 'No') : typeof v === 'number' ? famFmt(v) : esc(v));
+    if (!f) return etype('Component', 'component', E.fam) + psec('Family', prow('Family', esc(E.fam) + ' (missing from project)', 'ro'));
+    const inst = f.params.filter((p) => p.inst), typ = f.params.filter((p) => !p.inst);
+    const ctl = (p) => { const cur = b.vals[p.name], f2 = 'fi:' + p.name; if (p.formula) return fv(cur) + ' <span class="fe-n">= ' + esc(p.formula) + '</span>'; if (p.kind === 'yesno') return '<input type="checkbox" data-ep="' + f2 + '"' + (cur ? ' checked' : '') + '>'; if (p.kind === 'material') return '<select data-ep="' + f2 + '">' + doc.materials.map((m) => '<option' + (m.name === cur ? ' selected' : '') + ' value="' + esc(m.name) + '">' + esc(m.name) + '</option>').join('') + '</select>'; if (p.kind === 'text') return H.pt(f2, cur); return H.pn(f2, cur, p.kind === 'angle' ? 5 : 10); };
+    return etype('Component', 'component', E.fam + ' – ' + E.ftype)
+      + psec('Constraints', prow('Level', H.ps('base', H.lvl, E.base)) + prow('Height offset (mm)', H.pn('baseOff', E.baseOff)) + prow('Rotate (degrees)', H.pn('rot', E.rot, 15)) + prow('Position X (mm)', H.pn('px', E.p[0], 1)) + prow('Position Y (mm)', H.pn('py', E.p[1], 1)))
+      + psec('Family', prow('Family', esc(E.fam), 'ro') + prow('Category', esc(f.category), 'ro') + prow('Type', H.ps('ftype', f.types.map((t) => [t.name, t.name]), E.ftype)) + prow('', '<button class="pbtn" data-fedit="' + esc(E.fam) + '">✎ Edit family…</button>'))
+      + (inst.length ? psec('Instance parameters', inst.map((p) => prow(esc(p.name), ctl(p))).join('')) : '')
+      + (typ.length ? psec('Type parameters (edit in family)', typ.map((p) => prow(esc(p.name), fv(b.vals[p.name]), 'ro')).join('')) : '')
+      + psec('Dimensions', prow('Width (mm)', famFmt(b.bbox.w), 'ro') + prow('Depth (mm)', famFmt(b.bbox.d), 'ro') + prow('Height (mm)', famFmt(b.bbox.h), 'ro'))
+      + (b.errors.length ? psec('Warnings', b.errors.map((x) => prow('⚠', esc(x), 'ro')).join('')) : '') + psec('Identity', prow('Mark', H.pt('mark', E.mark)));
+  }
+  /* ---- trình soạn thảo family ---- */
+  const FE = { m: null, fam: null, orig: null, tab: 'params', gsel: 0, type: '', inst: {}, dirty: false, rd: null };
+  const feGet = (path) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), FE.fam);
+  function feSet(path, v) { const ks = path.split('.'), last = ks.pop(), o = ks.reduce((q, k) => q[k], FE.fam); if (v === undefined) delete o[last]; else o[last] = v; FE.dirty = true; }
+  function feRenameParam(oldN, newN) {
+    const re = new RegExp('\\b' + oldN + '\\b', 'g'), sub = (s) => (typeof s === 'string' ? s.replace(re, newN) : s);
+    for (const p of FE.fam.params) if (p.formula) p.formula = sub(p.formula);
+    for (const g of FE.fam.geom) { for (const k of ['x0', 'x1', 'y0', 'y1', 'z0', 'z1', 'cx', 'cy', 'r', 'vis']) if (g[k] !== undefined) g[k] = sub(g[k]); if (g.color === oldN) g.color = newN; if (g.pts) g.pts = g.pts.map((q) => [sub(q[0]), sub(q[1])]); }
+    for (const t of FE.fam.types) if (oldN in t.v) { t.v[newN] = t.v[oldN]; delete t.v[oldN]; } if (FE.inst[oldN] !== undefined) { FE.inst[newN] = FE.inst[oldN]; delete FE.inst[oldN]; }
+  }
+  const feNewFam = () => FM.makeFamily({ name: 'Family_1', category: 'Furniture', params: [{ name: 'Width', kind: 'length', value: 600 }, { name: 'Depth', kind: 'length', value: 600 }, { name: 'Height', kind: 'length', value: 800 }],
+    types: [{ name: 'Type 1', v: {} }], geom: [{ id: 'g1', name: 'Block', shape: 'box', x0: '-Width / 2', x1: 'Width / 2', y0: '-Depth / 2', y1: 'Depth / 2', z0: '0', z1: 'Height', color: '#b8b0a4' }] });
+  function openFamilyEditor(name) {
+    const old = document.getElementById('famModal'); if (old) { feClose(true); }
+    const src = name ? doc.family(name) : null; if (name && !src) return toast('Family not found.', 'err');
+    FE.fam = src ? JSON.parse(JSON.stringify(src)) : feNewFam(); FE.orig = src ? src.name : null; FE.tab = 'params'; FE.gsel = 0; FE.type = FE.fam.types[0].name; FE.inst = {}; FE.dirty = false;
+    const m = document.createElement('div'); m.id = 'famModal'; m.className = 'modal'; m.style.zIndex = 70; document.body.appendChild(m); FE.m = m; feRender(); feInitPreview();
+    m.addEventListener('click', feClick); m.addEventListener('input', feInput); m.addEventListener('change', feChange);
+  }
+  function feClose(force) { if (!FE.m) return; if (!force && FE.dirty && !window.confirm('Close the family editor without loading the changes into the project?')) return; if (FE.rd) { FE.rd.cancelled = true; try { FE.rd.renderer.dispose(); } catch (e) { /* bỏ qua */ } FE.rd = null; } FE.m.remove(); FE.m = null; }
+  const feKindOpts = (cur) => FM.PKIND.map((k) => '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + k + '</option>').join('');
+  function feValInput(path, p, val, ph) {
+    if (p.kind === 'yesno') return '<input type="checkbox" data-fe="' + path + '" data-t="b"' + (val ? ' checked' : '') + '>';
+    return '<input type="' + (p.kind === 'text' || p.kind === 'material' ? 'text' : 'number') + '" step="any" data-fe="' + path + '" data-t="' + (p.kind === 'text' || p.kind === 'material' ? 's' : 'n') + '" value="' + esc(val === undefined ? '' : famFmt(val)) + '"' + (ph !== undefined ? ' placeholder="' + esc(famFmt(ph)) + '"' : '') + '>';
+  }
+  function feTabHtml() {
+    const f = FE.fam;
+    if (FE.tab === 'params') return '<table class="fe-t"><tr><th>Name</th><th>Kind</th><th>Instance</th><th>Value</th><th>Formula</th><th></th></tr>' + f.params.map((p, i) => '<tr><td><input type="text" data-fe="params.' + i + '.name" data-t="id" value="' + esc(p.name) + '"></td><td><select data-fe="params.' + i + '.kind" data-t="s" data-re="1">' + feKindOpts(p.kind) + '</select></td><td><input type="checkbox" data-fe="params.' + i + '.inst" data-t="b"' + (p.inst ? ' checked' : '') + ' title="Instance parameter: each placed object has its own value. Unchecked = type parameter."></td><td>' + feValInput('params.' + i + '.value', p, p.value) + '</td><td><input type="text" data-fe="params.' + i + '.formula" data-t="s" value="' + esc(p.formula || '') + '" placeholder="e.g. Width / 2"></td><td><button class="pbtn" data-fa="delParam" data-i="' + i + '">✕</button></td></tr>').join('') + '</table><button class="pbtn" data-fa="addParam" style="width:auto;margin-top:6px">＋ Add parameter</button><p class="fe-n">Formulas: + − * / ^ %, min, max, abs, round, roundup, sqrt, sin, cos (degrees), if(cond, a, b), and / or / not, comparisons. Parameter names: letters, digits, underscore.</p>';
+    if (FE.tab === 'types') {
+      const tp = f.params.filter((p) => !p.inst && !p.formula);
+      return '<table class="fe-t"><tr><th>Type name</th>' + tp.map((p) => '<th>' + esc(p.name) + '</th>').join('') + '<th></th></tr>' + f.types.map((t, i) => '<tr><td><input type="text" data-fe="types.' + i + '.name" data-t="s" value="' + esc(t.name) + '"></td>' + tp.map((p) => '<td>' + feValInput('types.' + i + '.v.' + p.name, p, t.v[p.name], p.value) + '</td>').join('') + '<td style="white-space:nowrap"><button class="pbtn" data-fa="dupType" data-i="' + i + '" title="Duplicate">⧉</button> <button class="pbtn" data-fa="delType" data-i="' + i + '">✕</button></td></tr>').join('') + '</table><button class="pbtn" data-fa="addType" style="width:auto;margin-top:6px">＋ Add type</button><p class="fe-n">Leave a cell empty to use the default value from the Parameters tab. Only type parameters without a formula appear here.</p>';
+    }
+    if (FE.tab === 'geom') {
+      const g = f.geom[FE.gsel], list = f.geom.map((q, i) => '<div class="fe-g' + (i === FE.gsel ? ' on' : '') + '" data-fa="selGeom" data-i="' + i + '">' + ({ box: '▭', cyl: '◯', prism: '⬠' }[q.shape] || '·') + ' ' + esc(q.name || q.id) + '</div>').join('');
+      let form = '<p class="fe-n">No solid. Add one below.</p>';
+      if (g) {
+        const P = 'geom.' + FE.gsel + '.', fld = (k, lab) => '<label>' + lab + '<input type="text" data-fe="' + P + k + '" data-t="s" value="' + esc(g[k]) + '"></label>';
+        form = '<label>Name<input type="text" data-fe="' + P + 'name" data-t="s" value="' + esc(g.name) + '"></label>';
+        if (g.shape === 'box') form += '<div class="fe-grid">' + fld('x0', 'X min') + fld('x1', 'X max') + fld('y0', 'Y min') + fld('y1', 'Y max') + fld('z0', 'Z bottom') + fld('z1', 'Z top') + '</div>';
+        else if (g.shape === 'cyl') form += '<div class="fe-grid">' + fld('cx', 'Center X') + fld('cy', 'Center Y') + fld('r', 'Radius') + fld('z0', 'Z bottom') + fld('z1', 'Z top') + '<label>Segments<input type="number" min="6" max="48" data-fe="' + P + 'seg" data-t="n" value="' + (g.seg || 20) + '"></label></div>';
+        else form += '<div class="fe-grid">' + fld('z0', 'Z bottom') + fld('z1', 'Z top') + '</div><table class="fe-t"><tr><th>#</th><th>X</th><th>Y</th><th></th></tr>' + (g.pts || []).map((q, i) => '<tr><td>' + (i + 1) + '</td><td><input type="text" data-fe="' + P + 'pts.' + i + '.0" data-t="s" value="' + esc(q[0]) + '"></td><td><input type="text" data-fe="' + P + 'pts.' + i + '.1" data-t="s" value="' + esc(q[1]) + '"></td><td><button class="pbtn" data-fa="delPt" data-i="' + i + '">✕</button></td></tr>').join('') + '</table><button class="pbtn" data-fa="addPt" style="width:auto">＋ Point</button>';
+        const hex = /^#[0-9a-fA-F]{6}$/.test(g.color) ? g.color : '#b8b0a4';
+        form += '<div class="fe-grid"><label>Color / material<input type="text" data-fe="' + P + 'color" data-t="s" value="' + esc(g.color) + '" placeholder="#aabbcc or a material parameter"></label><label>Pick color<input type="color" data-fe="' + P + 'color" data-t="s" data-re="1" value="' + hex + '"></label></div><label>Visible when (yes/no formula, empty = always)<input type="text" data-fe="' + P + 'vis" data-t="s" value="' + esc(g.vis || '') + '" placeholder="e.g. Has_Drawer"></label><button class="pbtn" data-fa="delGeom" style="width:auto;margin-top:6px">Delete this solid</button>';
+      }
+      return '<div class="fe-gw"><div class="fe-gl">' + list + '<button class="pbtn" data-fa="addGeom" data-s="box">＋ Box</button><button class="pbtn" data-fa="addGeom" data-s="cyl">＋ Cylinder</button><button class="pbtn" data-fa="addGeom" data-s="prism">＋ Prism</button></div><div class="fe-gf">' + form + '</div></div><p class="fe-n">Coordinates in mm: X across (centered), Y depth (centered), Z up from the floor / insertion level. Any field can be a number or a formula using parameters.</p>';
+    }
+    const host = FM.CATEGORIES[f.category].host;
+    return '<label>Family name<input type="text" data-fe="name" data-t="s" value="' + esc(f.name) + '"></label><label>Category<select data-fe="category" data-t="s" data-re="1">' + Object.keys(FM.CATEGORIES).map((c) => '<option value="' + c + '"' + (c === f.category ? ' selected' : '') + '>' + c + ' – ' + FM.CATEGORIES[c].label + '</option>').join('') + '</select></label><label>Note<input type="text" data-fe="note" data-t="s" value="' + esc(f.note || '') + '"></label><p class="fe-n">Host: <b>' + (host === 'wall' ? 'wall-based (door / window: cuts an opening using Width / Height / Sill)' : 'free-standing (placed on a level)') + '</b>. File extension: .kbf</p>';
+  }
+  function feErrors() { const e = FM.validate(FE.fam); if (!e.length) { try { const b = FM.build(FE.fam, FE.type, FE.inst); for (const x of b.errors) e.push(x); } catch (x) { e.push(x.message); } } return e; }
+  function feRender() {
+    const f = FE.fam, m = FE.m; if (!m) return; if (!f.types.some((t) => t.name === FE.type)) FE.type = f.types[0].name;
+    const ip = f.params.filter((p) => p.inst && !p.formula);
+    const sel = m.querySelector('.fe-body'), sc = sel ? sel.scrollTop : 0, err = feErrors();
+    m.innerHTML = '<div class="dlg fe"><div class="dh">Family Editor – ' + esc(f.name) + '<span class="fe-n" style="margin-left:12px;font-weight:400">' + esc(f.category) + '</span><button class="x" data-fa="close">✕</button></div><div class="fe-main"><div class="fe-left"><div class="fe-tabs">' + [['params', 'Parameters'], ['types', 'Types'], ['geom', 'Geometry'], ['info', 'Info']].map(([k, l]) => '<button data-fa="tab" data-k="' + k + '"' + (FE.tab === k ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div><div class="fe-body">' + feTabHtml() + '</div></div>'
+      + '<div class="fe-right"><canvas id="feCv" width="520" height="400"></canvas><div class="fe-prev"><label>Preview type <select data-fe-prev="type">' + f.types.map((t) => '<option' + (t.name === FE.type ? ' selected' : '') + ' value="' + esc(t.name) + '">' + esc(t.name) + '</option>').join('') + '</select></label>' + ip.map((p) => '<label>' + esc(p.name) + ' ' + (p.kind === 'yesno' ? '<input type="checkbox" data-fe-prev="' + esc(p.name) + '"' + ((FE.inst[p.name] === undefined ? p.value : FE.inst[p.name]) ? ' checked' : '') + '>' : '<input type="' + (p.kind === 'text' || p.kind === 'material' ? 'text' : 'number') + '" step="any" data-fe-prev="' + esc(p.name) + '" value="' + esc(famFmt(FE.inst[p.name] === undefined ? p.value : FE.inst[p.name])) + '" style="width:90px">') + '</label>').join('') + '</div><div class="fe-err" id="feErr">' + (err.length ? err.map((x) => '<div>⚠ ' + esc(x) + '</div>').join('') : '<div class="ok">✓ Family is valid</div>') + '</div></div></div>'
+      + '<div class="fe-foot"><button class="pbtn" data-fa="save">Save .kbf file</button><button class="pbtn" data-fa="load">Load into project</button><button class="pbtn" data-fa="loadclose">Load &amp; close</button><button class="pbtn" data-fa="close">Close</button></div></div>';
+    const nb = m.querySelector('.fe-body'); if (nb) nb.scrollTop = sc; feInitPreview();
+  }
+  function feRefresh() { const el = FE.m && FE.m.querySelector('#feErr'); if (el) { const err = feErrors(); el.innerHTML = err.length ? err.map((x) => '<div>⚠ ' + esc(x) + '</div>').join('') : '<div class="ok">✓ Family is valid</div>'; } feDrawPreview(); }
+  function feInput(e) {
+    const t = e.target, pv = t.dataset.fePrev; if (pv !== undefined) return;
+    const path = t.dataset.fe; if (!path || t.dataset.re === '1' || t.type === 'checkbox') return; feApply(t); FE.m.querySelector('.dh').firstChild.textContent = 'Family Editor – ' + FE.fam.name; clearTimeout(FE.tm); FE.tm = setTimeout(feRefresh, 120);
+  }
+  function feApply(t) {
+    const path = t.dataset.fe, ty = t.dataset.t; let v = t.value;
+    if (ty === 'n') { if (v === '' && path.includes('.v.')) { feSet(path, undefined); return; } const n = parseFloat(v); if (!Number.isFinite(n)) return; v = n; } else if (ty === 'b') v = t.checked;
+    else if (ty === 'id') { const oldN = feGet(path); v = String(v).replace(/\s+/g, '_').replace(/[^A-Za-z0-9_]/g, ''); if (!v) return; if (oldN !== v) { feSet(path, v); feRenameParam(oldN, v); return; } }
+    if (path.endsWith('.value') && path.startsWith('params.')) { const p = feGet(path.replace(/\.value$/, '')); try { v = FM.coerce(p.kind, v); } catch (x) { return; } }
+    feSet(path, v);
+  }
+  function feChange(e) {
+    const t = e.target, pv = t.dataset.fePrev; if (pv !== undefined) { if (pv === 'type') FE.type = t.value; else { const p = FE.fam.params.find((q) => q.name === pv); try { FE.inst[pv] = FM.coerce(p.kind, t.type === 'checkbox' ? t.checked : t.value); } catch (x) { /* bỏ qua */ } } feRefresh(); return; }
+    if (!t.dataset.fe) return; feApply(t); if (t.dataset.re === '1' || t.type === 'checkbox' || t.dataset.t === 'id') feRender(); else feRefresh();
+  }
+  function feClick(e) {
+    const b = e.target.closest('[data-fa]'); if (e.target === FE.m) return; if (!b) return; const a = b.dataset.fa, i = +b.dataset.i, f = FE.fam;
+    if (a === 'close') { feClose(false); return; }
+    if (a === 'tab') { FE.tab = b.dataset.k; return feRender(); }
+    if (a === 'selGeom') { FE.gsel = i; return feRender(); }
+    if (a === 'save') { const err = FM.validate(f); if (err.length) return toast('Cannot save: ' + err[0], 'err'); download(f.name + '.kbf', new Blob([FM.serialize(f)], { type: 'application/json' })); FE.dirty = false; return toast('Saved ' + f.name + '.kbf', 'ok'); }
+    if (a === 'load' || a === 'loadclose') { const err = FM.validate(f); if (err.length) return toast('Cannot load: ' + err[0], 'err'); feLoad(); if (a === 'loadclose') feClose(true); else feRender(); return; }
+    if (a === 'addParam') { let n = 1; while (f.params.some((p) => p.name === 'Param' + n)) n++; f.params.push(FM.normParam({ name: 'Param' + n, kind: 'length', value: 100 })); }
+    else if (a === 'delParam') { const nm = f.params[i].name; f.params.splice(i, 1); for (const t of f.types) delete t.v[nm]; }
+    else if (a === 'addType') { let n = f.types.length + 1; while (f.types.some((t) => t.name === 'Type ' + n)) n++; f.types.push({ name: 'Type ' + n, v: {} }); }
+    else if (a === 'dupType') { const t = JSON.parse(JSON.stringify(f.types[i])); t.name += ' copy'; while (f.types.some((q) => q.name === t.name)) t.name += '_'; f.types.splice(i + 1, 0, t); }
+    else if (a === 'delType') { if (f.types.length < 2) return toast('A family needs at least one type.', 'err'); f.types.splice(i, 1); }
+    else if (a === 'addGeom') { const s = b.dataset.s, n = f.geom.length + 1; f.geom.push(FM.normGeom(s === 'cyl' ? { shape: 'cyl', name: 'Cylinder', cx: '0', cy: '0', r: '100', z0: '0', z1: '100' } : s === 'prism' ? { shape: 'prism', name: 'Prism', z0: '0', z1: '100', pts: [['-100', '-100'], ['100', '-100'], ['0', '100']] } : { shape: 'box', name: 'Box', x0: '-100', x1: '100', y0: '-100', y1: '100', z0: '0', z1: '100' })); f.geom[f.geom.length - 1].id = 'g' + Date.now().toString(36) + n; FE.gsel = f.geom.length - 1; }
+    else if (a === 'delGeom') { f.geom.splice(FE.gsel, 1); FE.gsel = Math.max(0, FE.gsel - 1); }
+    else if (a === 'addPt') { const g = f.geom[FE.gsel]; g.pts.push(['0', '0']); }
+    else if (a === 'delPt') { const g = f.geom[FE.gsel]; if (g.pts.length > 3) g.pts.splice(i, 1); else return toast('A prism needs at least 3 points.', 'err'); }
+    FE.dirty = true; feRender();
+  }
+  function feLoad() {
+    const f = JSON.parse(JSON.stringify(FE.fam)); let name = null;
+    if (FE.orig && doc.family(FE.orig)) { let r = null; commit(() => { r = doc.updateFamily(FE.orig, f); }); if (!r.ok) { if (r.err === 'exists') return toast('Another family already uses the name "' + f.name + '".', 'err'); return toast('Cannot load: ' + (r.msg || r.err), 'err'); } name = r.name; toast('Family ' + name + ' updated in the project (existing instances follow).', 'ok'); }
+    else name = loadFamilyUI(f); if (!name) return; FE.orig = name; FE.dirty = false; S.bTab = 'families'; renderAll();
+  }
+  /* ---- xem trước 3D (renderer riêng, xoay bằng kéo chuột, zoom bằng lăn chuột) ---- */
+  function feInitPreview() {
+    const cv = FE.m && FE.m.querySelector('#feCv'); if (!cv) return; if (FE.rd) { FE.rd.cancelled = true; try { FE.rd.renderer.dispose(); } catch (e) { /* bỏ qua */ } }
+    const renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true }); renderer.setSize(cv.width, cv.height, false); renderer.setClearColor(0xf1f3f8);
+    const sc = new T.Scene(); sc.add(new T.HemisphereLight(0xffffff, 0x8a8f9a, 0.95)); const dl = new T.DirectionalLight(0xffffff, 0.55); dl.position.set(2, 4, 3); sc.add(dl);
+    const grid = new T.GridHelper(4, 16, 0x9aa3b5, 0xcbd1de); sc.add(grid); const grp = new T.Group(); sc.add(grp); const cam = new T.PerspectiveCamera(35, cv.width / cv.height, 0.01, 100);
+    const rd = { renderer, sc, grp, cam, yaw: FE.rd ? FE.rd.yaw : 0.75, pitch: FE.rd ? FE.rd.pitch : 0.45, dist: FE.rd ? FE.rd.dist : 0, ctr: new T.Vector3(), cancelled: false }; FE.rd = rd;
+    let drag = null; cv.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); }); cv.addEventListener('pointerup', () => { drag = null; });
+    cv.addEventListener('pointermove', (e) => { if (!drag) return; rd.yaw -= (e.clientX - drag.x) * 0.008; rd.pitch = Math.max(-1.4, Math.min(1.4, rd.pitch + (e.clientY - drag.y) * 0.008)); drag = { x: e.clientX, y: e.clientY }; feShot(); });
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); rd.dist *= e.deltaY > 0 ? 1.1 : 0.9; feShot(); }, { passive: false }); feDrawPreview(true);
+  }
+  function feShot() { const rd = FE.rd; if (!rd) return; const d = rd.dist; rd.cam.position.set(rd.ctr.x + d * Math.cos(rd.pitch) * Math.sin(rd.yaw), rd.ctr.y + d * Math.sin(rd.pitch), rd.ctr.z + d * Math.cos(rd.pitch) * Math.cos(rd.yaw)); rd.cam.lookAt(rd.ctr); rd.renderer.render(rd.sc, rd.cam); }
+  function feDrawPreview(fit) {
+    const rd = FE.rd; if (!rd) return; for (const c of rd.grp.children.slice()) { rd.grp.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); }
+    let b; try { b = FM.build(FE.fam, FE.type, FE.inst); } catch (e) { feShot(); return; }
+    const root = new T.Group(); root.rotation.x = -Math.PI / 2; root.scale.setScalar(MM); rd.grp.add(root);
+    for (const s of b.solids) {
+      const shp = new T.Shape(s.poly.map((p) => new T.Vector2(p[0], p[1]))), geo = new T.ExtrudeGeometry(shp, { depth: s.z1 - s.z0, bevelEnabled: false }), col = s.color || (s.mat ? doc.matShade(s.mat, '#b8b0a4') : '#b8b0a4');
+      const mesh = new T.Mesh(geo, new T.MeshStandardMaterial({ color: col, roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })); mesh.position.z = s.z0; root.add(mesh);
+      const ln = new T.LineSegments(new T.EdgesGeometry(geo, 30), new T.LineBasicMaterial({ color: 0x222222 })); ln.position.z = s.z0; root.add(ln);
+    }
+    const bb = b.bbox, h = Math.max(bb.w, bb.d, bb.h) * MM; rd.ctr.set((bb.x0 + bb.x1) / 2 * MM, (bb.z0 + bb.z1) / 2 * MM, -(bb.y0 + bb.y1) / 2 * MM);
+    if (fit || !rd.dist) rd.dist = Math.max(0.8, h * 2.6); const g = rd.sc.children.find((c) => c.isGridHelper); if (g) g.scale.setScalar(Math.max(1, Math.ceil(h * 2 / 4))); feShot();
+  }
+  window.__bim = { famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
