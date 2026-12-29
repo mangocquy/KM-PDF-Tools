@@ -414,6 +414,26 @@
   };
   const MODT = { copy: 'copy', align: 'align', mirpick: 'mirror', mirdraw: 'mirror', offset: 'offset', trim: 'trim', trimm: 'trim', split: 'split', splitg: 'split', array: 'array', paste: 'paste', joingeo: 'join', unjoingeo: 'join', jswitch: 'join', measure: 'measure', rotate: 'rotate' };
   const _curCache = {};
+  /* con trỏ khi vẽ (toàn app): dấu thập + hình nhỏ bên cạnh cho biết đang vẽ hình gì (chữ nhật / tròn / cung / đa giác); vẽ đường thẳng thì chỉ dấu thập */
+  const _dcCache = {};
+  function drawCursor(kind) {
+    if (_dcCache[kind]) return _dcCache[kind];
+    const st = (d) => '<g fill="none"><path ' + d + ' stroke="#fff" stroke-width="3.2"/><path ' + d + ' stroke="#111" stroke-width="1.3"/></g>';
+    const ic = { rect: st('d="M22 22h13v9H22z"'), circle: st('d="M28.5 21.5a5.5 5.5 0 1 0 .01 0z"'), arc: st('d="M22 32a7.5 7.5 0 0 1 13-7"'), poly: st('d="M28.5 21l6.5 5-2.5 7h-8l-2.5-7z"') }[kind] || '';
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M12 2V22M2 12H22" stroke="#fff" stroke-width="3.4"/><path d="M12 2V22M2 12H22" stroke="#111" stroke-width="1.3"/>' + ic + '</svg>';
+    return (_dcCache[kind] = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '") 12 12, crosshair');
+  }
+  const DRAW_T = new Set(['wall', 'grid', 'floor', 'column', 'stair', 'railing', 'shaft', 'curtain', 'mline', 'ref', 'sep', 'room', 'area', 'rooffp', 'level', 'section', 'scope', 'dim', 'text', 't3d']);
+  function drawKind() {
+    const t = S.tool; if (!(DRAW_T.has(t) || NOTE_T[t] || POLY_N[t])) return null;
+    if (t === 'rooffp') { const R = S.rf; if (!R || R.mode === 'sel') return null; return R.mode === 'rect' ? 'rect' : 'line'; }
+    if (t === 'wall') return { rect: 'rect', circle: 'circle', arc: 'arc', polygon: 'poly' }[S.shape] || 'line';
+    if (t === 'floor') return S.fshape === 'rect' ? 'rect' : 'poly';
+    if (t === 'grid') return S.gshape === 'arc' ? 'arc' : 'line';
+    if (t === 'shaft') return 'rect'; if (POLY_N[t]) return 'poly';
+    return 'line';
+  }
+  const drawCur = () => { const k = drawKind(); return k ? drawCursor(k) : null; };
   function toolCursor(t) {
     const g = MODG[MODT[t]]; if (!g) return null; if (_curCache[t]) return _curCache[t];
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M3 2v19l5-5 4 9 3-1.5-4-8.5h7z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/><circle cx="29" cy="29" r="9.5" fill="#1f6feb" stroke="#fff" stroke-width="1.5"/><g transform="translate(21 21)" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="' + g + '"/></g></svg>';
@@ -438,9 +458,9 @@
       { const k2 = S.view === 'plan' ? hit2d(e) : null; if (k2) { el = k2; w = null; g = null; } }
     }
     if (sc && (w !== null || g !== null || el)) sc = 0; if (cr && cr[0] === 's') sc = S.scsel;
-    if (w === S.hoverW && g === S.hoverG && el === S.hoverE && sc === (S.hoverS || 0) && cr === (S.hoverC || '')) return;
+    if (w === S.hoverW && g === S.hoverG && el === S.hoverE && sc === (S.hoverS || 0) && cr === (S.hoverC || '')) { const dc = drawCur(); if (dc && canvas.style.cursor !== dc) canvas.style.cursor = dc; return; }
     const scChg = sc !== (S.hoverS || 0); S.hoverW = w; S.hoverG = g; S.hoverE = el; S.hoverS = sc; S.hoverC = cr; if (scChg && S.view === '3d') rebuildScopes(); applyHover();
-    canvas.style.cursor = S.tool === 'move' ? 'move' : toolCursor(S.tool) ? toolCursor(S.tool) : ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? 'pointer' : (S.tool === 'wall' || S.tool === 'grid' ? 'crosshair' : 'default');
+    canvas.style.cursor = S.tool === 'move' ? 'move' : drawCur() ? drawCur() : toolCursor(S.tool) ? toolCursor(S.tool) : ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? 'pointer' : (drawCur() || 'default');
   }
   canvas.addEventListener('pointerleave', () => { if (S.hoverW !== null || S.hoverG !== null || S.hoverE || S.hoverS) { S.hoverW = null; S.hoverG = null; S.hoverE = null; S.hoverS = 0; S.hoverC = ''; applyHover(); } });
   $('#bubbles').addEventListener('pointerover', (e) => { const b = e.target.closest('.bub'); if (b && S.tool === 'select') { S.hoverW = null; S.hoverG = +b.dataset.gid; applyHover(); } });
@@ -1984,7 +2004,7 @@
     if (S.tool === 'select' && S.view === '3d' && !nav) { const g3 = crop3GripAt(e); if (g3) { canvas.style.cursor = g3.e === 'l' || g3.e === 'r' ? 'ew-resize' : 'ns-resize'; S.cr3 = true; } else if (S.cr3) { S.cr3 = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'select' && S.view === 'plan' && !nav && !S.crd) { const cg = cropGripAt(e); if (cg) { canvas.style.cursor = cg.e === 'l' || cg.e === 'r' ? 'ew-resize' : 'ns-resize'; S.crCur = true; } else if (S.crCur) { S.crCur = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'section') { const rw = groundAt(e); if (rw) { S.gripRef = S.secp || null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
-    if (S.view === '3d' && S.rf && S.rf.fs && S.tool === 'rooffp') { const q = fsPoint(e); canvas.style.cursor = fsCursor(S.rf.mode); if (q) { S.curP = q; S.curRaw = q; S.snap = null; redraw(); } return; }
+    if (S.view === '3d' && S.rf && S.rf.fs && S.tool === 'rooffp') { const q = fsPoint(e); canvas.style.cursor = drawCur() || 'default'; if (q) { S.curP = q; S.curRaw = q; S.snap = null; redraw(); } return; }
     if (S.view === '3d' && (S.tool === 'face' || S.tool === 'dormer') && !S.rf) { fsHover(e); return; }
     if ((S.tool === 'rooffp' || S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = S.tool === 'rooffp' ? rfSnap(e, rw) : snapPlan(e, rw); S.curP = sn.p; S.curRaw = rw; S.snap = sn; redraw(); } }
     if ((S.tool === 'room' || S.tool === 'area') && S.view === 'plan') { const rw = groundAt(e); const pv = rw ? doc.faceAt(S.planLevel, rw, S.tool === 'room') : null; if (JSON.stringify(pv) !== JSON.stringify(S.rprev)) { S.rprev = pv; redraw(); } }
@@ -3595,14 +3615,6 @@
     let ang = Math.atan2(dy, dx) * 180 / Math.PI; if (ang > 90 || ang < -90) ang += 180; const mx = (A[0] + B[0]) / 2 + nx, my = (A[1] + B[1]) / 2 + ny, col = '#2f6fdf';
     return '<path d="M' + F(A[0] + nx, A[1] + ny) + 'L' + F(B[0] + nx, B[1] + ny) + 'M' + F(A[0], A[1]) + 'L' + F(A[0] + nx * 1.15, A[1] + ny * 1.15) + 'M' + F(B[0], B[1]) + 'L' + F(B[0] + nx * 1.15, B[1] + ny * 1.15) + '" style="fill:none;stroke:' + col + ';stroke-width:1;vector-effect:non-scaling-stroke"/><circle cx="' + A[0].toFixed(1) + '" cy="' + A[1].toFixed(1) + '" r="3.2" fill="#6f93d8"/><circle cx="' + B[0].toFixed(1) + '" cy="' + B[1].toFixed(1) + '" r="3.2" fill="#6f93d8"/><text transform="translate(' + F(mx + nx * 0.25, my + ny * 0.25) + ') rotate(' + ang.toFixed(1) + ')" text-anchor="middle" style="fill:' + col + ';font:600 11px Segoe UI,Arial,sans-serif">' + f2(fsLen(a, b)) + '</text>';
   }
-  /* con trỏ trong khung vẽ: dấu thập + hình nhỏ cho biết đang vẽ gì (chữ nhật / đường) */
-  const _fsCur = {};
-  function fsCursor(mode) {
-    if (mode === 'sel') return 'default'; if (_fsCur[mode]) return _fsCur[mode];
-    const ic = mode === 'rect' ? '<rect x="21" y="21" width="13" height="9" fill="none" stroke="#111" stroke-width="1.6"/><rect x="22" y="22" width="11" height="7" fill="none" stroke="#fff" stroke-width=".8"/>' : '<path d="M21 31L34 21" stroke="#111" stroke-width="2.4"/><path d="M21 31L34 21" stroke="#fff" stroke-width="1"/>';
-    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M12 2V22M2 12H22" stroke="#fff" stroke-width="3.4"/><path d="M12 2V22M2 12H22" stroke="#111" stroke-width="1.4"/>' + ic + '</svg>';
-    return (_fsCur[mode] = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '") 12 12, crosshair');
-  }
   function fsPoint(e) { const F = S.rf && S.rf.fs; if (!F) return null; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const pl = new T.Plane(new T.Vector3(F.n[0], F.n[2], -F.n[1]), -F.c * MM), t = new T.Vector3(); if (!raycaster.ray.intersectPlane(pl, t)) return null; return [t.x / MM, -t.z / MM]; }
   function openStart(kind, host, face) {
     if (!face && S.view !== 'plan') setView('plan'); S.esel = null; S.sel = []; S.fsH = null; clearFs(); rfNew(null); setTool('rooffp'); const R = S.rf; if (face) R.fs = { n: face.n.slice(), c: face.c, key: face.key }; const up = doc.levels.filter((l) => l.elev > doc.level(S.planLevel).elev + 1).sort((x, y) => x.elev - y.elev)[0];
@@ -3887,7 +3899,7 @@
   canvas.addEventListener('pointermove', (e) => {
     const R = S.rf; if (S.tool !== 'rooffp' || !R) return; if (R.fs && S.view === '3d') return; const raw = groundAt(e); if (!raw) return;
     if (rfDrag) { e.stopImmediatePropagation(); const sn = rfSnap(e, raw); const dl = [sn.p[0] - rfDrag.start[0], sn.p[1] - rfDrag.start[1]]; if (Math.hypot(dl[0], dl[1]) > 1 || rfDrag.moved) { rfDrag.moved = true; rfApplyDrag(dl); renderProps(); redraw(); } return; }
-    canvas.style.cursor = rfOverSel(raw) ? 'move' : (R.mode === 'walls' ? 'default' : (toolCursor(S.tool) || (R.mode === 'sel' ? 'default' : 'crosshair')));
+    canvas.style.cursor = rfOverSel(raw) ? 'move' : (R.mode === 'walls' ? 'default' : (drawCur() || toolCursor(S.tool) || (R.mode === 'sel' ? 'default' : 'crosshair')));
   }, true);
   const rfDragEnd = (e) => { if (!rfDrag) return; const mv = rfDrag.moved; rfDrag = null; if (mv) { S.rf.noClick = true; setTimeout(() => { if (S.rf) S.rf.noClick = false; }, 0); } syncRibbon(); renderProps(); redraw(); };
   canvas.addEventListener('pointerup', rfDragEnd, true); canvas.addEventListener('pointercancel', rfDragEnd, true);
