@@ -367,6 +367,28 @@
     { const tol = mmPerPx(raw) * 6; for (const s of doc.seps) { if (s.base !== S.planLevel) continue; const ab = [s.b[0] - s.a[0], s.b[1] - s.a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1], t = Math.max(0, Math.min(1, ((raw[0] - s.a[0]) * ab[0] + (raw[1] - s.a[1]) * ab[1]) / (L2 || 1))); if (Math.hypot(raw[0] - s.a[0] - ab[0] * t, raw[1] - s.a[1] - ab[1] * t) <= tol) return 'q' + s.id; } }
     return null;
   }
+  /* con trỏ có biểu tượng phụ cho các lệnh Modify: mũi tên + huy hiệu nhỏ ở góc dưới phải */
+  const MODG = {
+    move: 'M8 1v14M1 8h14M8 1l-2 2M8 1l2 2M8 15l-2-2M8 15l2-2M1 8l2-2M1 8l2 2M15 8l-2-2M15 8l-2 2',
+    copy: 'M5 5h8v8H5zM3 11V3h8',
+    align: 'M3 2v12M3 5h10M3 8h6M3 11h8',
+    rotate: 'M13 8a5 5 0 1 1-2-4M11 1v3h3',
+    mirror: 'M8 1v14M2 12L6 4v8zM14 12L10 4v8z',
+    offset: 'M2 4h12M2 8h12M2 12h12M5 1v14',
+    trim: 'M2 14V4h6M2 8h12',
+    split: 'M3 3l10 10M13 3L3 13',
+    array: 'M2 2h4v4H2zM10 2h4v4h-4zM2 10h4v4H2zM10 10h4v4h-4z',
+    paste: 'M4 3h8v11H4zM6 1h4v3H6z',
+    join: 'M6 10l4-4M4 8a3 3 0 0 1 0-4l1-1a3 3 0 0 1 4 0M12 8a3 3 0 0 1 0 4l-1 1a3 3 0 0 1-4 0',
+    measure: 'M1 11L11 1l4 4L5 15zM4 8l2 2M7 5l2 2M10 2l2 2'
+  };
+  const MODT = { move: 'move', copy: 'copy', align: 'align', mirpick: 'mirror', mirdraw: 'mirror', offset: 'offset', trim: 'trim', trimm: 'trim', split: 'split', splitg: 'split', array: 'array', paste: 'paste', joingeo: 'join', unjoingeo: 'join', jswitch: 'join', measure: 'measure', rotate: 'rotate' };
+  const _curCache = {};
+  function toolCursor(t) {
+    const g = MODG[MODT[t]]; if (!g) return null; if (_curCache[t]) return _curCache[t];
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M3 2v19l5-5 4 9 3-1.5-4-8.5h7z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/><circle cx="29" cy="29" r="9.5" fill="#1f6feb" stroke="#fff" stroke-width="1.5"/><g transform="translate(21 21)" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="' + g + '"/></g></svg>';
+    return (_curCache[t] = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '") 3 2, default');
+  }
   const KNIFE = 'url("data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%2732%27 height=%2732%27 viewBox=%270 0 32 32%27><path d=%27M2 30 L6 18 L22 4 L28 10 L14 26 Z%27 fill=%27%23e8eef9%27 stroke=%27%23101722%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/><path d=%27M6 18 L14 26%27 stroke=%27%23101722%27 stroke-width=%271.6%27/><path d=%27M20 6 L26 12 L30 8 L24 2 Z%27 fill=%27%23c77d3a%27 stroke=%27%23101722%27 stroke-width=%271.4%27/></svg>") 3 29, crosshair';
   /* 3D: khung đường cắt vuông góc trên tiết diện tường tại điểm chuột (công cụ Tách) */
   function knife3d() {
@@ -388,7 +410,7 @@
     if (sc && (w !== null || g !== null || el)) sc = 0; if (cr && cr[0] === 's') sc = S.scsel;
     if (w === S.hoverW && g === S.hoverG && el === S.hoverE && sc === (S.hoverS || 0) && cr === (S.hoverC || '')) return;
     const scChg = sc !== (S.hoverS || 0); S.hoverW = w; S.hoverG = g; S.hoverE = el; S.hoverS = sc; S.hoverC = cr; if (scChg && S.view === '3d') rebuildScopes(); applyHover();
-    canvas.style.cursor = ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? 'pointer' : (S.tool === 'wall' || S.tool === 'grid' ? 'crosshair' : 'default');
+    canvas.style.cursor = toolCursor(S.tool) ? toolCursor(S.tool) : ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? 'pointer' : (S.tool === 'wall' || S.tool === 'grid' ? 'crosshair' : 'default');
   }
   canvas.addEventListener('pointerleave', () => { if (S.hoverW !== null || S.hoverG !== null || S.hoverE || S.hoverS) { S.hoverW = null; S.hoverG = null; S.hoverE = null; S.hoverS = 0; S.hoverC = ''; applyHover(); } });
   $('#bubbles').addEventListener('pointerover', (e) => { const b = e.target.closest('.bub'); if (b && S.tool === 'select') { S.hoverW = null; S.hoverG = +b.dataset.gid; applyHover(); } });
@@ -1917,7 +1939,7 @@
   }
   function pickFile(accept, cb) { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => { const f = i.files[0]; if (f) cb(f); }; i.click(); }
   const odefOf = (k) => { if (S.ofam && doc.family(S.ofam.fam)) { const sz = doc._famOpenSize({ wall: 0, fam: S.ofam.fam, ftype: S.ofam.ftype, fp: {} }); return { w: sz.w, h: sz.h, sill: sz.sill }; } return S.odef[k]; };
-  function setTool(t) { S.ofam = null; if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); disposeGroup(mvOv); S.emv = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = ['wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'; if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
+  function setTool(t) { S.ofam = null; if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); disposeGroup(mvOv); S.emv = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = toolCursor(t) || (['wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'); if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
   function createSimilarSel() {
     if (S.sel.length === 1 && doc.wall(S.sel[0])) { const w = doc.wall(S.sel[0]); S.cur = w.grp; setTool('wall'); toast('Create Similar: draw a wall of the same type "' + doc.group(w.grp).name + '".'); return; }
     const k = S.esel; if (k && k[0] === 'o') { const o = doc.openings.find((q) => q.id === +k.slice(1)); if (o) { setTool(o.kind === 'door' ? 'door' : 'window'); toast('Create Similar: place ' + (o.kind === 'door' ? 'door' : 'window') + '.'); return; } }
