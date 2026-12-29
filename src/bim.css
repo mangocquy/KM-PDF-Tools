@@ -425,3 +425,12 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .rp.ico .bb{padding:2px}.rp.ico .bb svg,.rp.ico .bb svg.cic{width:18px;height:18px}.stk .bb.ic{padding:2px}.stk .bb.ic svg,.stk .bb.ic svg.cic{width:18px;height:18px}.rp.ico .rb{padding-top:2px}.stk{padding-top:2px}
 .stk .bb{padding-top:1px;padding-bottom:1px}.stk .bb.ic{padding:2px}
 .rp.ico .gsz{height:24px;display:flex;align-items:center;padding:0 0 0 4px}.rp.ico .gsz label{display:flex;align-items:center;gap:4px}.rp.ico .gsz input{height:18px}
+
+.matb{display:flex;align-items:center;gap:6px;width:100%;text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:2px 4px;color:var(--text);cursor:pointer;font-size:12px}.matb .mdots{margin-left:auto;color:#445570}
+.msw{display:inline-block;width:14px;height:14px;border:1px solid #556;border-radius:2px;flex:none}
+.mbl{width:250px;flex:none;display:flex;flex-direction:column;gap:6px}.mbl input,.mbl select{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:4px 6px;color:var(--text)}
+.mls{height:340px;overflow:auto;border:1px solid var(--line);border-radius:4px;background:#e8ecf4}.mrow{display:flex;align-items:center;gap:8px;padding:5px 8px;cursor:pointer;font-size:12px;border-bottom:1px solid #d3dae8}.mrow.on{background:#9fc0f0}.mrow .mname{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mbb{display:flex;gap:6px}.mbr{flex:1;min-width:0}.mtabs{display:flex;gap:2px;margin-bottom:6px}.mtabs button{flex:1;background:#b9c2d5;border:1px solid var(--line);border-radius:4px 4px 0 0;padding:5px;cursor:pointer;color:#222}.mtabs button.on{background:#e8ecf4;font-weight:600}
+.mbody{height:384px;overflow:auto;border:1px solid var(--line);border-radius:4px;background:#e8ecf4;padding:6px 10px}.mh{font-weight:600;font-size:12px;margin:8px 0 3px;color:#333f55;border-bottom:1px solid #c5cedc}
+.mt{width:100%;border-collapse:collapse}.mt td{padding:3px 4px;font-size:12px}.mt td.tl{width:46%;color:#333f55}.mt input[type=text],.mt select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:3px 5px;color:var(--text)}
+.mprev{width:110px;height:110px;border-radius:50%;border:1px solid #889;margin:10px auto}

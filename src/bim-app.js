@@ -713,7 +713,7 @@
         let lay = ''; const dl = doc.viewProp(vkey()).detail || 'medium'; if (c === 'cut' && dl !== 'coarse') { // các lớp của tường (lớp hoàn thiện, lõi...) theo đúng độ dày; Mịn: thêm mẫu gạch vật liệu
           const lg = doc.layerGeom(w, dl === 'fine'); if (lg.lines.length || lg.fills.length) {
             if (styleOf() === 'shaded') for (const q of lg.fills) lay += '<path style="fill:' + q.color + ';fill-opacity:1;stroke:none" d="M' + q.poly.map(sp2).map(f).join('L') + 'Z"/>';
-            if (dl === 'fine') { const mpp = mmPerPx([w.a[0], w.a[1]]); let hd = ''; for (const q of lg.fills) { const hp = MD.HATCH[q.mat]; if (!hp || hp[1] / mpp < 4) continue; for (const [u, v] of MD.hatchLines(q.poly, hp[0], hp[1])) hd += 'M' + f(sp2(u)) + 'L' + f(sp2(v)); } if (hd) lay += '<path class="pl ly" style="stroke-width:.6;opacity:.55" d="' + hd + '"/>'; }
+            if (dl === 'fine') { const mpp = mmPerPx([w.a[0], w.a[1]]); for (const q of lg.fills) { const cp = doc.matCut(q.mat), pp = MD.PATTERNS[cp.pat]; if (!pp) continue; if (pp.solid) { lay += '<path class="pl ly" style="fill:' + cp.color + ';stroke:none;opacity:.85" d="M' + q.poly.map((c) => f(sp2(c))).join('L') + 'Z"/>'; continue; } let hd = ''; for (const [ang, spc] of pp) { if (spc / mpp < 4) continue; for (const [u, v] of MD.hatchLines(q.poly, ang, spc)) hd += 'M' + f(sp2(u)) + 'L' + f(sp2(v)); } if (hd) lay += '<path class="pl ly" style="stroke-width:.6;opacity:.75;stroke:' + cp.color + '" d="' + hd + '"/>'; } }
             const ls = pv.length ? MD.outsideSegs3(lg.lines.map(([u, v]) => [[u[0], u[1], 0], [v[0], v[1], 0]]), pv).map(([u, v]) => [u, v]) : lg.lines; lay += '<path class="pl ly" style="stroke-width:1" d="' + ls.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('') + '"/>'; } }
         const ovm = (doc.viewProp(vkey()).ov || {})['w' + w.id], ovs = ovm ? ' style="--ovc:' + esc(ovm.color) + (ovm.w > 0 ? ';--ovw:' + ovm.w : '') + '"' : '';
         h += '<g class="' + cls + (ovm ? ' ov' + (ovm.w > 0 ? ' ovw' : '') : '') + (w.pin ? ' pn' : '') + '"' + ovs + '>' + (c === 'cut' ? '<path class="pf"' + (styleOf() === 'shaded' ? ' style="fill:' + doc.group(w.grp).color + ';fill-opacity:1"' : '') + ' d="' + (arcW ? arcW.fill : 'M' + P.map(f).join('L') + 'Z') + '"/>' : '') + lay + '<path class="pl" d="' + d + '"/>' + (arcW && (S.sel.includes(w.id) || S.hoverW === w.id) ? arcW.mark : '') + '</g>';
@@ -768,6 +768,7 @@
     }
     if (!html && S.view === 'plan' && S.curP && !S.tdEdit && (DRAW_TOOLS.has(S.tool) || S.gdMv || (mv && mv.moved))) html = previewDimsHtml(S.gdMv ? S.gripRef : (mv && mv.moved ? mv.base : lineRef()), S.curP);
     if (!html && S.view === 'plan' && !S.tdEdit && S.tool === 'select') { const ok = S.od ? S.od.id : (S.esel && S.esel[0] === 'o' ? +S.esel.slice(1) : null); if (ok) html = openingDimsHtml(doc.opening(ok)); }
+    if (!html && S.view === '3d' && !S.tdEdit && S.tool === 'select' && S.esel && S.esel[0] === 'o') html = openingDims3Html(doc.opening(+S.esel.slice(1)));
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
   }
   const DRAW_TOOLS = new Set(['wall', 'grid', 'mline', 'ref', 'railing', 'stair', 'sep', 'section', 'curtain', 'shaft', 'floor', 'column', 'comp', 't3d', 'measure', 'face', 'dormer', 'mgroup', 'cgrid', 'cmull', 'move', 'copy'].concat(Object.keys(NOTE_T)));
@@ -890,7 +891,7 @@
   }
   function addSolid(poly, z0, z1, color, mud, eud, on, rise, holes, fv, cuts) {
     const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
-    if (on && mesh.material.emissive) mesh.material.emissive = new T.Color(0x1c4a9a); wallsGroup.add(mesh);
+    if (on && mesh.material.emissive) mesh.material.emissive = new T.Color(0x1c4a9a); else if (on && eud && eud.ekey && eud.ekey[0] === 'o' && mesh.material.color) mesh.material.color.set(0x7ea6ee); wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
     let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) eg1 = seamEdges(eg1, eud.wid, z0); const ed = new T.LineSegments(eg1, em); ed.visible = S.showEdges || S.view !== '3d'; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
   }
@@ -900,7 +901,7 @@
     if (vis('walls')) for (const w of doc.walls.filter(ph)) {
       const g = doc.group(w.grp), on = S.sel.includes(w.id);
       const pcs = doc.wallPieces(w), L0 = doc.length(w) || 1, fv = pcs.length > 1 ? { vols: pcs, u: [(w.b[0] - w.a[0]) / L0, (w.b[1] - w.a[1]) / L0] } : null;
-      for (const sl of pcs) addSolid(sl.poly, sl.z0, sl.z1, g.color, { id: w.id }, { wid: w.id }, on, undefined, undefined, fv, fv ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
+      const wmn = doc.groupMat(g), wtr = doc.matTransp(wmn), wgl = doc.matGloss(wmn); for (const sl of pcs) { const wm = addSolid(sl.poly, sl.z0, sl.z1, doc.wallColor3(g), { id: w.id }, { wid: w.id }, on, undefined, undefined, fv, fv ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); if (wm && wm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { wm.material.transparent = true; wm.material.opacity = 1 - wtr * 0.85; wm.material.depthWrite = false; } if ('roughness' in wm.material) wm.material.roughness = 1 - 0.7 * wgl; } } // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
     }
     if (vis('floors')) for (const f of doc.floors.filter(ph)) { const z = doc.floorZ(f), k = 'f' + f.id; addSolid(f.pts, z.z0, z.z1, f.color, { key: k }, { ekey: k }, S.esel === k, doc.roofRise(f), doc.holesFor(f)); }
     if (vis('railings')) for (const r of doc.railings.filter(ph)) { const z = doc.railZ(r), k = 'r' + r.id; addSolid(doc.railPoly(r), z.z0, z.z1, r.color, { key: k }, { ekey: k }, S.esel === k); }
@@ -1046,6 +1047,19 @@
       svg += ln(A, [A[0] + nx * (off + 6), A[1] + ny * (off + 6)], 'ext') + ln(B, [B[0] + nx * (off + 6), B[1] + ny * (off + 6)], 'ext') + ln(A2, B2, 'dl') + dot(A2) + dot(B2);
       btn += '<button class="tdv ro" style="left:' + ((A2[0] + B2[0]) / 2).toFixed(0) + 'px;top:' + ((A2[1] + B2[1]) / 2).toFixed(0) + 'px">' + tdFmt(t1 - t0) + '</button>'; };
     seg(lb, tl); seg(tr, rb); return svg || btn ? '<svg>' + svg + '</svg>' + btn : '';
+  }
+  /* kích thước tạm của cửa/cửa sổ trong 3D: khoảng cách ngang tới đầu tường/cửa bên cạnh, chiều cao ô cửa, cao độ ngưỡng và phần từ đỉnh ô cửa lên đỉnh tường */
+  function openingDims3Html(o) {
+    if (!o) return ''; const w = doc.wall(o.wall), g = doc.openingGeom(o); if (!w || !g) return ''; const L = doc.length(w), tl = o.t - o.w / 2, tr = o.t + o.w / 2, wz = doc.wallZ(w); let lb = 0, rb = L;
+    for (const z of doc.openZones(w.id)) { if (z[1] <= tl + 0.5) lb = Math.max(lb, z[1]); if (z[0] >= tr - 0.5) rb = Math.min(rb, z[0]); }
+    for (const x of doc.openingsOf(w.id)) { if (x.id === o.id) continue; if (x.t + x.w / 2 <= tl + 0.5) lb = Math.max(lb, x.t + x.w / 2); if (x.t - x.w / 2 >= tr - 0.5) rb = Math.min(rb, x.t - x.w / 2); }
+    placeCamera(); const f = (v) => v.toFixed(1), off = g.eL + 80, at = (t, z, d) => proj3(w.a[0] + g.u[0] * t + g.n[0] * (d === undefined ? off : d), w.a[1] + g.u[1] * t + g.n[1] * (d === undefined ? off : d), z);
+    const ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>', lab = (a, b, v) => '<button class="tdv ro" style="left:' + ((a[0] + b[0]) / 2).toFixed(0) + 'px;top:' + ((a[1] + b[1]) / 2).toFixed(0) + 'px">' + tdFmt(v) + '</button>';
+    let svg = '', btn = ''; const dim = (A, B, v) => { if (v < 1) return; svg += ln(A, B, 'dl') + dot(A) + dot(B); btn += lab(A, B, v); };
+    const zh = g.z1, zs = g.z0; /* ngang: đo ở cao độ đỉnh ô cửa, nằm trên mặt ngoài tường */
+    dim(at(lb, zh), at(tl, zh), tl - lb); dim(at(tr, zh), at(rb, zh), rb - tr);
+    dim(at(tl, zs), at(tl, zh), zh - zs); if (zs - wz.z0 > 1) dim(at(tl, wz.z0), at(tl, zs), zs - wz.z0); dim(at(tl, zh), at(tl, wz.z1), wz.z1 - zh);
+    return '<svg>' + svg + '</svg>' + btn;
   }
   function startMove(base, copy, mode) {
     const selW = new Set(S.sel), ends = [], pts = [], g = S.gsel ? doc.grid(S.gsel) : null;
@@ -1818,7 +1832,7 @@
       m.innerHTML = '<div class="dlg" style="width:560px;min-width:0"><div class="dh">Type properties<button class="x" data-wt="close">✕</button></div><div class="db" style="display:block">'
         + '<table class="wtt"><tr><td class="tl">Family:</td><td><select disabled><option>Basic Wall</option></select></td><td></td></tr><tr><td class="tl">Type:</td><td><select data-wt="sel">' + doc.groups.map((x) => '<option value="' + x.id + '"' + (x.id === gid ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></td><td><button class="btn" data-wt="dup">Duplicate…</button> <button class="btn" data-wt="ren">Rename…</button></td></tr></table>'
         + '<div class="wtbox"><table class="wtp">' + hd('Construction') + tr('Layer assembly (Structure)', '<button class="btn" data-wt="edit">Edit…</button> <span class="mut">' + g.layers.length + ' layer</span>') + tr('Wrap at doors / openings', '<select data-wf="wrapIns">' + optList(WRAPI, g.wrapIns || 'none') + '</select>') + tr('Wrap at wall ends', '<select data-wf="wrapEnd">' + optList(WRAPE, g.wrapEnd || 'none') + '</select>') + tr('Width', '<span class="ro">' + g.thickMm + '</span>') + tr('Function', '<select data-wf="func">' + optList(Object.entries(MD.WALL_FN), g.func || 'ext') + '</select>')
-        + hd('Graphics') + tr('Fill color at coarse level', '<input type="color" data-wf="color" value="' + g.color + '">') + hd('Materials (Materials and Finishes)') + tr('Structural material', '<span class="ro">' + esc(mats(g)) + '</span>') + hd('Identity (Identity Data)') + tr('Type name', '<input type="text" data-wf="name" value="' + esc(g.name) + '">') + tr('Default height (mm)', '<input type="number" data-wf="heightMm" min="1" step="50" value="' + g.heightMm + '">') + tr('Walls in use', doc.walls.filter((w) => w.grp === gid).length) + '</table></div>'
+        + hd('Graphics') + tr('Fill color at coarse level (plan)', '<input type="color" data-wf="color" value="' + g.color + '">') + hd('Materials (Materials and Finishes)') + tr('Structural material', '<button class="matb" data-wt="mat"><span class="msw" style="background:' + doc.matShade(mats(g)) + '"></span>' + esc(mats(g)) + '<span class="mdots">…</span></button>') + hd('Identity (Identity Data)') + tr('Type name', '<input type="text" data-wf="name" value="' + esc(g.name) + '">') + tr('Default height (mm)', '<input type="number" data-wf="heightMm" min="1" step="50" value="' + g.heightMm + '">') + tr('Walls in use', doc.walls.filter((w) => w.grp === gid).length) + '</table></div>'
         + '<p class="vrerr" style="color:#9aa7bd">Changing type parameters updates all walls of the same type.</p></div><div class="df"><button class="btn" data-wt="close">Close</button></div></div>';
     }
     document.body.appendChild(m); draw();
@@ -1832,8 +1846,66 @@
     m.addEventListener('click', (e) => {
       if (e.target === m || e.target.closest('[data-wt=close]')) { m.remove(); renderAll(); return; } const a = e.target.closest('[data-wt]'); if (!a) return;
       if (a.dataset.wt === 'edit') openAssembly(gid, () => draw());
+      if (a.dataset.wt === 'mat') { const g = doc.group(gid), L = g.layers, c = g.core, st = L.find((l) => l.struct) || L.slice(c[0], c[1]).find((l) => l.thick > 0) || L[0]; openMaterialBrowser({ pick: st.mat, done: (nm) => { if (nm && nm !== st.mat) commit(() => { const nl = L.map((l) => Object.assign({}, l)); nl[L.indexOf(st)].mat = nm; doc.setLayers(gid, nl, c.slice()); }); draw(); } }); }
       if (a.dataset.wt === 'dup') { const nm = window.prompt('New wall type name:', doc.group(gid).name + ' (2)'); if (!nm || !nm.trim()) return; let g; commit(() => { g = newGroupFrom(gid); doc.setGroup(g.id, { name: nm.trim() }); }); if (doc.duplicateName(g.id)) toast('The type name duplicates another type, rename it.', 'err'); gid = g.id; draw(); }
       if (a.dataset.wt === 'ren') { const nm = window.prompt('Rename wall type:', doc.group(gid).name); if (!nm || !nm.trim()) return; commit(() => doc.setGroup(gid, { name: nm.trim() })); draw(); }
+    });
+  }
+  /* ===== Material Browser (như Revit): danh sách vật liệu dự án + Identity / Graphics / Appearance ===== */
+  function patSvg(pat, col, w, h) {
+    const P = MD.PATTERNS[pat], c = col || '#000'; let b = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '"><rect width="' + w + '" height="' + h + '" fill="#fff" stroke="#8892a6"/>';
+    if (P && P.solid) b += '<rect width="' + w + '" height="' + h + '" fill="' + c + '"/>';
+    else if (P) for (const [ang, sp] of P) for (const [u, v] of MD.hatchLines([[0, 0], [w, 0], [w, h], [0, h]], ang, sp / 5)) b += '<line x1="' + u[0].toFixed(1) + '" y1="' + u[1].toFixed(1) + '" x2="' + v[0].toFixed(1) + '" y2="' + v[1].toFixed(1) + '" stroke="' + c + '" stroke-width="1"/>';
+    return b + '</svg>';
+  }
+  function openMaterialBrowser(opt) {
+    opt = opt || {}; const old = document.getElementById('matModal'); if (old) old.remove(); const snap0 = snapshot(), renames = []; let busy = false;
+    const m = document.createElement('div'); m.id = 'matModal'; m.className = 'modal'; m.style.zIndex = 70;
+    const st = { sel: opt.pick && doc.material(opt.pick) ? opt.pick : doc.materials[0].name, q: '', flt: 'all', tab: 'id' };
+    const sw = (n) => { const x = doc.material(n); return '<span class="msw" style="background:' + doc.matShade(n) + (doc.matTransp(n) > 0 ? ';opacity:' + (1 - doc.matTransp(n) * 0.7).toFixed(2) : '') + '">' + (x && x.cut.pat !== 'None' ? '' : '') + '</span>'; };
+    function draw() {
+      if (m.contains(document.activeElement)) document.activeElement.blur();
+      if (!doc.material(st.sel)) st.sel = doc.materials[0].name; const x = doc.material(st.sel), q = st.q.toLowerCase();
+      const list = doc.materials.filter((y) => (!q || y.name.toLowerCase().includes(q) || y.cls.toLowerCase().includes(q)) && (st.flt === 'all' || doc.matUsage(y.name) > 0)).sort((a, b) => a.name.localeCompare(b.name));
+      const tr = (l, v) => '<tr><td class="tl">' + l + '</td><td>' + v + '</td></tr>', tx = (k, v) => '<input type="text" data-mf="' + k + '" value="' + esc(v) + '">', hd = (t) => '<div class="mh">' + t + '</div>';
+      const pc = (k, v, dis) => '<input type="color" data-mf="' + k + '" value="' + v + '"' + (dis ? ' disabled' : '') + '>', rg = (k, v, dis) => '<input type="range" min="0" max="100" step="1" data-mf="' + k + '" value="' + Math.round(v * 100) + '"' + (dis ? ' disabled' : '') + '> <span class="mut">' + Math.round(v * 100) + '</span>';
+      const patSel = (k, v) => '<select data-mf="' + k + '">' + optList(Object.keys(MD.PATTERNS).map((p) => [p, p]), v) + '</select>';
+      let body = '';
+      if (st.tab === 'id') body = hd('Descriptive Information') + '<table class="mt">' + tr('Name', tx('name', x.name)) + tr('Description', tx('desc', x.desc)) + tr('Class', '<select data-mf="cls">' + optList(MD.MAT_CLASS.concat(MD.MAT_CLASS.includes(x.cls) ? [] : [x.cls]).map((p) => [p, p]), x.cls) + '</select>') + tr('Comments', tx('comments', x.comments)) + tr('Keywords', tx('keywords', x.keywords)) + '</table>'
+        + hd('Product Information') + '<table class="mt">' + tr('Manufacturer', tx('mfr', x.mfr)) + tr('Model', tx('model', x.model)) + tr('Cost', tx('cost', x.cost)) + tr('URL', tx('url', x.url)) + '</table>' + hd('Revit Annotation Information') + '<table class="mt">' + tr('Keynote', tx('keynote', x.keynote)) + tr('Mark', tx('mark', x.mark)) + '</table>';
+      else if (st.tab === 'gr') body = hd('Shading') + '<table class="mt">' + tr('Use Render Appearance for Shading', '<input type="checkbox" data-mf="useRender"' + (x.useRender ? ' checked' : '') + '>') + tr('Color', pc('shade.color', x.shade.color, x.useRender)) + tr('Transparency (0-100)', rg('shade.transp', x.shade.transp, x.useRender)) + '</table>'
+        + hd('Surface Pattern') + '<table class="mt">' + tr('Foreground pattern', patSel('surf.pat', x.surf.pat)) + tr('Foreground color', pc('surf.color', x.surf.color)) + '<tr><td></td><td>' + patSvg(x.surf.pat, x.surf.color, 150, 44) + '</td></tr></table>'
+        + hd('Cut Pattern (plan / section)') + '<table class="mt">' + tr('Foreground pattern', patSel('cut.pat', x.cut.pat)) + tr('Foreground color', pc('cut.color', x.cut.color)) + '<tr><td></td><td>' + patSvg(x.cut.pat, x.cut.color, 150, 44) + '</td></tr></table>';
+      else body = hd('Render Appearance') + '<table class="mt">' + tr('Color', pc('app.color', x.app.color)) + tr('Gloss (0-100)', rg('app.gloss', x.app.gloss)) + tr('Transparency (0-100)', rg('app.transp', x.app.transp)) + '</table>'
+        + '<div class="mprev" style="background:radial-gradient(circle at 35% 30%,#fff ' + Math.round(x.app.gloss * 18) + '%,' + x.app.color + ' ' + (35 + Math.round(x.app.gloss * 20)) + '%,#0007 130%);opacity:' + (1 - x.app.transp * 0.8).toFixed(2) + '"></div><p class="mut" style="font-size:11px">Color, gloss and transparency are used by the 3D view (shaded / realistic). Physical and Thermal assets are not available in this version.</p>';
+      m.innerHTML = '<div class="dlg" style="width:820px;min-width:0"><div class="dh">Material Browser - ' + esc(x.name) + '<button class="x" data-mb="cancel">✕</button></div><div class="db" style="display:flex;gap:12px;align-items:stretch"><div class="mbl"><input type="search" data-mq placeholder="Search" value="' + esc(st.q) + '"><select data-mflt><option value="all"' + (st.flt === 'all' ? ' selected' : '') + '>Project Materials: All</option><option value="used"' + (st.flt === 'used' ? ' selected' : '') + '>Project Materials: Used in project</option></select>'
+        + '<div class="mls">' + list.map((y) => '<div class="mrow' + (y.name === st.sel ? ' on' : '') + '" data-mn="' + esc(y.name) + '">' + sw(y.name) + '<span class="mname">' + esc(y.name) + '</span><span class="mut">' + doc.matUsage(y.name) + '</span></div>').join('') + (list.length ? '' : '<div class="mut" style="padding:8px">No material found</div>') + '</div>'
+        + '<div class="mbb"><button class="btn" data-mb="new" title="New material">New</button><button class="btn" data-mb="dup" title="Duplicate the selected material">Duplicate</button><button class="btn" data-mb="del" title="Delete the selected material (only if it is not used)">Delete</button></div></div>'
+        + '<div class="mbr"><div class="mtabs">' + [['id', 'Identity'], ['gr', 'Graphics'], ['ap', 'Appearance']].map(([k, t]) => '<button class="' + (st.tab === k ? 'on' : '') + '" data-mt="' + k + '">' + t + '</button>').join('') + '</div><div class="mbody">' + body + '</div></div></div>'
+        + '<div class="df"><span class="mut" style="flex:1">' + (opt.pick !== undefined ? 'Selected: <b>' + esc(st.sel) + '</b>' : '') + '</span><button class="btn" data-mb="ok">OK</button><button class="btn ghost" data-mb="cancel">Cancel</button><button class="btn ghost" data-mb="apply">Apply</button></div></div>';
+      const ls = $('.mls', m); if (ls && st.keep) ls.scrollTop = st.keep;
+    }
+    const finish = (ok) => {
+      if (busy) return; busy = true; m.remove();
+      if (ok) { if (snapshot() !== snap0) { S.undo.push(snap0); if (S.undo.length > 80) S.undo.shift(); S.redo = []; } } else restore(snap0);
+      renderAll(); if (opt.done) opt.done(ok ? st.sel : null, ok ? renames : []);
+    };
+    document.body.appendChild(m); draw();
+    m.addEventListener('input', (e) => { if (e.target.dataset.mq !== undefined) { st.q = e.target.value; const p = e.target.selectionStart; draw(); const i = $('[data-mq]', m); i.focus(); i.setSelectionRange(p, p); } });
+    m.addEventListener('change', (e) => {
+      const t = e.target; if (t.dataset.mflt !== undefined) { st.flt = t.value; draw(); return; } const k = t.dataset.mf; if (!k) return; const x = doc.material(st.sel); if (!x) return;
+      if (k === 'name') { const v = t.value.trim(); if (v !== x.name) { if (!v || !doc.matRename(x.name, v)) toast(v ? 'A material with this name already exists.' : 'The name cannot be empty.', 'err'); else { renames.push([st.sel, v]); st.sel = v; } } draw(); return; }
+      let val = t.type === 'checkbox' ? t.checked : t.type === 'range' ? (+t.value) / 100 : t.value, patch = {};
+      if (k.includes('.')) { const [a, b] = k.split('.'); patch[a] = { [b]: val }; } else patch[k] = val;
+      if (!doc.matSet(st.sel, patch)) toast('Invalid value.', 'err'); draw();
+    });
+    m.addEventListener('click', (e) => {
+      const ls = $('.mls', m), keep = () => { st.keep = ls ? ls.scrollTop : 0; };
+      const r = e.target.closest('[data-mn]'); if (r) { keep(); st.sel = r.dataset.mn; draw(); return; } const tb = e.target.closest('[data-mt]'); if (tb) { st.tab = tb.dataset.mt; draw(); return; }
+      if (e.target === m) { finish(false); return; } const a = e.target.closest('[data-mb]'); if (!a) return; const k = a.dataset.mb;
+      if (k === 'cancel') return finish(false); if (k === 'ok') return finish(true); if (k === 'apply') { S.undo.length && 0; renderAll(); toast('Applied.'); return; }
+      if (k === 'new' || k === 'dup') { const base = k === 'dup' ? st.sel : null; let n = (base || 'New Material') + (base ? ' (2)' : ''), i = 2; while (doc.material(n)) n = (base || 'New Material') + ' (' + (++i) + ')'; const mm = doc.matAdd(n, base); if (mm) { st.sel = mm.name; st.q = ''; st.keep = 1e6; draw(); const l = $('.mls', m); if (l) l.scrollTop = st.keep = Math.max(0, ($('.mrow.on', m) || {}).offsetTop - 80 || 0); } return; }
+      if (k === 'del') { if (doc.matUsage(st.sel) > 0) return toast('The material is used in the project, assign another material first.', 'err'); if (!doc.matDelete(st.sel)) return toast('Cannot delete this material.', 'err'); draw(); }
     });
   }
   function openAssembly(gid, done) {
@@ -1844,7 +1916,7 @@
     const total = () => d.layers.reduce((a, l) => a + (+l.thick || 0), 0), fmt = (v) => (Math.round(v * 100) / 100).toString();
     function preview() {
       const T = total(); if (!(T > 0)) return ''; const W = 240, k = Math.min(W / T, 1.2), H = 150; let x = 10, out = '<svg viewBox="0 0 ' + (W + 20) + ' ' + (H + 40) + '" width="100%"><text x="10" y="12" fill="#9aa7bd" font-size="10">Exterior side</text><text x="' + (W + 10) + '" y="12" fill="#9aa7bd" font-size="10" text-anchor="end">Interior side</text>';
-      d.layers.forEach((l, i) => { const w = l.thick * k; if (w <= 0) return; const inCore = i >= d.core[0] && i < d.core[1]; out += '<rect x="' + x.toFixed(1) + '" y="20" width="' + w.toFixed(1) + '" height="' + H + '" fill="' + (MD.WMATS[l.mat] || '#999') + '" stroke="#111" stroke-width="' + (inCore ? 1.6 : 0.8) + '"/>'; if (w > 14) out += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (H + 34) + '" fill="#cdd6e6" font-size="9" text-anchor="middle">' + fmt(l.thick) + '</text>'; x += w; });
+      d.layers.forEach((l, i) => { const w = l.thick * k; if (w <= 0) return; const inCore = i >= d.core[0] && i < d.core[1]; out += '<rect x="' + x.toFixed(1) + '" y="20" width="' + w.toFixed(1) + '" height="' + H + '" fill="' + doc.matShade(l.mat, '#999') + '" stroke="#111" stroke-width="' + (inCore ? 1.6 : 0.8) + '"/>'; if (w > 14) out += '<text x="' + (x + w / 2).toFixed(1) + '" y="' + (H + 34) + '" fill="#cdd6e6" font-size="9" text-anchor="middle">' + fmt(l.thick) + '</text>'; x += w; });
       return out + '</svg><p class="mut" style="margin:2px 0 0;font-size:11px">Cross-section of the wall drawn to true thickness scale. Bold line = core.</p>';
     }
     function draw() {
@@ -1854,7 +1926,7 @@
         const on = di === d.sel ? ' on' : '';
         if (x.b !== undefined) { rows += '<tr class="bd' + on + '" data-row="' + di + '"><td></td><td colspan="2"><b>Core boundary</b></td><td class="r">' + (x.b === 0 ? 'Outer layers ↑' : 'Inner layers ↓') + '</td><td colspan="3">0</td></tr>'; return; }
         const l = d.layers[x.i], c = core(x.i), ro = '';
-        rows += '<tr class="' + on + (c ? ' core' : '') + '" data-row="' + di + '"><td>' + (++no) + '</td><td><select data-lf="fn" data-li="' + x.i + '">' + optList(Object.entries(MD.LAYER_FN), l.fn) + '</select></td><td><select data-lf="mat" data-li="' + x.i + '">' + matOpts(l.mat) + '</select></td><td><input type="number" min="0" step="1" data-lf="thick" data-li="' + x.i + '" value="' + l.thick + '"></td>'
+        rows += '<tr class="' + on + (c ? ' core' : '') + '" data-row="' + di + '"><td>' + (++no) + '</td><td><select data-lf="fn" data-li="' + x.i + '">' + optList(Object.entries(MD.LAYER_FN), l.fn) + '</select></td><td><button class="matb" data-matb="' + x.i + '" title="Open the Material Browser"><span class="msw" style="background:' + doc.matShade(l.mat) + '"></span>' + esc(l.mat) + '<span class="mdots">…</span></button></td><td><input type="number" min="0" step="1" data-lf="thick" data-li="' + x.i + '" value="' + l.thick + '"></td>'
           + '<td class="c"><input type="checkbox" data-lf="wraps" data-li="' + x.i + '"' + (l.wraps ? ' checked' : '') + (c ? ' disabled' : '') + '></td><td class="c"><input type="checkbox" data-lf="struct" data-li="' + x.i + '"' + (l.struct ? ' checked' : '') + (c ? '' : ' disabled') + '></td><td class="c"><input type="checkbox" data-lf="variable" data-li="' + x.i + '"' + (l.variable ? ' checked' : '') + '></td></tr>';
       });
       const si = d.sel >= 0 ? it[d.sel] : null, isL = si && si.b === undefined, pos = d.sel;
@@ -1872,6 +1944,7 @@
       if (t.dataset.as === 'sample') d.sample = parseFloat(t.value) || d.sample; else if (t.dataset.as === 'wi') d.wrapIns = t.value; else if (t.dataset.as === 'we') d.wrapEnd = t.value;
     });
     m.addEventListener('click', (e) => {
+      const mb = e.target.closest('[data-matb]'); if (mb) { const li = +mb.dataset.matb, l0 = d.layers[li]; openMaterialBrowser({ pick: l0.mat, done: (nm, rn) => { for (const [o, n2] of rn) d.layers.forEach((y) => { if (y.mat === o) y.mat = n2; }); if (nm) l0.mat = nm; draw(); } }); return; }
       const row = e.target.closest('[data-row]'); if (row && !e.target.closest('input,select')) { d.sel = +row.dataset.row; draw(); return; }
       const a = e.target.closest('[data-as]'); if (e.target === m) return; if (!a || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return; const k = a.dataset.as, it = items(), si = d.sel >= 0 ? it[d.sel] : null, nl = () => ({ fn: 'struct', mat: 'Concrete', thick: 10, wraps: false, struct: false, variable: false });
       if (k === 'cancel') { m.remove(); return; } if (k === 'prev') { d.prev = !d.prev; draw(); return; }
@@ -2091,7 +2164,8 @@
     ] },
     { id: 'mng', label: 'Manage', panels: [
       { label: 'Project', btns: [{ label: 'New', ico: 'new', cmd: 'new' }, { label: 'Open', ico: 'open', cmd: 'open' }, { label: 'Save', ico: 'save', cmd: 'save' }, { label: 'Export image', ico: 'image', cmd: 'png', title: 'Export the current view as an image (PNG)' }] },
-      { label: 'Group', btns: [{ label: 'Wall group', ico: 'wall', cmd: 'addgroup', title: 'Add a new wall group (thickness, height, color)' }] }
+      { label: 'Group', btns: [{ label: 'Wall group', ico: 'wall', cmd: 'addgroup', title: 'Add a new wall group (thickness, height, color)' }] },
+      { label: 'Settings', btns: [{ label: 'Materials', ico: 'material', cmd: 'materials', big: true, title: 'Material Browser: project materials with Identity, Graphics (shading, surface / cut patterns) and Appearance' }] }
     ] }
   ];
   function setShape(k) { if (S.shape === k && S.tool === 'wall') return; endDraft(); S.shape = k; if (S.tool !== 'wall') setTool('wall'); else renderAll(); }
@@ -2749,6 +2823,7 @@
 
   /* ---------- Annotate: lệnh bổ sung (giống tab Annotate của Revit) ---------- */
   for (const k of ['ndline', 'ninsul', 'nregion', 'ncloud', 'ntagmat', 'ntagroom', 'ntagarea', 'ntagmulti', 'ntread', 'nspath', 'nlegend']) CMD[k] = () => setTool(k);
+  CMD.materials = () => openMaterialBrowser({});
   CMD.togprops = () => { const pn = $('#props'), sp = $('#splL'); if (!pn) return; const h = pn.style.display !== 'none'; pn.style.display = h ? 'none' : ''; if (sp) sp.style.display = h ? 'none' : ''; toast(h ? 'Properties hidden' : 'Properties shown'); window.dispatchEvent(new Event('resize')); };
   CMD.nsym = () => askForm('Symbol', [{ k: 'sym', label: 'Symbol', type: 'select', options: [['north', 'North arrow'], ['cl', 'Center line (CL)'], ['rev', 'Revision triangle']], value: 'north' }], (v) => { S.nvar = { tool: 'nsym', props: { sym: v.sym, text: v.sym === 'rev' ? '1' : '' } }; setTool('nsym'); });
   CMD.ndcomp = () => askForm('Detail Component', [{ k: 'c', label: 'Component', type: 'select', options: [['t1', 'Timber 50 × 100'], ['t2', 'Timber 50 × 150'], ['s1', 'Steel plate 10 × 100'], ['b1', 'Concrete block 200 × 200']], value: 't1' }], (v) => { const D = { t1: ['timber', 50, 100], t2: ['timber', 50, 150], s1: ['steel', 10, 100], b1: ['block', 200, 200] }[v.c]; S.nvar = { tool: 'ndcomp', props: { sym: D[0], w: D[1], h: D[2] } }; setTool('ndcomp'); });

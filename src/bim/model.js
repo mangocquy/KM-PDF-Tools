@@ -27,7 +27,7 @@
   const WALL_FN = { ext: 'Exterior', int: 'Furniture', found: 'Foundation', retain: 'Retaining wall', soffit: 'Eaves', core: 'Core - shaft' };
   const WALL_DEF = () => ({ base: 1, baseOff: 0, top: 'unc', topOff: 0, h: null, loc: 'center', room: true, struct: false, comments: '', mark: '', phase: 'new', phaseDem: 'none' });
   class BimDoc {
-    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 1 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
+    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 1 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
     level(id) { return this.levels.find((l) => l.id === id) || this.levels[0]; }
     /* cao độ chân/đỉnh thực của tường (mm): chân = mức + lệch chân; đỉnh = chiều cao tự do hoặc mức đỉnh + lệch đỉnh */
     wallZ(w) {
@@ -59,10 +59,10 @@
       const g = this.group(w.grp), L = this.layersOf(g), T = g.thickMm, P = this.wallPolygon(w), lerp = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], fills = [], lines = [];
       if ((L.length < 2 && !single) || !(T > 0)) return { fills, lines };
       if (w.bulge) { const F = this.arcFaces(w); if (!F) return { fills, lines }; const n = this.arcSteps(F), sg = F.rl > F.rr ? -1 : 1; let acc2 = 0; const ring = (r0, r1) => { const A = [], B = []; for (let i = 0; i <= n; i++) { A.push(this.arcPt(F, r0, i / n)); B.push(this.arcPt(F, r1, i / n)); } return A.concat(B.reverse()); };
-        for (let i = 0; i < L.length; i++) { const r0 = F.rl + sg * acc2, r1 = r0 + sg * L[i].thick; acc2 += L[i].thick; if (L[i].thick > 0) fills.push({ poly: ring(r0, r1), color: WMATS[L[i].mat] || '#b9a98f', mat: L[i].mat, i }); if (i < L.length - 1) { const pts = []; for (let k = 0; k <= n; k++) pts.push(this.arcPt(F, r1, k / n)); for (let k = 0; k < n; k++) lines.push([pts[k], pts[k + 1]]); } }
+        for (let i = 0; i < L.length; i++) { const r0 = F.rl + sg * acc2, r1 = r0 + sg * L[i].thick; acc2 += L[i].thick; if (L[i].thick > 0) fills.push({ poly: ring(r0, r1), color: this.matShade(L[i].mat), mat: L[i].mat, i }); if (i < L.length - 1) { const pts = []; for (let k = 0; k <= n; k++) pts.push(this.arcPt(F, r1, k / n)); for (let k = 0; k < n; k++) lines.push([pts[k], pts[k + 1]]); } }
         return { fills, lines }; } const len = this.length(w), u = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len], ops = this.openingsOf(w.id).map((o) => [o.t - o.w / 2, o.t + o.w / 2]).sort((x, y) => x[0] - y[0]);
       let acc = 0; for (let i = 0; i < L.length; i++) {
-        const f0 = acc / T; acc += L[i].thick; const f1 = acc / T; if (L[i].thick > 0) fills.push({ poly: [lerp(P[0], P[3], f0), lerp(P[1], P[2], f0), lerp(P[1], P[2], f1), lerp(P[0], P[3], f1)], color: WMATS[L[i].mat] || '#b9a98f', mat: L[i].mat, i });
+        const f0 = acc / T; acc += L[i].thick; const f1 = acc / T; if (L[i].thick > 0) fills.push({ poly: [lerp(P[0], P[3], f0), lerp(P[1], P[2], f0), lerp(P[1], P[2], f1), lerp(P[0], P[3], f1)], color: this.matShade(L[i].mat), mat: L[i].mat, i });
         if (i < L.length - 1 && f1 > 1e-6 && f1 < 1 - 1e-6) { const A = lerp(P[0], P[3], f1), B = lerp(P[1], P[2], f1), pr = (q) => (q[0] - w.a[0]) * u[0] + (q[1] - w.a[1]) * u[1], t0 = pr(A), t1 = pr(B), at = (t) => lerp(A, B, (t - t0) / ((t1 - t0) || 1)); let cur = t0; for (const [o0, o1] of ops) { if (o0 > cur + 0.5) lines.push([at(cur), at(Math.min(o0, t1))]); cur = Math.max(cur, o1); } if (t1 > cur + 0.5) lines.push([at(cur), B]); }
       }
       return { fills, lines };
@@ -358,7 +358,7 @@
       }
       for (const o of out) o.poly = this.wallPolygon(w, o.ua, o.ub); return out;
     }
-    toJSON() { return { crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
+    toJSON() { return { materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
     static fromJSON(data) {
       const d = new BimDoc(); if (!data) return d;
       d.groups = (data.groups && data.groups.length ? data.groups : d.groups).map((g) => JSON.parse(JSON.stringify(g))); if (data.levels && data.levels.length) d.levels = data.levels.map((l) => Object.assign({}, l)); d.walls = (data.walls || []).map((w) => Object.assign(WALL_DEF(), w, { a: w.a.slice(), b: w.b.slice() }));
@@ -368,6 +368,7 @@
       d.dims = (data.dims || []).map((x) => JSON.parse(JSON.stringify(x))); d.dimSeq = data.dimSeq || d.dims.reduce((m, x) => Math.max(m, x.id), 0);
       if (data.types) { const dt = defaultTypes(); for (const c of Object.keys(dt)) d.types[c] = (data.types[c] && data.types[c].length ? data.types[c] : dt[c]).map((t) => ({ id: t.id, name: t.name, p: Object.assign({}, t.p) })); }
       d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of ['rooms', 'areas', 'seps', 'schedules', 'notes', 'comps', 'mlines', 'refs', 'texts3d', 'shafts', 'curtains', 'unders', 'mgroups', 'joins', 'joinOff']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); for (const u of d.unders) if (u.kind === 'cad') d.fitUnder(u); for (const k of ['openings', 'floors', 'columns', 'sections', 'sheets']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
+      if (Array.isArray(data.materials) && data.materials.length) d.materials = data.materials.map((m) => normMat(m)).filter(Boolean);
       for (const w of d.walls) { if (!d.group(w.grp)) w.grp = d.groups[0].id; if (!d.levels.some((l) => l.id === w.base)) w.base = d.levels[0].id; }
       return d;
     }
@@ -1206,9 +1207,63 @@
     }
     return out;
   }
+
+  /* ---- THƯ VIỆN VẬT LIỆU (như Material Browser của Revit): Identity / Graphics / Appearance ---- */
+  const PATTERNS = { 'None': null, 'Solid fill': { solid: true }, 'Diagonal up': [[45, 70]], 'Diagonal down': [[-45, 70]], 'Diagonal crosshatch': [[45, 70], [-45, 70]], 'Dense diagonal': [[45, 35]], 'Wide diagonal': [[45, 150]], 'Horizontal': [[0, 60]], 'Vertical': [[90, 60]], 'Grid': [[0, 80], [90, 80]] };
+  const MAT_CLASS = ['Generic', 'Concrete', 'Masonry', 'Metal', 'Wood', 'Glass', 'Plastic', 'Gypsum', 'Finish', 'Insulation', 'Stone', 'Tile', 'Paint', 'Air'];
+  const HEX = /^#[0-9a-fA-F]{6}$/;
+  function mkMat(name, cls, color, cut, o) {
+    o = o || {}; return { name, cls, desc: o.desc || name, comments: '', keywords: '', mfr: '', model: '', cost: '', url: '', keynote: '', mark: '', useRender: o.useRender !== false,
+      shade: { color, transp: 0 }, surf: { pat: o.surf || 'None', color: '#000000' }, cut: { pat: cut || 'None', color: '#000000' }, app: { color, gloss: o.gloss === undefined ? 0.3 : o.gloss, transp: o.transp || 0 } };
+  }
+  function defaultMaterials() {
+    const M = [['Concrete', 'Concrete', 'Wide diagonal'], ['Brick', 'Masonry', 'Diagonal up'], ['Plaster', 'Finish', 'None'], ['Paint', 'Paint', 'None'], ['Wall tile', 'Tile', 'Grid'], ['Gypsum board', 'Gypsum', 'None'], ['Insulation', 'Insulation', 'Dense diagonal'], ['Air gap', 'Air', 'None'], ['Waterproof membrane', 'Plastic', 'Solid fill'], ['Wood', 'Wood', 'Horizontal'], ['Granite', 'Stone', 'Diagonal down'], ['Glass', 'Glass', 'None'], ['Steel', 'Metal', 'Dense diagonal']];
+    const out = M.map(([n, c, p]) => mkMat(n, c, WMATS[n] || '#b9a98f', p, n === 'Glass' ? { transp: 0.6, gloss: 0.9 } : n === 'Steel' ? { gloss: 0.7 } : {}));
+    out.push(mkMat('Acoustic Ceiling Tile 600 x 1200', 'Generic', '#e9e7e0', 'None'), mkMat('Aluminum', 'Metal', '#b9bec5', 'Dense diagonal', { gloss: 0.8 }), mkMat('Marble', 'Stone', '#e4e1dc', 'None', { gloss: 0.8 }), mkMat('Ceramic floor tile', 'Tile', '#c9b9a3', 'Grid'), mkMat('Soil', 'Generic', '#7a5c3c', 'Diagonal crosshatch'), mkMat('Default Wall', 'Generic', '#b9a98f', 'None'));
+    out.find((m) => m.name === 'Glass').shade.transp = 0.6; return out;
+  }
+  function normMat(m) {
+    if (!m || typeof m.name !== 'string' || !m.name.trim()) return null; const b = mkMat(m.name.trim(), m.cls || 'Generic', '#b9a98f', 'None'), c = (x, f) => (HEX.test(x) ? x : f);
+    for (const k of ['desc', 'comments', 'keywords', 'mfr', 'model', 'cost', 'url', 'keynote', 'mark', 'cls']) if (m[k] !== undefined) b[k] = String(m[k]); b.useRender = m.useRender !== false;
+    const sh = m.shade || {}, sf = m.surf || {}, ct = m.cut || {}, ap = m.app || {}; b.shade = { color: c(sh.color, '#b9a98f'), transp: Math.min(1, Math.max(0, +sh.transp || 0)) };
+    b.surf = { pat: sf.pat in PATTERNS ? sf.pat : 'None', color: c(sf.color, '#000000') }; b.cut = { pat: ct.pat in PATTERNS ? ct.pat : 'None', color: c(ct.color, '#000000') };
+    b.app = { color: c(ap.color, b.shade.color), gloss: Math.min(1, Math.max(0, ap.gloss === undefined ? 0.3 : +ap.gloss || 0)), transp: Math.min(1, Math.max(0, +ap.transp || 0)) }; return b;
+  }
+  Object.assign(BimDoc.prototype, {
+    material(name) { return this.materials.find((m) => m.name === name) || null; },
+    matNames() { return this.materials.map((m) => m.name); },
+    /* màu tô khối (Shading): nếu bật "Use render appearance" thì lấy theo Appearance */
+    matShade(name, fb) { const m = this.material(name); return m ? (m.useRender ? m.app.color : m.shade.color) : (fb || '#b9a98f'); },
+    matTransp(name) { const m = this.material(name); return m ? (m.useRender ? m.app.transp : m.shade.transp) : 0; },
+    matCut(name) { const m = this.material(name); return m ? m.cut : { pat: 'None', color: '#000000' }; },
+    matSurf(name) { const m = this.material(name); return m ? m.surf : { pat: 'None', color: '#000000' }; },
+    matGloss(name) { const m = this.material(name); return m ? m.app.gloss : 0.3; },
+    /* vật liệu kết cấu của một nhóm tường (dùng tô màu 3D) */
+    groupMat(g) { const L = this.layersOf(g), c = g.core || [0, L.length], st = L.find((l) => l.struct) || L.slice(c[0], c[1]).find((l) => l.thick > 0) || L[0]; return st ? st.mat : ''; },
+    wallColor3(g) { const n = this.groupMat(g); return this.material(n) ? this.matShade(n) : g.color; },
+    matUsage(name) {
+      let n = 0; for (const g of this.groups) for (const l of (g.layers || [])) if (l.mat === name) n++; for (const k of ['floors', 'columns', 'stairs', 'railings']) for (const e of this[k] || []) if (e.mat === name) n++;
+      for (const c of Object.keys(this.types || {})) for (const t of this.types[c]) if (t.p && t.p.mat === name) n++; return n;
+    },
+    matAdd(name, base) { name = String(name || '').trim(); if (!name || this.material(name)) return false; const src = base && this.material(base); const m = src ? normMat(Object.assign(JSON.parse(JSON.stringify(src)), { name })) : mkMat(name, 'Generic', '#b9a98f', 'None'); this.materials.push(m); return m; },
+    matSet(name, patch) {
+      const m = this.material(name); if (!m || !patch) return false; const bak = JSON.stringify(m);
+      for (const k of ['desc', 'comments', 'keywords', 'mfr', 'model', 'cost', 'url', 'keynote', 'mark']) if (patch[k] !== undefined) m[k] = String(patch[k]);
+      if (patch.cls !== undefined) m.cls = String(patch.cls); if (patch.useRender !== undefined) m.useRender = !!patch.useRender;
+      const sub = (key, o) => { if (!o) return true; if (o.color !== undefined) { if (!HEX.test(o.color)) return false; m[key].color = o.color.toLowerCase(); } if (o.pat !== undefined) { if (!(o.pat in PATTERNS)) return false; m[key].pat = o.pat; }
+        for (const f of ['transp', 'gloss']) if (o[f] !== undefined) { const v = +o[f]; if (!(v >= 0 && v <= 1)) return false; m[key][f] = v; } return true; };
+      if (!(sub('shade', patch.shade) && sub('surf', patch.surf) && sub('cut', patch.cut) && sub('app', patch.app))) { Object.assign(m, JSON.parse(bak)); return false; } return true;
+    },
+    matRename(old, nu) {
+      nu = String(nu || '').trim(); const m = this.material(old); if (!m || !nu || (nu !== old && this.material(nu))) return false; if (nu === old) return true; m.name = nu;
+      for (const g of this.groups) for (const l of (g.layers || [])) if (l.mat === old) l.mat = nu; for (const k of ['floors', 'columns', 'stairs', 'railings']) for (const e of this[k] || []) if (e.mat === old) e.mat = nu;
+      for (const c of Object.keys(this.types || {})) for (const t of this.types[c]) if (t.p && t.p.mat === old) t.p.mat = nu; return true;
+    },
+    matDelete(name) { const i = this.materials.findIndex((m) => m.name === name); if (i < 0 || this.materials.length < 2 || this.matUsage(name) > 0) return false; this.materials.splice(i, 1); return true; }
+  });
   BimDoc.flatFilterSegs = flatFilterSegs;
   BimDoc.outsideSegs3 = outsideSegs3; BimDoc.intersectSegs = intersectSegs;
   const SCHED_NAME = { rooms: 'Room schedule', areas: 'Area schedule', doors: 'Door schedule', windows: 'Window schedule', walls: 'Wall schedule', floors: 'Floor/ceiling/roof schedule', columns: 'Column schedule', stairs: 'Stair schedule' };
-  const api = { WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
+  const api = { PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).model = api;
 })(typeof self !== 'undefined' ? self : globalThis);
