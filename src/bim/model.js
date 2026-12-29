@@ -344,9 +344,10 @@
       const loA = end === 'a' ? eA.eL : -eA.eR, roA = end === 'a' ? eA.eR : -eA.eL, loB = oe === 'a' ? eB.eL : -eB.eR, roB = oe === 'a' ? eB.eR : -eB.eL; // mép trái/phải tính theo hướng đi ra khỏi điểm nối
       let tw = w[end === 'a' ? 'jA' : 'jB'] || 'mitre', to = o[oe === 'a' ? 'jA' : 'jB'] || 'mitre';
       if (tw === 'none' || to === 'none') return null;
+      let autoH = false;
       if (tw === 'mitre' && to === 'mitre') {   // hai tường khác chiều cao: tường cao đi xuyên tới mép ngoài tường thấp, đầu cắt vuông góc; tường thấp dừng ở mặt tường cao (không vát góc)
         const za = this.wallZ(w), zb = this.wallZ(o);
-        if (Math.min(za.z1, zb.z1) - Math.max(za.z0, zb.z0) > 0.5 && Math.abs(za.z1 - zb.z1) > 0.5) { if (za.z1 > zb.z1) { tw = 'thru'; to = 'butt'; } else { tw = 'butt'; to = 'thru'; } }
+        if (Math.min(za.z1, zb.z1) - Math.max(za.z0, zb.z0) > 0.5 && Math.abs(za.z1 - zb.z1) > 0.5) { autoH = true; if (za.z1 > zb.z1) { tw = 'thru'; to = 'butt'; } else { tw = 'butt'; to = 'thru'; } }
       }
       const comp = { butt: 'thru', thru: 'butt', square: 'square', mitre: 'mitre' }; if (tw === 'mitre' && to !== 'mitre') tw = comp[to]; else if (to === 'mitre' && tw !== 'mitre') to = comp[tw];
       let left, right;
@@ -354,6 +355,10 @@
       else {
         const dn = dA[0] * nB[0] + dA[1] * nB[1], offs = [loB, roB], off = tw === 'butt' ? (dn >= 0 ? Math.max(...offs) : Math.min(...offs)) : (dn * offs[0] <= dn * offs[1] ? offs[0] : offs[1]);   // butt: mặt gần của tường kia; thru/square: mép ngoài
         const X = add(P, mul(nB, off)); left = lineHit(add(P, mul(nA, loA)), dA, X, dB); right = lineHit(add(P, mul(nA, roA)), dA, X, dB);
+        if (autoH && tw === 'thru') {   // bảo toàn thể tích: cạnh phía ngoài góc chạy tới mép ngoài tường thấp, cạnh phía trong góc thụt về mép trong tường thấp (đầu cắt xiên, phần dư = phần thiếu)
+          const offIn = offs[0] === off ? offs[1] : offs[0], XI = add(P, mul(nB, offIn)), Lp = add(P, mul(nA, loA)), Rp = add(P, mul(nA, roA)), leftInner = (Lp[0] - P[0]) * dB[0] + (Lp[1] - P[1]) * dB[1] > (Rp[0] - P[0]) * dB[0] + (Rp[1] - P[1]) * dB[1];
+          const l2 = lineHit(Lp, dA, leftInner ? XI : X, dB), r2 = lineHit(Rp, dA, leftInner ? X : XI, dB); if (l2 && r2) { left = l2; right = r2; }
+        }
         if (left && right && tw !== 'butt') { /* xuyên: không giới hạn góc nhọn */ }
       }
       if (!left || !right) return null;
