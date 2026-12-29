@@ -1095,18 +1095,18 @@
     const lv = S.planLevel, vr = doc.viewRange(lv), old = document.getElementById('vrModal'); if (old) old.remove();
     const opts = (sel) => '<option value="assoc"' + (sel === 'assoc' ? ' selected' : '') + '>Associated level (' + esc(doc.level(lv).name) + ')</option>' + doc.levels.map((l) => '<option value="' + l.id + '"' + (String(sel) === String(l.id) ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.elev + ')</option>').join('');
     const m = document.createElement('div'); m.id = 'vrModal'; m.className = 'modal';
-    m.innerHTML = '<div class="dlg"><div class="dh">View Range — ' + esc(doc.level(lv).name) + '<button class="x" data-vr="cancel">✕</button></div><div class="db"><div class="vrsvg">' + vrSketch() + '</div><div class="vrf">'
-      + '<h5>Primary extents</h5><table>'
-      + '<tr><td>Top:</td><td><select data-k="top.lv">' + opts(vr.top.lv) + '</select></td><td>Offset:</td><td><input type="number" data-k="top.off" value="' + vr.top.off + '"></td></tr>'
-      + '<tr><td>Cut plane:</td><td><select disabled><option>Associated level (' + esc(doc.level(lv).name) + ')</option></select></td><td>Offset:</td><td><input type="number" data-k="cut.off" value="' + vr.cut.off + '"></td></tr>'
-      + '<tr><td>Bottom:</td><td><select data-k="bot.lv">' + opts(vr.bot.lv) + '</select></td><td>Offset:</td><td><input type="number" data-k="bot.off" value="' + vr.bot.off + '"></td></tr></table>'
-      + '<h5>View depth</h5><table><tr><td>Level:</td><td><select data-k="depth.lv">' + opts(vr.depth.lv) + '</select></td><td>Offset:</td><td><input type="number" data-k="depth.off" value="' + vr.depth.off + '"></td></tr></table>'
-      + '<p class="vrerr" id="vrErr"></p></div></div><div class="df"><button class="btn" data-vr="ok">OK</button><button class="btn ghost" data-vr="cancel">Cancel</button><button class="btn ghost" data-vr="apply">Apply</button></div></div>';
+    const nxEl = (() => { const up = doc.levels.filter((l) => l.elev > doc.level(lv).elev).sort((x, y) => x.elev - y.elev)[0]; return up ? up.elev : doc.level(lv).elev + 3600; })();
+    const row = (t, k, hasLv) => '<tr><td>' + t + '</td><td>' + (hasLv ? '<select data-k="' + k + '.lv">' + opts(vr[k].lv) + '</select>' : '<select disabled><option>Associated level (' + esc(doc.level(lv).name) + ')</option></select>') + '</td><td class="o">Offset:</td><td><input type="number" step="50" data-k="' + k + '.off" value="' + vr[k].off + '"></td></tr>';
+    m.innerHTML = '<div class="dlg vrdlg"><div class="dh">View Range<button class="x" data-vr="cancel">✕</button></div><div class="db"><fieldset class="vrleft" id="vrLeft"><legend>Sample View Range</legend><div class="vrkey"><b>Key</b>' + VR_KEY.map((t) => '<div>' + t + '</div>').join('') + '</div><div class="vrsvg" id="vrSvg"></div></fieldset><div class="vrf">'
+      + '<fieldset><legend>Primary Range</legend><table>' + row('Top:', 'top', 1) + row('Cut plane:', 'cut', 0) + row('Bottom:', 'bot', 1) + '</table></fieldset>'
+      + '<fieldset><legend>View Depth</legend><table>' + row('Level:', 'depth', 1) + '</table></fieldset>'
+      + '<p class="vrerr" id="vrErr"></p></div></div><div class="df"><button class="btn ghost" data-vr="hide" id="vrHide">Hide &gt;&gt;</button><span style="flex:1"></span><button class="btn" data-vr="ok">OK</button><button class="btn ghost" data-vr="cancel">Cancel</button><button class="btn ghost" data-vr="apply">Apply</button></div></div>';
     document.body.appendChild(m);
     const read = () => { const o = JSON.parse(JSON.stringify(vr)); for (const el of $$('[data-k]', m)) { const [a, b] = el.dataset.k.split('.'); o[a][b] = b === 'off' ? (parseFloat(el.value) || 0) : (el.value === 'assoc' ? 'assoc' : +el.value); } return o; };
     const apply = () => { const o = read(), err = doc.vrError(lv, o); $('#vrErr', m).textContent = err; if (err) return false; pushUndo(); doc.setViewRange(lv, o); changed(); return true; };
-    m.addEventListener('input', () => { $('#vrErr', m).textContent = doc.vrError(lv, read()); });
-    m.addEventListener('click', (e) => { const b = e.target.closest('[data-vr]'); if (!b) { if (e.target === m) m.remove(); return; } const a = b.dataset.vr; if (a === 'cancel') m.remove(); else if (a === 'apply') apply(); else if (a === 'ok' && apply()) m.remove(); });
+    const draw = () => { const o = read(), err = doc.vrError(lv, o); $('#vrErr', m).textContent = err; if (!err) $('#vrSvg', m).innerHTML = vrSketch(doc.vrZ(lv, o), doc.level(lv).elev, nxEl); };
+    draw(); m.addEventListener('input', draw); m.addEventListener('change', draw);
+    m.addEventListener('click', (e) => { const b = e.target.closest('[data-vr]'); if (!b) { if (e.target === m) m.remove(); return; } const a = b.dataset.vr; if (a === 'hide') { const lf = $('#vrLeft', m), hid = lf.style.display === 'none'; lf.style.display = hid ? '' : 'none'; b.innerHTML = hid ? 'Hide &gt;&gt;' : '&lt;&lt; Show'; } else if (a === 'cancel') m.remove(); else if (a === 'apply') apply(); else if (a === 'ok' && apply()) m.remove(); });
   }
   function openDepthClip() {
     if (S.view !== 'plan') return toast('Depth clipping applies to Plan views.', 'err'); const lv = S.planLevel, c = doc.crop(lv);
@@ -1147,7 +1147,23 @@
     m.addEventListener('change', (e) => { const c = e.target.closest('[data-cat]'); if (!c) return; commit(() => { const v = Object.assign({}, doc.viewProp(vkey()).vis); v[c.dataset.cat] = c.checked; doc.setViewProp(vkey(), { vis: v }); }); });
     m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-vv=close]')) m.remove(); });
   }
-  function vrSketch() { return '<svg viewBox="0 0 200 150"><rect x="10" y="10" width="150" height="130" fill="none" stroke="#3a4560"/><g stroke-dasharray="4 3" stroke="#e0566e"><line x1="10" y1="22" x2="190" y2="22"/><line x1="10" y1="60" x2="190" y2="60"/><line x1="10" y1="108" x2="190" y2="108"/><line x1="10" y1="130" x2="190" y2="130"/></g><g fill="#c4cbe0" font-size="9"><text x="164" y="20">1 Top</text><text x="164" y="58">2 Cut</text><text x="164" y="106">3 Bottom</text><text x="164" y="128">4 Depth</text></g><rect x="40" y="22" width="14" height="108" fill="#b8c4dd" opacity=".35"/><rect x="40" y="60" width="14" height="70" fill="#fff" opacity=".35"/></svg>'; }
+  /* hình mặt cắt minh họa View Range: 4 đường đứt đỏ (1 Top, 2 Cut plane, 3 Bottom, 4 View depth) đặt đúng theo giá trị đang nhập; 5 Primary Range, 6 View Depth, 7 View Range */
+  function vrSketch(zz, e, nx) {
+    const zmax = Math.max(zz.top, nx) + 350, zmin = Math.min(zz.depth, e) - 500, Y = (z) => +(8 + (zmax - z) / (zmax - zmin) * 204).toFixed(1), c = (n, x, y) => '<circle cx="' + x + '" cy="' + y + '" r="7" fill="#fff" stroke="#333" stroke-width="1"/><text x="' + x + '" y="' + (y + 3.2) + '" text-anchor="middle" font-size="9" fill="#222">' + n + '</text>';
+    const yT = Y(zz.top), yC = Y(zz.cut), yB = Y(zz.bot), yD = Y(zz.depth), yE = Y(e), yN = Y(nx), ly = [yT, yC, yB, yD]; for (let i = 1; i < 4; i++) if (ly[i] - ly[i - 1] < 15) ly[i] = ly[i - 1] + 15;
+    const R = (x, y0, y1, w, f, o) => '<rect x="' + x + '" y="' + Math.min(y0, y1) + '" width="' + w + '" height="' + Math.max(0.5, Math.abs(y1 - y0)) + '" fill="' + f + '"' + (o ? ' opacity="' + o + '"' : '') + '/>';
+    let h = '<svg viewBox="0 0 300 220" xmlns="http://www.w3.org/2000/svg">' + R(0, 0, 220, 300, '#f4f6fa') + R(58, yT, yB, 212, '#9cc4ec', 0.35) + R(58, yB, yD, 212, '#f2b96b', 0.3);
+    h += R(58, yE, yE + 22, 212, '#e3d7a8') + R(58, yN, yN - 22, 212, '#d5d8de') + R(58, yE, yN, 16, '#eceff4') + '<rect x="58" y="' + yN + '" width="16" height="' + (yE - yN) + '" fill="none" stroke="#555" stroke-width=".8"/>';
+    const wz = (z) => Y(e + z); h += R(58, wz(2100), wz(900), 16, '#9fc7ea', 0.9) + '<rect x="58" y="' + wz(2100) + '" width="16" height="' + (wz(900) - wz(2100)) + '" fill="none" stroke="#335" stroke-width=".8"/>';
+    h += R(120, wz(750), wz(700), 70, '#8a6a4a') + R(128, wz(700), yE, 4, '#6b5238') + R(178, wz(700), yE, 4, '#6b5238') + R(196, wz(1100), wz(450), 6, '#bfc7d4');
+    h += '<g stroke="#e0364e" stroke-width="1" stroke-dasharray="5 3">';
+    for (const y of [yT, yC, yB, yD]) h += '<line x1="30" y1="' + y + '" x2="268" y2="' + y + '"/>'; h += '</g>';
+    for (let i = 0; i < 4; i++) h += c(i + 1, 284, ly[i]);
+    const ar = (x, y0, y1, col, n) => '<g stroke="' + col + '" stroke-width="2" fill="' + col + '"><line x1="' + x + '" y1="' + (y0 + 3) + '" x2="' + x + '" y2="' + (y1 - 3) + '"/><path d="M' + (x - 4) + ' ' + (y0 + 7) + ' L' + x + ' ' + (y0 + 1) + ' L' + (x + 4) + ' ' + (y0 + 7) + 'Z M' + (x - 4) + ' ' + (y1 - 7) + ' L' + x + ' ' + (y1 - 1) + ' L' + (x + 4) + ' ' + (y1 - 7) + 'Z" stroke="none"/></g>' + c(n, x, (y0 + y1) / 2);
+    h += ar(46, yT, yB, '#4a8ed6', 5) + ar(46, yB, Math.max(yD, yB + 16), '#ee8a3a', 6) + ar(16, yT, Math.max(yD, yB + 16), '#86c46a', 7);
+    return h + '</svg>';
+  }
+  const VR_KEY = ['1: Primary Range Top', '2: Primary Range Cut plane', '3: Primary Range Bottom', '4: View Depth Level', '5: Primary Range', '6: View Depth', '7: View Range'];
   /* ---------- Di chuyển / Sao chép / Dán ---------- */
   let mv = null; const WPROPS = ['base', 'baseOff', 'top', 'topOff', 'h', 'loc', 'room', 'struct', 'comments', 'mark', 'phase', 'phaseDem'];
   const near2 = (p, q) => Math.abs(p[0] - q[0]) <= 2 && Math.abs(p[1] - q[1]) <= 2;

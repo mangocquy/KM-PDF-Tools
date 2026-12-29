@@ -91,7 +91,7 @@ test('kích thước: thẳng hàng giữa hai mặt tường, tuyến tính gi�
 
 test('View Range: phân loại tường cắt / thấy / dưới theo mặt bằng, kiểm tra thứ tự', () => {
   const d = new M.BimDoc(), w = d.addWall([0, 0], [1000, 0], 1); d.addLevel(3000);
-  assert.deepEqual(d.vrZ(1), { top: 3000, cut: 2600, bot: 0, depth: 0 }); assert.equal(d.planClass(w, 1), 'cut'); assert.equal(d.planClass(w, 2), null);
+  assert.deepEqual(d.vrZ(1), { top: 3000, cut: 1200, bot: 0, depth: 0 }); assert.equal(d.planClass(w, 1), 'cut'); assert.equal(d.planClass(w, 2), null);
   const vr = d.viewRange(1); vr.cut.off = 3500; assert.ok(d.vrError(1, vr)); assert.equal(d.setViewRange(1, vr), false);
   vr.cut.off = 100; vr.bot.off = 100; assert.ok(d.setViewRange(1, vr)); assert.equal(d.planClass(w, 1), 'cut');
   d.setWallProps([w.id], { h: 90 }); assert.equal(d.planClass(w, 1), 'beyond'); // thấp hơn mặt dưới nhưng trên độ sâu nhìn

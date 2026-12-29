@@ -7,7 +7,7 @@
   const dist = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
   const same = (p, q) => dist(p, q) <= JOIN_TOL;
 
-  const DEF_VR = { top: { lv: 'assoc', off: 3000 }, cut: { off: 2600 }, bot: { lv: 'assoc', off: 0 }, depth: { lv: 'assoc', off: 0 } };
+  const DEF_VR = { top: { lv: 'assoc', off: 3000 }, cut: { off: 1200 }, bot: { lv: 'assoc', off: 0 }, depth: { lv: 'assoc', off: 0 } };
   const LOC = { center: 'Wall centerline', coreC: 'Core centerline', ext: 'Finish face: exterior', int: 'Finish face: interior', coreExt: 'Core face: exterior', coreInt: 'Core face: interior' };
   /* ---- cấu tạo tường nhiều lớp (như Edit Assembly của Revit): lớp xếp từ phía NGOÀI vào phía TRONG; lõi nằm giữa hai ranh giới lõi ---- */
   const WMATS = { 'Concrete': '#b9a98f', 'Brick': '#c97b5a', 'Plaster': '#d9d2c3', 'Paint': '#f4f1e8', 'Wall tile': '#8fb0c2', 'Gypsum board': '#e6e3dc', 'Insulation': '#e8d27a', 'Air gap': '#dcebf2', 'Waterproof membrane': '#33363f', 'Wood': '#a9743f', 'Granite': '#8d8d93', 'Glass': '#8fb8d8', 'Steel': '#7f8a99' };

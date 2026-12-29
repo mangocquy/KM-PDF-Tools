@@ -460,3 +460,10 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 /* ĐỒNG BỘ KÍCH THƯỚC ICON: cỡ lớn/thường = 32px, cỡ nhỏ (dòng, stack, menu) = 20px — mọi tab dùng chung */
 .bb svg,.bb svg.cic,.bb.big svg,.bb.big svg.cic{width:32px;height:32px}
 .rp[data-pl] .bb svg,.rp[data-pl] .bb svg.cic,.rp[data-pl="2"] .bb svg,.rp[data-pl="2"] .bb svg.cic,.rp.ico .bb svg,.rp.ico .bb svg.cic,.stk .bb svg,.stk .bb svg.cic,.stk .bb.ic svg,.stk .bb.ic svg.cic,.rmenu .bb svg,.rmenu .bb svg.cic{width:20px;height:20px}
+
+.dlg.vrdlg{min-width:860px}.vrdlg .db{align-items:flex-start}
+.vrdlg fieldset{border:1px solid #aab3c6;border-radius:4px;margin:0 0 10px;padding:6px 10px 8px}.vrdlg legend{font-size:12px;color:#333f55;padding:0 4px}
+.vrdlg .vrleft{display:flex;gap:12px;margin:0;flex:none}.vrdlg .vrkey{width:170px;border:1px solid #aab3c6;padding:8px;font-size:12px;line-height:1.7;color:#222;background:#f4f6fa;align-self:flex-start}
+.vrdlg .vrkey b{display:block;margin-bottom:4px}.vrdlg .vrsvg{width:330px;flex:none}.vrdlg .vrsvg svg{width:100%;display:block;border:1px solid #aab3c6}
+.vrdlg .vrf{flex:1;min-width:360px}.vrdlg .vrf td.o{width:50px;text-align:right}.vrdlg .vrf td:first-child{width:70px}
+.vrdlg .df{display:flex;gap:8px;align-items:center}
