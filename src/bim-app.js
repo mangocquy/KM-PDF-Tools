@@ -2597,7 +2597,7 @@
             + '<label class="ck"><input type="checkbox" id="optDeq"' + (S.deq ? ' checked' : '') + '> EQ</label>');
       } else if (S.tool === 'rooffp' && S.rf) {
         const R = S.rf, selL = R.sel.map((i) => R.lines[i]).filter(Boolean), dv = selL.length ? selL.every((l) => l.def) : R.def;
-        ob.innerHTML = lab + '<label class="ck"><input type="checkbox" id="optRfDef"' + (dv ? ' checked' : '') + '> Defines slope</label><label>Slope <input id="optRfSlope" type="number" min="1" max="79" step="1" value="' + (selL.length ? selL[0].slope : R.slope) + '" style="width:52px">°</label><label>Overhang <input id="optRfOv" type="number" step="50" value="' + R.ov + '"> mm</label><label class="ck"><input type="checkbox" id="optRfExt"' + (R.ext ? ' checked' : '') + '> Extend to wall core</label>';
+        ob.innerHTML = lab + '<label class="ck"><input type="checkbox" id="optRfDef"' + (dv ? ' checked' : '') + '> Defines slope</label><label>Slope <input id="optRfSlope" type="number" min="1" max="79" step="1" value="' + (selL.length ? selL[0].slope : R.slope) + '" style="width:52px">°</label><label>Offset <input id="optRfOv" type="number" step="50" value="' + R.ov + '"> mm</label><label class="ck"><input type="checkbox" id="optRfExt"' + (R.ext ? ' checked' : '') + '> Extend to wall core</label>';
       } else if (S.tool === 'align') ob.innerHTML = lab + '<label>Priority <select id="optAlPref"><option value="face"' + ((S.alPref || 'face') === 'face' ? ' selected' : '') + '>Wall face / column edge</option><option value="center"' + (S.alPref === 'center' ? ' selected' : '') + '>Wall centerline / column centerline</option><option value="coreface"' + (S.alPref === 'coreface' ? ' selected' : '') + '>Faces of core</option><option value="corecenter"' + (S.alPref === 'corecenter' ? ' selected' : '') + '>Center of core</option></select></label><label class="ck"><input type="checkbox" id="optAlLock"' + (S.alLock ? ' checked' : '') + '> Lock alignment</label>' + ((doc.locks || []).length ? '<button class="pbtn" id="optAlUnlock" type="button">Remove ' + doc.locks.length + ' lock(s)</button>' : '') + '<label class="ck"><input type="checkbox" id="optAlMulti"' + (S.alMulti ? ' checked' : '') + '> Multiple align (keep reference line)</label><span class="obh">' + 'Click the reference line, then the line to move (Tab: switch line · Esc: cancel)' + '</span>';
       else ob.innerHTML = lab;
       ob.hidden = false;
@@ -3507,10 +3507,23 @@
   }
   /* điểm trên đường thẳng gần nhất → khoảng cách màn hình tới đoạn */
   function rfScreenDist(p, a, b) { const P = toScreen(p), A = toScreen(a), B = toScreen(b), dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L2)); return Math.hypot(P[0] - (A[0] + dx * t), P[1] - (A[1] + dy * t)); }
-  function rfWallLine(w, p) {
-    const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], { eL, eR } = doc.edges(w), g = doc.group(w.grp), core = doc.corePos(g), side = ((p[0] - w.a[0]) * n[0] + (p[1] - w.a[1]) * n[1]) >= 0 ? 1 : -1, ov = S.rf.ov || 0;
+  function rfWallLine(w, p, ovIn) {
+    const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], { eL, eR } = doc.edges(w), g = doc.group(w.grp), core = doc.corePos(g), side = ((p[0] - w.a[0]) * n[0] + (p[1] - w.a[1]) * n[1]) >= 0 ? 1 : -1, ov = ovIn !== undefined ? ovIn : (S.rf.ov || 0);
     let off; if (S.rf.ext) off = side > 0 ? eL - core.e0 + ov : eL - core.e1 - ov; else off = side > 0 ? eL + ov : eR - ov;
     return { a: [w.a[0] + n[0] * off, w.a[1] + n[1] * off], b: [w.b[0] + n[0] * off, w.b[1] + n[1] * off], wall: w.id, side };
+  }
+  /* Pick Walls: đường offset mới tự kéo dài / cắt bớt để giao với các đường đã chọn trước (góc khép kín khi chọn đủ các cạnh) */
+  function rfJoin(idx) {
+    const R = S.rf, Ln = R.lines[idx]; if (!Ln) return; const D = 1500 + 2 * Math.abs(R.ov || 0);
+    const dir = (q) => { const d = [q.b[0] - q.a[0], q.b[1] - q.a[1]], L = Math.hypot(d[0], d[1]) || 1; return [d[0] / L, d[1] / L]; };
+    for (let i = 0; i < R.lines.length; i++) {
+      if (i === idx) continue; const M = R.lines[i]; if (M.wall === undefined) continue; const u = dir(Ln), v = dir(M), cr = u[0] * v[1] - u[1] * v[0]; if (Math.abs(cr) < 1e-3) continue;
+      const dx = M.a[0] - Ln.a[0], dy = M.a[1] - Ln.a[1], t = (dx * v[1] - dy * v[0]) / cr, X = [Ln.a[0] + u[0] * t, Ln.a[1] + u[1] * t];
+      const kL = MD.dist(Ln.a, X) <= MD.dist(Ln.b, X) ? 'a' : 'b', kM = MD.dist(M.a, X) <= MD.dist(M.b, X) ? 'a' : 'b';
+      if (MD.dist(Ln[kL], X) > D || MD.dist(M[kM], X) > D) continue;
+      const oL = Ln[kL].slice(), oM = M[kM].slice(), uL = dir(Ln), uM = dir(M); Ln[kL] = X.slice(); M[kM] = X.slice();
+      const nl = dir(Ln), nm = dir(M); if (MD.dist(Ln.a, Ln.b) < 1 || MD.dist(M.a, M.b) < 1 || nl[0] * uL[0] + nl[1] * uL[1] < 0 || nm[0] * uM[0] + nm[1] * uM[1] < 0) { Ln[kL] = oL; M[kM] = oM; }
+    }
   }
   function rfWallAt(p) { let best = null, bd = 1e9; for (const w of doc.walls.filter(ph)) { if (w.bulge) continue; const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(p, q), { eL, eR } = doc.edges(w), tol = Math.max(Math.abs(eL), Math.abs(eR)) + 150; if (d < tol && d < bd) { bd = d; best = w; } } return best; }
   function rfPick(p, add) {
@@ -3533,8 +3546,8 @@
       const c = [[a[0], a[1]], [p[0], a[1]], [p[0], p[1]], [a[0], p[1]]]; for (let i = 0; i < 4; i++) R.lines.push(mk(c[i], c[(i + 1) % 4])); renderProps(); redraw(); return;
     }
     if (R.mode === 'walls') {
-      const w = rfWallAt(raw); if (!w) return toast('Click a wall to pick its face line.', 'err'); const l = rfWallLine(w, raw);
-      if (R.lines.some((q) => MD.dist(q.a, l.a) < 2 && MD.dist(q.b, l.b) < 2)) return; R.lines.push(Object.assign(mk(l.a, l.b), { wall: w.id })); renderProps(); redraw(); return;
+      const w = rfWallAt(raw); if (!w) return toast('Hover over a wall edge and click it to offset a roof line from it.', 'err'); const l = rfWallLine(w, raw);
+      if (R.lines.some((q) => MD.dist(q.a, l.a) < 2 && MD.dist(q.b, l.b) < 2)) return; R.lines.push(Object.assign(mk(l.a, l.b), { wall: w.id })); rfJoin(R.lines.length - 1); renderProps(); redraw(); return;
     }
     if (R.mode === 'arrow') {
       if (!R.p0) { R.p0 = p; redraw(); return; } if (MD.dist(R.p0, p) < 50) return; R.arrow = { a: R.p0.slice(), b: p.slice(), slope: R.slope, h0: 0 }; R.p0 = null; R.mode = 'sel'; R.selArrow = true; R.sel = []; syncRibbon(); renderProps(); redraw(); return;
@@ -3548,7 +3561,7 @@
   function rfDelete() { const R = S.rf; if (!R) return; if (R.selArrow) { R.arrow = null; R.selArrow = false; } R.lines = R.lines.filter((_, i) => !R.sel.includes(i)); R.sel = []; syncRibbon(); renderProps(); redraw(); }
   /* lớp phủ SVG của phác thảo */
   function rfSvg() {
-    const R = S.rf; if (!R) return ''; let h = ''; const ln = (a, b, col, w, da) => '<path d="M' + fx(sp2(a)) + 'L' + fx(sp2(b)) + '" style="fill:none;stroke:' + col + ';stroke-width:' + w + ';' + (da ? 'stroke-dasharray:' + da + ';' : '') + 'vector-effect:non-scaling-stroke;stroke-linecap:round"/>';
+    const R = S.rf; if (!R) return ''; let h = ''; const ln = (a, b, col, w, da, op) => '<path d="M' + fx(sp2(a)) + 'L' + fx(sp2(b)) + '" style="fill:none;stroke:' + col + ';stroke-width:' + w + ';' + (op ? 'opacity:' + op + ';' : '') + (da ? 'stroke-dasharray:' + da + ';' : '') + 'vector-effect:non-scaling-stroke;stroke-linecap:round"/>';
     const sel = (i) => R.sel.includes(i);
     R.lines.forEach((l, i) => {
       h += ln(l.a, l.b, sel(i) ? RF_SEL : RF_COL, sel(i) ? 2 : 1.2);
@@ -3563,7 +3576,7 @@
       if (R.mode === 'line' && R.p0) h += ln(R.p0, S.curP, RF_COL, 1.5, '6 4');
       if (R.mode === 'arrow' && R.p0) h += ln(R.p0, S.curP, '#0e7490', 1.5, '6 4');
       if (R.mode === 'rect' && R.p0) { const a = R.p0, b = S.curP, c = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; for (let i = 0; i < 4; i++) h += ln(c[i], c[(i + 1) % 4], RF_COL, 1.5, '6 4'); }
-      if (R.mode === 'walls') { const rp = S.curRaw || S.curP, w = rfWallAt(rp); if (w) { const l = rfWallLine(w, rp); h += ln(l.a, l.b, '#16a34a', 1.6, '8 5'); } }
+      if (R.mode === 'walls') { const rp = S.curRaw || S.curP, w = rfWallAt(rp); if (w) { const e0 = rfWallLine(w, rp, 0), l = rfWallLine(w, rp); /* chỉ NÉT cạnh tường phát sáng (không tô mặt tường), đường offset sẽ tạo ra hiện nét đứt */ h += ln(e0.a, e0.b, '#22d3ee', 7, '', 0.35) + ln(e0.a, e0.b, '#06b6d4', 2.4); if (MD.dist(e0.a, l.a) > 1) h += ln(l.a, l.b, '#16a34a', 1.4, '8 5'); } }
     }
     return '<g style="pointer-events:none">' + h + '</g>' + (rfDrag || R.mode !== 'sel' ? snapMarkSvg(S.snap) : '');
   }
@@ -3676,7 +3689,7 @@
   canvas.addEventListener('pointermove', (e) => {
     const R = S.rf; if (S.tool !== 'rooffp' || !R) return; const raw = groundAt(e); if (!raw) return;
     if (rfDrag) { e.stopImmediatePropagation(); const sn = rfSnap(e, raw); const dl = [sn.p[0] - rfDrag.start[0], sn.p[1] - rfDrag.start[1]]; if (Math.hypot(dl[0], dl[1]) > 1 || rfDrag.moved) { rfDrag.moved = true; rfApplyDrag(dl); renderProps(); redraw(); } return; }
-    canvas.style.cursor = rfOverSel(raw) ? 'move' : (toolCursor(S.tool) || (R.mode === 'sel' ? 'default' : 'crosshair'));
+    canvas.style.cursor = rfOverSel(raw) ? 'move' : (R.mode === 'walls' ? 'default' : (toolCursor(S.tool) || (R.mode === 'sel' ? 'default' : 'crosshair')));
   }, true);
   const rfDragEnd = (e) => { if (!rfDrag) return; const mv = rfDrag.moved; rfDrag = null; if (mv) { S.rf.noClick = true; setTimeout(() => { if (S.rf) S.rf.noClick = false; }, 0); } syncRibbon(); renderProps(); redraw(); };
   canvas.addEventListener('pointerup', rfDragEnd, true); canvas.addEventListener('pointercancel', rfDragEnd, true);
