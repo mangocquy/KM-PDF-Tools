@@ -544,7 +544,18 @@
       const f = w.attTop && this.floors.find((x) => x.id === w.attTop); if (!f || f.sub !== 'roof' || w.bulge || !this.wallRoofTop(w)) return null;
       const F = f.form === 'fp' ? this.roofFacets(f) : null, zw = this.wallZ(w), zr = this.floorZ(f).z0; return (x, y) => Math.max(0, zr + this.roofUnder(f, x, y, F) - zw.z0);
     },
-    effProf(w) { const rt = this.wallRoofTop(w); if (!rt) return w.prof || null; return { top: rt, bot: w.prof ? w.prof.bot : [[0, 0], [1, 0]], roof: true }; },
+    /* tường gắn đáy (Attach Base) vào mái dốc: đáy tường chạy theo MẶT TRÊN mái, đỉnh tường giữ nguyên. Trả về [f,z] (z tính từ chân tường = mép mái) hoặc null */
+    wallRoofBase(w) {
+      const f = w.attBase && this.floors.find((x) => x.id === w.attBase); if (!f || f.sub !== 'roof' || w.bulge) return null; const L = this.length(w); if (!(L > 1)) return null;
+      const probe = f.form === 'fp' ? (this.roofFacets(f) || {}).planes : (this.roofRise(f) ? [1] : null); if (!probe || !probe.length) return null;
+      const zw = this.wallZ(w), H = zw.z1 - zw.z0, u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], ts = new Set([0, L]);
+      if (f.form === 'fp') { const F = this.roofFacets(f); for (const fc of F.facets) for (let i = 0; i < fc.poly.length; i++) { const p = fc.poly[i], q = fc.poly[(i + 1) % fc.poly.length], d = [q[0] - p[0], q[1] - p[1]], den = u[0] * d[1] - u[1] * d[0]; if (Math.abs(den) < 1e-9) continue; const t = ((p[0] - w.a[0]) * d[1] - (p[1] - w.a[1]) * d[0]) / den, r = ((p[0] - w.a[0]) * u[1] - (p[1] - w.a[1]) * u[0]) / den; if (t > 0.5 && t < L - 0.5 && r >= -1e-6 && r <= 1 + 1e-6) ts.add(+t.toFixed(3)); } }
+      else for (let i = 1; i < 48; i++) ts.add(L * i / 48);
+      const rise = f.form === 'fp' ? (x, y) => this.roofHeightAt(f, x, y) : (this.roofRise(f) || (() => 0)), inside = (x, y) => pip([x, y], f.form === 'fp' ? (this.roofFacets(f) || { P: f.pts }).P : f.pts);
+      const pts = [...ts].sort((a, b) => a - b).map((t) => { const x = w.a[0] + u[0] * t, y = w.a[1] + u[1] * t; return [t / L, Math.max(0, Math.min(H - 1, inside(x, y) ? rise(x, y) : 0))]; });
+      return pts.some((q) => q[1] > 0.5) ? pts : null;
+    },
+    effProf(w) { const rt = this.wallRoofTop(w), rb = this.wallRoofBase(w); if (!rt && !rb) return w.prof || null; const H = (() => { const z = this.wallZ(w); return z.z1 - z.z0; })(); return { top: rt || (w.prof ? w.prof.top : [[0, H], [1, H]]), bot: rb || (w.prof ? w.prof.bot : [[0, 0], [1, 0]]), roof: true }; },
     wallPieces(w) { const P = this.effProf(w), r = this._wallPiecesRaw(w); return this._cutShafts(P && this.length(w) > 1 ? this._profPieces(w, r, P) : r); },
     profEval(pts, f) {
       const n = pts.length; if (!n) return 0; if (f <= pts[0][0]) return pts[0][1]; if (f >= pts[n - 1][0]) return pts[n - 1][1];

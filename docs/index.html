@@ -7872,7 +7872,18 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       const f = w.attTop &amp;&amp; this.floors.find((x) =&gt; x.id === w.attTop); if (!f || f.sub !== &#39;roof&#39; || w.bulge || !this.wallRoofTop(w)) return null;
       const F = f.form === &#39;fp&#39; ? this.roofFacets(f) : null, zw = this.wallZ(w), zr = this.floorZ(f).z0; return (x, y) =&gt; Math.max(0, zr + this.roofUnder(f, x, y, F) - zw.z0);
     },
-    effProf(w) { const rt = this.wallRoofTop(w); if (!rt) return w.prof || null; return { top: rt, bot: w.prof ? w.prof.bot : [[0, 0], [1, 0]], roof: true }; },
+    /* tường gắn đáy (Attach Base) vào mái dốc: đáy tường chạy theo MẶT TRÊN mái, đỉnh tường giữ nguyên. Trả về [f,z] (z tính từ chân tường = mép mái) hoặc null */
+    wallRoofBase(w) {
+      const f = w.attBase &amp;&amp; this.floors.find((x) =&gt; x.id === w.attBase); if (!f || f.sub !== &#39;roof&#39; || w.bulge) return null; const L = this.length(w); if (!(L &gt; 1)) return null;
+      const probe = f.form === &#39;fp&#39; ? (this.roofFacets(f) || {}).planes : (this.roofRise(f) ? [1] : null); if (!probe || !probe.length) return null;
+      const zw = this.wallZ(w), H = zw.z1 - zw.z0, u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], ts = new Set([0, L]);
+      if (f.form === &#39;fp&#39;) { const F = this.roofFacets(f); for (const fc of F.facets) for (let i = 0; i &lt; fc.poly.length; i++) { const p = fc.poly[i], q = fc.poly[(i + 1) % fc.poly.length], d = [q[0] - p[0], q[1] - p[1]], den = u[0] * d[1] - u[1] * d[0]; if (Math.abs(den) &lt; 1e-9) continue; const t = ((p[0] - w.a[0]) * d[1] - (p[1] - w.a[1]) * d[0]) / den, r = ((p[0] - w.a[0]) * u[1] - (p[1] - w.a[1]) * u[0]) / den; if (t &gt; 0.5 &amp;&amp; t &lt; L - 0.5 &amp;&amp; r &gt;= -1e-6 &amp;&amp; r &lt;= 1 + 1e-6) ts.add(+t.toFixed(3)); } }
+      else for (let i = 1; i &lt; 48; i++) ts.add(L * i / 48);
+      const rise = f.form === &#39;fp&#39; ? (x, y) =&gt; this.roofHeightAt(f, x, y) : (this.roofRise(f) || (() =&gt; 0)), inside = (x, y) =&gt; pip([x, y], f.form === &#39;fp&#39; ? (this.roofFacets(f) || { P: f.pts }).P : f.pts);
+      const pts = [...ts].sort((a, b) =&gt; a - b).map((t) =&gt; { const x = w.a[0] + u[0] * t, y = w.a[1] + u[1] * t; return [t / L, Math.max(0, Math.min(H - 1, inside(x, y) ? rise(x, y) : 0))]; });
+      return pts.some((q) =&gt; q[1] &gt; 0.5) ? pts : null;
+    },
+    effProf(w) { const rt = this.wallRoofTop(w), rb = this.wallRoofBase(w); if (!rt &amp;&amp; !rb) return w.prof || null; const H = (() =&gt; { const z = this.wallZ(w); return z.z1 - z.z0; })(); return { top: rt || (w.prof ? w.prof.top : [[0, H], [1, H]]), bot: rb || (w.prof ? w.prof.bot : [[0, 0], [1, 0]]), roof: true }; },
     wallPieces(w) { const P = this.effProf(w), r = this._wallPiecesRaw(w); return this._cutShafts(P &amp;&amp; this.length(w) &gt; 1 ? this._profPieces(w, r, P) : r); },
     profEval(pts, f) {
       const n = pts.length; if (!n) return 0; if (f &lt;= pts[0][0]) return pts[0][1]; if (f &gt;= pts[n - 1][0]) return pts[n - 1][1];
@@ -11617,6 +11628,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       if (!mv) { const sn = snapPlan(e, raw); S.curP = sn.p; if (!startMove(sn.p, S.tool === &#39;copy&#39; || e.ctrlKey || e.metaKey, &#39;tool&#39;)) return toast(&#39;Select a wall or grid to move.&#39;, &#39;err&#39;); syncTools(); redraw(); return; }
       updateMove(e); const wasCopy = mv.copy; finishMove(false); if (S.tool === &#39;move&#39;) { setSel([]); } else if (wasCopy) { renderAll(); } return;
     }
+    if (S.tool === &#39;attach&#39;) { attachPick(e); return; }
     if (S.tool === &#39;paste&#39;) { const raw = groundAt(e); if (!raw || !S.clip) return; pasteAt(snapPlan(e, raw).p); return; }
     if (S.tool === &#39;dim&#39;) {
       if (S.view !== &#39;plan&#39;) return; const refs = S.dr ? S.dr.refs : [], ang = S.dkind === &#39;angular&#39;, rad = S.dkind === &#39;radial&#39; || S.dkind === &#39;diameter&#39;; updateDimHover(e); const h = S.dhover;
@@ -12375,11 +12387,19 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     });
     draw();
   }
+  /* Attach Top / Attach Base kiểu Revit: chọn tường → bấm lệnh → rê chuột (mái/sàn/trần sáng lên) → bấm chọn → tường nối từ sàn tới mặt dưới mái */
   function attachDlg(kind) {
     if (!S.sel.length) return toast(&#39;Select the wall to attach &#39; + (kind === &#39;top&#39; ? &#39;top&#39; : &#39;bottom&#39;) + &#39; first.&#39;, &#39;err&#39;);
-    const fl = doc.floors; if (!fl.length) return toast(&#39;There is no floor, ceiling or roof to attach to. Draw one first.&#39;, &#39;err&#39;);
-    const nm = (f) =&gt; ({ roof: &#39;Roof&#39;, ceil: &#39;Ceiling&#39;, ceiling: &#39;Ceiling&#39; }[f.sub] || &#39;Floor&#39;) + &#39; #&#39; + f.id + &#39; (bottom &#39; + Math.round(doc.floorZ(f).z0) + &#39; / face &#39; + Math.round(doc.floorZ(f).z1) + &#39; mm)&#39;;
-    askForm(&#39;Attach &#39; + (kind === &#39;top&#39; ? &#39;top&#39; : &#39;bottom&#39;) + &#39; walls into…&#39;, [{ k: &#39;f&#39;, label: kind === &#39;top&#39; ? &#39;Attach to the underside of&#39; : &#39;Attach to the top of&#39;, type: &#39;select&#39;, value: (fl.find((f) =&gt; f.sub === &#39;roof&#39;) || fl[0]).id, options: fl.map((f) =&gt; [f.id, nm(f)]) }], (v) =&gt; { let n = 0; commit(() =&gt; { n = doc.attachWalls(S.sel, kind, +v.f); }); toast(n ? &#39;Attached &#39; + n + &#39; walls&#39; + (kind === &#39;top&#39; &amp;&amp; (doc.floor(+v.f) || {}).sub === &#39;roof&#39; ? &#39;: the wall top follows the underside of the roof (updates when the roof slope changes).&#39; : &#39;.&#39;) : &#39;Could not attach.&#39;, n ? &#39;ok&#39; : &#39;err&#39;); renderAll(); rebuild(); });
+    if (!doc.floors.length) return toast(&#39;There is no floor, ceiling or roof to attach to. Draw one first.&#39;, &#39;err&#39;);
+    S.attK = kind; setTool(&#39;attach&#39;); renderAll();
+  }
+  function attachPick(e) {
+    const walls = S.sel.slice(); if (!walls.length) { toast(&#39;Select the wall first.&#39;, &#39;err&#39;); setTool(&#39;select&#39;); return; }
+    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) =&gt; c.isMesh &amp;&amp; c.userData.key &amp;&amp; c.userData.key[0] === &#39;f&#39;), false)[0];
+    let key = hit &amp;&amp; hit.object.userData.key; if (!key &amp;&amp; S.view === &#39;plan&#39;) { const k2 = hit2d(e); if (k2 &amp;&amp; k2[0] === &#39;f&#39;) key = k2; }
+    const f = key &amp;&amp; doc.floor(+key.slice(1)); if (!f) return toast(&#39;Click a roof, floor or ceiling to attach to.&#39;, &#39;err&#39;);
+    const kind = S.attK || &#39;top&#39;; let n = 0; commit(() =&gt; { n = doc.attachWalls(walls, kind, f.id); }); S.sel = walls.filter((id) =&gt; doc.wall(id)); setTool(&#39;select&#39;); rebuild(); renderAll();
+    toast(n ? &#39;Attached &#39; + n + &#39; walls&#39; + (kind === &#39;top&#39; &amp;&amp; f.sub === &#39;roof&#39; ? &#39;: the wall runs from its base up to the underside of the roof (follows the roof when its slope changes).&#39; : &#39;.&#39;) : &#39;Could not attach.&#39;, n ? &#39;ok&#39; : &#39;err&#39;);
   }
   const selOrWarn = (m) =&gt; { const k = selKeys(); if (!k.length) { toast(m || &#39;Select an object first.&#39;, &#39;err&#39;); return null; } return k; };
   const props = $(&#39;#props&#39;);
@@ -12632,6 +12652,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     $(&#39;#stHint&#39;).textContent = S.tool === &#39;wall&#39; &amp;&amp; S.shape !== &#39;line&#39; ? ({ rect: S.sp ? &#39;Click the opposite corner&#39; : &#39;Click the first corner of the rectangle&#39;, polygon: S.sp ? &#39;Click a vertex (sets radius and direction)&#39; : &#39;Click the polygon center (&#39; + S.sides + &#39; sides)&#39;, circle: S.sp ? &#39;Click to choose the radius&#39; : &#39;Click the circle center&#39;, arc: S.sp ? (S.sp.length === 1 ? &#39;Click the arc end point&#39; : &#39;Click a point on the arc&#39;) : &#39;Click the arc start point&#39; }[S.shape] + &#39; · Esc / right-click: cancel&#39;) : S.tool === &#39;wall&#39; ? (S.draft ? &#39;Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°&#39; : &#39;Click to set the wall start point · Alt: snapping off&#39;) : &#39;Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan&#39;;
     $(&#39;#hint&#39;).textContent = S.tool === &#39;move&#39; ? &#39;MOVE&#39; : S.tool === &#39;copy&#39; ? &#39;COPY&#39; : S.tool === &#39;paste&#39; ? &#39;PASTE&#39; : S.tool === &#39;dim&#39; ? &#39;PLACE DIMENSION&#39; : S.tool === &#39;wall&#39; ? &#39;PLACE WALL&#39; : S.tool === &#39;grid&#39; ? &#39;PLACE GRID&#39; : &#39;&#39;;
     if (S.tool === &#39;move&#39; || S.tool === &#39;copy&#39;) $(&#39;#stHint&#39;).textContent = (!hasSelection() ? &#39;Click the object to &#39; + (S.tool === &#39;move&#39; ? &#39;move&#39; : &#39;copy&#39;) : mv ? &#39;Click the destination point · Shift: lock axis · Alt: snapping off&#39; : &#39;Click the origin point&#39;) + &#39; · Esc / right-click: cancel&#39;;
+    if (S.tool === &#39;attach&#39;) $(&#39;#stHint&#39;).textContent = &#39;Attach &#39; + (S.attK === &#39;base&#39; ? &#39;Base&#39; : &#39;Top&#39;) + &#39;: hover a roof / floor / ceiling (it lights up) and click it · Esc: cancel&#39;;
     if (S.tool === &#39;paste&#39;) $(&#39;#stHint&#39;).textContent = &#39;Click to paste (can paste many times) · Esc: done&#39;;
     if (S.tool === &#39;dim&#39;) $(&#39;#stHint&#39;).textContent = (S.dr ? (S.dr.entire || S.dkind === &#39;radial&#39; || S.dkind === &#39;diameter&#39; || S.dkind === &#39;angular&#39; &amp;&amp; S.dr.refs.length &gt;= 2 ? &#39;Click the position of the dimension line&#39; : S.dr.refs.length === 1 ? &#39;Click the next edge&#39; : S.dkind === &#39;angular&#39; ? &#39;Click the second edge&#39; : &#39;Click more edges to extend the chain, or click an empty spot to place the dimension line (Enter)&#39;) : S.dpick === &#39;wall&#39; ? &#39;Hover over a wall and click: its ends, openings and joining walls are dimensioned together&#39; : S.dkind === &#39;radial&#39; || S.dkind === &#39;diameter&#39; ? &#39;Hover over a curved wall and click on its face or centerline&#39; : S.dkind === &#39;angular&#39; ? &#39;Click the first edge&#39; : &#39;Hover over an edge (it highlights) and click to pick the first edge&#39;) + &#39; · Esc / right-click: cancel&#39;;
     if (S.tool === &#39;door&#39; || S.tool === &#39;window&#39;) $(&#39;#stHint&#39;).textContent = &#39;Hover over a wall (green mark = can place, red = not enough room), click to place · Space: flip hinge · Esc: done&#39;;

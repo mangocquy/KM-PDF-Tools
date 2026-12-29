@@ -1829,6 +1829,7 @@
       if (!mv) { const sn = snapPlan(e, raw); S.curP = sn.p; if (!startMove(sn.p, S.tool === 'copy' || e.ctrlKey || e.metaKey, 'tool')) return toast('Select a wall or grid to move.', 'err'); syncTools(); redraw(); return; }
       updateMove(e); const wasCopy = mv.copy; finishMove(false); if (S.tool === 'move') { setSel([]); } else if (wasCopy) { renderAll(); } return;
     }
+    if (S.tool === 'attach') { attachPick(e); return; }
     if (S.tool === 'paste') { const raw = groundAt(e); if (!raw || !S.clip) return; pasteAt(snapPlan(e, raw).p); return; }
     if (S.tool === 'dim') {
       if (S.view !== 'plan') return; const refs = S.dr ? S.dr.refs : [], ang = S.dkind === 'angular', rad = S.dkind === 'radial' || S.dkind === 'diameter'; updateDimHover(e); const h = S.dhover;
@@ -2587,11 +2588,19 @@
     });
     draw();
   }
+  /* Attach Top / Attach Base kiểu Revit: chọn tường → bấm lệnh → rê chuột (mái/sàn/trần sáng lên) → bấm chọn → tường nối từ sàn tới mặt dưới mái */
   function attachDlg(kind) {
     if (!S.sel.length) return toast('Select the wall to attach ' + (kind === 'top' ? 'top' : 'bottom') + ' first.', 'err');
-    const fl = doc.floors; if (!fl.length) return toast('There is no floor, ceiling or roof to attach to. Draw one first.', 'err');
-    const nm = (f) => ({ roof: 'Roof', ceil: 'Ceiling', ceiling: 'Ceiling' }[f.sub] || 'Floor') + ' #' + f.id + ' (bottom ' + Math.round(doc.floorZ(f).z0) + ' / face ' + Math.round(doc.floorZ(f).z1) + ' mm)';
-    askForm('Attach ' + (kind === 'top' ? 'top' : 'bottom') + ' walls into…', [{ k: 'f', label: kind === 'top' ? 'Attach to the underside of' : 'Attach to the top of', type: 'select', value: (fl.find((f) => f.sub === 'roof') || fl[0]).id, options: fl.map((f) => [f.id, nm(f)]) }], (v) => { let n = 0; commit(() => { n = doc.attachWalls(S.sel, kind, +v.f); }); toast(n ? 'Attached ' + n + ' walls' + (kind === 'top' && (doc.floor(+v.f) || {}).sub === 'roof' ? ': the wall top follows the underside of the roof (updates when the roof slope changes).' : '.') : 'Could not attach.', n ? 'ok' : 'err'); renderAll(); rebuild(); });
+    if (!doc.floors.length) return toast('There is no floor, ceiling or roof to attach to. Draw one first.', 'err');
+    S.attK = kind; setTool('attach'); renderAll();
+  }
+  function attachPick(e) {
+    const walls = S.sel.slice(); if (!walls.length) { toast('Select the wall first.', 'err'); setTool('select'); return; }
+    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh && c.userData.key && c.userData.key[0] === 'f'), false)[0];
+    let key = hit && hit.object.userData.key; if (!key && S.view === 'plan') { const k2 = hit2d(e); if (k2 && k2[0] === 'f') key = k2; }
+    const f = key && doc.floor(+key.slice(1)); if (!f) return toast('Click a roof, floor or ceiling to attach to.', 'err');
+    const kind = S.attK || 'top'; let n = 0; commit(() => { n = doc.attachWalls(walls, kind, f.id); }); S.sel = walls.filter((id) => doc.wall(id)); setTool('select'); rebuild(); renderAll();
+    toast(n ? 'Attached ' + n + ' walls' + (kind === 'top' && f.sub === 'roof' ? ': the wall runs from its base up to the underside of the roof (follows the roof when its slope changes).' : '.') : 'Could not attach.', n ? 'ok' : 'err');
   }
   const selOrWarn = (m) => { const k = selKeys(); if (!k.length) { toast(m || 'Select an object first.', 'err'); return null; } return k; };
   const props = $('#props');
@@ -2844,6 +2853,7 @@
     $('#stHint').textContent = S.tool === 'wall' && S.shape !== 'line' ? ({ rect: S.sp ? 'Click the opposite corner' : 'Click the first corner of the rectangle', polygon: S.sp ? 'Click a vertex (sets radius and direction)' : 'Click the polygon center (' + S.sides + ' sides)', circle: S.sp ? 'Click to choose the radius' : 'Click the circle center', arc: S.sp ? (S.sp.length === 1 ? 'Click the arc end point' : 'Click a point on the arc') : 'Click the arc start point' }[S.shape] + ' · Esc / right-click: cancel') : S.tool === 'wall' ? (S.draft ? 'Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°' : 'Click to set the wall start point · Alt: snapping off') : 'Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan';
     $('#hint').textContent = S.tool === 'move' ? 'MOVE' : S.tool === 'copy' ? 'COPY' : S.tool === 'paste' ? 'PASTE' : S.tool === 'dim' ? 'PLACE DIMENSION' : S.tool === 'wall' ? 'PLACE WALL' : S.tool === 'grid' ? 'PLACE GRID' : '';
     if (S.tool === 'move' || S.tool === 'copy') $('#stHint').textContent = (!hasSelection() ? 'Click the object to ' + (S.tool === 'move' ? 'move' : 'copy') : mv ? 'Click the destination point · Shift: lock axis · Alt: snapping off' : 'Click the origin point') + ' · Esc / right-click: cancel';
+    if (S.tool === 'attach') $('#stHint').textContent = 'Attach ' + (S.attK === 'base' ? 'Base' : 'Top') + ': hover a roof / floor / ceiling (it lights up) and click it · Esc: cancel';
     if (S.tool === 'paste') $('#stHint').textContent = 'Click to paste (can paste many times) · Esc: done';
     if (S.tool === 'dim') $('#stHint').textContent = (S.dr ? (S.dr.entire || S.dkind === 'radial' || S.dkind === 'diameter' || S.dkind === 'angular' && S.dr.refs.length >= 2 ? 'Click the position of the dimension line' : S.dr.refs.length === 1 ? 'Click the next edge' : S.dkind === 'angular' ? 'Click the second edge' : 'Click more edges to extend the chain, or click an empty spot to place the dimension line (Enter)') : S.dpick === 'wall' ? 'Hover over a wall and click: its ends, openings and joining walls are dimensioned together' : S.dkind === 'radial' || S.dkind === 'diameter' ? 'Hover over a curved wall and click on its face or centerline' : S.dkind === 'angular' ? 'Click the first edge' : 'Hover over an edge (it highlights) and click to pick the first edge') + ' · Esc / right-click: cancel';
     if (S.tool === 'door' || S.tool === 'window') $('#stHint').textContent = 'Hover over a wall (green mark = can place, red = not enough room), click to place · Space: flip hinge · Esc: done';

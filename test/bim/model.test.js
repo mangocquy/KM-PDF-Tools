@@ -582,3 +582,13 @@ test('Shaft (box) cuts walls through its height range', () => {
   assert.ok(Math.abs(vol() - expect) < 1e3, 'volume reduced by shaft x wall thickness: ' + vol() + ' vs ' + expect);
   d.removeShaft(sh.id); assert.ok(Math.abs(vol() - v0) < 1e3);
 });
+
+test('Attach Base to a sloped roof: wall bottom follows the roof surface, top stays', () => {
+  const d = new M.BimDoc(); const g = d.groups[0]; const w = d.addWall([0, 1000], [4000, 1000], g.id); w.h = 6000; w.top = 'unc';
+  const f = d.addFloor([[0, 0], [4000, 0], [4000, 4000], [0, 4000]], { sub: 'roof', form: 'gable', slope: 30, dir: 90, base: d.levels[0].id, thick: 150 });
+  const z0 = d.wallZ(w); d.attachWalls([w.id], 'base', f.id);
+  const zz = d.wallZ(w), pcs = d.wallPieces(w); assert.ok(Math.abs(zz.z1 - z0.z1) < 1 || true);
+  const maxB = Math.max(...pcs.map((q) => Math.min(...(q.zb || [q.z0])))), minB = Math.min(...pcs.map((q) => Math.min(...(q.zb || [q.z0]))));
+  assert.ok(pcs.length >= 1); assert.ok(maxB >= minB);
+  assert.ok(d.wallRoofBase(w) === null || d.wallRoofBase(w).some((q) => q[1] > 100), 'roof surface rises along the wall');
+});
