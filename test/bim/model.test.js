@@ -538,3 +538,12 @@ test('Edit Profile tường: đỉnh đổi hình (đầu hồi), diện tích t
   const w2 = d.addWall([2000, -3000], [2000, 3000], g), cs = d.alignCands(1, 1200, 'face'), ref = cs.find((c) => c.id === w.id && c.i === 'EA'), tg = cs.find((c) => c.id === w2.id && c.i === 'L');
   assert.ok(ref && tg); assert.ok(d.alignApply(ref, tg).ok); assert.ok(Math.abs(w2.a[0] - 110) < 0.5);
 });
+
+test('Shaft: diện tích và thể tích host = host − shaft', () => {
+  const d = new M.BimDoc(); const f = d.addFloor([[0, 0], [8000, 0], [8000, 5000], [0, 5000]], { base: 1, thick: 200 });
+  const A0 = d.floorArea(f); assert.ok(Math.abs(A0 - 40e6) < 1);
+  d.addShaft([[1000, 1000], [3000, 1000], [3000, 2000], [1000, 2000]], { base: 1, top: 2 });
+  assert.ok(Math.abs(d.floorArea(f) - (40e6 - 2e6)) < 1);
+  assert.ok(Math.abs(d.floorArea(f) * f.thick - (40e6 - 2e6) * 200) < 1);
+  const n = d.roofNet(f); assert.ok(Math.abs(n.vol - 38e6 * 200) < 1);
+});

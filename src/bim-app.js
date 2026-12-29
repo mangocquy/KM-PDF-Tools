@@ -3660,7 +3660,7 @@
   /* thuộc tính mái đúng cấu trúc Revit: Constraints / Construction / Dimensions / Identity Data / Phasing (+ IFC Parameters thêm ở ngoài) */
   function roofRevitProps(E, H) {
     const { pn, ps, pt, pc, lvl } = H, F = E.form === 'fp' ? doc.roofFacets(E) : null; let mx = E.form === 'fp' ? 0 : (E.slope || 0), hi = 0, area = 0, vol = 0;
-    if (F) { for (const A of F.planes) mx = Math.max(mx, Math.atan(A.t) * 180 / Math.PI); for (const fc of F.facets) { const pa = doc.polyArea(fc.poly), k = Math.sqrt(1 + ((fc.pl && fc.pl.t) || 0) ** 2); area += pa * k; vol += pa * k * E.thick; for (const q of fc.poly) hi = Math.max(hi, doc.roofHeightAt(E, q[0], q[1])); } }
+    if (F) { for (const A of F.planes) mx = Math.max(mx, Math.atan(A.t) * 180 / Math.PI); { const nt = doc.roofNet(E); area = nt.area; vol = nt.vol; } for (const fc of F.facets) { for (const q of fc.poly) hi = Math.max(hi, doc.roofHeightAt(E, q[0], q[1])); } }
     else { area = doc.floorArea(E); vol = area * E.thick; }
     const m2 = (v) => f2(v / 1e6) + ' m²', m3 = (v) => f2(v / 1e9) + ' m³', pk = '<input type="checkbox" data-ep="room"' + (E.room !== false ? ' checked' : '') + '>', dis = '<input type="checkbox" disabled>';
     let h = (E.form !== 'fp' ? psec('Roof shape', prow('Roof type', ps('form', [['flat', 'Flat'], ['shed', 'Shed (single slope)'], ['gable', 'Gable (A-shape)'], ['hip', 'Four-slope (hip)']], E.form || 'flat')) + prow('Slope (degrees)', pn('slope', E.slope || 0, 1)) + prow('Slope direction (degrees, 0 = +X)', pn('dir', E.dir || 0, 15))) : '')
