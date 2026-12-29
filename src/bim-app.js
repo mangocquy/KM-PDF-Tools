@@ -175,7 +175,7 @@
     const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); };
     canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
-  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
+  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
     if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
     renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
   new ResizeObserver(resize).observe(vp);
@@ -324,7 +324,7 @@
     for (const c of wallsGroup.children) {
       if (c.isMesh) { const hv = c.userData.key ? S.hoverE === c.userData.key : S.hoverW !== null && c.userData.id === S.hoverW; if (!c.userData.on && c.material.emissive) c.material.emissive.setHex(hv ? 0x0a3a55 : 0x000000); continue; }
       let hv, on; if (c.userData.ekey) { hv = S.hoverE === c.userData.ekey; on = S.esel === c.userData.ekey; } else if (c.userData.wid !== undefined) { hv = S.hoverW === c.userData.wid; on = S.sel.includes(c.userData.wid); } else continue;
-      c.material.color.setHex(hv ? HOVER_EDGE : on ? 0x6aa6ff : edgeBase()); c.visible = S.showEdges || hv || S.wire || S.view !== '3d';
+      c.material.color.setHex(hv ? HOVER_EDGE : on ? 0x6aa6ff : edgeBase()); c.visible = edgesOn() || hv || on;
       /* ở 3D: vật thể đang trỏ/chọn hiện TOÀN BỘ nét, kể cả phần khuất (không bị che bởi khối khác) */
       if (c.userData.dt0 === undefined) c.userData.dt0 = c.material.depthTest; const hi = S.view === '3d' && (hv || on); c.material.depthTest = hi ? false : c.userData.dt0; c.renderOrder = hi ? 20 : 0;
       /* nét khuất: xanh nhạt; nét nhìn thấy: xanh đậm (bản sao có kiểm tra độ sâu vẽ đè lên) */
@@ -564,7 +564,7 @@
     if ((S.tool === 'face' || S.tool === 'dormer') && S.fhp && S.curP) { const a = S.fhp.p, b = S.curP; h += '<g class="shf"><path d="M' + [a, [b[0], a[1]], b, [a[0], b[1]]].map(sp2).map(fx).join('L') + 'Z"/></g>'; }
     if (S.tool === 'shaft' && S.shp && S.curP) { const a = S.shp, b = S.curP; h += '<g class="shf"><path d="M' + [a, [b[0], a[1]], b, [a[0], b[1]]].map(sp2).map(fx).join('L') + 'Z"/></g>'; }
     if (S.tool === 'curtain' && S.cup && S.curP) h += '<g class="cur"><path d="M' + fx(sp2(S.cup)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
-    if (vis('comps')) for (const c of doc.comps.filter(on)) h += '<g class="cmp' + eCls('k' + c.id) + '"><path class="pl" style="' + (styleOf() === 'shaded' ? 'fill:' + c.color + ';fill-opacity:.35' : 'fill:none') + '" d="M' + doc.compOutline(c).map(sp2).map(fx).join('L') + 'Z' + doc.compParts(c).map((q) => 'M' + q.poly.map(sp2).map(fx).join('L') + 'Z').join('') + '"/></g>';
+    if (vis('comps')) for (const c of doc.comps.filter(on)) h += '<g class="cmp' + eCls('k' + c.id) + '"><path class="pl" style="' + (isShd() ? 'fill:' + c.color + ';fill-opacity:.35' : 'fill:none') + '" d="M' + doc.compOutline(c).map(sp2).map(fx).join('L') + 'Z' + doc.compParts(c).map((q) => 'M' + q.poly.map(sp2).map(fx).join('L') + 'Z').join('') + '"/></g>';
     if (vis('mlines')) for (const m of doc.mlines.filter(on)) h += '<g class="mln' + eCls('l' + m.id) + '"><path d="M' + fx(sp2(m.a)) + 'L' + fx(sp2(m.b)) + '" style="stroke:' + m.color + '"/></g>';
     if (vis('t3d')) for (const t of doc.texts3d.filter(on)) { const o = t3dOutline(t), q = sp2(t.p), K = S.ann.fs * 0.9; h += '<g class="t3d' + eCls('x' + t.id) + '"><path d="M' + o.map(sp2).map(fx).join('L') + 'Z"/><text transform="translate(' + q[0].toFixed(1) + ' ' + (q[1] - 3).toFixed(1) + ') rotate(' + (-(t.rot || 0)).toFixed(1) + ')" style="font-size:' + K.toFixed(1) + 'px">' + esc(t.text) + '</text></g>'; }
     if (S.tool === 'comp' && S.curP) { const g = S.cmp.kind === 'fam' ? { kind: 'fam', fam: S.cmp.fam, ftype: S.cmp.ftype, fp: {}, p: S.curP, rot: S.cmp.rot } : { p: S.curP, rot: S.cmp.rot, w: doc.COMP_DEF(S.cmp.kind).w, d: doc.COMP_DEF(S.cmp.kind).d }; h += '<g class="cmp ghostok"><path class="pl" d="M' + doc.compOutline(g).map(sp2).map(fx).join('L') + 'Z"/></g>'; }
@@ -631,10 +631,10 @@
     }
     if (vis('stairs')) for (const s of doc.stairs.filter(ph)) {
       const cls = doc.classZ(doc.stairZ(s), S.planLevel, z); if (!cls || cls === 'beyond') continue; const g = doc.stairGeom(s), Q = (p) => fx(sp2(p));
-      h += '<g class="pw ' + (cls === 'cut' ? 'proj' : cls) + eCls('t' + s.id) + (doc.demolished(s) ? ' dem' : '') + '"><path class="pf" style="fill:' + s.color + ';fill-opacity:' + (styleOf() === 'shaded' ? '.5' : '0') + '" d="' + g.steps.map((st) => 'M' + st.poly.map(Q).join('L') + 'Z').join('') + '"/><path class="pl" d="' + (g.form === 'ramp' ? 'M' + g.outline.map(Q).join('L') + 'Z' : g.steps.map((st) => 'M' + st.poly.map(Q).join('L') + 'Z').join('')) + 'M' + g.line.map(Q).join('L') + '"/></g>';
+      h += '<g class="pw ' + (cls === 'cut' ? 'proj' : cls) + eCls('t' + s.id) + (doc.demolished(s) ? ' dem' : '') + '"><path class="pf" style="fill:' + s.color + ';fill-opacity:' + (isShd() ? '.5' : '0') + '" d="' + g.steps.map((st) => 'M' + st.poly.map(Q).join('L') + 'Z').join('') + '"/><path class="pl" d="' + (g.form === 'ramp' ? 'M' + g.outline.map(Q).join('L') + 'Z' : g.steps.map((st) => 'M' + st.poly.map(Q).join('L') + 'Z').join('')) + 'M' + g.line.map(Q).join('L') + '"/></g>';
     }
     if (vis('columns')) for (const c of doc.columns.filter(ph)) {
-      const cls = doc.classZ(doc.columnZ(c), S.planLevel, z); if (!cls) continue; const P = doc.columnPolygon(c).map(sp2).map(fx).join('L'), fill = styleOf() === 'shaded' ? ' style="fill:' + c.color + ';fill-opacity:.85"' : '';
+      const cls = doc.classZ(doc.columnZ(c), S.planLevel, z); if (!cls) continue; const P = doc.columnPolygon(c).map(sp2).map(fx).join('L'), fill = isShd() ? ' style="fill:' + c.color + ';fill-opacity:.85"' : '';
       h += '<g class="pw ' + cls + eCls('c' + c.id) + '">' + (cls === 'cut' ? '<path class="pf"' + fill + ' d="M' + P + 'Z"/>' : '') + '<path class="pl" d="M' + P + 'Z"/></g>';
     }
     for (const o of doc.openings.filter(ph)) {
@@ -748,11 +748,11 @@
         const d = arcW ? arcW.line : kept.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('');
         let lay = ''; const dl = doc.viewProp(vkey()).detail || 'medium', pvm = w.parts ? (doc.viewProp('plan').partsVis || 'orig') : 'orig'; if (c === 'cut' && (dl !== 'coarse' || pvm !== 'orig')) { // các lớp của tường (lớp hoàn thiện, lõi...) theo đúng độ dày; Mịn: thêm mẫu gạch vật liệu
           const lg = doc.layerGeom(w, dl === 'fine'); if (lg.lines.length || lg.fills.length) {
-            if (styleOf() === 'shaded' || pvm !== 'orig') for (const q of lg.fills) lay += '<path style="fill:' + q.color + ';fill-opacity:1;stroke:none" d="M' + q.poly.map(sp2).map(f).join('L') + 'Z"/>';
+            if (isShd() || pvm !== 'orig') for (const q of lg.fills) lay += '<path style="fill:' + q.color + ';fill-opacity:1;stroke:none" d="M' + q.poly.map(sp2).map(f).join('L') + 'Z"/>';
             if (dl === 'fine') { const mpp = mmPerPx([w.a[0], w.a[1]]); for (const q of lg.fills) { const cp = doc.matCut(q.mat), pp = MD.PATTERNS[cp.pat]; if (!pp) continue; if (pp.solid) { lay += '<path class="pl ly" style="fill:' + cp.color + ';stroke:none;opacity:.85" d="M' + q.poly.map((c) => f(sp2(c))).join('L') + 'Z"/>'; continue; } let hd = ''; for (const [ang, spc] of pp) { if (spc / mpp < 4) continue; for (const [u, v] of MD.hatchLines(q.poly, ang, spc)) hd += 'M' + f(sp2(u)) + 'L' + f(sp2(v)); } if (hd) lay += '<path class="pl ly" style="stroke-width:.6;opacity:.75;stroke:' + cp.color + '" d="' + hd + '"/>'; } }
             const ls = pv.length ? MD.outsideSegs3(lg.lines.map(([u, v]) => [[u[0], u[1], 0], [v[0], v[1], 0]]), pv).map(([u, v]) => [u, v]) : lg.lines; lay += '<path class="pl ly" style="stroke-width:1" d="' + ls.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('') + '"/>'; } }
         const ovm = (doc.viewProp(vkey()).ov || {})['w' + w.id], ovs = ovm ? ' style="--ovc:' + esc(ovm.color) + (ovm.w > 0 ? ';--ovw:' + ovm.w : '') + '"' : '';
-        h += '<g class="' + cls + (ovm ? ' ov' + (ovm.w > 0 ? ' ovw' : '') : '') + (w.pin ? ' pn' : '') + '"' + ovs + '>' + (c === 'cut' ? '<path class="pf"' + (pvm === 'parts' ? ' style="fill:none"' : styleOf() === 'shaded' ? ' style="fill:' + doc.group(w.grp).color + ';fill-opacity:1"' : '') + ' d="' + (arcW ? arcW.fill : 'M' + P.map(f).join('L') + 'Z') + '"/>' : '') + lay + '<path class="pl" d="' + d + '"/>' + (arcW && (S.sel.includes(w.id) || S.hoverW === w.id) ? arcW.mark : '') + '</g>';
+        h += '<g class="' + cls + (ovm ? ' ov' + (ovm.w > 0 ? ' ovw' : '') : '') + (w.pin ? ' pn' : '') + '"' + ovs + '>' + (c === 'cut' ? '<path class="pf"' + (pvm === 'parts' ? ' style="fill:none"' : isShd() ? ' style="fill:' + doc.group(w.grp).color + ';fill-opacity:1"' : '') + ' d="' + (arcW ? arcW.fill : 'M' + P.map(f).join('L') + 'Z') + '"/>' : '') + lay + '<path class="pl" d="' + d + '"/>' + (arcW && (S.sel.includes(w.id) || S.hoverW === w.id) ? arcW.mark : '') + '</g>';
       }
       { const dmv = doc.viewProp('plan').displayModel; h = '<g class="mdl' + (dmv === 'half' ? ' dm-half' : dmv === 'none' ? ' dm-none' : '') + '">' + h + modelPlanSvg(false) + '</g>'; } let hAnn = roomsText(); h += planOver(z);
       { const cr = doc.crop(S.planLevel); let defs = '';
@@ -879,7 +879,59 @@
     const up = () => { window.removeEventListener('pointermove', mv2); window.removeEventListener('pointerup', up); if (moved) { changed(); } };
     window.addEventListener('pointermove', mv2); window.addEventListener('pointerup', up); });
   function selectGrid(id) { S.esel = null; S.lsel = null; S.sel = []; S.dsel = null; S.gsel = id; rebuild(); renderAll(); }
-  const edgesOn = () => S.showEdges || S.view !== '3d' || S.wire; /* wireframe: luôn hiện cạnh thật */
+  /* ---------- Visual Style (kiểu hiển thị) giống Revit: Wireframe · Hidden Line · Shaded · Consistent Colors · Textures · Realistic ---------- */
+  const VSTYLES = [['wire', 'Wireframe'], ['hidden', 'Hidden Line'], ['shaded', 'Shaded'], ['consistent', 'Consistent Colors'], ['textures', 'Textures'], ['realistic', 'Realistic']];
+  const vsName = () => (VSTYLES.find((x) => x[0] === styleOf()) || VSTYLES[1])[1];
+  const isShd = () => { const t = styleOf(); return t === 'shaded' || t === 'textures' || t === 'realistic'; }; /* các kiểu có tô màu vật liệu */
+  const edgesOn = () => { const t = styleOf(); if (t === 'wire' || S.view !== '3d') return true; return t === 'realistic' ? false : S.showEdges; }; /* Wireframe: luôn hiện cạnh thật · Realistic: không vẽ cạnh */
+  const VSI = { wire: '<path d="M3 6l5-3 5 3v5l-5 3-5-3zM3 6l5 3 5-3M8 9v5" fill="none" stroke="#333" stroke-width="1"/>', hidden: '<path d="M3 6l5-3 5 3v5l-5 3-5-3zM3 6l5 3 5-3M8 9v5" fill="#fff" stroke="#333" stroke-width="1"/>', shaded: '<path d="M3 6l5-3 5 3-5 3z" fill="#9cc5ef"/><path d="M3 6l5 3v5l-5-3z" fill="#4f8fd6"/><path d="M13 6l-5 3v5l5-3z" fill="#2e6db4"/><path d="M3 6l5-3 5 3v5l-5 3-5-3zM3 6l5 3 5-3M8 9v5" fill="none" stroke="#1f3b66" stroke-width=".8"/>', consistent: '<path d="M3 6l5-3 5 3-5 3z" fill="#5a9ae0"/><path d="M3 6l5 3v5l-5-3z" fill="#5a9ae0"/><path d="M13 6l-5 3v5l5-3z" fill="#5a9ae0"/><path d="M3 6l5-3 5 3v5l-5 3-5-3zM3 6l5 3 5-3M8 9v5" fill="none" stroke="#fff" stroke-width=".8"/>', textures: '<path d="M3 6l5-3 5 3-5 3z" fill="#d9b48a"/><path d="M3 6l5 3v5l-5-3z" fill="#b5835a"/><path d="M13 6l-5 3v5l5-3z" fill="#9a6a44"/><path d="M5.5 7.5l5-3M4 8l3 1.8M4 10l3 1.8M12 8l-3 1.8M12 10l-3 1.8" stroke="#7a5230" stroke-width=".6" fill="none"/>', realistic: '<path d="M3 6l5-3 5 3-5 3z" fill="#e9c9a6"/><path d="M3 6l5 3v5l-5-3z" fill="#b9603a"/><path d="M13 6l-5 3v5l5-3z" fill="#7d3f25"/><path d="M5 5.2l3-1.4" stroke="#fff" stroke-width="1.2" opacity=".85"/><ellipse cx="8" cy="14.6" rx="5" ry="1" fill="#000" opacity=".18"/>' };
+  const vsIco = (k) => '<svg viewBox="0 0 16 16" width="16" height="16">' + VSI[k] + '</svg>';
+  /* textures thủ tục cho vật liệu (gạch, gỗ, đá, bê tông, gạch men, kim loại, vữa) */
+  const texCache = new Map();
+  function texKind(name) {
+    const m = doc.material(name), t = ((m ? m.cls : '') + ' ' + name).toLowerCase();
+    if (/brick|masonry|block/.test(t)) return 'brick'; if (/tile|ceramic/.test(t)) return 'tile'; if (/wood|timber|parquet|plywood/.test(t)) return 'wood'; if (/concrete/.test(t)) return 'concrete';
+    if (/stone|granite|marble/.test(t)) return 'stone'; if (/metal|steel|alumin/.test(t)) return 'metal'; return 'plaster';
+  }
+  function matTex(name, color) {
+    const kind = texKind(name), key = kind + color; if (texCache.has(key)) return texCache.get(key);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256; const g = cv.getContext('2d'); let sd = 12345; const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
+    const base = new T.Color(color), sh = (k) => base.clone().multiplyScalar(k).getStyle();
+    const SZ = { brick: [0.88, 0.6], tile: [1.2, 1.2], wood: [1, 1], concrete: [1.6, 1.6], stone: [1.6, 1.6], metal: [1, 1], plaster: [1, 1] }[kind];
+    g.fillStyle = sh(1); g.fillRect(0, 0, 256, 256);
+    const noise = (n, a) => { for (let i = 0; i < n; i++) { const k = 1 + (rnd() - 0.5) * a; g.fillStyle = sh(k); g.fillRect(rnd() * 256, rnd() * 256, 1 + rnd() * 2, 1 + rnd() * 2); } };
+    if (kind === 'brick') { for (let r = 0; r < 8; r++) for (let c = -1; c < 5; c++) { const x = c * 64 + (r % 2 ? 32 : 0), y = r * 32; g.fillStyle = sh(0.88 + rnd() * 0.22); g.fillRect(x + 1.5, y + 1.5, 61, 29); } g.strokeStyle = 'rgba(235,228,214,.95)'; g.lineWidth = 3; for (let r = 0; r <= 8; r++) { g.beginPath(); g.moveTo(0, r * 32); g.lineTo(256, r * 32); g.stroke(); } for (let r = 0; r < 8; r++) for (let c = -1; c < 5; c++) { const x = c * 64 + (r % 2 ? 32 : 0); g.beginPath(); g.moveTo(x, r * 32); g.lineTo(x, r * 32 + 32); g.stroke(); } noise(500, 0.25); }
+    else if (kind === 'tile') { g.fillStyle = sh(1.05); g.fillRect(0, 0, 256, 256); for (let r = 0; r < 2; r++) for (let c = 0; c < 2; c++) { g.fillStyle = sh(0.95 + rnd() * 0.1); g.fillRect(c * 128 + 3, r * 128 + 3, 122, 122); } g.strokeStyle = 'rgba(120,120,115,.85)'; g.lineWidth = 3; for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 256); g.moveTo(0, i * 128); g.lineTo(256, i * 128); g.stroke(); } noise(250, 0.08); }
+    else if (kind === 'wood') { for (let r = 0; r < 4; r++) { g.fillStyle = sh(0.88 + rnd() * 0.2); g.fillRect(0, r * 64, 256, 64); for (let i = 0; i < 26; i++) { g.strokeStyle = 'rgba(70,40,15,' + (0.08 + rnd() * 0.14) + ')'; g.lineWidth = 0.8 + rnd(); const y = r * 64 + rnd() * 64; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(80, y + (rnd() - 0.5) * 6, 170, y + (rnd() - 0.5) * 6, 256, y); g.stroke(); } g.fillStyle = 'rgba(40,22,8,.55)'; g.fillRect(0, r * 64, 256, 1.5); g.fillRect(rnd() * 256, r * 64, 1.5, 64); } }
+    else if (kind === 'concrete') { noise(3000, 0.22); for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(70,70,70,' + rnd() * 0.18 + ')'; g.beginPath(); g.arc(rnd() * 256, rnd() * 256, 1 + rnd() * 3, 0, 7); g.fill(); } }
+    else if (kind === 'stone') { noise(1200, 0.12); for (let i = 0; i < 9; i++) { g.strokeStyle = 'rgba(90,90,95,' + (0.15 + rnd() * 0.25) + ')'; g.lineWidth = 0.6 + rnd() * 1.4; let x = rnd() * 256, y = rnd() * 256; g.beginPath(); g.moveTo(x, y); for (let j = 0; j < 7; j++) { x += (rnd() - 0.3) * 50; y += (rnd() - 0.5) * 40; g.lineTo(x, y); } g.stroke(); } }
+    else if (kind === 'metal') { for (let y = 0; y < 256; y += 2) { g.fillStyle = sh(0.9 + rnd() * 0.2); g.fillRect(0, y, 256, 2); } }
+    else { noise(1800, 0.06); }
+    const tx = new T.CanvasTexture(cv); tx.wrapS = tx.wrapT = T.RepeatWrapping; tx.repeat.set(1 / SZ[0], 1 / SZ[1]); tx.anisotropy = 4; if (T.SRGBColorSpace) tx.colorSpace = T.SRGBColorSpace; const out = { tx, kind }; texCache.set(key, out); return out;
+  }
+  let curMat = null; /* vật liệu của khối đang dựng (dùng chọn texture) */
+  const matOfColor = (c) => { const k = new T.Color(c).getHexString(); const m = doc.materials.find((q) => new T.Color(doc.matShade(q.name)).getHexString() === k); return m ? m.name : null; };
+  let skyTx = null;
+  function skyTex() { if (skyTx) return skyTx; const cv = document.createElement('canvas'); cv.width = 2; cv.height = 256; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#6f9ee0'); gr.addColorStop(0.55, '#b9d4f2'); gr.addColorStop(1, '#eef3f8'); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); skyTx = new T.CanvasTexture(cv); if (T.SRGBColorSpace) skyTx.colorSpace = T.SRGBColorSpace; return skyTx; }
+  const groundSh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.3 })); groundSh.rotation.x = -Math.PI / 2; groundSh.visible = false; groundSh.renderOrder = -1; scene.add(groundSh); scene.add(sun.target); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  let headlight = false;
+  function applyLighting() {
+    const st = styleOf(), vp = doc.viewProp(vkey()), is3 = S.view === '3d';
+    let bg = vp.bg || 'auto'; if (bg === 'auto') bg = (is3 && st === 'realistic') ? 'sky' : 'white';
+    scene.background = bg === 'sky' ? skyTex() : new T.Color(bg === 'gray' ? 0xc9ced6 : 0xffffff);
+    const shadows = is3 && st !== 'wire' && st !== 'hidden' && (vp.shadows === '1' || ((vp.shadows === undefined || vp.shadows === 'auto') && st === 'realistic'));
+    headlight = is3 && st === 'consistent';
+    hemi.intensity = headlight ? 0.8 : st === 'realistic' ? 0.7 : 0.85; sun.intensity = headlight ? 0.55 : st === 'realistic' ? 1.05 : 0.85;
+    const bb = new T.Box3().setFromObject(wallsGroup), ok = !bb.isEmpty(), c = ok ? bb.getCenter(new T.Vector3()) : new T.Vector3(), r = ok ? Math.max(3, bb.getBoundingSphere(new T.Sphere()).radius) : 10;
+    const custom = vp.sunAz !== undefined || vp.sunAlt !== undefined || shadows;
+    if (headlight) { sun.target.position.set(0, 0, 0); sun.position.copy(cam.position); }
+    else if (custom) { const az = (vp.sunAz !== undefined ? +vp.sunAz : 135) * Math.PI / 180, al = (vp.sunAlt !== undefined ? +vp.sunAlt : 50) * Math.PI / 180; sun.target.position.copy(c); sun.position.set(c.x + Math.cos(al) * Math.sin(az) * (r * 3 + 10), c.y + Math.sin(al) * (r * 3 + 10), c.z - Math.cos(al) * Math.cos(az) * (r * 3 + 10)); }
+    else { sun.target.position.set(0, 0, 0); sun.position.set(6, 12, 8); }
+    sun.target.updateMatrixWorld(); sun.castShadow = shadows; const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.25; sc.right = sc.top = r * 1.25; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
+    if (renderer) { renderer.shadowMap.enabled = shadows; renderer.shadowMap.type = T.PCFSoftShadowMap; }
+    groundSh.visible = shadows; groundSh.position.set(c.x, -0.006, c.z); groundSh.scale.set(r * 8 + 40, r * 8 + 40, 1);
+    wallsGroup.traverse((o) => { if (o.isMesh) { o.castShadow = shadows; o.receiveShadow = shadows; } });
+  }
   const styleOf = () => (S.wire ? 'wire' : (doc.viewProp(vkey()).style || (S.view === '3d' ? 'shaded' : 'hidden')));
   const edgeBase = () => { if (S.bw) return 0x000000; const s = styleOf(); return s === 'shaded' || s === 'consistent' ? 0x1b1f27 : 0x2a303b; };
   /* chế độ đen trắng: đổi màu vật liệu sang thang xám (giữ độ sáng tương đối) */
@@ -895,8 +947,13 @@
   function prismGeo(poly, hMm, rise, holes, cuts) { const shp = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))); for (const h of holes || []) shp.holes.push(new T.Path(h.map((p) => new T.Vector2(p[0] * MM, p[1] * MM)))); const geo = bandGeo(shp, hMm, cuts); if (rise) { const ps = geo.attributes.position; for (let i = 0; i < ps.count; i++) ps.setY(i, ps.getY(i) + rise(ps.getX(i) / MM, -ps.getZ(i) / MM) * MM); geo.computeVertexNormals(); } return geo; }
   function solidMat(color) {
     const st = styleOf(), flat = S.view !== '3d';
-    if (st === 'wire') return flat ? new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) : new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-    const m = (st === 'hidden' || S.bw) ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: st === 'consistent' ? (S.bw ? 0xdcdcdc : 0xaeb6c4) : bwCol(color), roughness: 0.92, metalness: 0 });
+    if (st === 'wire') return new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+    let m;
+    if (!flat && (st === 'textures' || st === 'realistic')) { /* Textures/Realistic luôn dùng màu thật, không theo chế độ trắng đen */
+      const nm = curMat || matOfColor(color), tt = nm ? matTex(nm, doc.matShade(nm, color)) : null, gl = nm ? doc.matGloss(nm) : 0.3, mt = tt && tt.kind === 'metal' ? 0.55 * gl : 0;
+      m = new T.MeshStandardMaterial({ color: tt ? 0xffffff : bwCol(color), map: tt ? tt.tx : null, roughness: st === 'realistic' ? 1 - 0.75 * gl : 0.9, metalness: st === 'realistic' ? mt : 0 });
+    } else m = (st === 'hidden' || S.bw) ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: bwCol(color), roughness: 0.92, metalness: 0 });
+    const tp = +doc.viewProp(vkey()).transp || 0; if (tp > 0 && st !== 'hidden' && !S.bw) { m.transparent = true; m.opacity = 1 - Math.min(90, tp) / 100; m.depthWrite = false; }
     m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
   }
   /* mỗi khối: một mesh (để chọn / che nét khuất) + các cạnh; mud / eud: userData của mesh và của cạnh */
@@ -957,24 +1014,24 @@
     const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } /* chọn đối tượng → tô xanh kiểu Revit (hơi trong) cho mọi loại đối tượng */ wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
-    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn(); Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
+    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
   }
   function rebuild() {
     doc.syncFloors(); joinVolCache = new Map(); slabCache = new Map();
     disposeGroup(wallsGroup);
     if (vis('walls')) for (const w of doc.walls.filter(ph)) {
       const g = doc.group(w.grp), on = S.sel.includes(w.id), pm = w.parts ? (doc.viewProp('3d').partsVis || 'orig') : 'orig';
-      if (pm !== 'orig') for (const pt of doc.wallParts(w)) { const pk = pt.key, pcol = doc.matShade(pt.mat); for (const q of doc.partPolys(pt)) addSolid(q.poly, q.z0, q.z1, pcol, { key: pk }, { ekey: pk }, S.esel === pk); } /* Parts Visibility: Show Parts / Show Both */
+      if (pm !== 'orig') for (const pt of doc.wallParts(w)) { const pk = pt.key, pcol = doc.matShade(pt.mat); curMat = pt.mat; for (const q of doc.partPolys(pt)) addSolid(q.poly, q.z0, q.z1, pcol, { key: pk }, { ekey: pk }, S.esel === pk); } /* Parts Visibility: Show Parts / Show Both */
       if (pm === 'parts') continue; /* Show Parts: ẩn phần tử gốc */
       const pcs = doc.wallPieces(w), L0 = doc.length(w) || 1, fv = pcs.length > 1 ? { vols: pcs, u: [(w.b[0] - w.a[0]) / L0, (w.b[1] - w.a[1]) / L0] } : null;
-      const wmn = doc.groupMat(g), wtr = doc.matTransp(wmn), wgl = doc.matGloss(wmn); for (const sl of pcs) { const wm = addSolid(sl.poly, sl.z0, sl.z1, doc.wallColor3(g), { id: w.id }, { wid: w.id }, on, undefined, undefined, fv, fv ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); if (wm && wm.material && pm === 'both') { wm.material.polygonOffsetFactor = 3; wm.material.polygonOffsetUnits = 3; } /* Show Both: phần tử gốc lùi ra sau để khỏi chớp hình với Part */ if (wm && wm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { wm.material.transparent = true; wm.material.opacity = 1 - wtr * 0.85; wm.material.depthWrite = false; } if ('roughness' in wm.material) wm.material.roughness = 1 - 0.7 * wgl; } } // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
+      const wmn = doc.groupMat(g), wtr = doc.matTransp(wmn), wgl = doc.matGloss(wmn); curMat = wmn; for (const sl of pcs) { const wm = addSolid(sl.poly, sl.z0, sl.z1, doc.wallColor3(g), { id: w.id }, { wid: w.id }, on, undefined, undefined, fv, fv ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); if (wm && wm.material && pm === 'both') { wm.material.polygonOffsetFactor = 3; wm.material.polygonOffsetUnits = 3; } /* Show Both: phần tử gốc lùi ra sau để khỏi chớp hình với Part */ if (wm && wm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { wm.material.transparent = true; wm.material.opacity = 1 - wtr * 0.85; wm.material.depthWrite = false; } if ('roughness' in wm.material) wm.material.roughness = 1 - 0.7 * wgl; } } // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
     }
-    if (vis('floors')) for (const f of doc.floors.filter(ph)) { const z = doc.floorZ(f), k = 'f' + f.id; if (f.form === 'fp' && roofFpMesh(f, k)) continue; addSolid(f.pts, z.z0, z.z1, f.color, { key: k }, { ekey: k }, S.esel === k, doc.roofRise(f), doc.holesFor(f)); }
-    if (vis('railings')) for (const r of doc.railings.filter(ph)) { const z = doc.railZ(r), k = 'r' + r.id; addSolid(doc.railPoly(r), z.z0, z.z1, r.color, { key: k }, { ekey: k }, S.esel === k); }
+    curMat = null; if (vis('floors')) for (const f of doc.floors.filter(ph)) { curMat = f.mat || null; const z = doc.floorZ(f), k = 'f' + f.id; if (f.form === 'fp' && roofFpMesh(f, k)) continue; addSolid(f.pts, z.z0, z.z1, f.color, { key: k }, { ekey: k }, S.esel === k, doc.roofRise(f), doc.holesFor(f)); }
+    curMat = null; if (vis('railings')) for (const r of doc.railings.filter(ph)) { const z = doc.railZ(r), k = 'r' + r.id; addSolid(doc.railPoly(r), z.z0, z.z1, r.color, { key: k }, { ekey: k }, S.esel === k); }
     if (vis('curtains')) for (const t of doc.curtains.filter(ph)) {
       const k = 'v' + t.id, cb = doc.curtainBoxes(t), ry = Math.atan2(cb.u[1], cb.u[0]), mk = (b) => { const s = (b.s0 + b.s1) / 2; return { cx: t.a[0] + cb.u[0] * s, cy: (b.z0 + b.z1) / 2, cz: -(t.a[1] + cb.u[1] * s), sx: b.s1 - b.s0, sy: b.z1 - b.z0, sz: b.d, ry }; };
       const gl = cb.boxes.filter((b) => b.glass), ml = cb.boxes.filter((b) => !b.glass);
-      if (gl.length) { const m = new T.Mesh(mergedBoxGeo(gl.map(mk)), solidMat(S.esel === k ? '#7ea6ee' : t.color)); if (m.material.color && styleOf() === 'shaded') { m.material.transparent = true; m.material.opacity = t.glaze; m.material.depthWrite = false; } m.userData.key = k; m.userData.on = S.esel === k; wallsGroup.add(m); }
+      if (gl.length) { const m = new T.Mesh(mergedBoxGeo(gl.map(mk)), solidMat(S.esel === k ? '#7ea6ee' : t.color)); if (m.material.color && isShd()) { m.material.transparent = true; m.material.opacity = t.glaze; m.material.depthWrite = false; } m.userData.key = k; m.userData.on = S.esel === k; wallsGroup.add(m); }
       if (ml.length) { const m = new T.Mesh(mergedBoxGeo(ml.map(mk)), solidMat(S.esel === k ? '#7ea6ee' : t.mcolor)); m.userData.key = k; m.userData.on = S.esel === k; wallsGroup.add(m); }
     }
     if (vis('comps')) for (const c of doc.comps.filter(ph)) { const k = 'k' + c.id; for (const q of doc.compParts(c)) addSolid(q.poly, q.z0, q.z1, q.color, { key: k }, { ekey: k }, S.esel === k); }
@@ -990,10 +1047,10 @@
       if (!vis(o.kind === 'door' ? 'doors' : 'windows')) continue; const g = doc.openingGeom(o); if (!g) continue; const k = 'o' + o.id, hw = o.kind === 'door' ? 22 : 12;
       if (o.open) continue;
       const poly = [[g.p0[0] + g.n[0] * hw, g.p0[1] + g.n[1] * hw], [g.p1[0] + g.n[0] * hw, g.p1[1] + g.n[1] * hw], [g.p1[0] - g.n[0] * hw, g.p1[1] - g.n[1] * hw], [g.p0[0] - g.n[0] * hw, g.p0[1] - g.n[1] * hw]];
-      if (o.fam && doc.family(o.fam)) { for (const q of doc.openingFamParts(o)) { const m2 = addSolid(q.poly, q.z0, q.z1, q.color || '#999', { key: k }, { ekey: k }, S.esel === k); if (q.glass && m2.material.color && styleOf() === 'shaded') { m2.material.transparent = true; m2.material.opacity = 0.45; m2.material.depthWrite = false; } } continue; }
-      const m = addSolid(poly, g.z0, g.z1, o.color || (o.kind === 'door' ? '#8a6a4a' : '#8fb8d8'), { key: k }, { ekey: k }, S.esel === k); if (o.kind === 'window' && m.material.color && styleOf() === 'shaded') { m.material.transparent = true; m.material.opacity = o.glaze === undefined ? 0.5 : o.glaze; m.material.depthWrite = false; }
+      if (o.fam && doc.family(o.fam)) { for (const q of doc.openingFamParts(o)) { const m2 = addSolid(q.poly, q.z0, q.z1, q.color || '#999', { key: k }, { ekey: k }, S.esel === k); if (q.glass && m2.material.color && isShd()) { m2.material.transparent = true; m2.material.opacity = 0.45; m2.material.depthWrite = false; } } continue; }
+      const m = addSolid(poly, g.z0, g.z1, o.color || (o.kind === 'door' ? '#8a6a4a' : '#8fb8d8'), { key: k }, { ekey: k }, S.esel === k); if (o.kind === 'window' && m.material.color && isShd()) { m.material.transparent = true; m.material.opacity = o.glaze === undefined ? 0.5 : o.glaze; m.material.depthWrite = false; }
     }
-    gridGroup.visible = S.showGrid; wallsGroup.visible = S.view !== 'plan'; rebuildGrids(); applyHover(); redraw(); if (isVec()) vecRender(false);
+    curMat = null; gridGroup.visible = S.showGrid; wallsGroup.visible = S.view !== 'plan'; rebuildGrids(); applyLighting(); applyHover(); redraw(); if (isVec()) vecRender(false);
   }
   function ghostSegs(list, lines) {
     disposeGroup(ghostGroup);
@@ -2502,10 +2559,34 @@
       commit(() => doc.setViewProp('3d', { sec: Object.assign({ on: true }, v) })); redraw(); renderProps();
     });
   }
+  function setVisualStyle(v) {
+    if (v === 'wire') { S.wire = true; rebuild(); syncTools(); redraw(); renderAll(); return; }
+    S.wire = false; commit(() => doc.setViewProp(vkey(), { style: v }));
+  }
   function openGDO() {
-    askForm('Graphic Display Options', [{ k: 'style', label: 'Model display style', type: 'select', options: [['hidden', 'Hidden line'], ['wire', 'Wireframe'], ['shaded', 'Shaded'], ['consistent', 'Uniform color']], value: S.wire ? 'wire' : styleOf() }, { k: 'bw', label: 'Color mode', type: 'select', options: [['1', 'Black & white'], ['0', 'Color']], value: S.bw ? '1' : '0' }, { k: 'edges', label: 'Show edges', type: 'select', options: [['1', 'Yes'], ['0', 'No']], value: S.showEdges ? '1' : '0' }], (v) => {
-      S.bw = v.bw === '1'; S.showEdges = v.edges === '1'; if (v.style === 'wire') S.wire = true; else { S.wire = false; commit(() => doc.setViewProp(vkey(), { style: v.style })); } rebuild(); syncTools(); redraw(); renderProps();
+    const vp = doc.viewProp(vkey());
+    askForm('Graphic Display Options', [
+      { k: 'style', label: 'Model display style', type: 'select', options: VSTYLES, value: S.wire ? 'wire' : styleOf() },
+      { k: 'edges', label: 'Show edges', type: 'select', options: [['1', 'Yes'], ['0', 'No']], value: S.showEdges ? '1' : '0' },
+      { k: 'transp', label: 'Transparency (0–90 %)', type: 'number', value: +vp.transp || 0 },
+      { k: 'bw', label: 'Color mode', type: 'select', options: [['1', 'Black & white'], ['0', 'Color']], value: S.bw ? '1' : '0' },
+      { k: 'shadows', label: 'Cast projection shadows', type: 'select', options: [['auto', 'Automatic (Realistic only)'], ['1', 'On'], ['0', 'Off']], value: vp.shadows || 'auto' },
+      { k: 'sunAz', label: 'Sun azimuth (° from North)', type: 'number', value: vp.sunAz !== undefined ? vp.sunAz : 135 },
+      { k: 'sunAlt', label: 'Sun altitude (°)', type: 'number', value: vp.sunAlt !== undefined ? vp.sunAlt : 50 },
+      { k: 'bg', label: 'Background', type: 'select', options: [['auto', 'Automatic (Sky in Realistic)'], ['white', 'White'], ['sky', 'Sky'], ['gray', 'Gray']], value: vp.bg || 'auto' }], (v) => {
+      S.bw = v.bw === '1'; S.showEdges = v.edges === '1'; S.wire = v.style === 'wire';
+      const patch = { transp: Math.max(0, Math.min(90, v.transp || 0)), shadows: v.shadows, sunAz: isFinite(v.sunAz) ? v.sunAz : 135, sunAlt: Math.max(1, Math.min(90, isFinite(v.sunAlt) ? v.sunAlt : 50)), bg: v.bg }; if (v.style !== 'wire') patch.style = v.style;
+      commit(() => doc.setViewProp(vkey(), patch)); rebuild(); syncTools(); redraw(); renderProps();
     });
+  }
+  function showVsMenu(btn) {
+    const old = document.getElementById('vsMenu'); if (old) { old.remove(); return; } const cur = styleOf(), m = document.createElement('div'); m.id = 'vsMenu'; m.className = 'vsmenu';
+    m.innerHTML = '<div class="vsi" data-vsm="gdo"><svg viewBox="0 0 16 16" width="16" height="16"><rect x="2" y="2" width="12" height="12" rx="1.5" fill="#fff" stroke="#555"/><path d="M4 6h8M4 9h8M4 12h5" stroke="#4f8fd6"/></svg>Graphic Display Options...</div><div class="vss"></div>'
+      + VSTYLES.map(([k, l]) => '<div class="vsi' + (k === cur ? ' on' : '') + '" data-vsm="' + k + '">' + vsIco(k) + l + '</div>').join('');
+    document.body.appendChild(m); const r = btn.getBoundingClientRect(); m.style.left = r.left + 'px'; m.style.top = Math.max(4, r.top - m.offsetHeight - 2) + 'px';
+    const close = (e) => { if (e && m.contains(e.target)) return; m.remove(); document.removeEventListener('pointerdown', close, true); };
+    setTimeout(() => document.addEventListener('pointerdown', close, true), 0);
+    m.addEventListener('click', (e) => { const it = e.target.closest('[data-vsm]'); if (!it) return; m.remove(); document.removeEventListener('pointerdown', close, true); if (it.dataset.vsm === 'gdo') openGDO(); else setVisualStyle(it.dataset.vsm); });
   }
   function openShowGrids() {
     askForm('Show Grids', [{ k: 'bg', label: 'Show background grid', type: 'select', options: [['1', 'Yes'], ['0', 'No']], value: S.showGrid ? '1' : '0' }, { k: 'step', label: 'Snap grid step (mm)', value: S.gridMm, step: 50 }], (v) => {
@@ -2527,7 +2608,7 @@
   function applyViewProp(t) {
     const k = t.dataset.vp;
     if (k === 'showGrid' || k === 'showEdges') { S[k] = t.checked; rebuild(); syncTools(); redraw(); return; }
-    if (k === 'style') { S.wire = false; commit(() => doc.setViewProp(vkey(), { style: t.value })); return; }
+    if (k === 'style') { setVisualStyle(t.value); return; }
     if (k === 'model') { S.wire = t.value === 'wire'; rebuild(); syncTools(); redraw(); return; }
     if (k === 'gridMm') { const v = parseFloat(t.value); if (v >= 1) S.gridMm = v; else t.value = S.gridMm; return; }
     if (k === 'level') { S.planLevel = +t.value; rebuild(); renderAll(); redraw(); return; }
@@ -2943,9 +3024,10 @@
     const el = $('#vcb'); if (!el) return; if (isSheet()) { el.hidden = true; return; } el.hidden = false; const vp = doc.viewProp(vkey()), is3 = S.view === '3d', opt = (list, cur) => list.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + l + '</option>').join('');
     const h = '<label title="View scale (same as Properties tab)">Scale <select data-vc="scale"' + (is3 ? ' disabled' : '') + '>' + (is3 ? '<option>—</option>' : opt([[20, '1 : 20'], [50, '1 : 50'], [100, '1 : 100'], [200, '1 : 200'], [500, '1 : 500']], vp.scale)) + '</select></label>'
       + '<label title="Coarse: wall is a single block · Medium: wall layers are visible · Fine: layers and material hatch patterns are visible">Detail level <select data-vc="detail">' + opt([['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp.detail || 'medium') + '</select></label>'
-      + '<label title="Model display style">Display style <select data-vc="style">' + opt([['hidden', 'Hidden line'], ['wire', 'Wireframe'], ['shaded', 'Shaded'], ['consistent', 'Uniform color']], styleOf()) + '</select></label>';
+      + '<button class="vsb" data-vsbtn="1" title="Visual Style: Wireframe · Hidden Line · Shaded · Consistent Colors · Textures · Realistic">' + vsIco(styleOf()) + '<span>' + vsName() + '</span><i>▾</i></button>';
     if (h !== vcbLast) { vcbLast = h; el.innerHTML = h; }
   }
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-vsbtn]'); if (b) showVsMenu(b); });
   document.addEventListener('change', (e) => { const t = e.target; if (t && t.dataset && t.dataset.vc && t.closest('#vcb')) applyViewProp({ dataset: { vp: t.dataset.vc }, value: t.value }); });
   function renderAll() { pruneTabs(); renderTabs(); renderProps(); renderBrowser(); syncTools(); syncView(); syncRibbon(); renderVcb(); }
   $('#browser').addEventListener('click', (e) => {
@@ -3352,7 +3434,7 @@
       const out = [d[1], -d[0], 0]; for (let j = 0; j + 1 < ts.length; j++) { if (ts[j + 1] - ts[j] < 1) continue; const p0 = [a[0] + d[0] * ts[j], a[1] + d[1] * ts[j]], p1 = [a[0] + d[0] * ts[j + 1], a[1] + d[1] * ts[j + 1]], h0 = top(p0[0], p0[1]), h1 = top(p1[0], p1[1]); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[1]], [p1[0], p1[1], h1[0]], out); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[0]], [p0[0], p0[1], h0[0]], out); } }
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); const on = S.esel === k, mesh = new T.Mesh(geo, solidMat(f.color)); mesh.position.y = z.z0 * MM; Object.assign(mesh.userData, { key: k, on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } wallsGroup.add(mesh);
-    const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false; const ed = new T.LineSegments(new T.EdgesGeometry(geo, 8), em); ed.visible = edgesOn(); ed.userData.ekey = k; ed.position.y = z.z0 * MM + 0.003; wallsGroup.add(ed); return true;
+    const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false; const ed = new T.LineSegments(new T.EdgesGeometry(geo, 8), em); ed.visible = edgesOn() || !!on; ed.userData.ekey = k; ed.position.y = z.z0 * MM + 0.003; wallsGroup.add(ed); return true;
   }
   /* nạp mái cũ vào phác thảo để sửa; mái không phải kiểu chu vi được chuyển sang dạng chu vi */
   function roofEditSel() { const f = S.esel && S.esel[0] === 'f' ? doc.floor(+S.esel.slice(1)) : null; if (!f || f.sub !== 'roof') return toast('Select a roof, then click Edit Footprint.', 'err'); rfStart(f); }
