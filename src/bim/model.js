@@ -656,7 +656,38 @@
       return { n, riser, tread, L, u, n2: nn, steps, outline, P, form, line, R };
     },
     /* độ dốc mái: trả về hàm (x,y) → mm cộng thêm cho đỉnh/đáy; null nếu mái phẳng */
+    /* ===== MÁI THEO CHU VI (Roof by Footprint kiểu Revit): chu vi + độ dốc từng cạnh (Defines slope) hoặc Slope Arrow ===== */
+    /* nối các đoạn phác thảo thành vòng khép kín; đầu mút lệch nhau (≤ tol) thì lấy giao điểm hai đường thẳng. Trả {pts, edges:[{def,slope}]} hoặc null */
+    roofLoop(lines, tol) {
+      tol = tol || 1500; const L = (lines || []).filter((l) => l && l.a && l.b && dist(l.a, l.b) > 1).map((l) => ({ a: l.a.slice(), b: l.b.slice(), def: l.def !== false, slope: l.slope })); if (L.length < 3) return null;
+      const used = new Array(L.length).fill(false), order = [L[0]]; used[0] = true; let cur = L[0].b;
+      for (let n = 1; n < L.length; n++) { let bi = -1, bd = Infinity, flip = false; for (let i = 0; i < L.length; i++) { if (used[i]) continue; const da = dist(cur, L[i].a), db = dist(cur, L[i].b); if (da < bd) { bd = da; bi = i; flip = false; } if (db < bd) { bd = db; bi = i; flip = true; } } if (bi < 0 || bd > tol) return null; used[bi] = true; const l = L[bi]; if (flip) { const t = l.a; l.a = l.b; l.b = t; } order.push(l); cur = l.b; }
+      if (dist(cur, order[0].a) > tol) return null; const n = order.length, pts = [];
+      for (let i = 0; i < n; i++) { const pr = order[(i + n - 1) % n], cu = order[i], g = dist(pr.b, cu.a); if (g < 1) { pts.push(cu.a.slice()); continue; } const d1 = norm([pr.b[0] - pr.a[0], pr.b[1] - pr.a[1]]), d2 = norm([cu.b[0] - cu.a[0], cu.b[1] - cu.a[1]]), h = lineHit(pr.a, d1, cu.a, d2); pts.push(h && dist(h, pr.b) <= tol * 3 && dist(h, cu.a) <= tol * 3 ? h : [(pr.b[0] + cu.a[0]) / 2, (pr.b[1] + cu.a[1]) / 2]); }
+      if (Math.abs(shoelace(pts)) < 1) return null; return { pts, edges: order.map((l) => ({ def: l.def, slope: l.slope })) };
+    },
+    addRoofFootprint(lines, props) {
+      const loop = this.roofLoop(lines, props && props.tol); if (!loop) return null; const o = Object.assign({}, props || {}); delete o.tol; const ds = +o.slope > 0 ? +o.slope : 30; delete o.slope;
+      return this.addFloor(loop.pts, Object.assign({ sub: 'roof', thick: 150, off: 0, color: '#b5654a', form: 'fp', slope: ds, edges: loop.edges.map((e) => ({ def: !!e.def, slope: +e.slope > 0 ? +e.slope : ds })) }, o));
+    },
+    /* đổi chu vi/độ dốc của mái đã có (Edit Footprint) */
+    setRoofFootprint(id, lines, props) { const f = this.floor(id); if (!f || f.sub !== 'roof') return false; const loop = this.roofLoop(lines); if (!loop) return false; f.pts = loop.pts; f.form = 'fp'; const ds = f.slope > 0 ? f.slope : 30; f.edges = loop.edges.map((e) => ({ def: !!e.def, slope: +e.slope > 0 ? +e.slope : ds })); if (props && props.arrow !== undefined) f.arrow = props.arrow; delete f.bound; return true; },
+    /* các mặt phẳng dốc của mái theo chu vi: [{poly, tan, e (cạnh định nghĩa), n:[nx,ny] hướng dốc lên}], dùng cho dựng 3D / mặt cắt */
+    roofFacets(f) {
+      if (!f || f.sub !== 'roof' || f.form !== 'fp') return null; let P = f.pts.map((p) => p.slice()); const n = P.length, ccw = shoelace(P) > 0; if (!ccw) P = P.slice().reverse();
+      const E = (i) => (ccw ? f.edges[i] : f.edges[((n - 2 - i) % n + n) % n]); const planes = [];
+      if (f.arrow) { const c = this._centroid(f.pts), a = [c[0] + f.arrow.a[0], c[1] + f.arrow.a[1]], b = [c[0] + f.arrow.b[0], c[1] + f.arrow.b[1]], u = norm([b[0] - a[0], b[1] - a[1]]), t = Math.tan(Math.min(80, Math.max(0, +f.arrow.slope || 0)) * Math.PI / 180), h0 = +f.arrow.h0 || 0; if (t > 0) planes.push({ n: u, k: -(a[0] * u[0] + a[1] * u[1]), t, h0, arrow: true }); }
+      for (let i = 0; i < n; i++) { const ed = E(i); if (!ed || !ed.def) continue; const t = Math.tan(Math.min(80, Math.max(0, +ed.slope || 0)) * Math.PI / 180); if (!(t > 0)) continue; const p = P[i], q = P[(i + 1) % n], d = norm([q[0] - p[0], q[1] - p[1]]), nn = [-d[1], d[0]]; planes.push({ n: nn, k: -(p[0] * nn[0] + p[1] * nn[1]), t, h0: 0, e: i }); } // nn hướng vào trong (đa giác ngược chiều kim đồng hồ)
+      if (!planes.length) return { facets: [], planes, P };
+      // z_i(p) = h0 + t * (n·p + k)  (khoảng cách có dấu tới đường biên, nhân độ dốc); mái = min các mặt (kiểu hông) — arrow đứng một mình là một mặt phẳng
+      const facets = [], clip = (poly, A, B, c) => { /* giữ nửa mặt phẳng A(p) <= B(p) */ const out = [], m = poly.length, g = (p) => (A.h0 + A.t * (A.n[0] * p[0] + A.n[1] * p[1] + A.k)) - (B.h0 + B.t * (B.n[0] * p[0] + B.n[1] * p[1] + B.k)); for (let i = 0; i < m; i++) { const p = poly[i], q = poly[(i + 1) % m], gp = g(p), gq = g(q); if (gp <= 1e-9) out.push(p); if ((gp < -1e-9 && gq > 1e-9) || (gp > 1e-9 && gq < -1e-9)) { const r = gp / (gp - gq); out.push([p[0] + (q[0] - p[0]) * r, p[1] + (q[1] - p[1]) * r]); } } return out; };
+      for (let i = 0; i < planes.length; i++) { let poly = P.map((p) => p.slice()); for (let j = 0; j < planes.length && poly.length >= 3; j++) if (j !== i) poly = clip(poly, planes[i], planes[j]); if (poly.length >= 3 && Math.abs(shoelace(poly)) > 1) facets.push({ poly, pl: planes[i] }); }
+      return { facets, planes, P };
+    },
+    /* cao độ mái (so với mép mái) tại điểm (x,y) theo mô hình min các mặt */
+    roofHeightAt(f, x, y) { const F = this.roofFacets(f); if (!F || !F.planes.length) return 0; let m = Infinity; for (const A of F.planes) m = Math.min(m, A.h0 + A.t * (A.n[0] * x + A.n[1] * y + A.k)); return m; },
     roofRise(f) {
+      if (f.sub === 'roof' && f.form === 'fp') { const F = this.roofFacets(f); return F && F.planes.length ? (x, y) => this.roofHeightAt(f, x, y) : null; }
       if (f.sub !== 'roof' || !f.form || f.form === 'flat' || !(f.slope > 0)) return null; const c = this._centroid(f.pts), a = (f.dir || 0) * Math.PI / 180, ux = Math.cos(a), uy = Math.sin(a), tg = Math.tan(Math.min(80, f.slope) * Math.PI / 180);
       const ds = f.pts.map((p) => (p[0] - c[0]) * ux + (p[1] - c[1]) * uy), half = Math.max(...ds.map(Math.abs)) || 1;
       if (f.form === 'hip') { const P = f.pts, n = P.length; return (x, y) => { let m = Infinity; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy) || 1, d = Math.abs((x - p[0]) * dy - (y - p[1]) * dx) / L; if (d < m) m = d; } return m * tg; }; }
@@ -684,14 +715,14 @@
     /* xoay quanh tâm / đối xứng qua trục dọc đi qua tâm — cho sàn, cột, cửa, mặt cắt */
     rotateElem(kind, e, deg) {
       if (kind === 'c') { e.rot = ((e.rot || 0) + deg) % 360; return true; }
-      if (kind === 'f') { const c = this._centroid(e.pts), a = deg * Math.PI / 180, co = Math.cos(a), si = Math.sin(a); e.pts = e.pts.map((p) => [c[0] + (p[0] - c[0]) * co - (p[1] - c[1]) * si, c[1] + (p[0] - c[0]) * si + (p[1] - c[1]) * co]); delete e.bound; return true; }
+      if (kind === 'f') { const c = this._centroid(e.pts), a = deg * Math.PI / 180, co = Math.cos(a), si = Math.sin(a); e.pts = e.pts.map((p) => [c[0] + (p[0] - c[0]) * co - (p[1] - c[1]) * si, c[1] + (p[0] - c[0]) * si + (p[1] - c[1]) * co]); if (e.arrow) for (const q of [e.arrow.a, e.arrow.b]) { const x = q[0], y = q[1]; q[0] = x * co - y * si; q[1] = x * si + y * co; } delete e.bound; return true; }
       if (kind === 't' || kind === 'r') { const c = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], a = deg * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), R = (p) => [c[0] + (p[0] - c[0]) * co - (p[1] - c[1]) * si, c[1] + (p[0] - c[0]) * si + (p[1] - c[1]) * co]; e.a = R(e.a); e.b = R(e.b); return true; }
       if (kind === 's') { const c = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2], a = deg * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), R = (p) => [c[0] + (p[0] - c[0]) * co - (p[1] - c[1]) * si, c[1] + (p[0] - c[0]) * si + (p[1] - c[1]) * co]; e.a = R(e.a); e.b = R(e.b); return true; }
       return false;
     },
     mirrorElem(kind, e) {
       if (kind === 'c') { e.rot = -(e.rot || 0); return true; }
-      if (kind === 'f') { const c = this._centroid(e.pts); e.pts = e.pts.map((p) => [2 * c[0] - p[0], p[1]]).reverse(); delete e.bound; return true; }
+      if (kind === 'f') { const c = this._centroid(e.pts), n = e.pts.length; e.pts = e.pts.map((p) => [2 * c[0] - p[0], p[1]]).reverse(); if (e.edges && e.edges.length === n) e.edges = e.edges.map((_, k) => e.edges[(((n - 2 - k) % n) + n) % n]); if (e.arrow) for (const q of [e.arrow.a, e.arrow.b]) q[0] = -q[0]; delete e.bound; return true; }
       if (kind === 'o') { e.hand = -(e.hand || 1); return true; }
       if (kind === 's') { e.flip = !e.flip; return true; }
       if (kind === 't' || kind === 'r') { const t = e.a; e.a = e.b; e.b = t; return true; }
@@ -806,7 +837,7 @@
     removeNote(id) { const c = this.notes.length; this.notes = this.notes.filter((n) => n.id !== id); return c !== this.notes.length; },
     spotZ(p, base) { const lv = this.level(base); let z = lv.elev; for (const f of this.floors) if (f.base === base && !f.sub && pip(p, f.pts)) z = Math.max(z, lv.elev + (f.off || 0)); return z; },
     spotSlope(p, base) {
-      for (const f of this.floors) if (f.base === base && f.sub === 'roof' && pip(p, f.pts) && f.form && f.form !== 'flat') return Math.tan((f.slope || 0) * Math.PI / 180) * 100;
+      for (const f of this.floors) if (f.base === base && f.sub === 'roof' && pip(p, f.pts) && f.form === 'fp') { const F = this.roofFacets(f), q = F && F.facets.find((c) => pip(p, c.poly)); return q ? q.pl.t * 100 : 0; } else if (f.base === base && f.sub === 'roof' && pip(p, f.pts) && f.form && f.form !== 'flat') return Math.tan((f.slope || 0) * Math.PI / 180) * 100;
       for (const s of this.stairs) if (s.base === base) { const g = this.stairGeom(s); if (g.steps.some((st) => pip(p, st.poly))) return g.form === 'ramp' ? g.R / g.L * 100 : g.riser / g.tread * 100; }
       return 0;
     },
@@ -1065,7 +1096,7 @@
     /* tỷ lệ: phóng/thu vị trí các phần tử quanh điểm c theo hệ số f (kích thước tiết diện giữ nguyên) */
     scaleElems(keys, c, f) {
       if (!(f > 0.01 && f < 100) || !keys.length) return false; const S2 = (p) => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f], bak = JSON.stringify(this.toJSON()); let n = 0; const wall = new Set();
-      for (const k of keys) { const e = this.elemOf(k); if (!e) continue; if (k[0] === 'w') { e.a = S2(e.a); e.b = S2(e.b); wall.add(e.id); n++; } else if (e.p) { e.p = S2(e.p); n++; } else if (e.pts) { e.pts = e.pts.map(S2); n++; } else if (e.a && e.b) { e.a = S2(e.a); e.b = S2(e.b); n++; } }
+      for (const k of keys) { const e = this.elemOf(k); if (!e) continue; if (k[0] === 'w') { e.a = S2(e.a); e.b = S2(e.b); wall.add(e.id); n++; } else if (e.p) { e.p = S2(e.p); n++; } else if (e.pts) { e.pts = e.pts.map(S2); if (e.arrow) for (const q of [e.arrow.a, e.arrow.b]) { q[0] *= f; q[1] *= f; } n++; } else if (e.a && e.b) { e.a = S2(e.a); e.b = S2(e.b); n++; } }
       for (const o of this.openings) if (wall.has(o.wall)) o.t *= f;
       const ok = this.walls.every((x) => this.length(x) > 1 && this.openingsOf(x.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(x) + 0.5));
       if (!n || !ok) { const d = BimDoc.fromJSON(JSON.parse(bak)); for (const kk of Object.keys(d)) this[kk] = d[kk]; return false; } return true;

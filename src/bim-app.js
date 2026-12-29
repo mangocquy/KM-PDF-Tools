@@ -651,6 +651,7 @@
     if (S.tool === 'column' && S.curP) { const P = doc.columnPolygon(Object.assign({ p: S.curP, rot: 0 }, S.cdef)).map(sp2).map(fx).join('L'); h += '<g class="pw proj ghostok"><path class="pl" d="M' + P + 'Z"/></g>'; }
     if (S.tool === 'railing' && S.rp && S.curP) { const pv = doc.railPoly({ a: S.rp, b: S.curP, t: S.rdef.t }); h += '<g class="pw proj ghostok"><path class="pl" d="M' + pv.map(sp2).map(fx).join('L') + 'Z"/></g>'; }
     if (S.tool === 'stair' && S.stp && S.curP) { const a0 = S.stp, b0 = S.curP; if (Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) > 50) { const g = doc.stairGeom({ a: a0, b: b0, w: S.sdef.w, base: S.planLevel, baseOff: 0, top: 'unc', h: S.sdef.h, riser: S.sdef.riser, form: S.sdef.form, flip: S.sdef.flip }); h += '<g class="pw proj ghostok"><path class="pl" d="' + g.steps.map((st) => 'M' + st.poly.map(sp2).map(fx).join('L') + 'Z').join('') + '"/></g>'; } }
+    if (S.tool === 'rooffp') h += rfSvg();
     if (S.tool === 'floor' && S.fp && S.fp.length && S.curP) {
       const pts = S.fshape === 'rect' ? (() => { const a0 = S.fp[0], b0 = S.curP; return [[a0[0], a0[1]], [b0[0], a0[1]], [b0[0], b0[1]], [a0[0], b0[1]]]; })() : S.fp.concat([S.curP]);
       h += '<g class="pw proj ghostok"><path class="pl" d="M' + pts.map(sp2).map(fx).join('L') + (S.fshape === 'rect' || pts.length > 2 ? 'Z' : '') + '"/></g>';
@@ -968,7 +969,7 @@
       const pcs = doc.wallPieces(w), L0 = doc.length(w) || 1, fv = pcs.length > 1 ? { vols: pcs, u: [(w.b[0] - w.a[0]) / L0, (w.b[1] - w.a[1]) / L0] } : null;
       const wmn = doc.groupMat(g), wtr = doc.matTransp(wmn), wgl = doc.matGloss(wmn); for (const sl of pcs) { const wm = addSolid(sl.poly, sl.z0, sl.z1, doc.wallColor3(g), { id: w.id }, { wid: w.id }, on, undefined, undefined, fv, fv ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); if (wm && wm.material && pm === 'both') { wm.material.polygonOffsetFactor = 3; wm.material.polygonOffsetUnits = 3; } /* Show Both: phần tử gốc lùi ra sau để khỏi chớp hình với Part */ if (wm && wm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { wm.material.transparent = true; wm.material.opacity = 1 - wtr * 0.85; wm.material.depthWrite = false; } if ('roughness' in wm.material) wm.material.roughness = 1 - 0.7 * wgl; } } // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
     }
-    if (vis('floors')) for (const f of doc.floors.filter(ph)) { const z = doc.floorZ(f), k = 'f' + f.id; addSolid(f.pts, z.z0, z.z1, f.color, { key: k }, { ekey: k }, S.esel === k, doc.roofRise(f), doc.holesFor(f)); }
+    if (vis('floors')) for (const f of doc.floors.filter(ph)) { const z = doc.floorZ(f), k = 'f' + f.id; if (f.form === 'fp' && roofFpMesh(f, k)) continue; addSolid(f.pts, z.z0, z.z1, f.color, { key: k }, { ekey: k }, S.esel === k, doc.roofRise(f), doc.holesFor(f)); }
     if (vis('railings')) for (const r of doc.railings.filter(ph)) { const z = doc.railZ(r), k = 'r' + r.id; addSolid(doc.railPoly(r), z.z0, z.z1, r.color, { key: k }, { ekey: k }, S.esel === k); }
     if (vis('curtains')) for (const t of doc.curtains.filter(ph)) {
       const k = 'v' + t.id, cb = doc.curtainBoxes(t), ry = Math.atan2(cb.u[1], cb.u[0]), mk = (b) => { const s = (b.s0 + b.s1) / 2; return { cx: t.a[0] + cb.u[0] * s, cy: (b.z0 + b.z1) / 2, cz: -(t.a[1] + cb.u[1] * s), sx: b.s1 - b.s0, sy: b.z1 - b.z0, sz: b.d, ry }; };
@@ -1538,6 +1539,7 @@
       if (!S.stp) { S.stp = sn.p; redraw(); return; } const a0 = S.stp; S.stp = null; let ok = false; commit(() => { ok = !!doc.addStair(a0, sn.p, Object.assign({ base: S.planLevel }, S.sdef)); }); if (!ok) toast('Stair run is too short.', 'err'); return;
     }
     if (S.tool === 'column') { const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), base = S.view === 'plan' ? S.planLevel : doc.levels[0].id; commit(() => { doc.addColumn(sn.p, Object.assign({}, S.cdef, doc.typeProps('column', S.ctype), { base })); }); return; }
+    if (S.tool === 'rooffp') { rfClick(e); return; }
     if (S.tool === 'floor') {
       if (S.view !== 'plan') return toast('Draw floors in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw); S.curP = sn.p;
       if (S.fshape === 'rect') { if (!S.fp) { S.fp = [sn.p]; S.gripRef = null; syncTools(); redraw(); return; } const a0 = S.fp[0], b0 = sn.p; S.fp = null; S.gripRef = null; finishFloor([[a0[0], a0[1]], [b0[0], a0[1]], [b0[0], b0[1]], [a0[0], b0[1]]]); return; }
@@ -1748,7 +1750,7 @@
     if (S.tool === 'select' && S.view === '3d' && !nav) { const g3 = crop3GripAt(e); if (g3) { canvas.style.cursor = g3.e === 'l' || g3.e === 'r' ? 'ew-resize' : 'ns-resize'; S.cr3 = true; } else if (S.cr3) { S.cr3 = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'select' && S.view === 'plan' && !nav && !S.crd) { const cg = cropGripAt(e); if (cg) { canvas.style.cursor = cg.e === 'l' || cg.e === 'r' ? 'ew-resize' : 'ns-resize'; S.crCur = true; } else if (S.crCur) { S.crCur = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'section') { const rw = groundAt(e); if (rw) { S.gripRef = S.secp || null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
-    if ((S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
+    if ((S.tool === 'rooffp' || S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = snapPlan(e, rw); S.curP = sn.p; S.curRaw = rw; S.snap = sn; redraw(); } }
     if ((S.tool === 'room' || S.tool === 'area') && S.view === 'plan') { const rw = groundAt(e); const pv = rw ? doc.faceAt(S.planLevel, rw, S.tool === 'room') : null; if (JSON.stringify(pv) !== JSON.stringify(S.rprev)) { S.rprev = pv; redraw(); } }
     const raw = groundAt(e); if (raw) $('#stPos').textContent = 'X: ' + f2(raw[0] / 1000) + '  Y: ' + f2(raw[1] / 1000);
     if (S.tool === 'grid' && raw) { S.gripRef = S.gshape === 'line' && S.gp && S.gp.length === 1 ? S.gp[0] : null; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; if (S.gp) previewGrid(); redraw(); }
@@ -1913,6 +1915,7 @@
     if (S.tool === 'align' && k === 'Tab') { e.preventDefault(); S.alTab = (S.alTab || 0) + 1; const l = S.alh ? [S.alh] : []; S.alK = null; redraw(); toast('Tab: hover again to select the next line.'); return; }
     if ((S.tool === 'door' || S.tool === 'window') && k === ' ') { e.preventDefault(); S.ohand = -(S.ohand || 1); redraw(); return; }
     if (k === 'Enter' && S.tool === 'dim' && S.dr && S.dr.refs.length >= 2 && S.curRaw) { e.preventDefault(); pushUndo(); const d = doc.addDim(dimOpts(S.dr.refs, S.curRaw)); S.dr = null; S.dhover = null; if (!d) { S.undo.pop(); toast('Cannot measure here.', 'err'); } else changed(); renderAll(); redraw(); return; }
+    if (S.tool === 'rooffp' && S.rf && k === 'Escape') { e.preventDefault(); rfEsc(); return; }
     if ((S.sp || S.gp || S.dr || mv || S.fp || S.rp || S.stp || S.sp || S.np || S.mp || S.mlp || S.rfp || S.shp || S.cup || S.fhp || S.alr || S.tk || S.msr) && k === 'Escape') { e.preventDefault(); endDraft(); return; }
     if (S.draft) {
       if (/^[0-9.,]$/.test(k)) { S.num += k; redraw(); e.preventDefault(); return; }
@@ -1921,6 +1924,7 @@
       if (k === 'Escape') { e.preventDefault(); if (S.num) { S.num = ''; redraw(); } else endDraft(); return; }
     }
     if (k === 'Escape') { if (S.tool !== 'select') setTool('select'); else if (S.sel.length || S.scsel) setSel([]); return; }
+    if (S.tool === 'rooffp' && S.rf && (k === 'Delete' || k === 'Backspace')) { e.preventDefault(); rfDelete(); return; }
     if (k === 'Delete') { delSel(); return; }
     if (k.length !== 1 || e.altKey) return; const lk = k.toLowerCase(), now = Date.now();
     /* phím tắt kiểu Revit: hai chữ bấm liền nhau (GR = lưới trục, WA = tường, ZF = vừa khung, SL = chọn); chữ đơn: V, W, F */
@@ -1939,7 +1943,7 @@
   }
   function pickFile(accept, cb) { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => { const f = i.files[0]; if (f) cb(f); }; i.click(); }
   const odefOf = (k) => { if (S.ofam && doc.family(S.ofam.fam)) { const sz = doc._famOpenSize({ wall: 0, fam: S.ofam.fam, ftype: S.ofam.ftype, fp: {} }); return { w: sz.w, h: sz.h, sill: sz.sill }; } return S.odef[k]; };
-  function setTool(t) { S.ofam = null; if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); disposeGroup(mvOv); S.emv = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = toolCursor(t) || (['wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'); if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
+  function setTool(t) { S.ofam = null; if (S.rf && t !== 'rooffp') S.rf = null; if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); disposeGroup(mvOv); S.emv = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = toolCursor(t) || (['rooffp', 'wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'); if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
   function createSimilarSel() {
     if (S.sel.length === 1 && doc.wall(S.sel[0])) { const w = doc.wall(S.sel[0]); S.cur = w.grp; setTool('wall'); toast('Create Similar: draw a wall of the same type "' + doc.group(w.grp).name + '".'); return; }
     const k = S.esel; if (k && k[0] === 'o') { const o = doc.openings.find((q) => q.id === +k.slice(1)); if (o) { setTool(o.kind === 'door' ? 'door' : 'window'); toast('Create Similar: place ' + (o.kind === 'door' ? 'door' : 'window') + '.'); return; } }
@@ -2179,7 +2183,8 @@
     window: { label: 'Window', ico: 'window', cmd: 'windowtool', tool: 'window', title: 'Place window on wall (WN)' },
     comp: { label: 'Component', ico: 'component', cmd: 'comptool', tool: 'comp', title: 'Place a component: bed, sofa, table, chair, cabinet, plumbing fixture... (CM)' },
     column: { label: 'Column', ico: 'column', cmd: 'columntool', tool: 'column', title: 'Place column (CL)' },
-    roof: { label: 'Roof', ico: 'roof', cmd: 'roofTool', title: 'Flat roof (drawn like a floor, default height 3000)' },
+    roof: { label: 'Roof', ico: 'roof', cmd: 'roofFp', title: 'Roof by Footprint: draw the boundary, set which edges define slope (or a Slope Arrow), then Finish' },
+    roofQ: { label: 'Flat roof (quick)', ico: 'roof', cmd: 'roofTool', title: 'Flat roof drawn like a floor (rectangle / polygon)' },
     ceil: { label: 'Ceiling', ico: 'ceiling', cmd: 'ceilTool', title: 'Ceiling (drawn like a floor, default height 2700)' },
     floor: { label: 'Floor', ico: 'floor', cmd: 'floortool', tool: 'floor', title: 'Draw floor (FL)' },
     floorW: { label: 'Floor from walls', ico: 'wall', cmd: 'floorFromWalls', title: 'Create a floor from the selected wall loop' },
@@ -2225,7 +2230,7 @@
   const SH = (label, ico, k, title) => ({ label, ico, shape: k, title });
   const MENUS = {
     wall: [SH('Wall by line', 'line', 'line', 'Draw walls along straight lines, click each point'), SH('Rectangular wall', 'rect', 'rect', 'Click two opposite corners'), SH('Polygon wall', 'polygon', 'polygon', 'Click the center, then a vertex; set the number of sides in the options bar'), SH('Circular wall', 'circle', 'circle', 'Click the center, then the radius'), SH('Arc wall', 'arc', 'arc', 'Click the start point, end point, then a point on the arc')],
-    floor: [I.floor, I.floorW], curtain: [I.curtain, I.cgrid, I.cmull], rail: [I.rail, I.railF], stair: [I.stair, I.stairL, I.stairU],
+    roof: [I.roof, I.roofQ], floor: [I.floor, I.floorW], curtain: [I.curtain, I.cgrid, I.cmull], rail: [I.rail, I.railF], stair: [I.stair, I.stairL, I.stairU],
     room: [I.room, I.roomSep, I.roomTag], area: [I.area, I.areaB], open: [I.shaft, I.byFace, I.wallOp, I.vert, I.dormer], ref: [I.ref, I.wpShow],
     dim: [I.dimA, I.dimL, I.dimAng, I.dimAng3, I.dimR, I.dimD, I.dimArc], pt: [I.elevP, I.coordP, I.slopeP], mir: [I.mirV, I.mirH, { label: 'Mirror — pick axis', ico: 'mirror', cmd: 'mirpicktool', tool: 'mirpick', title: 'Select a wall first, then click the wall to use as the mirror axis' }, { label: 'Mirror — draw axis', ico: 'mirror', cmd: 'mirdrawtool', tool: 'mirdraw', title: 'Select a wall first, then click 2 points to draw the axis' }], join: [I.join, I.unjoin, I.jsw], elev: [I.vFront, I.vRight, I.vBack, I.vLeft], cpy: [I.cpy, I.clip, I.paste]
   };
@@ -2247,7 +2252,7 @@
     { id: 'arch', label: 'Architecture', panels: [
       { label: 'Select', btns: [{ label: 'Modify', ico: 'select', cmd: 'select', tool: 'select', big: true, title: 'Modify / select objects (V)' }], foot: 'Select ▾' },
       { label: 'Clipboard', btns: [{ label: 'Paste', ico: 'paste', cmd: 'paste', title: 'Paste (Ctrl+V)' }] },
-      { label: 'Build', btns: [G(I.wall, 'wall'), I.door, I.window, I.comp, I.column, I.roof, I.ceil, G(I.floor, 'floor'), G(I.curtain, 'curtain')] },
+      { label: 'Build', btns: [G(I.wall, 'wall'), I.door, I.window, I.comp, I.column, G(I.roof, 'roof'), I.ceil, G(I.floor, 'floor'), G(I.curtain, 'curtain')] },
       { label: 'Circulation', btns: [G(I.rail, 'rail'), I.ramp, G(Object.assign({}, I.stair, { label: 'Stairs' }), 'stair')] },
       { label: 'Model', btns: [{ label: '3D Text', ico: 'text3d', cmd: 't3dtool', tool: 't3d', title: '3D extruded text' }, { label: 'Model line', ico: 'mline', cmd: 'mlinetool', tool: 'mline', title: '3D model line' }, { label: 'Model group', ico: 'group', cmd: 'grouptool', tool: 'mgroup', title: 'Group objects (click each object, Enter)' }] },
       { label: 'Rooms & Areas', btns: [G(I.room, 'room'), G(I.area, 'area')] },
@@ -2309,6 +2314,7 @@
     oplace: { label: 'Modify | Place Door', panels: [CTX_SEL, { label: 'Place', btns: [{ label: 'Flip hinge', ico: 'door', cmd: 'flipHand', title: 'Flip hinge side (Space)' }] }] },
     cplace: { label: 'Modify | Place Column', panels: [CTX_SEL] },
     fplace: { label: 'Modify | Draw Floor', panels: [CTX_SEL, { label: 'Draw', btns: [{ label: 'Rectangle', ico: 'rect', fshape: 'rect', title: 'Click two opposite corners' }, { label: 'Polygon', ico: 'polygon', fshape: 'poly', title: 'Click each vertex, Enter or click the first vertex again to close' }, { label: 'From walls', ico: 'wall', cmd: 'floorFromWalls', title: 'Create a floor from the selected wall loop' }] }] },
+    rfp: { label: 'Modify | Create Roof Footprint', panels: [{ label: 'Mode', btns: [{ label: 'Finish', ico: 'rfcheck', cmd: 'rffinish', big: true, title: 'Finish the sketch and create the roof' }, { label: 'Cancel', ico: 'rfx', cmd: 'rfcancel', big: true, title: 'Discard the sketch' }] }, { label: 'Select', btns: [{ label: 'Modify', ico: 'select', rfm: 'sel', title: 'Select sketch lines (click, Shift to add); change Defines slope / slope' }, { label: 'Delete', ico: 'trash', cmd: 'rfdel', title: 'Delete the selected sketch lines (Delete)' }] }, { label: 'Draw', btns: [{ label: 'Line', ico: 'line', rfm: 'line', title: 'Boundary Line: click each point; click the first point to close' }, { label: 'Rectangle', ico: 'rect', rfm: 'rect', title: 'Boundary Line: two opposite corners' }, { label: 'Pick Walls', ico: 'wall', rfm: 'walls', title: 'Boundary Line: click a wall — the line is placed on the clicked face, offset by the Overhang' }, { label: 'Slope Arrow', ico: 'rfarrow', rfm: 'arrow', title: 'Slope Arrow: click the tail (low), then the head (high); set the slope in Properties' }] }] },
     esel: { label: 'Modify | Component', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'trash', cmd: 'delete', title: 'Delete' }, { label: 'Move', ico: 'move', cmd: 'moveTool', tool: 'move', title: 'Move (MV): click the base point, then the destination point (in Plan)' }, { label: 'Copy', ico: 'copy', cmd: 'copyTool', tool: 'copy', title: 'Copy (CO): click the base point, then the destination point' }, { label: 'Xoay 90°', ico: 'rotate', cmd: 'erot', title: 'Rotate 90° about the center (columns, floors, sections)' }, { label: 'Floor railing', ico: 'railing', cmd: 'railFloor', title: 'Select a floor: create a railing around the floor edge' }, { label: 'Mirror', ico: 'mirror', cmd: 'emir', title: 'Mirror (flip door hinge side, flip section view direction, flip floor/column)' }] }] },
     dplace: { label: 'Modify | Place Dimension', panels: [CTX_SEL, { label: 'Dimension', btns: [{ label: 'Aligned', ico: 'dimAl', dkind: 'aligned', title: 'Click 2 edges, then click the placement position' }, { label: 'Linear', ico: 'dimLi', dkind: 'linear', title: 'Horizontal / vertical between edges' }, { label: 'Angular', ico: 'dimAn', dkind: 'angular', title: 'Angle between 2 edges' }] }] },
     dsel: { label: 'Modify | Dimension', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'trash', cmd: 'delete', title: 'Delete dimension (Delete)' }] }] },
@@ -2319,7 +2325,7 @@
   function btnHtml(b) {
     if (b.html) return b.html;
     if (b.stack) return '<div class="stk">' + b.stack.map(btnHtml).join('') + '</div>';
-    const at = [b.cmd ? 'data-cmd="' + b.cmd + '"' : '', b.tool ? 'data-tool="' + b.tool + '"' : '', b.tg ? 'data-tg="' + b.tg + '"' : '', b.view ? 'data-view="' + b.view + '"' : '', b.shape ? 'data-shape="' + b.shape + '"' : '', b.gshape ? 'data-gshape="' + b.gshape + '"' : '', b.dkind ? 'data-dkind="' + b.dkind + '"' : '', b.fshape ? 'data-fshape="' + b.fshape + '"' : '', 'data-ico="' + b.ico + '"', b.soon ? 'disabled' : ''].filter(Boolean).join(' ');
+    const at = [b.cmd ? 'data-cmd="' + b.cmd + '"' : '', b.tool ? 'data-tool="' + b.tool + '"' : '', b.tg ? 'data-tg="' + b.tg + '"' : '', b.view ? 'data-view="' + b.view + '"' : '', b.shape ? 'data-shape="' + b.shape + '"' : '', b.gshape ? 'data-gshape="' + b.gshape + '"' : '', b.dkind ? 'data-dkind="' + b.dkind + '"' : '', b.fshape ? 'data-fshape="' + b.fshape + '"' : '', b.rfm ? 'data-rfm="' + b.rfm + '"' : '', 'data-ico="' + b.ico + '"', b.soon ? 'disabled' : ''].filter(Boolean).join(' ');
     return '<button class="bb' + (b.big ? ' big' : '') + (b.ic ? ' ic' : '') + (b.soon ? ' soon' : '') + (b.tg ? ' tg' : '') + '" ' + at + ' title="' + esc(b.soon ? b.label + ' — coming soon' : (b.title || b.label)) + '"' + (b.menu ? ' data-menu="' + b.menu + '"' : '') + '>' + esc(b.label) + (b.menu ? '<i class="ar" title="More options">▾</i>' : '') + '</button>';
   }
   let rmenu = null; const closeRMenu = () => { if (rmenu) { rmenu.remove(); rmenu = null; } };
@@ -2355,7 +2361,7 @@
   function showTab(id) { S.rt = id; for (const x of $$('.rt')) x.classList.toggle('on', x.dataset.rt === id); for (const x of $$('.rtab')) x.classList.toggle('on', x.dataset.rtab === id); }
   $('#rtabs').addEventListener('click', (e) => { const t = e.target.closest('.rt'); if (t) showTab(t.dataset.rt); });
   function syncRibbon() {
-    const mode = S.tool === 'wall' ? 'place' : S.tool === 'door' || S.tool === 'window' ? 'oplace' : S.tool === 'column' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['align', 'offset', 'split', 'trim', 'mtype', 'trimm', 'splitg', 'measure', 'mirpick', 'mirdraw', 'array', 'comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'joingeo', 'unjoingeo', 'jswitch'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? 'esel' : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
+    const mode = S.tool === 'rooffp' && S.rf ? 'rfp' : S.tool === 'wall' ? 'place' : S.tool === 'door' || S.tool === 'window' ? 'oplace' : S.tool === 'column' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['align', 'offset', 'split', 'trim', 'mtype', 'trimm', 'splitg', 'measure', 'mirpick', 'mirdraw', 'array', 'comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'joingeo', 'unjoingeo', 'jswitch'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? (S.esel[0] === 'f' && (doc.floor(+S.esel.slice(1)) || {}).sub === 'roof' ? 'rsel' : 'esel') : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
     if (mode !== S.ctx) {
       if (mode) { tab.hidden = false; tab.textContent = CTX[mode].label; pane.innerHTML = CTX[mode].panels.map(panelHtml).join(''); injectIcons(pane); if (!S.ctx && S.rt !== 'ctx') S.prevRt = S.rt; showTab('ctx'); }
       else { tab.hidden = true; if (S.rt === 'ctx') showTab(S.prevRt || 'arch'); }
@@ -2379,6 +2385,9 @@
             + '<label>Prefer <select id="optDpref">' + op('face', 'Wall faces', S.dprefer || 'face') + op('center', 'Wall centerlines', S.dprefer || 'face') + '</select></label>'
             + (S.dpick === 'wall' ? '<label>Openings <select id="optDopen">' + op('centers', 'Centers', S.dopen || 'centers') + op('widths', 'Widths', S.dopen || 'centers') + op('none', 'None', S.dopen || 'centers') + '</select></label><label class="ck"><input type="checkbox" id="optDwalls"' + (S.dwalls !== false ? ' checked' : '') + '> Intersecting walls</label>' : '')
             + '<label class="ck"><input type="checkbox" id="optDeq"' + (S.deq ? ' checked' : '') + '> EQ</label>');
+      } else if (S.tool === 'rooffp' && S.rf) {
+        const R = S.rf, selL = R.sel.map((i) => R.lines[i]).filter(Boolean), dv = selL.length ? selL.every((l) => l.def) : R.def;
+        ob.innerHTML = lab + '<label class="ck"><input type="checkbox" id="optRfDef"' + (dv ? ' checked' : '') + '> Defines slope</label><label>Slope <input id="optRfSlope" type="number" min="1" max="79" step="1" value="' + (selL.length ? selL[0].slope : R.slope) + '" style="width:52px">°</label><label>Overhang <input id="optRfOv" type="number" step="50" value="' + R.ov + '"> mm</label><label class="ck"><input type="checkbox" id="optRfExt"' + (R.ext ? ' checked' : '') + '> Extend to wall core</label>';
       } else if (S.tool === 'align') ob.innerHTML = lab + '<label>Priority <select id="optAlPref"><option value="face"' + ((S.alPref || 'face') === 'face' ? ' selected' : '') + '>Wall face / column edge</option><option value="center"' + (S.alPref === 'center' ? ' selected' : '') + '>Wall centerline / column centerline</option><option value="coreface"' + (S.alPref === 'coreface' ? ' selected' : '') + '>Faces of core</option><option value="corecenter"' + (S.alPref === 'corecenter' ? ' selected' : '') + '>Center of core</option></select></label><label class="ck"><input type="checkbox" id="optAlLock"' + (S.alLock ? ' checked' : '') + '> Lock alignment</label>' + ((doc.locks || []).length ? '<button class="pbtn" id="optAlUnlock" type="button">Remove ' + doc.locks.length + ' lock(s)</button>' : '') + '<label class="ck"><input type="checkbox" id="optAlMulti"' + (S.alMulti ? ' checked' : '') + '> Multiple align (keep reference line)</label><span class="obh">' + 'Click the reference line, then the line to move (Tab: switch line · Esc: cancel)' + '</span>';
       else ob.innerHTML = lab;
       ob.hidden = false;
@@ -2406,6 +2415,7 @@
     for (const b of $$('[data-gshape]')) b.classList.toggle('on', b.dataset.gshape === S.gshape);
     for (const b of $$('[data-shape]')) b.classList.toggle('on', b.dataset.shape === S.shape);
     for (const b of $$('[data-fshape]')) b.classList.toggle('on', b.dataset.fshape === S.fshape);
+    for (const b of $$('[data-rfm]')) b.classList.toggle('on', !!S.rf && b.dataset.rfm === S.rf.mode);
     $('#stHint').textContent = S.tool === 'wall' && S.shape !== 'line' ? ({ rect: S.sp ? 'Click the opposite corner' : 'Click the first corner of the rectangle', polygon: S.sp ? 'Click a vertex (sets radius and direction)' : 'Click the polygon center (' + S.sides + ' sides)', circle: S.sp ? 'Click to choose the radius' : 'Click the circle center', arc: S.sp ? (S.sp.length === 1 ? 'Click the arc end point' : 'Click a point on the arc') : 'Click the arc start point' }[S.shape] + ' · Esc / right-click: cancel') : S.tool === 'wall' ? (S.draft ? 'Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°' : 'Click to set the wall start point · Alt: snapping off') : 'Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan';
     $('#hint').textContent = S.tool === 'move' ? 'MOVE' : S.tool === 'copy' ? 'COPY' : S.tool === 'paste' ? 'PASTE' : S.tool === 'dim' ? 'PLACE DIMENSION' : S.tool === 'wall' ? 'PLACE WALL' : S.tool === 'grid' ? 'PLACE GRID' : '';
     if (S.tool === 'move' || S.tool === 'copy') $('#stHint').textContent = (!hasSelection() ? 'Click the object to ' + (S.tool === 'move' ? 'move' : 'copy') : mv ? 'Click the destination point · Shift: lock axis · Alt: snapping off' : 'Click the origin point') + ' · Esc / right-click: cancel';
@@ -2752,6 +2762,8 @@
     } else if (S.tool === 'column') {
       const c = S.cdef, inp = (f, v, dis) => '<input type="number" data-cd="' + f + '" step="50" min="1" value="' + v + '"' + (dis ? ' disabled' : '') + '>';
       h += etype('Column', 'column', 'Placing') + psec('Placing', tyRows('column', S.ctype) + prow('Height (mm)', inp('h', c.h))) + '<p class="hintp">Click to place a column at the snap point. The column is placed on the level of the plan being viewed (or Level 1 when placed from 3D).</p>';
+    } else if (S.tool === 'rooffp' && S.rf) {
+      h += rfProps();
     } else if (S.tool === 'floor') {
       h += etype(S.fsub === 'ceiling' ? 'Ceiling' : S.fsub === 'roof' ? 'Roof' : 'Floor', S.fsub === 'ceiling' ? 'ceiling' : S.fsub === 'roof' ? 'roof' : 'floor', 'Drawing') + psec('Drawing', prow('Shape', S.fshape === 'rect' ? 'Rectangle' : 'Polygon', 'ro') + prow('Level', esc(doc.level(S.planLevel).name), 'ro') + tyRows('floor', S.ftype) + prow('Floor face offset (mm)', '<input type="number" data-fd="off" step="10" value="' + S.fdef.off + '">')) + '<p class="hintp">The floor sits below the level (floor top = level elevation + offset). You can select walls forming a closed loop and click <b>From walls</b> on the Modify tab.</p>';
     } else if (S.tool === 'select' && S.esel && S.esel[0] === 'P' && doc.partOf(S.esel)) {
@@ -2806,7 +2818,7 @@
         h += etype(E.form === 'ramp' ? 'Ramp' : 'Stairs', 'stair', (E.form === 'ramp' ? 'Ramp ' : 'Stairs ') + E.id) + psec('Type', prow('Stair type', ps('form', [['straight', 'Straight'], ['L', 'L-shape'], ['U', 'U-shape'], ['ramp', 'Ramp']], E.form || 'straight')) + prow('Turn toward', ps('flip', [[0, 'Left side'], [1, 'Right side']], E.flip ? 1 : 0))) + psec('Constraints', prow('Base level', ps('base', lvl, E.base)) + prow('Base offset (mm)', pn('baseOff', E.baseOff)) + prow('Top level', ps('top', [['unc', 'Not joined (clear height)']].concat(lvl), E.top)) + prow('Clear height (mm)', '<input type="number" data-ep="h" step="50" value="' + E.h + '"' + (E.top !== 'unc' ? ' disabled' : '') + '>'))
           + psec('Dimension', prow('Stair run width (mm)', pn('w', E.w, 50)) + prow('Target riser height (mm)', pn('riser', E.riser, 5)) + prow('Number of treads (calculated)', g.n, 'ro') + prow('Actual riser height (mm)', f2(g.riser), 'ro') + prow('Tread width (mm)', f2(g.tread), 'ro') + prow('Run length (mm)', f2(g.L), 'ro') + prow('Total height (mm)', f2(doc.stairRise(E)), 'ro')) + psec('Identity', prow('Color', pc('color', E.color)) + prow('Mark', pt('mark', E.mark)));
       } else if (k === 'f') {
-        h += (E.sub === 'roof' ? psec('Roof shape', prow('Roof type', ps('form', [['flat', 'Flat'], ['shed', 'Shed (single slope)'], ['gable', 'Gable (A-shape)'], ['hip', 'Four-slope (hip)']], E.form || 'flat')) + prow('Slope (degrees)', pn('slope', E.slope || 0, 1)) + prow('Slope direction (degrees, 0 = +X)', pn('dir', E.dir || 0, 15))) : '') + etype(E.sub === 'ceiling' ? 'Ceiling' : E.sub === 'roof' ? 'Roof' : 'Floor', E.sub === 'ceiling' ? 'ceiling' : E.sub === 'roof' ? 'roof' : 'floor', (E.sub === 'ceiling' ? 'Ceiling ' : E.sub === 'roof' ? 'Roof ' : 'Floor ') + E.id) + psec('Constraints', prow('Level', ps('base', lvl, E.base)) + prow('Floor face offset (mm)', pn('off', E.off))) + tyElem('floor', E) + psec('Dimension', prow('Thickness (mm) — by Type', E.thick, 'ro') + prow('Area', f2(doc.floorArea(E) / 1e6) + ' m²', 'ro') + prow('Number of vertices', E.pts.length, 'ro')) + psec('Identity', prow('Color', pc('color', E.color)) + prow('Mark', pt('mark', E.mark)));
+        h += (E.sub === 'roof' && E.form === 'fp' ? rfFpInfo(E) : E.sub === 'roof' ? psec('Roof shape', prow('Roof type', ps('form', [['flat', 'Flat'], ['shed', 'Shed (single slope)'], ['gable', 'Gable (A-shape)'], ['hip', 'Four-slope (hip)']], E.form || 'flat')) + prow('Slope (degrees)', pn('slope', E.slope || 0, 1)) + prow('Slope direction (degrees, 0 = +X)', pn('dir', E.dir || 0, 15))) : '') + etype(E.sub === 'ceiling' ? 'Ceiling' : E.sub === 'roof' ? 'Roof' : 'Floor', E.sub === 'ceiling' ? 'ceiling' : E.sub === 'roof' ? 'roof' : 'floor', (E.sub === 'ceiling' ? 'Ceiling ' : E.sub === 'roof' ? 'Roof ' : 'Floor ') + E.id) + psec('Constraints', prow('Level', ps('base', lvl, E.base)) + prow('Floor face offset (mm)', pn('off', E.off))) + tyElem('floor', E) + psec('Dimension', prow('Thickness (mm) — by Type', E.thick, 'ro') + prow('Area', f2(doc.floorArea(E) / 1e6) + ' m²', 'ro') + prow('Number of vertices', E.pts.length, 'ro')) + psec('Identity', prow('Color', pc('color', E.color)) + prow('Mark', pt('mark', E.mark)));
       } else if (k === 'c') {
         h += etype('Column', 'column', 'Column ' + E.id) + psec('Constraints', prow('Base level', ps('base', lvl, E.base)) + prow('Base offset (mm)', pn('baseOff', E.baseOff)) + prow('Top level', ps('top', [['unc', 'Not joined (clear height)']].concat(lvl), E.top)) + prow('Clear height (mm)', '<input type="number" data-ep="h" step="50" value="' + E.h + '"' + (E.top !== 'unc' ? ' disabled' : '') + '>') + prow('Top offset (mm)', '<input type="number" data-ep="topOff" step="10" value="' + E.topOff + '"' + (E.top === 'unc' ? ' disabled' : '') + '>'))
           + psec('Dimension', prow('Shape — by Type', E.shape === 'round' ? 'Round' : 'Rectangle', 'ro') + prow(E.shape === 'round' ? 'Diameter (mm)' : 'Width (mm)', E.w, 'ro') + prow('Depth (mm)', E.d, 'ro') + prow('Rotate (degrees)', pn('rot', E.rot, 5)) + prow('Position X (mm)', pn('px', E.p[0], 1)) + prow('Position Y (mm)', pn('py', E.p[1], 1))) + psec('Identity', prow('Color', pc('color', E.color)) + prow('Mark', pt('mark', E.mark)));
@@ -2999,6 +3011,7 @@
     if (t.dataset.sd === 'form') { S.sdef.form = t.value; redraw(); return; }
     if (t.dataset.sd === 'flip') { S.sdef.flip = +t.value; redraw(); return; }
     if (t.dataset.sd) { const v = parseFloat(t.value); if (Number.isFinite(v) && v > 0) S.sdef[t.dataset.sd] = v; return; }
+    if (t.dataset.rf) { rfProp(t); return; }
     if (t.dataset.fd) { const v = parseFloat(t.value); if (Number.isFinite(v) && (t.dataset.fd !== 'thick' || v > 0)) S.fdef[t.dataset.fd] = v; return; }
     if (t.dataset.ep) { applyElemProp(t); return; }
     if (t.dataset.sc) { const id = S.scsel, sb = doc.scope(id); if (!sb) return; const k = t.dataset.sc; let ok = true;
@@ -3219,6 +3232,139 @@
     const bb = b.bbox, h = Math.max(bb.w, bb.d, bb.h) * MM; rd.ctr.set((bb.x0 + bb.x1) / 2 * MM, (bb.z0 + bb.z1) / 2 * MM, -(bb.y0 + bb.y1) / 2 * MM);
     if (fit || !rd.dist) rd.dist = Math.max(0.8, h * 2.6); const g = rd.sc.children.find((c) => c.isGridHelper); if (g) g.scale.setScalar(Math.max(1, Math.ceil(h * 2 / 4))); feShot();
   }
+  /* ====================== MÁI THEO CHU VI (Roof by Footprint — phác thảo kiểu Revit) ====================== */
+  Object.assign(ICONS, { rfcheck: '<path d="M4 12.5l5 5L20 6.5" stroke="#2e9e4f" stroke-width="3"/>', rfx: '<path d="M5 5l14 14M19 5L5 19" stroke="#d33" stroke-width="3"/>', rfarrow: '<path d="M4 20L19 5"/><path d="M11 5h8v8"/>', rfslope: '<path d="M3 19h18L3 7z"/>' });
+  const RF_COL = '#c026d3', RF_SEL = '#2563eb';
+  function rfNew(f) {
+    const lv = S.planLevel; S.rf = { id: f ? f.id : null, lines: [], arrow: null, mode: 'line', p0: null, first: null, sel: [], selArrow: false, ov: 0, ext: false, def: true, slope: 30, base: lv, off: 3000, thick: 150, color: '#b5654a', fn: null };
+    if (f) { const R = S.rf; R.base = f.base; R.off = f.off; R.thick = f.thick; R.color = f.color; R.slope = f.slope > 0 ? f.slope : 30; R.mode = 'sel';
+      const n = f.pts.length; for (let i = 0; i < n; i++) { const ed = f.edges && f.edges[i]; R.lines.push({ a: f.pts[i].slice(), b: f.pts[(i + 1) % n].slice(), def: f.form === 'fp' ? !!(ed && ed.def) : f.form === 'hip', slope: ed && ed.slope > 0 ? ed.slope : R.slope }); }
+      if (f.arrow) { const c = doc._centroid(f.pts); R.arrow = { a: [c[0] + f.arrow.a[0], c[1] + f.arrow.a[1]], b: [c[0] + f.arrow.b[0], c[1] + f.arrow.b[1]], slope: f.arrow.slope, h0: f.arrow.h0 || 0 }; } }
+  }
+  function rfStart(f) {
+    if (S.view !== 'plan') setView('plan'); S.esel = null; S.sel = []; rfNew(f || null); setTool('rooffp'); S.rf.mode = f ? 'sel' : 'line'; syncRibbon(); renderProps(); renderAll();
+    toast(f ? 'Editing roof footprint. Finish ✓ to apply, ✕ to cancel.' : 'Roof by Footprint: draw the boundary (Line / Rectangle / Pick Walls), set "Defines slope" per edge, then Finish ✓.', 'ok');
+  }
+  function rfCancel(quiet) { if (!S.rf) return; S.rf = null; if (S.tool === 'rooffp') setTool('select'); if (!quiet) toast('Roof sketch cancelled.'); renderAll(); }
+  function rfFinish() {
+    const R = S.rf; if (!R) return; const lines = R.lines.map((l) => ({ a: l.a, b: l.b, def: l.def, slope: l.slope }));
+    if (!R.lines.length && !R.arrow) return toast('Draw the roof boundary first.', 'err');
+    if (!doc.roofLoop(lines)) return toast('The boundary must be a single closed loop (lines that touch or nearly touch). Check for gaps, branches or duplicate lines.', 'err');
+    const base = R.base, c0 = null; let f = null, ok = true;
+    commit(() => {
+      let arrow = null; if (R.arrow) { const lp = doc.roofLoop(lines), c = doc._centroid(lp.pts); arrow = { a: [R.arrow.a[0] - c[0], R.arrow.a[1] - c[1]], b: [R.arrow.b[0] - c[0], R.arrow.b[1] - c[1]], slope: R.arrow.slope, h0: R.arrow.h0 || 0 }; }
+      if (R.id) { ok = doc.setRoofFootprint(R.id, lines, { arrow }); f = doc.floor(R.id); if (ok && f) { f.base = base; f.off = R.off; f.thick = R.thick; f.color = R.color; f.slope = R.slope; if (!arrow) delete f.arrow; } }
+      else { f = doc.addRoofFootprint(lines, { base, off: R.off, thick: R.thick, color: R.color, slope: R.slope }); if (f && arrow) f.arrow = arrow; ok = !!f; }
+    });
+    if (!ok || !f) return toast('Could not create the roof from this sketch.', 'err');
+    S.rf = null; setTool('select'); S.esel = 'f' + f.id; rebuild(); renderAll(); toast('Roof created: ' + (doc.roofFacets(f).facets.length || 'flat') + (doc.roofFacets(f).facets.length ? ' sloped faces.' : ' (no edge defines a slope).'), 'ok');
+  }
+  /* điểm trên đường thẳng gần nhất → khoảng cách màn hình tới đoạn */
+  function rfScreenDist(p, a, b) { const P = toScreen(p), A = toScreen(a), B = toScreen(b), dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L2)); return Math.hypot(P[0] - (A[0] + dx * t), P[1] - (A[1] + dy * t)); }
+  function rfWallLine(w, p) {
+    const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], { eL, eR } = doc.edges(w), g = doc.group(w.grp), core = doc.corePos(g), side = ((p[0] - w.a[0]) * n[0] + (p[1] - w.a[1]) * n[1]) >= 0 ? 1 : -1, ov = S.rf.ov || 0;
+    let off; if (S.rf.ext) off = side > 0 ? eL - core.e0 + ov : eL - core.e1 - ov; else off = side > 0 ? eL + ov : eR - ov;
+    return { a: [w.a[0] + n[0] * off, w.a[1] + n[1] * off], b: [w.b[0] + n[0] * off, w.b[1] + n[1] * off], wall: w.id, side };
+  }
+  function rfWallAt(p) { let best = null, bd = 1e9; for (const w of doc.walls.filter(ph)) { if (w.bulge) continue; const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(p, q), { eL, eR } = doc.edges(w), tol = Math.max(Math.abs(eL), Math.abs(eR)) + 150; if (d < tol && d < bd) { bd = d; best = w; } } return best; }
+  function rfPick(p, add) {
+    const R = S.rf; let bi = -1, bd = 9; R.lines.forEach((l, i) => { const d = rfScreenDist(p, l.a, l.b); if (d < bd) { bd = d; bi = i; } });
+    let ar = false; if (R.arrow) { const d = rfScreenDist(p, R.arrow.a, R.arrow.b); if (d < bd) { bd = d; ar = true; bi = -1; } }
+    if (!add) { R.sel = []; R.selArrow = false; } if (ar) R.selArrow = !add || !R.selArrow; else if (bi >= 0) { const k = R.sel.indexOf(bi); if (k >= 0 && add) R.sel.splice(k, 1); else if (k < 0) R.sel.push(bi); }
+    syncRibbon(); renderProps(); redraw();
+  }
+  function rfClick(e) {
+    const R = S.rf; if (!R) return; if (S.view !== 'plan') return toast('Sketch the roof in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), p = sn.p; S.curP = p;
+    const mk = (a, b) => ({ a: a.slice(), b: b.slice(), def: R.def, slope: R.slope });
+    if (R.mode === 'sel') { rfPick(p, e.shiftKey || e.ctrlKey); return; }
+    if (R.mode === 'line') {
+      if (!R.p0) { R.p0 = p; R.first = p; redraw(); return; } if (MD.dist(R.p0, p) < 1) return; R.lines.push(mk(R.p0, p));
+      if (R.first && R.lines.length >= 2) { const s0 = toScreen(R.first), s1 = toScreen(p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { R.p0 = null; R.first = null; renderProps(); redraw(); return; } }
+      R.p0 = p; renderProps(); redraw(); return;
+    }
+    if (R.mode === 'rect') {
+      if (!R.p0) { R.p0 = p; redraw(); return; } const a = R.p0; if (Math.abs(a[0] - p[0]) < 1 || Math.abs(a[1] - p[1]) < 1) return; R.p0 = null;
+      const c = [[a[0], a[1]], [p[0], a[1]], [p[0], p[1]], [a[0], p[1]]]; for (let i = 0; i < 4; i++) R.lines.push(mk(c[i], c[(i + 1) % 4])); renderProps(); redraw(); return;
+    }
+    if (R.mode === 'walls') {
+      const w = rfWallAt(raw); if (!w) return toast('Click a wall to pick its face line.', 'err'); const l = rfWallLine(w, raw);
+      if (R.lines.some((q) => MD.dist(q.a, l.a) < 2 && MD.dist(q.b, l.b) < 2)) return; R.lines.push(Object.assign(mk(l.a, l.b), { wall: w.id })); renderProps(); redraw(); return;
+    }
+    if (R.mode === 'arrow') {
+      if (!R.p0) { R.p0 = p; redraw(); return; } if (MD.dist(R.p0, p) < 50) return; R.arrow = { a: R.p0.slice(), b: p.slice(), slope: R.slope, h0: 0 }; R.p0 = null; R.mode = 'sel'; R.selArrow = true; R.sel = []; syncRibbon(); renderProps(); redraw(); return;
+    }
+  }
+  function rfEsc() {
+    const R = S.rf; if (!R) return; if (R.p0) { R.p0 = null; R.first = null; redraw(); return; }
+    if (R.mode !== 'sel') { R.mode = 'sel'; syncRibbon(); renderProps(); redraw(); return; }
+    R.sel = []; R.selArrow = false; syncRibbon(); renderProps(); redraw();
+  }
+  function rfDelete() { const R = S.rf; if (!R) return; if (R.selArrow) { R.arrow = null; R.selArrow = false; } R.lines = R.lines.filter((_, i) => !R.sel.includes(i)); R.sel = []; syncRibbon(); renderProps(); redraw(); }
+  /* lớp phủ SVG của phác thảo */
+  function rfSvg() {
+    const R = S.rf; if (!R) return ''; let h = ''; const ln = (a, b, col, w, da) => '<path d="M' + fx(sp2(a)) + 'L' + fx(sp2(b)) + '" style="fill:none;stroke:' + col + ';stroke-width:' + w + ';' + (da ? 'stroke-dasharray:' + da + ';' : '') + 'vector-effect:non-scaling-stroke;stroke-linecap:round"/>';
+    const sel = (i) => R.sel.includes(i);
+    R.lines.forEach((l, i) => {
+      h += ln(l.a, l.b, sel(i) ? RF_SEL : RF_COL, sel(i) ? 3.5 : 2.5);
+      if (l.def) { const m = [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], d = norm2([l.b[0] - l.a[0], l.b[1] - l.a[1]]), q = sp2(m), q2 = sp2([m[0] + d[0] * 100, m[1] + d[1] * 100]), ux = q2[0] - q[0], uy = q2[1] - q[1], ul = Math.hypot(ux, uy) || 1, tx = ux / ul, ty = uy / ul, nx = -ty, ny = tx, s = 9;
+        h += '<path d="M' + (q[0] - tx * s) + ' ' + (q[1] - ty * s) + 'L' + (q[0] + tx * s) + ' ' + (q[1] + ty * s) + 'L' + (q[0] + nx * s * 1.6) + ' ' + (q[1] + ny * s * 1.6) + 'Z" style="fill:' + (sel(i) ? RF_SEL : RF_COL) + ';fill-opacity:.25;stroke:' + (sel(i) ? RF_SEL : RF_COL) + ';stroke-width:1.5;vector-effect:non-scaling-stroke"/>'; }
+      h += '<circle cx="' + sp2(l.a)[0].toFixed(1) + '" cy="' + sp2(l.a)[1].toFixed(1) + '" r="2.5" fill="' + RF_COL + '"/>';
+    });
+    if (R.arrow) { const a = R.arrow.a, b = R.arrow.b, col = R.selArrow ? RF_SEL : '#0e7490', A = sp2(a), B = sp2(b), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; h += ln(a, b, col, R.selArrow ? 3.5 : 2.5) + '<path d="M' + B[0] + ' ' + B[1] + 'L' + (B[0] - ux * 14 - uy * 6) + ' ' + (B[1] - uy * 14 + ux * 6) + 'L' + (B[0] - ux * 14 + uy * 6) + ' ' + (B[1] - uy * 14 - ux * 6) + 'Z" fill="' + col + '"/>'; }
+    if (S.curP) {
+      if (R.mode === 'line' && R.p0) h += ln(R.p0, S.curP, RF_COL, 1.5, '6 4');
+      if (R.mode === 'arrow' && R.p0) h += ln(R.p0, S.curP, '#0e7490', 1.5, '6 4');
+      if (R.mode === 'rect' && R.p0) { const a = R.p0, b = S.curP, c = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; for (let i = 0; i < 4; i++) h += ln(c[i], c[(i + 1) % 4], RF_COL, 1.5, '6 4'); }
+      if (R.mode === 'walls') { const rp = S.curRaw || S.curP, w = rfWallAt(rp); if (w) { const l = rfWallLine(w, rp); h += ln(l.a, l.b, '#16a34a', 3, '8 5'); } }
+    }
+    return '<g style="pointer-events:none">' + h + '</g>';
+  }
+  const norm2 = (v) => { const L = Math.hypot(v[0], v[1]) || 1; return [v[0] / L, v[1] / L]; };
+  /* thuộc tính trong chế độ phác thảo */
+  function rfProps() {
+    const R = S.rf, lvl = doc.levels.map((l) => '<option value="' + l.id + '"' + (l.id === R.base ? ' selected' : '') + '>' + esc(l.name) + ' (' + l.elev + ' mm)</option>').join(''), n = (k, v, st) => '<input type="number" data-rf="' + k + '" step="' + (st || 10) + '" value="' + (Math.round(v * 100) / 100) + '">';
+    let h = etype('Roof', 'roof', R.id ? 'Edit Footprint' : 'Roof by Footprint') + psec('Constraints', prow('Base level', '<select data-rf="base">' + lvl + '</select>') + prow('Eave height offset (mm)', n('off', R.off)) + prow('Cutoff level', 'None', 'ro'))
+      + psec('Construction', prow('Roof thickness (mm)', n('thick', R.thick)) + prow('Default slope (°)', n('slope', R.slope, 1)) + prow('Color', '<input type="color" data-rf="color" value="' + R.color + '">'));
+    const selL = R.sel.map((i) => R.lines[i]).filter(Boolean);
+    if (selL.length) { const d = selL.every((l) => l.def), s = selL[0].slope; h += psec('Selected boundary line' + (selL.length > 1 ? 's (' + selL.length + ')' : ''), prow('Defines slope', '<input type="checkbox" data-rf="seldef"' + (d ? ' checked' : '') + '>') + prow('Slope (°)', n('selslope', s, 1)) + prow('Slope (%)', f2(Math.tan(s * Math.PI / 180) * 100) + ' %', 'ro') + prow('Length (mm)', f2(MD.dist(selL[0].a, selL[0].b)), 'ro')); }
+    if (R.selArrow && R.arrow) h += psec('Slope arrow', prow('Slope (°)', n('arslope', R.arrow.slope, 1)) + prow('Height offset at tail (mm)', n('arh0', R.arrow.h0 || 0)) + prow('Length (mm)', f2(MD.dist(R.arrow.a, R.arrow.b)), 'ro'));
+    const nd = R.lines.filter((l) => l.def).length; h += psec('Sketch', prow('Boundary lines', R.lines.length, 'ro') + prow('Lines defining slope', nd, 'ro') + prow('Slope arrow', R.arrow ? 'Yes' : 'No', 'ro'));
+    return h + '<p class="hintp">Modify mode: click a line (Shift = add) to change <b>Defines slope</b> / slope. Delete removes the selection. Esc leaves the draw tool. ✓ Finish creates the roof.</p>';
+  }
+  function rfProp(t) {
+    const R = S.rf; if (!R) return; const k = t.dataset.rf, v = t.type === 'checkbox' ? t.checked : t.value, num = parseFloat(String(v).replace(',', '.'));
+    if (k === 'base') R.base = +v; else if (k === 'color') R.color = v; else if (k === 'off' && Number.isFinite(num)) R.off = num; else if (k === 'thick' && num > 0) R.thick = num; else if (k === 'slope' && num > 0 && num < 80) R.slope = num;
+    else if (k === 'seldef') R.sel.forEach((i) => { if (R.lines[i]) R.lines[i].def = !!v; }); else if (k === 'selslope' && num > 0 && num < 80) R.sel.forEach((i) => { if (R.lines[i]) R.lines[i].slope = num; });
+    else if (k === 'arslope' && R.arrow && num > 0 && num < 80) R.arrow.slope = num; else if (k === 'arh0' && R.arrow && Number.isFinite(num)) R.arrow.h0 = num;
+    syncRibbon(); renderProps(); redraw();
+  }
+  /* hình 3D của mái theo chu vi: các mặt phẳng dốc + đáy song song + thành mép mái */
+  function roofFpMesh(f, k) {
+    const F = doc.roofFacets(f); if (!F || !F.facets.length) return false; const z = doc.floorZ(f), th = f.thick, P = F.P, n = P.length, pos = [], put = (a, b, c, out) => { const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, fl = nx * out[0] + ny * out[1] + nz * out[2] < 0, q = fl ? [a, c, b] : [a, b, c]; for (const p of q) pos.push(p[0] * MM, p[2] * MM, -p[1] * MM); };
+    const hTop = (A, x, y) => th + A.h0 + A.t * (A.n[0] * x + A.n[1] * y + A.k), dz = (A) => th * Math.sqrt(1 + A.t * A.t);
+    for (const fc of F.facets) { const A = fc.pl, V = fc.poly; for (let i = 1; i + 1 < V.length; i++) { const t3 = [V[0], V[i], V[i + 1]]; put(...t3.map((p) => [p[0], p[1], hTop(A, p[0], p[1])]), [0, 0, 1]); put(...t3.map((p) => [p[0], p[1], hTop(A, p[0], p[1]) - dz(A)]), [0, 0, -1]); } }
+    const top = (x, y) => { let m = Infinity, A0 = null; for (const A of F.planes) { const h = hTop(A, x, y); if (h < m) { m = h; A0 = A; } } return [m, m - dz(A0)]; };
+    for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], ts = [0, L]; for (const fc of F.facets) for (const q of fc.poly) { const t = (q[0] - a[0]) * d[0] + (q[1] - a[1]) * d[1], off = Math.abs((q[0] - a[0]) * d[1] - (q[1] - a[1]) * d[0]); if (off < 2 && t > 1 && t < L - 1) ts.push(t); } ts.sort((x, y) => x - y);
+      const out = [d[1], -d[0], 0]; for (let j = 0; j + 1 < ts.length; j++) { if (ts[j + 1] - ts[j] < 1) continue; const p0 = [a[0] + d[0] * ts[j], a[1] + d[1] * ts[j]], p1 = [a[0] + d[0] * ts[j + 1], a[1] + d[1] * ts[j + 1]], h0 = top(p0[0], p0[1]), h1 = top(p1[0], p1[1]); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[1]], [p1[0], p1[1], h1[0]], out); put([p0[0], p0[1], h0[1]], [p1[0], p1[1], h1[0]], [p0[0], p0[1], h0[0]], out); } }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals(); const on = S.esel === k, mesh = new T.Mesh(geo, solidMat(f.color)); mesh.position.y = z.z0 * MM; Object.assign(mesh.userData, { key: k, on });
+    if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } wallsGroup.add(mesh);
+    const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false; const ed = new T.LineSegments(new T.EdgesGeometry(geo, 8), em); ed.visible = S.showEdges || S.view !== '3d'; ed.userData.ekey = k; ed.position.y = z.z0 * MM + 0.003; wallsGroup.add(ed); return true;
+  }
+  /* nạp mái cũ vào phác thảo để sửa; mái không phải kiểu chu vi được chuyển sang dạng chu vi */
+  function roofEditSel() { const f = S.esel && S.esel[0] === 'f' ? doc.floor(+S.esel.slice(1)) : null; if (!f || f.sub !== 'roof') return toast('Select a roof, then click Edit Footprint.', 'err'); rfStart(f); }
+  CTX.rsel = { label: 'Modify | Roofs', panels: CTX.esel.panels.concat([{ label: 'Mode', btns: [{ label: 'Edit Footprint', ico: 'roof', cmd: 'editroof', big: true, title: 'Edit the roof boundary, which edges define slope, and the slope arrow' }] }]) };
+  function rfFpInfo(E) {
+    const F = E.form === 'fp' ? doc.roofFacets(E) : null, n = F ? F.facets.length : 0; let mx = 0, hi = 0; if (F) { for (const A of F.planes) mx = Math.max(mx, Math.atan(A.t) * 180 / Math.PI); for (const fc of F.facets) for (const q of fc.poly) hi = Math.max(hi, doc.roofHeightAt(E, q[0], q[1])); }
+    return psec('Roof shape', prow('Roof by', E.form === 'fp' ? 'Footprint' : 'Quick roof (' + esc(E.form || 'flat') + ')', 'ro') + prow('Sloped faces', n, 'ro') + prow('Max slope (°)', f2(mx), 'ro') + prow('Ridge rise above eave (mm)', Math.round(hi), 'ro') + prow('', '<button class="pbtn" id="rfEdit">Edit Footprint…</button>'));
+  }
+  document.addEventListener('click', (e) => { if (e.target.closest('#rfEdit')) roofEditSel(); });
+  $('#optbar').addEventListener('change', (e) => {
+    const t = e.target, R = S.rf; if (!R || !t.id || t.id.indexOf('optRf') !== 0) return; const num = parseFloat(String(t.value).replace(',', '.')), sl = R.sel.map((i) => R.lines[i]).filter(Boolean);
+    if (t.id === 'optRfDef') { if (sl.length) sl.forEach((l) => { l.def = t.checked; }); else R.def = t.checked; } else if (t.id === 'optRfSlope' && num > 0 && num < 80) { if (sl.length) sl.forEach((l) => { l.slope = num; }); else R.slope = num; }
+    else if (t.id === 'optRfOv' && Number.isFinite(num)) R.ov = num; else if (t.id === 'optRfExt') R.ext = t.checked; syncRibbon(); renderProps(); redraw();
+  });
+  CMD.roofFp = () => rfStart(null); CMD.editroof = roofEditSel; CMD.rffinish = rfFinish; CMD.rfcancel = () => rfCancel(false); CMD.rfdel = rfDelete;
+  document.addEventListener('click', (e) => { const b = e.target.closest('[data-rfm]'); if (b && S.rf) { S.rf.mode = b.dataset.rfm; S.rf.p0 = null; S.rf.first = null; syncRibbon(); renderProps(); redraw(); } });
   window.__bim = { famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
