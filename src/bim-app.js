@@ -3817,7 +3817,7 @@
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false; let eg = new T.EdgesGeometry(geo, 8);
     if (holes.length) { /* bỏ các nét thừa do chia mặt mái quanh lỗ: chỉ giữ nét nằm trên biên lỗ hoặc biên mặt mái */
       const ep = eg.attributes.position, keep = [], onB = (q, poly) => { for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length]; if (MD.dist(MD.nearestOnSeg(q, a, b), q) < 3) return true; } return false; };
-      for (let i = 0; i + 1 < ep.count; i += 2) { const A = [ep.getX(i), ep.getY(i), ep.getZ(i)], B = [ep.getX(i + 1), ep.getY(i + 1), ep.getZ(i + 1)], m = [(A[0] + B[0]) / 2 / MM, -(A[2] + B[2]) / 2 / MM]; let ok = holes.some((H) => onB(m, H)) || onB(m, P); if (!ok) for (const fc of F.facets) if (onB(m, fc.poly)) { ok = true; break; } if (ok) keep.push(...A, ...B); }
+      for (let i = 0; i + 1 < ep.count; i += 2) { const A = [ep.getX(i), ep.getY(i), ep.getZ(i)], B = [ep.getX(i + 1), ep.getY(i + 1), ep.getZ(i + 1)]; const allB = (poly) => [0.04, 0.3, 0.7, 0.96].every((t) => onB([(A[0] + (B[0] - A[0]) * t) / MM, -(A[2] + (B[2] - A[2]) * t) / MM], poly)); let ok = holes.some(allB) || allB(P); if (!ok) for (const fc of F.facets) if (allB(fc.poly)) { ok = true; break; } if (ok) keep.push(...A, ...B); }
       eg.dispose(); eg = new T.BufferGeometry(); eg.setAttribute('position', new T.Float32BufferAttribute(keep, 3)); }
     const ed = new T.LineSegments(eg, em); ed.visible = edgesOn() || !!on; ed.userData.ekey = k; ed.position.y = z.z0 * MM + 0.003; wallsGroup.add(ed);
     /* thành lỗ mở = vật thể riêng, chọn được (xóa thì mái liền lại) */
