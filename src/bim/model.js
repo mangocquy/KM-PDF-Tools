@@ -1,6 +1,7 @@
 /* BIM tool 3D - mô hình dữ liệu (đơn vị mm, mặt bằng x/y; không phụ thuộc giao diện nên chạy được trong node để test) */
 (function (root) {
   'use strict';
+  const FAM = (root.KMBim && root.KMBim.family) || (typeof require !== 'undefined' ? require('./family.js') : null);
   const VERSION = 1, JOIN_TOL = 2;
   const PALETTE = ['#c9a27e', '#7fb3a6', '#a58fd1', '#d98c6a', '#6f9bd1'];
   const dist = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -27,7 +28,7 @@
   const WALL_FN = { ext: 'Exterior', int: 'Furniture', found: 'Foundation', retain: 'Retaining wall', soffit: 'Eaves', core: 'Core - shaft' };
   const WALL_DEF = () => ({ base: 1, baseOff: 0, top: 'unc', topOff: 0, h: null, loc: 'center', room: true, struct: false, comments: '', mark: '', phase: 'new', phaseDem: 'none' });
   class BimDoc {
-    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 1 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.locks = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
+    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 1 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.locks = []; this.families = {}; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
     level(id) { return this.levels.find((l) => l.id === id) || this.levels[0]; }
     /* cao độ chân/đỉnh thực của tường (mm): chân = mức + lệch chân; đỉnh = chiều cao tự do hoặc mức đỉnh + lệch đỉnh */
     wallZ(w) {
@@ -376,7 +377,7 @@
       }
       for (const o of out) o.poly = this.wallPolygon(w, o.ua, o.ub); return out;
     }
-    toJSON() { return { ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, locks: this.locks, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
+    toJSON() { return { ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, locks: this.locks, families: this.families, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
     static fromJSON(data) {
       const d = new BimDoc(); if (!data) return d;
       d.groups = (data.groups && data.groups.length ? data.groups : d.groups).map((g) => JSON.parse(JSON.stringify(g))); if (data.levels && data.levels.length) d.levels = data.levels.map((l) => Object.assign({}, l)); d.walls = (data.walls || []).map((w) => Object.assign(WALL_DEF(), w, { a: w.a.slice(), b: w.b.slice() }));
@@ -385,7 +386,7 @@
       d.viewRanges = JSON.parse(JSON.stringify(data.viewRanges || {})); d.crops = JSON.parse(JSON.stringify(data.crops || {})); if (data.scopes) d.scopes = JSON.parse(JSON.stringify(data.scopes)); for (const sb of d.scopes) { if (!(sb.h > 0)) sb.h = 3000; if (!Number.isFinite(sb.z0)) sb.z0 = 0; if (!sb.vis) sb.vis = {}; } if (!d.crops['3d']) d.crops['3d'] = { scope: d.scopes.length ? d.scopes[0].id : 0 }; d.scopeSeq = data.scopeSeq || d.scopes.reduce((m, x) => Math.max(m, x.id), 0); d.viewProps = JSON.parse(JSON.stringify(data.viewProps || {}));
       d.dims = (data.dims || []).map((x) => JSON.parse(JSON.stringify(x))); d.dimSeq = data.dimSeq || d.dims.reduce((m, x) => Math.max(m, x.id), 0);
       if (data.types) { const dt = defaultTypes(); for (const c of Object.keys(dt)) d.types[c] = (data.types[c] && data.types[c].length ? data.types[c] : dt[c]).map((t) => ({ id: t.id, name: t.name, p: Object.assign({}, t.p) })); }
-      d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of ['rooms', 'areas', 'seps', 'schedules', 'notes', 'comps', 'mlines', 'refs', 'texts3d', 'shafts', 'curtains', 'unders', 'mgroups', 'joins', 'joinOff', 'locks']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); for (const u of d.unders) if (u.kind === 'cad') d.fitUnder(u); for (const k of ['openings', 'floors', 'columns', 'sections', 'sheets']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
+      d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of ['rooms', 'areas', 'seps', 'schedules', 'notes', 'comps', 'mlines', 'refs', 'texts3d', 'shafts', 'curtains', 'unders', 'mgroups', 'joins', 'joinOff', 'locks']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.families = JSON.parse(JSON.stringify(data.families || {})); for (const u of d.unders) if (u.kind === 'cad') d.fitUnder(u); for (const k of ['openings', 'floors', 'columns', 'sections', 'sheets']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
       d.ifc = data.ifc && typeof data.ifc === 'object' ? JSON.parse(JSON.stringify(data.ifc)) : {}; if (data.uid) d.uid = String(data.uid);
       if (Array.isArray(data.materials) && data.materials.length) d.materials = data.materials.map((m) => normMat(m)).filter(Boolean);
       for (const w of d.walls) { if (!d.group(w.grp)) w.grp = d.groups[0].id; if (!d.levels.some((l) => l.id === w.base)) w.base = d.levels[0].id; }
@@ -1125,13 +1126,52 @@
   Object.assign(BimDoc.prototype, {
     COMP_DEF(kind) { return COMP_LIB[kind] || COMP_LIB.block; },
     comp(id) { return this.comps.find((c) => c.id === id); },
-    addComp(kind, p, props) { const L = COMP_LIB[kind]; if (!L) return null; const id = (this.eseq.comp = (this.eseq.comp || 0) + 1), c = Object.assign({ id, kind, p: [p[0], p[1]], w: L.w, d: L.d, h: L.h, rot: 0, base: this.levels[0].id, baseOff: 0, color: L.color, mark: '' }, props || {}); c.id = id; this.comps.push(c); return c; },
+    addComp(kind, p, props) { if (kind === 'fam') return props && props.fam ? this.addFamComp(props.fam, props.ftype, p, props) : null; const L = COMP_LIB[kind]; if (!L) return null; const id = (this.eseq.comp = (this.eseq.comp || 0) + 1), c = Object.assign({ id, kind, p: [p[0], p[1]], w: L.w, d: L.d, h: L.h, rot: 0, base: this.levels[0].id, baseOff: 0, color: L.color, mark: '' }, props || {}); c.id = id; this.comps.push(c); return c; },
     setComp(id, p) { const c = this.comp(id); if (!c) return false; for (const k of ['w', 'd', 'h']) if (p[k] !== undefined) { if (!(+p[k] > 0)) return false; c[k] = +p[k]; } if (p.rot !== undefined) c.rot = +p.rot || 0; if (p.baseOff !== undefined) c.baseOff = +p.baseOff || 0; if (p.px !== undefined) c.p[0] = +p.px || 0; if (p.py !== undefined) c.p[1] = +p.py || 0; if (p.color) c.color = p.color; if (p.mark !== undefined) c.mark = String(p.mark); if (p.base !== undefined) c.base = this.level(+p.base).id; return applyExtra(c, p, ['comments', 'phase', 'phaseDem']); },
     removeComp(id) { const n = this.comps.length; this.comps = this.comps.filter((c) => c.id !== id); return n !== this.comps.length; },
-    compOutline(c) { return this._rotBox(c, -c.w / 2, -c.d / 2, c.w / 2, c.d / 2); },
+    compOutline(c) { if (c.kind === 'fam') { const b = this.famBuild(c).bbox; return this._rotBox(c, b.x0, b.y0, b.x1, b.y1); } return this._rotBox(c, -c.w / 2, -c.d / 2, c.w / 2, c.d / 2); },
     _rotBox(c, x0, y0, x1, y1) { const a = (c.rot || 0) * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), R = (x, y) => [c.p[0] + x * co - y * si, c.p[1] + x * si + y * co]; return [R(x0, y0), R(x1, y0), R(x1, y1), R(x0, y1)]; },
-    compParts(c) { const L = COMP_LIB[c.kind]; if (!L) return []; const z0 = this.level(c.base).elev + (c.baseOff || 0); return L.parts(c.w, c.d, c.h).map((b) => ({ poly: this._rotBox(c, b.x0, b.y0, b.x1, b.y1), z0: z0 + b.z0, z1: z0 + b.z1, color: b.color || c.color })); },
-    compZ(c) { const z0 = this.level(c.base).elev + (c.baseOff || 0); return { z0, z1: z0 + c.h }; },
+    compParts(c) {
+      if (c.kind === 'fam') { const b = this.famBuild(c), z0 = this.level(c.base).elev + (c.baseOff || 0), a = (c.rot || 0) * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), R = (q) => [c.p[0] + q[0] * co - q[1] * si, c.p[1] + q[0] * si + q[1] * co];
+        return b.solids.map((q) => ({ poly: q.poly.map(R), z0: z0 + q.z0, z1: z0 + q.z1, color: q.color || (q.mat ? this.matShade(q.mat, c.color) : c.color) })); }
+      const L = COMP_LIB[c.kind]; if (!L) return []; const z0 = this.level(c.base).elev + (c.baseOff || 0); return L.parts(c.w, c.d, c.h).map((b) => ({ poly: this._rotBox(c, b.x0, b.y0, b.x1, b.y1), z0: z0 + b.z0, z1: z0 + b.z1, color: b.color || c.color })); },
+    compZ(c) { const z0 = this.level(c.base).elev + (c.baseOff || 0); if (c.kind === 'fam') { const b = this.famBuild(c).bbox; return { z0: z0 + b.z0, z1: z0 + b.z1 }; } return { z0, z1: z0 + c.h }; },
+    /* ===== FAMILY (file .kbf): kho family của project, instance = comp {kind:'fam', fam, ftype, fp} ===== */
+    family(name) { return (this.families || {})[name] || null; },
+    familyNames() { return Object.keys(this.families || {}).sort((a, b) => a.localeCompare(b)); },
+    familyUses(name) { return this.comps.filter((c) => c.kind === 'fam' && c.fam === name).length + this.openings.filter((o) => o.fam === name).length; },
+    /* nạp family vào project. replace=false mà đã có cùng tên → {ok:false, err:'exists'} */
+    loadFamily(fam, o) {
+      o = o || {}; const e = FAM.validate(fam); if (e.length) return { ok: false, err: 'invalid', msg: e[0] }; const old = this.families[fam.name];
+      if (old && !o.replace) return { ok: false, err: 'exists' }; const f = JSON.parse(JSON.stringify(fam)); f.rev = (old ? (old.rev || 1) : 0) + 1; this.families[f.name] = f; this._famCache = null; return { ok: true, name: f.name, replaced: !!old };
+    },
+    removeFamily(name) { if (!this.families[name]) return false; if (this.familyUses(name)) return false; delete this.families[name]; this._famCache = null; return true; },
+    /* sửa family đã nạp (trình soạn thảo): thay thế nội dung, đổi tên được; instance đi theo; type không còn thì lùi về type đầu */
+    updateFamily(oldName, fam) {
+      const e = FAM.validate(fam); if (e.length) return { ok: false, err: 'invalid', msg: e[0] }; const old = this.families[oldName]; if (!old) return { ok: false, err: 'none' };
+      if (fam.name !== oldName && this.families[fam.name]) return { ok: false, err: 'exists' };
+      const f = JSON.parse(JSON.stringify(fam)); f.rev = (old.rev || 1) + 1; delete this.families[oldName]; this.families[f.name] = f;
+      for (const c of this.comps) if (c.kind === 'fam' && c.fam === oldName) { c.fam = f.name; if (!f.types.some((t) => t.name === c.ftype)) c.ftype = f.types[0].name; }
+      for (const o of this.openings) if (o.fam === oldName) { o.fam = f.name; if (!f.types.some((t) => t.name === o.ftype)) o.ftype = f.types[0].name; }
+      this._famCache = null; return { ok: true, name: f.name };
+    },
+    /* kết quả dựng (có nhớ đệm) của một instance: c.fam / c.ftype / c.fp */
+    famBuild(c) {
+      const f = this.families[c.fam]; if (!f) return { vals: {}, solids: [], bbox: { x0: -250, y0: -250, x1: 250, y1: 250, z0: 0, z1: 500, w: 500, d: 500, h: 500 }, errors: ['Thiếu family ' + c.fam] };
+      const key = c.fam + '|' + f.rev + '|' + c.ftype + '|' + JSON.stringify(c.fp || {}); if (!this._famCache) this._famCache = new Map(); let r = this._famCache.get(key);
+      if (!r) { r = FAM.build(f, c.ftype, c.fp || {}); if (this._famCache.size > 400) this._famCache.clear(); this._famCache.set(key, r); } return r;
+    },
+    famDefaultType(name) { const f = this.families[name]; return f && f.types[0] ? f.types[0].name : ''; },
+    addFamComp(famName, typeName, p, props) {
+      const f = this.families[famName]; if (!f) return null; const ty = f.types.some((t) => t.name === typeName) ? typeName : f.types[0].name, id = (this.eseq.comp = (this.eseq.comp || 0) + 1);
+      const c = Object.assign({ id, kind: 'fam', fam: famName, ftype: ty, fp: {}, p: [p[0], p[1]], w: 0, d: 0, h: 0, rot: 0, base: this.levels[0].id, baseOff: 0, color: '#b8b0a4', mark: '' }, props || {}); c.id = id; c.kind = 'fam'; c.fam = famName;
+      if (!f.types.some((t) => t.name === c.ftype)) c.ftype = ty; if (!c.fp) c.fp = {}; const b = this.famBuild(c).bbox; c.w = b.w; c.d = b.d; c.h = b.h; this.comps.push(c); return c;
+    },
+    setFamType(id, typeName) { const c = this.comp(id); if (!c || c.kind !== 'fam') return false; const f = this.families[c.fam]; if (!f || !f.types.some((t) => t.name === typeName)) return false; c.ftype = typeName; const b = this.famBuild(c).bbox; c.w = b.w; c.d = b.d; c.h = b.h; return true; },
+    setFamInst(id, name, value) {
+      const c = this.comp(id); if (!c || c.kind !== 'fam') return false; const f = this.families[c.fam], pr = f && f.params.find((q) => q.name === name && q.inst); if (!pr || pr.formula) return false;
+      let v; try { v = FAM.coerce(pr.kind, value); } catch (e) { return false; } c.fp = Object.assign({}, c.fp, { [name]: v }); const b = this.famBuild(c).bbox; c.w = b.w; c.d = b.d; c.h = b.h; return true;
+    },
     /* đường mô hình: đoạn 3D nằm ngang ở cao độ base + off */
     mline(id) { return this.mlines.find((c) => c.id === id); },
     addMLine(a, b, props) { if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 10) return null; const id = (this.eseq.mline = (this.eseq.mline || 0) + 1), m = Object.assign({ id, a: [a[0], a[1]], b: [b[0], b[1]], base: this.levels[0].id, off: 0, color: '#ffb454' }, props || {}); m.id = id; this.mlines.push(m); return m; },
