@@ -451,7 +451,33 @@
       for (let j = 0; j < inp.length; j++) { const p = inp[j], q = inp[(j + 1) % inp.length], sp = side(p), sq = side(q); if (sp >= 0) out.push(p); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } } }
     return out.length >= 3 ? out : [];
   }
+  /* nửa mặt phẳng: giữ phần nằm bên trái đoạn a→b */
+  function clipHP(poly, a, b) {
+    const side = (p) => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]), out = [];
+    for (let j = 0; j < poly.length; j++) { const p = poly[j], q = poly[(j + 1) % poly.length], sp = side(p), sq = side(q); if (sp >= 0) out.push(p); if ((sp >= 0) !== (sq >= 0)) { const t = sp / (sp - sq); out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]); } }
+    return out.length >= 3 ? out : [];
+  }
+  /* A − tam giác T (A lồi) = các mảnh lồi nằm ngoài T */
+  function subTri(A, T) {
+    const C = shoelace(T) >= 0 ? T : T.slice().reverse(), res = []; let cur = A;
+    for (let i = 0; i < 3 && cur.length; i++) { const a = C[i], b = C[(i + 1) % 3], o = clipHP(cur, b, a); if (o.length && Math.abs(shoelace(o)) > 1) res.push(o); cur = clipHP(cur, a, b); }
+    return res;
+  }
+  const isConvexPoly = (P) => { let sg = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], c = P[(i + 2) % P.length], x = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]); if (Math.abs(x) < 1e-6) continue; if (sg && Math.sign(x) !== sg) return false; sg = Math.sign(x); } return true; };
   Object.assign(BimDoc.prototype, {
+    /* khoảng cao [z0,z1] mà Shaft quét qua (Base/Top Constraint + offset) */
+    shaftZ(s) { const a = this.level(s.base).elev + (s.baseOff || 0), b = this.level(s.top).elev + (s.topOff || 0); return { z0: Math.min(a, b), z1: Math.max(a, b) }; },
+    /* Shaft (hộp xuyên tầng) trừ khối của tường: mảnh tường trong khoảng cao của Shaft bị cắt theo đa giác Shaft */
+    _cutShafts(pieces) {
+      const sh = this.shafts.filter((s) => !s.floor && s.pts && s.pts.length >= 3); if (!sh.length) return pieces; let cur = pieces;
+      for (const s of sh) { const { z0: lo, z1: hi } = this.shaftZ(s), tris = triangulate(s.pts), out = [];
+        for (const q of cur) { const a = Math.max(q.z0, lo), b = Math.min(q.z1, hi); if (b - a < 0.5 || !isConvexPoly(q.poly)) { out.push(q); continue; }
+          let rest = [q.poly]; for (const T of tris) { const nx = []; for (const R of rest) { const cp = clipConvex(R, T); if (cp.length < 3 || Math.abs(shoelace(cp)) < 1) nx.push(R); else nx.push(...subTri(R, T)); } rest = nx; }
+          if (a - q.z0 > 0.5) out.push(Object.assign({}, q, { z0: q.z0, z1: a })); if (q.z1 - b > 0.5) out.push(Object.assign({}, q, { z0: b, z1: q.z1 }));
+          for (const R of rest) out.push(Object.assign({}, q, { poly: R, z0: a, z1: b })); }
+        cur = out; }
+      return cur;
+    },
     openingsOf(wid) { return this.openings.filter((o) => o.wall === wid).sort((a, b) => a.t - b.t); },
     opening(id) { return this.openings.find((o) => o.id === id); },
     /* vị trí t (mm tính từ đầu a của tường) của điểm p chiếu lên tường */
@@ -519,7 +545,7 @@
       const F = f.form === 'fp' ? this.roofFacets(f) : null, zw = this.wallZ(w), zr = this.floorZ(f).z0; return (x, y) => Math.max(0, zr + this.roofUnder(f, x, y, F) - zw.z0);
     },
     effProf(w) { const rt = this.wallRoofTop(w); if (!rt) return w.prof || null; return { top: rt, bot: w.prof ? w.prof.bot : [[0, 0], [1, 0]], roof: true }; },
-    wallPieces(w) { const P = this.effProf(w), r = this._wallPiecesRaw(w); return P && this.length(w) > 1 ? this._profPieces(w, r, P) : r; },
+    wallPieces(w) { const P = this.effProf(w), r = this._wallPiecesRaw(w); return this._cutShafts(P && this.length(w) > 1 ? this._profPieces(w, r, P) : r); },
     profEval(pts, f) {
       const n = pts.length; if (!n) return 0; if (f <= pts[0][0]) return pts[0][1]; if (f >= pts[n - 1][0]) return pts[n - 1][1];
       for (let i = 0; i + 1 < n; i++) { const a = pts[i], b = pts[i + 1]; if (f >= a[0] && f <= b[0] && b[0] - a[0] > 1e-9) return a[1] + (b[1] - a[1]) * (f - a[0]) / (b[0] - a[0]); }
@@ -1358,10 +1384,10 @@
     removeUnder(id) { const n = this.unders.length; this.unders = this.unders.filter((c) => c.id !== id); return n !== this.unders.length; },
     shaft(id) { return this.shafts.find((c) => c.id === id); },
     addShaft(pts, props) { if (!pts || pts.length < 3 || Math.abs(shoelace(pts)) < 1) return null; const id = (this.eseq.shaft = (this.eseq.shaft || 0) + 1), t = Object.assign({ name: 'Shaft ' + id, base: this.levels[0].id, top: this.levels[this.levels.length - 1].id }, props || {}); t.id = id; t.pts = pts.map((q) => [q[0], q[1]]); this.shafts.push(t); return t; },
-    setShaft(id, p) { const t = this.shaft(id); if (!t) return false; if (p.name !== undefined) t.name = String(p.name); if (p.base !== undefined) t.base = +p.base; if (p.top !== undefined) t.top = +p.top; return true; },
+    setShaft(id, p) { const t = this.shaft(id); if (!t) return false; if (p.name !== undefined) t.name = String(p.name); if (p.base !== undefined) t.base = +p.base; if (p.top !== undefined) t.top = +p.top; if (p.baseOff !== undefined) t.baseOff = +p.baseOff || 0; if (p.topOff !== undefined) t.topOff = +p.topOff || 0; return true; },
     removeShaft(id) { const n = this.shafts.length; this.shafts = this.shafts.filter((c) => c.id !== id); return n !== this.shafts.length; },
     /* các lỗ (đa giác) cắt vào sàn f: giếng có cao độ sàn nằm trong [mức đáy, mức đỉnh] */
-    holeObjs(f) { const z = this.floorZ(f), out = []; for (const s of this.shafts) { if (s.floor) { if (s.floor === f.id) out.push(this._effShaft(s, f)); continue; } if (s.only && (f.sub || 'floor') !== s.only) continue; const a = this.level(s.base).elev, b = this.level(s.top).elev; if (z.z1 >= Math.min(a, b) - 1 && z.z1 <= Math.max(a, b) + 1) out.push(this._effShaft(s, f)); } return out; },
+    holeObjs(f) { const z = this.floorZ(f), out = []; for (const s of this.shafts) { if (s.floor) { if (s.floor === f.id) out.push(this._effShaft(s, f)); continue; } if (s.only && (f.sub || 'floor') !== s.only) continue; const sz = this.shaftZ(s), zz = f.sub === 'roof' ? z.z0 : z.z1; if (zz >= sz.z0 - 1 && zz <= sz.z1 + 1) out.push(this._effShaft(s, f)); } return out; },
     holesFor(f) { return this.holeObjs(f).map((s) => s.pts); },
     /* lỗ By Face luôn VUÔNG GÓC mặt host: đổi độ dốc mái thì pháp tuyến đổi theo, và kích thước thật của lỗ theo hướng dốc được giữ (hình chiếu mặt bằng co/giãn quanh tâm lỗ) */
     _effShaft(s, f) {

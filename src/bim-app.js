@@ -321,6 +321,13 @@
       h += '</g>'; }
     return h;
   }
+  function pickShaft3d(e) { /* bấm gần cạnh hộp Shaft (≤6px) trong 3D */
+    if (S.view !== '3d' || !vis('shafts')) return null; const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 6; placeCamera();
+    const dseg = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
+    for (const s of doc.shafts) { if (s.floor || !s.pts || s.pts.length < 3) continue; const zz = doc.shaftZ(s), n = s.pts.length;
+      for (let i = 0; i < n; i++) { const a = s.pts[i], b = s.pts[(i + 1) % n], A0 = proj3(a[0], a[1], zz.z0), A1 = proj3(a[0], a[1], zz.z1), B0 = proj3(b[0], b[1], zz.z0), B1 = proj3(b[0], b[1], zz.z1); for (const d of [dseg(A0, B0), dseg(A1, B1), dseg(A0, A1)]) if (d < bd) { bd = d; best = 'g' + s.id; } } }
+    return best;
+  }
   function pickLevelLine3d(e) { /* bấm gần nét Level (≤7px) hoặc đầu Level */
     if (S.view !== '3d' || !vis('levels')) return 0; const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = 0, bd = 7;
     for (const l of doc.levels) for (const ed of level3dEdges(l)) { const [x0, y0] = ed.p0, [x1, y1] = ed.p1, dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, ex = x1 + ux * 90, ey = y1 + uy * 90, ddx = ex - x0, ddy = ey - y0, L2 = ddx * ddx + ddy * ddy || 1, u = Math.max(0, Math.min(1, ((x - x0) * ddx + (y - y0) * ddy) / L2)), d = Math.hypot(x - (x0 + ddx * u), y - (y0 + ddy * u)); if (d < bd) { bd = d; best = l.id; } }
@@ -1129,6 +1136,13 @@
       if (ml.length) { const m = new T.Mesh(mergedBoxGeo(ml.map(mk)), solidMat(esOn(k) ? '#7ea6ee' : t.mcolor)); m.userData.key = k; m.userData.on = esOn(k); wallsGroup.add(m); }
     }
     if (vis('comps')) for (const c of doc.comps.filter(ph)) { const k = 'k' + c.id; for (const q of doc.compParts(c)) addSolid(q.poly, q.z0, q.z1, q.color, { key: k }, { ekey: k }, esOn(k)); }
+    if (vis('shafts') && S.view === '3d') for (const s of doc.shafts) { /* Shaft: hộp xuyên tầng — nét mờ khi không chọn; chọn thì hiện khối xanh chạy suốt, mặt đỉnh tô đặc */
+      if (s.floor || !s.pts || s.pts.length < 3) continue; const k = 'g' + s.id, on = esOn(k), zz = doc.shaftZ(s), n = s.pts.length, pos = [], V = (q, z) => [q[0] * MM, z * MM, -q[1] * MM];
+      for (let i = 0; i < n; i++) { const a = s.pts[i], b = s.pts[(i + 1) % n]; pos.push(...V(a, zz.z0), ...V(b, zz.z0), ...V(a, zz.z1), ...V(b, zz.z1), ...V(a, zz.z0), ...V(a, zz.z1)); }
+      const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); const lm = new T.LineBasicMaterial({ color: on ? 0x2f6bff : 0x8fa3c8, transparent: true, opacity: on ? 1 : 0.55 }); lm.depthTest = !on; const ls = new T.LineSegments(lg, lm); ls.renderOrder = 30; ls.raycast = () => {}; ls.userData.shaftBox = s.id; wallsGroup.add(ls);
+      if (on) { const sh = new T.Shape(s.pts.map((q) => new T.Vector2(q[0] * MM, q[1] * MM))), fg = new T.ShapeGeometry(sh), fm = new T.MeshBasicMaterial({ color: 0x3d6fe0, transparent: true, opacity: 0.5, side: T.DoubleSide, depthWrite: false, depthTest: false }), top = new T.Mesh(fg, fm); top.rotation.x = -Math.PI / 2; top.position.y = zz.z1 * MM; top.renderOrder = 29; top.raycast = () => {}; wallsGroup.add(top);
+        const c = doc._centroid(s.pts), tm = new T.MeshBasicMaterial({ color: 0x1f4fc2, side: T.DoubleSide, depthTest: false }), ar = (z, d) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([c[0] * MM - 120 * MM, z * MM, -(c[1] + d * 150) * MM, c[0] * MM + 120 * MM, z * MM, -(c[1] + d * 150) * MM, c[0] * MM, z * MM, -(c[1] + d * 330) * MM], 3)); const m = new T.Mesh(g, tm); m.renderOrder = 31; m.raycast = () => {}; wallsGroup.add(m); }; ar(zz.z1 + 2, 1); ar(zz.z0 + 2, -1); }
+    }
     if (vis('mlines')) for (const m of doc.mlines.filter(ph)) { const k = 'l' + m.id, z = doc.mlineZ(m) * MM, g = new T.BufferGeometry().setFromPoints([new T.Vector3(m.a[0] * MM, z, -m.a[1] * MM), new T.Vector3(m.b[0] * MM, z, -m.b[1] * MM)]), ln = new T.Line(g, new T.LineBasicMaterial({ color: esOn(k) ? 0x6aa6ff : m.color })); ln.userData.ekey = k; wallsGroup.add(ln); }
     if (vis('t3d')) for (const t of doc.texts3d.filter(ph)) {
       const k = 'x' + t.id, r = t3dRects(t), F = t3dFrame(t), z0 = doc.level(t.base).elev + (t.baseOff || 0), ry = Math.atan2(F.u[1], F.u[0]), list = [];
@@ -2078,7 +2092,7 @@
   }, { passive: false });
   function pickWall(e) {
     if (cropOut(e)) return; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], add = e.ctrlKey || e.metaKey || e.shiftKey;
-    const ek = hit2d(e) || (hit && hit.object.userData.key);
+    const ek = hit2d(e) || pickShaft3d(e) || (hit && hit.object.userData.key);
     if (e.altKey) { const key = ek || (hit && hit.object.userData.id ? 'w' + hit.object.userData.id : null), g = key && doc.mgroupOf(key); if (g) { selectMGroup(g.id); return; } }
     if (ek && add && ek[0] !== 'P') { const base = S.esel && S.es.includes(S.esel) ? S.es : (S.esel ? [S.esel] : []); S.es = base.includes(ek) ? base.filter((x) => x !== ek) : base.concat(ek); S.esel = S.es.length ? S.es[S.es.length - 1] : null; S.mgs = null; S.lsel = null; S.gsel = null; S.dsel = null; rebuild(); renderAll(); return; }
     if (ek) { setE(ek); return; }
@@ -3175,7 +3189,7 @@
         h += etype(E.kind === 'img' ? 'Image' : 'Link CAD', E.kind === 'img' ? 'image' : 'mline', E.name) + psec('Constraints', prow('Name', pt('name', E.name)) + prow('Level', ps('base', lvl, E.base)) + prow('Origin X (mm)', pn('px', E.p[0], 1)) + prow('Origin Y (mm)', pn('py', E.p[1], 1)))
           + psec('Display', (E.kind === 'img' ? prow('Width (mm)', pn('w', E.w, 100)) + prow('Cao (mm)', pn('h', E.h, 100)) : prow('Number of lines', String(E.lines.length), 'ro')) + prow('Transparency (0-1)', pn('opacity', E.opacity, 0.05))) + '<p class="hintp">' + (E.kind === 'img' ? 'Adjust Width/Height to match the drawing scale (for example measure a known dimension).' : 'DXF is read in mm; offset with Origin X/Y.') + '</p>';
       } else if (k === 'g') {
-        h += etype('Shaft', 'shaft', E.name) + psec('Constraints', prow('Name', pt('name', E.name)) + prow('Bottom level', ps('base', lvl, E.base)) + prow('Top level', ps('top', lvl, E.top)) + prow('Area (m²)', f2(Math.abs(MD.shoelace(E.pts)) / 1e6), 'ro')) + '<p class="hintp">The shaft cuts a hole through all floors whose elevation is between the bottom and top levels.</p>';
+        h += etype('Shaft', 'shaft', E.name) + psec('Constraints', prow('Name', pt('name', E.name)) + prow('Bottom level', ps('base', lvl, E.base)) + prow('Base offset (mm)', pn('baseOff', E.baseOff || 0)) + prow('Top level', ps('top', lvl, E.top)) + prow('Top offset (mm)', pn('topOff', E.topOff || 0)) + prow('Area (m²)', f2(Math.abs(MD.shoelace(E.pts)) / 1e6), 'ro')) + '<p class="hintp">The shaft is a box opening: it cuts the floors, roofs and walls inside its height (bottom level + offset to top level + offset). Select it to see the box.</p>';
       } else if (k === 'v') {
         h += etype('Curtain wall', 'curtain', 'Curtain wall ' + E.id) + psec('Constraints', prow('Level', ps('base', lvl, E.base)) + prow('Height offset (mm)', pn('baseOff', E.baseOff)) + prow('Cao (mm)', pn('h', E.h, 100)) + prow('Length (mm)', f2(MD.dist(E.a, E.b)), 'ro'))
           + psec('Grid & mullions', prow('Horizontal spacing (mm)', pn('spU', E.spU, 50)) + prow('Vertical spacing (mm)', pn('spV', E.spV, 50)) + prow('Number of mullions', String(doc.curtainGrid(E).us.length - (E.rm || []).length), 'ro') + prow('Add horizontal grid (mm)', '<input type="number" data-cgv="1" step="100" placeholder="elevation from base">') + prow('Grid', '<button class="btn" data-cgreset="1">Reset grid</button>', 'ro') + prow('With mullions', ps('mull', [[1, 'Yes'], [0, 'None']], E.mull ? 1 : 0)) + prow('Mullion width (mm)', pn('mw', E.mw, 5)) + prow('Mullion depth (mm)', pn('md', E.md, 10)))

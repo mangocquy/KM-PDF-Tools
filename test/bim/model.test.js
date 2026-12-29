@@ -572,3 +572,13 @@ test('By Face opening stays perpendicular when the roof slope changes', () => {
   const w1 = Math.max(...h1.pts.map((q) => q[1])) - Math.min(...h1.pts.map((q) => q[1]));
   assert.ok(Math.abs(w1 / w0 - Math.cos(Math.PI / 4) / 0.866) < 0.02, 'true size along slope kept');
 });
+
+test('Shaft (box) cuts walls through its height range', () => {
+  const d = new M.BimDoc(); const g = d.groups[0]; d.addLevel(3600); const w = d.addWall([0, 0], [6000, 0], g.id);
+  const before = d.wallPieces(w).reduce((a, q) => a + Math.abs(M.shoelaceArea ? 0 : 0) , 0); void before;
+  const vol = () => d.wallPieces(w).reduce((a, q) => { let s = 0; for (let i = 0; i < q.poly.length; i++) { const p = q.poly[i], r = q.poly[(i + 1) % q.poly.length]; s += p[0] * r[1] - r[0] * p[1]; } return a + Math.abs(s / 2) * (q.z1 - q.z0); }, 0);
+  const v0 = vol(); const sh = d.addShaft([[2000, -500], [3000, -500], [3000, 500], [2000, 500]], { base: d.levels[0].id, top: d.levels[1].id });
+  const th = d.group(w.grp).thickMm, wz = d.wallZ(w), hh = Math.min(wz.z1, 3600) - wz.z0, expect = v0 - 1000 * th * hh;
+  assert.ok(Math.abs(vol() - expect) < 1e3, 'volume reduced by shaft x wall thickness: ' + vol() + ' vs ' + expect);
+  d.removeShaft(sh.id); assert.ok(Math.abs(vol() - v0) < 1e3);
+});
