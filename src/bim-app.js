@@ -2981,7 +2981,7 @@
   function browserTree(tab) {
     const empty = (k, l) => nd(k, l, [], { dim: 1 });
     if (tab === 'views') {
-      const plans = [nd('pl', 'Plan', [], { leaf: 1, on: S.view === 'plan', attr: 'data-v="plan" data-lv="' + S.planLevel + '"', txt: 'Plan' })];
+      const plans = doc.levels.slice().sort((x, y) => x.elev - y.elev).map((l) => nd('pl' + l.id, esc(l.name), [], { leaf: 1, on: S.view === 'plan' && S.planLevel === l.id, attr: 'data-v="plan" data-lv="' + l.id + '"', txt: l.name })); /* mỗi Level có đúng một mặt bằng */
       const elev = ['front', 'right', 'back', 'left'].map((v) => nd('e' + v, VIEWS[v], [], { leaf: 1, on: S.view === v, attr: 'data-v="' + v + '"', txt: VIEWS[v] }));
       return [nd('vroot', 'View direction (Discipline)', [
         nd('arch', 'Architecture', [nd('fp', 'Plan (Architectural Plan)', plans, { open: 1 }), empty('fps', 'Plan (Site Plan)'), empty('cp', 'Ceiling (Architectural Ceiling)'), nd('el', 'Elevation (Building Elevation)', elev, { open: 1 }), nd('sc', 'Section (Working Section)', doc.sections.map((s) => nd('sc' + s.id, esc(s.name), [], { leaf: 1, on: S.view === 'sec:' + s.id, attr: 'data-v="sec:' + s.id + '"', txt: s.name })), { open: 1 })], { open: 1 }),

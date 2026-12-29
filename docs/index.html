@@ -12577,7 +12577,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function browserTree(tab) {
     const empty = (k, l) =&gt; nd(k, l, [], { dim: 1 });
     if (tab === &#39;views&#39;) {
-      const plans = [nd(&#39;pl&#39;, &#39;Plan&#39;, [], { leaf: 1, on: S.view === &#39;plan&#39;, attr: &#39;data-v=&quot;plan&quot; data-lv=&quot;&#39; + S.planLevel + &#39;&quot;&#39;, txt: &#39;Plan&#39; })];
+      const plans = doc.levels.slice().sort((x, y) =&gt; x.elev - y.elev).map((l) =&gt; nd(&#39;pl&#39; + l.id, esc(l.name), [], { leaf: 1, on: S.view === &#39;plan&#39; &amp;&amp; S.planLevel === l.id, attr: &#39;data-v=&quot;plan&quot; data-lv=&quot;&#39; + l.id + &#39;&quot;&#39;, txt: l.name })); /* mỗi Level có đúng một mặt bằng */
       const elev = [&#39;front&#39;, &#39;right&#39;, &#39;back&#39;, &#39;left&#39;].map((v) =&gt; nd(&#39;e&#39; + v, VIEWS[v], [], { leaf: 1, on: S.view === v, attr: &#39;data-v=&quot;&#39; + v + &#39;&quot;&#39;, txt: VIEWS[v] }));
       return [nd(&#39;vroot&#39;, &#39;View direction (Discipline)&#39;, [
         nd(&#39;arch&#39;, &#39;Architecture&#39;, [nd(&#39;fp&#39;, &#39;Plan (Architectural Plan)&#39;, plans, { open: 1 }), empty(&#39;fps&#39;, &#39;Plan (Site Plan)&#39;), empty(&#39;cp&#39;, &#39;Ceiling (Architectural Ceiling)&#39;), nd(&#39;el&#39;, &#39;Elevation (Building Elevation)&#39;, elev, { open: 1 }), nd(&#39;sc&#39;, &#39;Section (Working Section)&#39;, doc.sections.map((s) =&gt; nd(&#39;sc&#39; + s.id, esc(s.name), [], { leaf: 1, on: S.view === &#39;sec:&#39; + s.id, attr: &#39;data-v=&quot;sec:&#39; + s.id + &#39;&quot;&#39;, txt: s.name })), { open: 1 })], { open: 1 }),
