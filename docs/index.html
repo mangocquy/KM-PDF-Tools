@@ -13294,6 +13294,23 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     toast(f ? &#39;Editing roof footprint. Finish ✓ to apply, ✕ to cancel.&#39; : &#39;Roof by Footprint: draw the boundary (Line / Rectangle / Pick Walls), set &quot;Defines slope&quot; per edge, then Finish ✓.&#39;, &#39;ok&#39;);
   }
   function rfCancel(quiet) { if (!S.rf) return; const R0 = S.rf; S.rf = null; if (S.tool === &#39;rooffp&#39;) setTool(&#39;select&#39;); if (!quiet) toast(R0 &amp;&amp; R0.open ? &#39;Opening sketch cancelled.&#39; : &#39;Roof sketch cancelled.&#39;); renderAll(); }
+  /* Revit: vẽ xong mái, nếu bên dưới có tường thì hỏi &quot;Would you like to attach the highlighted walls to the roof?&quot; (tường được tô sáng) */
+  function attachAsk(f) {
+    let skip = null; try { skip = localStorage.getItem(&#39;kmNoAttachAsk&#39;); } catch (e) { /* bỏ qua */ }
+    const rz0 = doc.floorZ(f).z0, lvs = doc.levels.slice().sort((a, b) =&gt; a.elev - b.elev), bi = lvs.findIndex((l) =&gt; l.id === f.base), below = bi &gt; 0 ? lvs[bi - 1].id : null;
+    const near = (q) =&gt; { for (let i = 0; i &lt; f.pts.length; i++) { const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2)); if (Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t) &lt; 200) return true; } return false; };
+    const inside = (q) =&gt; pinPoly(q, f.pts) || near(q);
+    const ids = doc.walls.filter((w) =&gt; { if (w.attTop === f.id || w.bulge) return false; const z = doc.wallZ(w); if (!(z.z0 &lt; rz0 - 1)) return false; if (!(z.z1 &gt;= rz0 - 1 || w.top === f.base || w.base === below)) return false; return inside(w.a) &amp;&amp; inside(w.b) &amp;&amp; inside([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]); }).map((w) =&gt; w.id);
+    if (!ids.length || skip) return;
+    S.sel = ids; S.esel = null; rebuild(); renderAll();
+    const old = document.getElementById(&#39;attMsg&#39;); if (old) old.remove(); const m = document.createElement(&#39;div&#39;); m.id = &#39;attMsg&#39;; m.className = &#39;modal&#39;;
+    m.innerHTML = &#39;&lt;div class=&quot;dlg&quot; style=&quot;min-width:0;width:420px&quot;&gt;&lt;div class=&quot;dh&quot;&gt;Attaching to Roof&lt;button class=&quot;x&quot; data-at=&quot;no&quot;&gt;✕&lt;/button&gt;&lt;/div&gt;&lt;div class=&quot;db&quot; style=&quot;display:block&quot;&gt;&lt;p style=&quot;margin:10px 4px;color:#2a5bd7;font-size:14px&quot;&gt;Would you like to attach the highlighted walls to the roof?&lt;/p&gt;&lt;/div&gt;&lt;div class=&quot;df&quot; style=&quot;justify-content:space-between&quot;&gt;&lt;label style=&quot;font-size:12px&quot;&gt;&lt;input type=&quot;checkbox&quot; id=&quot;atSkip&quot;&gt; Do not show me this message again&lt;/label&gt;&lt;span&gt;&lt;button class=&quot;btn&quot; data-at=&quot;yes&quot;&gt;Attach&lt;/button&gt; &lt;button class=&quot;btn ghost&quot; data-at=&quot;no&quot;&gt;Don\&#39;t attach&lt;/button&gt;&lt;/span&gt;&lt;/div&gt;&lt;/div&gt;&#39;;
+    document.body.appendChild(m);
+    const done = (yes) =&gt; { const sk = m.querySelector(&#39;#atSkip&#39;).checked; if (sk) { try { localStorage.setItem(&#39;kmNoAttachAsk&#39;, &#39;1&#39;); } catch (e) { /* bỏ qua */ } } m.remove(); if (yes) { let n = 0; commit(() =&gt; { n = doc.attachWalls(ids, &#39;top&#39;, f.id); }); toast(&#39;Attached &#39; + n + &#39; wall(s) to the roof.&#39;, &#39;ok&#39;); } S.sel = []; rebuild(); renderAll(); };
+    m.addEventListener(&#39;click&#39;, (e) =&gt; { const b = e.target.closest(&#39;[data-at]&#39;); if (b) done(b.dataset.at === &#39;yes&#39;); });
+    m.addEventListener(&#39;keydown&#39;, (e) =&gt; { e.stopPropagation(); if (e.key === &#39;Escape&#39;) done(false); });
+    const bt = m.querySelector(&#39;[data-at=yes]&#39;); if (bt) bt.focus();
+  }
   function rfFinish() {
     const R = S.rf; if (!R) return; if (R.open) return rfFinishOpen(); const lines = R.lines.map((l) =&gt; ({ a: l.a, b: l.b, def: l.def, slope: l.slope, off: l.off }));
     if (!R.lines.length &amp;&amp; !R.arrow) return toast(&#39;Draw the roof boundary first.&#39;, &#39;err&#39;);
@@ -13305,7 +13322,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
       else { f = doc.addRoofFootprint(lines, { base, off: R.off, thick: R.thick, color: R.color, slope: R.slope }); if (f &amp;&amp; arrow) f.arrow = arrow; ok = !!f; }
     });
     if (!ok || !f) return toast(&#39;Could not create the roof from this sketch.&#39;, &#39;err&#39;);
-    S.rf = null; setTool(&#39;select&#39;); S.esel = &#39;f&#39; + f.id; rebuild(); renderAll(); toast(&#39;Roof created: &#39; + (doc.roofFacets(f).facets.length || &#39;flat&#39;) + (doc.roofFacets(f).facets.length ? &#39; sloped faces.&#39; : &#39; (no edge defines a slope).&#39;), &#39;ok&#39;);
+    const wasNew = !R.id; S.rf = null; setTool(&#39;select&#39;); S.esel = &#39;f&#39; + f.id; rebuild(); renderAll(); if (wasNew) attachAsk(f); toast(&#39;Roof created: &#39; + (doc.roofFacets(f).facets.length || &#39;flat&#39;) + (doc.roofFacets(f).facets.length ? &#39; sloped faces.&#39; : &#39; (no edge defines a slope).&#39;), &#39;ok&#39;);
   }
   /* điểm trên đường thẳng gần nhất → khoảng cách màn hình tới đoạn */
   function rfScreenDist(p, a, b) { const P = toScreen(p), A = toScreen(a), B = toScreen(b), dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L2)); return Math.hypot(P[0] - (A[0] + dx * t), P[1] - (A[1] + dy * t)); }

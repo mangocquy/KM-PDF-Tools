@@ -3542,6 +3542,23 @@
     toast(f ? 'Editing roof footprint. Finish ✓ to apply, ✕ to cancel.' : 'Roof by Footprint: draw the boundary (Line / Rectangle / Pick Walls), set "Defines slope" per edge, then Finish ✓.', 'ok');
   }
   function rfCancel(quiet) { if (!S.rf) return; const R0 = S.rf; S.rf = null; if (S.tool === 'rooffp') setTool('select'); if (!quiet) toast(R0 && R0.open ? 'Opening sketch cancelled.' : 'Roof sketch cancelled.'); renderAll(); }
+  /* Revit: vẽ xong mái, nếu bên dưới có tường thì hỏi "Would you like to attach the highlighted walls to the roof?" (tường được tô sáng) */
+  function attachAsk(f) {
+    let skip = null; try { skip = localStorage.getItem('kmNoAttachAsk'); } catch (e) { /* bỏ qua */ }
+    const rz0 = doc.floorZ(f).z0, lvs = doc.levels.slice().sort((a, b) => a.elev - b.elev), bi = lvs.findIndex((l) => l.id === f.base), below = bi > 0 ? lvs[bi - 1].id : null;
+    const near = (q) => { for (let i = 0; i < f.pts.length; i++) { const a = f.pts[i], b = f.pts[(i + 1) % f.pts.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2)); if (Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t) < 200) return true; } return false; };
+    const inside = (q) => pinPoly(q, f.pts) || near(q);
+    const ids = doc.walls.filter((w) => { if (w.attTop === f.id || w.bulge) return false; const z = doc.wallZ(w); if (!(z.z0 < rz0 - 1)) return false; if (!(z.z1 >= rz0 - 1 || w.top === f.base || w.base === below)) return false; return inside(w.a) && inside(w.b) && inside([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]); }).map((w) => w.id);
+    if (!ids.length || skip) return;
+    S.sel = ids; S.esel = null; rebuild(); renderAll();
+    const old = document.getElementById('attMsg'); if (old) old.remove(); const m = document.createElement('div'); m.id = 'attMsg'; m.className = 'modal';
+    m.innerHTML = '<div class="dlg" style="min-width:0;width:420px"><div class="dh">Attaching to Roof<button class="x" data-at="no">✕</button></div><div class="db" style="display:block"><p style="margin:10px 4px;color:#2a5bd7;font-size:14px">Would you like to attach the highlighted walls to the roof?</p></div><div class="df" style="justify-content:space-between"><label style="font-size:12px"><input type="checkbox" id="atSkip"> Do not show me this message again</label><span><button class="btn" data-at="yes">Attach</button> <button class="btn ghost" data-at="no">Don\'t attach</button></span></div></div>';
+    document.body.appendChild(m);
+    const done = (yes) => { const sk = m.querySelector('#atSkip').checked; if (sk) { try { localStorage.setItem('kmNoAttachAsk', '1'); } catch (e) { /* bỏ qua */ } } m.remove(); if (yes) { let n = 0; commit(() => { n = doc.attachWalls(ids, 'top', f.id); }); toast('Attached ' + n + ' wall(s) to the roof.', 'ok'); } S.sel = []; rebuild(); renderAll(); };
+    m.addEventListener('click', (e) => { const b = e.target.closest('[data-at]'); if (b) done(b.dataset.at === 'yes'); });
+    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') done(false); });
+    const bt = m.querySelector('[data-at=yes]'); if (bt) bt.focus();
+  }
   function rfFinish() {
     const R = S.rf; if (!R) return; if (R.open) return rfFinishOpen(); const lines = R.lines.map((l) => ({ a: l.a, b: l.b, def: l.def, slope: l.slope, off: l.off }));
     if (!R.lines.length && !R.arrow) return toast('Draw the roof boundary first.', 'err');
@@ -3553,7 +3570,7 @@
       else { f = doc.addRoofFootprint(lines, { base, off: R.off, thick: R.thick, color: R.color, slope: R.slope }); if (f && arrow) f.arrow = arrow; ok = !!f; }
     });
     if (!ok || !f) return toast('Could not create the roof from this sketch.', 'err');
-    S.rf = null; setTool('select'); S.esel = 'f' + f.id; rebuild(); renderAll(); toast('Roof created: ' + (doc.roofFacets(f).facets.length || 'flat') + (doc.roofFacets(f).facets.length ? ' sloped faces.' : ' (no edge defines a slope).'), 'ok');
+    const wasNew = !R.id; S.rf = null; setTool('select'); S.esel = 'f' + f.id; rebuild(); renderAll(); if (wasNew) attachAsk(f); toast('Roof created: ' + (doc.roofFacets(f).facets.length || 'flat') + (doc.roofFacets(f).facets.length ? ' sloped faces.' : ' (no edge defines a slope).'), 'ok');
   }
   /* điểm trên đường thẳng gần nhất → khoảng cách màn hình tới đoạn */
   function rfScreenDist(p, a, b) { const P = toScreen(p), A = toScreen(a), B = toScreen(b), dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L2)); return Math.hypot(P[0] - (A[0] + dx * t), P[1] - (A[1] + dy * t)); }
