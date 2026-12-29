@@ -108,8 +108,8 @@
   scene.add(gridGroup);
   const wallsGroup = new T.Group(), ghostGroup = new T.Group(), gridsGroup = new T.Group(), knifeGroup = new T.Group(), scopeGroup = new T.Group(); scene.add(wallsGroup, ghostGroup, gridsGroup, knifeGroup); const scopeScene = new T.Scene(); scopeScene.add(scopeGroup); const levelGroup = new T.Group(); scene.add(levelGroup);
   const V = { tx: 0, ty: 0, tz: 0, yaw: -0.65, pitch: 0.55, dist: 16, half: 7 };
-  const VIEWS = new Proxy({ '3d': '{3D}', plan: 'Plan', front: 'Front elevation', right: 'Right elevation', back: 'Rear elevation', left: 'Left elevation' }, { get: (t, k) => (k === '3d' && doc && doc.viewProps && doc.viewProps['3d'] && doc.viewProps['3d'].name ? doc.viewProps['3d'].name : k in t ? t[k] : /^sec:/.test(k) ? (doc.section(+k.slice(4)) || {}).name : /^sheet:/.test(k) ? (doc.sheet(+k.slice(6)) || {}).name : /^sch:/.test(k) ? (doc.schedule(+k.slice(4)) || {}).name : undefined) });
-  const ODIR = { plan: [[0, 100, 0], [0, 0, -1]], front: [[0, 0, 100], [0, 1, 0]], back: [[0, 0, -100], [0, 1, 0]], right: [[100, 0, 0], [0, 1, 0]], left: [[-100, 0, 0], [0, 1, 0]] };
+  const VIEWS = new Proxy({ '3d': '{3D}', plan: 'Plan', front: 'Front elevation', right: 'Right elevation', back: 'Rear elevation', left: 'Left elevation', bottom: 'Bottom' }, { get: (t, k) => (k === '3d' && doc && doc.viewProps && doc.viewProps['3d'] && doc.viewProps['3d'].name ? doc.viewProps['3d'].name : k in t ? t[k] : /^sec:/.test(k) ? (doc.section(+k.slice(4)) || {}).name : /^sheet:/.test(k) ? (doc.sheet(+k.slice(6)) || {}).name : /^sch:/.test(k) ? (doc.schedule(+k.slice(4)) || {}).name : undefined) });
+  const ODIR = { plan: [[0, 100, 0], [0, 0, -1]], front: [[0, 0, 100], [0, 1, 0]], back: [[0, 0, -100], [0, 1, 0]], right: [[100, 0, 0], [0, 1, 0]], left: [[-100, 0, 0], [0, 1, 0]], bottom: [[0, -100, 0], [0, 0, -1]] };
   let dirty = true; const redraw = () => { dirty = true; };
   function size() { return [Math.max(1, vp.clientWidth), Math.max(1, vp.clientHeight)]; }
   /* near/far bám sát mô hình: dải độ sâu hẹp thì nét cạnh nằm sát mặt không bị che chập chờn (z-fighting) → nét đứng không còn mất */
@@ -193,7 +193,7 @@
     const b = bbox(), cx = (b.x0 + b.x1) / 2 * MM, cy = (b.y0 + b.y1) / 2 * MM, ex = Math.max((b.x1 - b.x0) * MM, 3), ey = Math.max((b.y1 - b.y0) * MM, 3), hh = b.hmax * MM, [w, h] = size(), asp = w / h;
     V.tx = cx; V.tz = -cy; V.ty = S.view === '3d' || S.view === 'plan' ? 0 : hh / 2;
     if (S.view === '3d') V.dist = Math.max(ex, ey, hh) * 1.9 + 4;
-    else { const ww = S.view === 'plan' ? ex : (S.view === 'front' || S.view === 'back' ? ex : ey), hh2 = S.view === 'plan' ? ey : hh; V.half = Math.max(hh2 / 2, ww / 2 / asp) * 1.25 + 0.5; }
+    else { const ww = S.view === 'plan' || S.view === 'bottom' ? ex : (S.view === 'front' || S.view === 'back' ? ex : ey), hh2 = S.view === 'plan' || S.view === 'bottom' ? ey : hh; V.half = Math.max(hh2 / 2, ww / 2 / asp) * 1.25 + 0.5; }
     redraw();
   }
   let hidC = null; const hidSet = () => { if (hidC && hidC.doc === doc && hidC.st === S.hst) return hidC; const set = new Set(), walls = new Set(); for (const k of (S.iso || S.hk || [])) { const e = doc.elemOf(k); if (e) { set.add(e); if (k[0] === 'w') walls.add(e.id); } } for (const o of doc.openings) if (walls.has(o.wall)) set.add(o); hidC = { doc, st: S.hst, set }; return hidC; };
@@ -772,7 +772,7 @@
         h = (defs ? '<defs>' + defs + '</defs>' : '') + h + hAnn + cropSvg(S.planLevel); }
     } else if (S.view !== '3d') {
       placeCamera(); const [w] = size();
-      if (vis('levels')) for (const l of doc.levels) { const y = proj3(0, 0, l.elev)[1]; h += '<g class="lv' + (S.lsel === l.id ? ' sel' : '') + '"><line x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/><text x="' + (w - 8) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + esc(l.name) + '  ' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + '</text></g>'; }
+      if (vis('levels') && S.view !== 'bottom') for (const l of doc.levels) { const y = proj3(0, 0, l.elev)[1]; h += '<g class="lv' + (S.lsel === l.id ? ' sel' : '') + '"><line x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/><text x="' + (w - 8) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + esc(l.name) + '  ' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + '</text></g>'; }
     }
     if (S.tool === 'level' && S.lghost != null && S.view !== 'plan' && S.view !== '3d') { const [w] = size(), y = proj3(0, 0, S.lghost)[1]; h += '<g class="lv ghost"><line x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/><text x="' + (w - 8) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + (S.lghost >= 0 ? '+' : '-') + (Math.abs(S.lghost) / 1000).toFixed(3) + '</text></g>'; }
     if (h !== planHtmlLast) { planHtmlLast = h; el.innerHTML = h; }
@@ -1698,7 +1698,7 @@
     }
     if (S.tool === 'select' && S.view !== 'plan' && S.view !== '3d') { const lv = pickLevel(e); if (lv) { S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.lsel = lv.id; rebuild(); renderAll(); startLevelDrag(e, lv); return; } }
     if (S.tool === 'move' || S.tool === 'copy') {
-      if (S.view === 'front' || S.view === 'back' || S.view === 'left' || S.view === 'right') return toast('Move / copy in Plan or 3D.', 'err');
+      if (S.view === 'front' || S.view === 'back' || S.view === 'left' || S.view === 'right' || S.view === 'bottom') return toast('Move / copy in Plan or 3D.', 'err');
       if (!hasSelection()) { pickWall(e); if (hasSelection()) syncTools(); return; }
       let raw; if (S.view === '3d' && !mv) { const b = moveBaseAt(e); if (!b) return; S.mvY = b.h; raw = b.p; } else raw = moveRaw(e); if (!raw) return;
       if (!mv) { const sn = snapPlan(e, raw); S.curP = sn.p; if (!startMove(sn.p, S.tool === 'copy' || e.ctrlKey || e.metaKey, 'tool')) return toast('Select a wall or grid to move.', 'err'); syncTools(); redraw(); return; }

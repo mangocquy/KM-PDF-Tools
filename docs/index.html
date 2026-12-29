@@ -7037,6 +7037,8 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .pt .dimr .pl,.pt .dimr .pv{color:#98a1b3!important}
 #wpSvg{user-select:none;-webkit-user-select:none}#wpSvg text{pointer-events:none}
 
+.vctl{display:grid;grid-template-columns:repeat(3,auto);gap:3px;flex-direction:initial}
+
 &lt;/style&gt;
 &lt;/head&gt;
 &lt;body&gt;
@@ -7065,7 +7067,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
       &lt;canvas id=&quot;gl&quot; tabindex=&quot;0&quot;&gt;&lt;/canvas&gt;
       &lt;div id=&quot;noGl&quot; hidden&gt;Your browser could not enable WebGL, so 3D cannot be built. Try a recent Chrome or Edge.&lt;/div&gt;
       &lt;div class=&quot;vctl&quot;&gt;
-        &lt;button data-view=&quot;plan&quot; title=&quot;Plan&quot;&gt;Top&lt;/button&gt;&lt;button data-view=&quot;front&quot; title=&quot;Front elevation&quot;&gt;Front&lt;/button&gt;&lt;button data-view=&quot;right&quot; title=&quot;Right elevation&quot;&gt;Right&lt;/button&gt;&lt;button data-view=&quot;3d&quot; title=&quot;3D view angle&quot;&gt;3D&lt;/button&gt;
+        &lt;button data-view=&quot;plan&quot; title=&quot;Top (plan)&quot; style=&quot;grid-area:1/2&quot;&gt;Top&lt;/button&gt;&lt;button data-view=&quot;front&quot; title=&quot;Front elevation&quot; style=&quot;grid-area:2/2&quot;&gt;Front&lt;/button&gt;&lt;button data-view=&quot;left&quot; title=&quot;Left elevation&quot; style=&quot;grid-area:3/1&quot;&gt;Left&lt;/button&gt;&lt;button data-view=&quot;3d&quot; title=&quot;3D view angle&quot; style=&quot;grid-area:3/2&quot;&gt;3D&lt;/button&gt;&lt;button data-view=&quot;right&quot; title=&quot;Right elevation&quot; style=&quot;grid-area:3/3&quot;&gt;Right&lt;/button&gt;&lt;button data-view=&quot;back&quot; title=&quot;Back (rear elevation)&quot; style=&quot;grid-area:4/2&quot;&gt;Back&lt;/button&gt;&lt;button data-view=&quot;bottom&quot; title=&quot;Bottom (seen from below)&quot; style=&quot;grid-area:5/2&quot;&gt;Bottom&lt;/button&gt;
       &lt;/div&gt;
       &lt;div id=&quot;tdim&quot;&gt;&lt;/div&gt;
       &lt;div id=&quot;snapMark&quot; hidden&gt;&lt;/div&gt;
@@ -9814,8 +9816,8 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   scene.add(gridGroup);
   const wallsGroup = new T.Group(), ghostGroup = new T.Group(), gridsGroup = new T.Group(), knifeGroup = new T.Group(), scopeGroup = new T.Group(); scene.add(wallsGroup, ghostGroup, gridsGroup, knifeGroup); const scopeScene = new T.Scene(); scopeScene.add(scopeGroup); const levelGroup = new T.Group(); scene.add(levelGroup);
   const V = { tx: 0, ty: 0, tz: 0, yaw: -0.65, pitch: 0.55, dist: 16, half: 7 };
-  const VIEWS = new Proxy({ &#39;3d&#39;: &#39;{3D}&#39;, plan: &#39;Plan&#39;, front: &#39;Front elevation&#39;, right: &#39;Right elevation&#39;, back: &#39;Rear elevation&#39;, left: &#39;Left elevation&#39; }, { get: (t, k) =&gt; (k === &#39;3d&#39; &amp;&amp; doc &amp;&amp; doc.viewProps &amp;&amp; doc.viewProps[&#39;3d&#39;] &amp;&amp; doc.viewProps[&#39;3d&#39;].name ? doc.viewProps[&#39;3d&#39;].name : k in t ? t[k] : /^sec:/.test(k) ? (doc.section(+k.slice(4)) || {}).name : /^sheet:/.test(k) ? (doc.sheet(+k.slice(6)) || {}).name : /^sch:/.test(k) ? (doc.schedule(+k.slice(4)) || {}).name : undefined) });
-  const ODIR = { plan: [[0, 100, 0], [0, 0, -1]], front: [[0, 0, 100], [0, 1, 0]], back: [[0, 0, -100], [0, 1, 0]], right: [[100, 0, 0], [0, 1, 0]], left: [[-100, 0, 0], [0, 1, 0]] };
+  const VIEWS = new Proxy({ &#39;3d&#39;: &#39;{3D}&#39;, plan: &#39;Plan&#39;, front: &#39;Front elevation&#39;, right: &#39;Right elevation&#39;, back: &#39;Rear elevation&#39;, left: &#39;Left elevation&#39;, bottom: &#39;Bottom&#39; }, { get: (t, k) =&gt; (k === &#39;3d&#39; &amp;&amp; doc &amp;&amp; doc.viewProps &amp;&amp; doc.viewProps[&#39;3d&#39;] &amp;&amp; doc.viewProps[&#39;3d&#39;].name ? doc.viewProps[&#39;3d&#39;].name : k in t ? t[k] : /^sec:/.test(k) ? (doc.section(+k.slice(4)) || {}).name : /^sheet:/.test(k) ? (doc.sheet(+k.slice(6)) || {}).name : /^sch:/.test(k) ? (doc.schedule(+k.slice(4)) || {}).name : undefined) });
+  const ODIR = { plan: [[0, 100, 0], [0, 0, -1]], front: [[0, 0, 100], [0, 1, 0]], back: [[0, 0, -100], [0, 1, 0]], right: [[100, 0, 0], [0, 1, 0]], left: [[-100, 0, 0], [0, 1, 0]], bottom: [[0, -100, 0], [0, 0, -1]] };
   let dirty = true; const redraw = () =&gt; { dirty = true; };
   function size() { return [Math.max(1, vp.clientWidth), Math.max(1, vp.clientHeight)]; }
   /* near/far bám sát mô hình: dải độ sâu hẹp thì nét cạnh nằm sát mặt không bị che chập chờn (z-fighting) → nét đứng không còn mất */
@@ -9899,7 +9901,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const b = bbox(), cx = (b.x0 + b.x1) / 2 * MM, cy = (b.y0 + b.y1) / 2 * MM, ex = Math.max((b.x1 - b.x0) * MM, 3), ey = Math.max((b.y1 - b.y0) * MM, 3), hh = b.hmax * MM, [w, h] = size(), asp = w / h;
     V.tx = cx; V.tz = -cy; V.ty = S.view === &#39;3d&#39; || S.view === &#39;plan&#39; ? 0 : hh / 2;
     if (S.view === &#39;3d&#39;) V.dist = Math.max(ex, ey, hh) * 1.9 + 4;
-    else { const ww = S.view === &#39;plan&#39; ? ex : (S.view === &#39;front&#39; || S.view === &#39;back&#39; ? ex : ey), hh2 = S.view === &#39;plan&#39; ? ey : hh; V.half = Math.max(hh2 / 2, ww / 2 / asp) * 1.25 + 0.5; }
+    else { const ww = S.view === &#39;plan&#39; || S.view === &#39;bottom&#39; ? ex : (S.view === &#39;front&#39; || S.view === &#39;back&#39; ? ex : ey), hh2 = S.view === &#39;plan&#39; || S.view === &#39;bottom&#39; ? ey : hh; V.half = Math.max(hh2 / 2, ww / 2 / asp) * 1.25 + 0.5; }
     redraw();
   }
   let hidC = null; const hidSet = () =&gt; { if (hidC &amp;&amp; hidC.doc === doc &amp;&amp; hidC.st === S.hst) return hidC; const set = new Set(), walls = new Set(); for (const k of (S.iso || S.hk || [])) { const e = doc.elemOf(k); if (e) { set.add(e); if (k[0] === &#39;w&#39;) walls.add(e.id); } } for (const o of doc.openings) if (walls.has(o.wall)) set.add(o); hidC = { doc, st: S.hst, set }; return hidC; };
@@ -10478,7 +10480,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
         h = (defs ? &#39;&lt;defs&gt;&#39; + defs + &#39;&lt;/defs&gt;&#39; : &#39;&#39;) + h + hAnn + cropSvg(S.planLevel); }
     } else if (S.view !== &#39;3d&#39;) {
       placeCamera(); const [w] = size();
-      if (vis(&#39;levels&#39;)) for (const l of doc.levels) { const y = proj3(0, 0, l.elev)[1]; h += &#39;&lt;g class=&quot;lv&#39; + (S.lsel === l.id ? &#39; sel&#39; : &#39;&#39;) + &#39;&quot;&gt;&lt;line x1=&quot;0&quot; y1=&quot;&#39; + y.toFixed(1) + &#39;&quot; x2=&quot;&#39; + w + &#39;&quot; y2=&quot;&#39; + y.toFixed(1) + &#39;&quot;/&gt;&lt;text x=&quot;&#39; + (w - 8) + &#39;&quot; y=&quot;&#39; + (y - 4).toFixed(1) + &#39;&quot; text-anchor=&quot;end&quot;&gt;&#39; + esc(l.name) + &#39;  &#39; + (l.elev &gt;= 0 ? &#39;+&#39; : &#39;-&#39;) + (Math.abs(l.elev) / 1000).toFixed(3) + &#39;&lt;/text&gt;&lt;/g&gt;&#39;; }
+      if (vis(&#39;levels&#39;) &amp;&amp; S.view !== &#39;bottom&#39;) for (const l of doc.levels) { const y = proj3(0, 0, l.elev)[1]; h += &#39;&lt;g class=&quot;lv&#39; + (S.lsel === l.id ? &#39; sel&#39; : &#39;&#39;) + &#39;&quot;&gt;&lt;line x1=&quot;0&quot; y1=&quot;&#39; + y.toFixed(1) + &#39;&quot; x2=&quot;&#39; + w + &#39;&quot; y2=&quot;&#39; + y.toFixed(1) + &#39;&quot;/&gt;&lt;text x=&quot;&#39; + (w - 8) + &#39;&quot; y=&quot;&#39; + (y - 4).toFixed(1) + &#39;&quot; text-anchor=&quot;end&quot;&gt;&#39; + esc(l.name) + &#39;  &#39; + (l.elev &gt;= 0 ? &#39;+&#39; : &#39;-&#39;) + (Math.abs(l.elev) / 1000).toFixed(3) + &#39;&lt;/text&gt;&lt;/g&gt;&#39;; }
     }
     if (S.tool === &#39;level&#39; &amp;&amp; S.lghost != null &amp;&amp; S.view !== &#39;plan&#39; &amp;&amp; S.view !== &#39;3d&#39;) { const [w] = size(), y = proj3(0, 0, S.lghost)[1]; h += &#39;&lt;g class=&quot;lv ghost&quot;&gt;&lt;line x1=&quot;0&quot; y1=&quot;&#39; + y.toFixed(1) + &#39;&quot; x2=&quot;&#39; + w + &#39;&quot; y2=&quot;&#39; + y.toFixed(1) + &#39;&quot;/&gt;&lt;text x=&quot;&#39; + (w - 8) + &#39;&quot; y=&quot;&#39; + (y - 4).toFixed(1) + &#39;&quot; text-anchor=&quot;end&quot;&gt;&#39; + (S.lghost &gt;= 0 ? &#39;+&#39; : &#39;-&#39;) + (Math.abs(S.lghost) / 1000).toFixed(3) + &#39;&lt;/text&gt;&lt;/g&gt;&#39;; }
     if (h !== planHtmlLast) { planHtmlLast = h; el.innerHTML = h; }
@@ -11404,7 +11406,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     }
     if (S.tool === &#39;select&#39; &amp;&amp; S.view !== &#39;plan&#39; &amp;&amp; S.view !== &#39;3d&#39;) { const lv = pickLevel(e); if (lv) { S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.lsel = lv.id; rebuild(); renderAll(); startLevelDrag(e, lv); return; } }
     if (S.tool === &#39;move&#39; || S.tool === &#39;copy&#39;) {
-      if (S.view === &#39;front&#39; || S.view === &#39;back&#39; || S.view === &#39;left&#39; || S.view === &#39;right&#39;) return toast(&#39;Move / copy in Plan or 3D.&#39;, &#39;err&#39;);
+      if (S.view === &#39;front&#39; || S.view === &#39;back&#39; || S.view === &#39;left&#39; || S.view === &#39;right&#39; || S.view === &#39;bottom&#39;) return toast(&#39;Move / copy in Plan or 3D.&#39;, &#39;err&#39;);
       if (!hasSelection()) { pickWall(e); if (hasSelection()) syncTools(); return; }
       let raw; if (S.view === &#39;3d&#39; &amp;&amp; !mv) { const b = moveBaseAt(e); if (!b) return; S.mvY = b.h; raw = b.p; } else raw = moveRaw(e); if (!raw) return;
       if (!mv) { const sn = snapPlan(e, raw); S.curP = sn.p; if (!startMove(sn.p, S.tool === &#39;copy&#39; || e.ctrlKey || e.metaKey, &#39;tool&#39;)) return toast(&#39;Select a wall or grid to move.&#39;, &#39;err&#39;); syncTools(); redraw(); return; }
