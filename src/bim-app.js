@@ -775,6 +775,10 @@
     if (!html && S.view === 'plan' && S.curP && !S.tdEdit && (DRAW_TOOLS.has(S.tool) || S.gdMv || (mv && mv.moved))) html = previewDimsHtml(S.gdMv ? S.gripRef : (mv && mv.moved ? mv.base : lineRef()), S.curP);
     if (!html && S.view === 'plan' && !S.tdEdit && S.tool === 'select') { const ok = S.od ? S.od.id : (S.esel && S.esel[0] === 'o' ? +S.esel.slice(1) : null); if (ok) html = openingDimsHtml(doc.opening(ok)); }
     if (!html && S.view === '3d' && !S.tdEdit && S.tool === 'select' && S.esel && S.esel[0] === 'o') html = openingDims3Html(doc.opening(+S.esel.slice(1)));
+    if (S.axG && S.gdMv && S.view === 'plan') { /* đường tim (trục) hiện tại của tường khi đang kéo dọc trục */
+      placeCamera(); const A = S.axG, sp = (q) => proj3(q[0], q[1], 0), P0 = sp([A.o[0] - A.d[0] * 60000, A.o[1] - A.d[1] * 60000]), P1 = sp([A.o[0] + A.d[0] * 60000, A.o[1] + A.d[1] * 60000]), l = (c) => '<line x1="' + P0[0].toFixed(1) + '" y1="' + P0[1].toFixed(1) + '" x2="' + P1[0].toFixed(1) + '" y2="' + P1[1].toFixed(1) + '" class="' + c + '"/>', g = l('aclh') + l('acl');
+      html = html ? html.replace('<svg>', '<svg>' + g) : '<svg>' + g + '</svg>';
+    }
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
   }
   const DRAW_TOOLS = new Set(['wall', 'grid', 'mline', 'ref', 'railing', 'stair', 'sep', 'section', 'curtain', 'shaft', 'floor', 'column', 'comp', 't3d', 'measure', 'face', 'dormer', 'mgroup', 'cgrid', 'cmull', 'move', 'copy'].concat(Object.keys(NOTE_T)));
@@ -1538,12 +1542,12 @@
       if (!gd || gd.end !== end) return; const raw = groundAt(e); if (!raw) return; let sn = snapPlan(e, raw); const other = gd.list[0][0][end === 'a' ? 'b' : 'a'];
       if (gd.ax && !e.altKey) { /* tường chéo: hút con trỏ về trục hiện tại của tường để kéo dài/ngắn thẳng hàng; vẫn bám giao điểm với tường khác trên trục */
         const A = gd.ax, rx = raw[0] - A.o[0], ry = raw[1] - A.o[1], t = rx * A.d[0] + ry * A.d[1], dp = Math.abs(rx * -A.d[1] + ry * A.d[0]), tolA = 16 * mmPerPx(raw);
-        if (dp <= tolA) { let q = [A.o[0] + A.d[0] * t, A.o[1] + A.d[1] * t], kind = 'line', bd = tolA; for (const o2 of doc.walls) { if (gd.list.some((x) => x[0] === o2)) continue; for (const pe of [o2.a, o2.b]) { const tt = (pe[0] - A.o[0]) * A.d[0] + (pe[1] - A.o[1]) * A.d[1], pp = Math.abs((pe[0] - A.o[0]) * -A.d[1] + (pe[1] - A.o[1]) * A.d[0]); if (pp <= tolA && Math.abs(tt - t) <= bd) { bd = Math.abs(tt - t); q = [A.o[0] + A.d[0] * tt, A.o[1] + A.d[1] * tt]; kind = 'end'; } } if (kind === 'line') { const h = MD.rayHitSeg(A.o, A.d, o2.a, o2.b); if (h && h.t > 1 && Math.abs(h.t - t) <= bd) { bd = Math.abs(h.t - t); q = h.p; } } } sn = { p: q, kind }; }
-      }
+        if (dp <= tolA) { let q = [A.o[0] + A.d[0] * t, A.o[1] + A.d[1] * t], kind = 'line', bd = tolA; for (const o2 of doc.walls) { if (gd.list.some((x) => x[0] === o2)) continue; for (const pe of [o2.a, o2.b]) { const tt = (pe[0] - A.o[0]) * A.d[0] + (pe[1] - A.o[1]) * A.d[1], pp = Math.abs((pe[0] - A.o[0]) * -A.d[1] + (pe[1] - A.o[1]) * A.d[0]); if (pp <= tolA && Math.abs(tt - t) <= bd) { bd = Math.abs(tt - t); q = [A.o[0] + A.d[0] * tt, A.o[1] + A.d[1] * tt]; kind = 'end'; } } if (kind === 'line') { const h = MD.rayHitSeg(A.o, A.d, o2.a, o2.b); if (h && h.t > 1 && Math.abs(h.t - t) <= bd) { bd = Math.abs(h.t - t); q = h.p; } } } sn = { p: q, kind }; S.axG = A; } else S.axG = null;
+      } else S.axG = null;
       if (MD.dist(other, sn.p) < 1) return; let ap = sn.p; if (gd.snap) { const r = doc.arcRetarget(gd.snap, end, sn.p); if (!r) return; ap = r.pt; gd.list[0][0].bulge = r.bulge; } /* tường cong: giữ tâm + bán kính, chỉ đổi độ dài cung */ gd.moved = true; S.gdMv = true; S.curP = ap; for (const [o, en] of gd.list) o[en] = ap.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
       const lb = $('#dimLbl'), c = proj3(sn.p[0], sn.p[1], gd.isG ? 0 : doc.wallZ(gd.list[0][0]).z0); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = fmtM(MD.dist(other, sn.p)); $('#stPos').textContent = 'X: ' + f2(sn.p[0] / 1000) + '  Y: ' + f2(sn.p[1] / 1000);
     });
-    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(g.b0); } };
+    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; S.axG = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(g.b0); } };
     el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done);
   }
   /* ---------- kéo mũi tên lên/xuống để đổi cao độ đỉnh (▲) hoặc chân (▼) của tường ---------- */
