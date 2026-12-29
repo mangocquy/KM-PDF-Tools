@@ -497,3 +497,16 @@ test('Parts như Revit: tách tường theo lớp, net trừ cửa, vật liệu
   const arc = d.addArcWall([0, 3000], [4000, 3000], [2000, 4500], g.id); assert.equal(d.createParts([arc.id]), 0, 'tường cong chưa hỗ trợ');
   assert.equal(d.revertParts([w.id]), 1); assert.equal(d.wallParts(w).length, 0); assert.equal(w.partMat, undefined);
 });
+
+test('Align như Revit: căn theo mặt/tim lõi, khóa căn chỉnh (padlock) giữ tường đi theo, lưu/đọc, xóa phần tử thì bỏ khóa', () => {
+  const d = new M.BimDoc(), g = d.groups[0]; assert.ok(d.setLayers(g.id, [{ fn: 'fin1', mat: 'Plaster', thick: 20 }, { fn: 'struct', mat: 'Concrete', thick: 200, struct: true }, { fn: 'fin2', mat: 'Plaster', thick: 30 }], [1, 2]));
+  const A = d.addWall([0, 0], [4000, 0], g.id), B = d.addWall([0, 2000], [4000, 2000], g.id), z = d.vrZ(1);
+  const cf = d.alignCands(1, z, 'coreface').filter((c) => c.t === 'w' && c.id === A.id), cc = d.alignCands(1, z, 'corecenter').filter((c) => c.t === 'w' && c.id === A.id);
+  assert.equal(cf.length, 2); assert.equal(cc.length, 1); near(Math.abs(cf[0].a[1] - cf[1].a[1]), 200, 1e-6);
+  const ra = d.alignCands(1, z, 'coreface').find((c) => c.id === A.id && c.i === 'CL'), rb = d.alignCands(1, z, 'coreface').find((c) => c.id === B.id && c.i === 'CL');
+  assert.ok(d.alignApply(ra, rb).ok); const ca = d.alignCands(1, z, 'coreface'); near(ca.find((c) => c.id === A.id && c.i === 'CL').a[1], ca.find((c) => c.id === B.id && c.i === 'CL').a[1], 1e-6);
+  const ref = d.alignCands(1, z, 'face').find((c) => c.id === A.id && c.i === 'L'), tgt = d.alignCands(1, z, 'face').find((c) => c.id === B.id && c.i === 'L');
+  assert.ok(d.addAlignLock(ref, tgt, 1, z, 'face')); const y0 = B.a[1]; A.a = [0, 500]; A.b = [4000, 500]; assert.ok(d.enforceLocks() > 0); near(B.a[1] - y0, 500, 1e-6); assert.equal(d.enforceLocks(), 0);
+  const e = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(e.locks.length, 1);
+  assert.ok(d.removeAlignLock(tgt)); assert.equal(d.locks.length, 0); d.addAlignLock(ref, tgt, 1, z, 'face'); d.removeWalls([B.id]); d.enforceLocks(); assert.equal(d.locks.length, 0);
+});

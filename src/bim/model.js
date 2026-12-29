@@ -27,7 +27,7 @@
   const WALL_FN = { ext: 'Exterior', int: 'Furniture', found: 'Foundation', retain: 'Retaining wall', soffit: 'Eaves', core: 'Core - shaft' };
   const WALL_DEF = () => ({ base: 1, baseOff: 0, top: 'unc', topOff: 0, h: null, loc: 'center', room: true, struct: false, comments: '', mark: '', phase: 'new', phaseDem: 'none' });
   class BimDoc {
-    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 1 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
+    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 1 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.locks = []; this.texts3d = []; this.shafts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; }
     level(id) { return this.levels.find((l) => l.id === id) || this.levels[0]; }
     /* cao độ chân/đỉnh thực của tường (mm): chân = mức + lệch chân; đỉnh = chiều cao tự do hoặc mức đỉnh + lệch đỉnh */
     wallZ(w) {
@@ -376,7 +376,7 @@
       }
       for (const o of out) o.poly = this.wallPolygon(w, o.ua, o.ub); return out;
     }
-    toJSON() { return { ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
+    toJSON() { return { ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, locks: this.locks, texts3d: this.texts3d, shafts: this.shafts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
     static fromJSON(data) {
       const d = new BimDoc(); if (!data) return d;
       d.groups = (data.groups && data.groups.length ? data.groups : d.groups).map((g) => JSON.parse(JSON.stringify(g))); if (data.levels && data.levels.length) d.levels = data.levels.map((l) => Object.assign({}, l)); d.walls = (data.walls || []).map((w) => Object.assign(WALL_DEF(), w, { a: w.a.slice(), b: w.b.slice() }));
@@ -385,7 +385,7 @@
       d.viewRanges = JSON.parse(JSON.stringify(data.viewRanges || {})); d.crops = JSON.parse(JSON.stringify(data.crops || {})); if (data.scopes) d.scopes = JSON.parse(JSON.stringify(data.scopes)); for (const sb of d.scopes) { if (!(sb.h > 0)) sb.h = 3000; if (!Number.isFinite(sb.z0)) sb.z0 = 0; if (!sb.vis) sb.vis = {}; } if (!d.crops['3d']) d.crops['3d'] = { scope: d.scopes.length ? d.scopes[0].id : 0 }; d.scopeSeq = data.scopeSeq || d.scopes.reduce((m, x) => Math.max(m, x.id), 0); d.viewProps = JSON.parse(JSON.stringify(data.viewProps || {}));
       d.dims = (data.dims || []).map((x) => JSON.parse(JSON.stringify(x))); d.dimSeq = data.dimSeq || d.dims.reduce((m, x) => Math.max(m, x.id), 0);
       if (data.types) { const dt = defaultTypes(); for (const c of Object.keys(dt)) d.types[c] = (data.types[c] && data.types[c].length ? data.types[c] : dt[c]).map((t) => ({ id: t.id, name: t.name, p: Object.assign({}, t.p) })); }
-      d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of ['rooms', 'areas', 'seps', 'schedules', 'notes', 'comps', 'mlines', 'refs', 'texts3d', 'shafts', 'curtains', 'unders', 'mgroups', 'joins', 'joinOff']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); for (const u of d.unders) if (u.kind === 'cad') d.fitUnder(u); for (const k of ['openings', 'floors', 'columns', 'sections', 'sheets']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
+      d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of ['rooms', 'areas', 'seps', 'schedules', 'notes', 'comps', 'mlines', 'refs', 'texts3d', 'shafts', 'curtains', 'unders', 'mgroups', 'joins', 'joinOff', 'locks']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); for (const u of d.unders) if (u.kind === 'cad') d.fitUnder(u); for (const k of ['openings', 'floors', 'columns', 'sections', 'sheets']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
       d.ifc = data.ifc && typeof data.ifc === 'object' ? JSON.parse(JSON.stringify(data.ifc)) : {}; if (data.uid) d.uid = String(data.uid);
       if (Array.isArray(data.materials) && data.materials.length) d.materials = data.materials.map((m) => normMat(m)).filter(Boolean);
       for (const w of d.walls) { if (!d.group(w.grp)) w.grp = d.groups[0].id; if (!d.levels.some((l) => l.id === w.base)) w.base = d.levels[0].id; }
@@ -937,9 +937,10 @@
     /* ===== Căn chỉnh kiểu Revit (Align): đường tham chiếu → đường cần dời; mặt-mặt, tim-tim, lưới, mặt phẳng tham chiếu, cạnh sàn, cạnh/tim cột ===== */
     /* mọi đường có thể căn trên mặt bằng lv: {t,id,i,kind,a,b}; pref 'face' (mặt tường, cạnh cột) hoặc 'center' (tim tường, tim cột) */
     alignCands(lv, z, pref) {
-      const out = [], face = pref !== 'center', push = (c) => { if (dist(c.a, c.b) > 1) out.push(c); };
+      const out = [], face = pref !== 'center' && pref !== 'corecenter', push = (c) => { if (dist(c.a, c.b) > 1) out.push(c); };
       for (const w of this.walls) {
         if (w.bulge || !this.planClass(w, lv, z)) continue; const L = this.length(w); if (L < 1) continue; const { eL, eR } = this.edges(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], off = (e) => ({ a: [w.a[0] + n[0] * e, w.a[1] + n[1] * e], b: [w.b[0] + n[0] * e, w.b[1] + n[1] * e] });
+        if (pref === 'coreface' || pref === 'corecenter') { const c = this.corePos(this.group(w.grp)); if (pref === 'coreface') { push(Object.assign({ t: 'w', id: w.id, i: 'CL', kind: 'coreface' }, off(eL - c.e0))); push(Object.assign({ t: 'w', id: w.id, i: 'CR', kind: 'coreface' }, off(eL - c.e1))); } else push(Object.assign({ t: 'w', id: w.id, i: 'CC', kind: 'corecenter' }, off(eL - (c.e0 + c.e1) / 2))); continue; }
         if (face) { push(Object.assign({ t: 'w', id: w.id, i: 'L', kind: 'face' }, off(eL))); push(Object.assign({ t: 'w', id: w.id, i: 'R', kind: 'face' }, off(eR))); } else push({ t: 'w', id: w.id, i: 'C', kind: 'center', a: w.a.slice(), b: w.b.slice() });
       }
       for (const g of this.grids) if (g.kind !== 'arc') push({ t: 'g', id: g.id, i: 0, kind: 'grid', a: g.a.slice(), b: g.b.slice() });
@@ -969,6 +970,23 @@
       else if (tgt.t === 'c') { const c = this.column(tgt.id); if (!c) return { ok: false, err: 'none' }; c.p = mv(c.p); }
       else return { ok: false, err: 'none' };
       return { ok: true, moved: Math.abs(d) };
+    },
+    /* ===== Khóa căn chỉnh (ổ khóa của Align): tường/cột/sàn... đã căn với đường tham chiếu sẽ luôn đi theo đường đó ===== */
+    lkKey(c) { return c.t + c.id + ':' + c.i + ':' + c.kind; },
+    addAlignLock(ref, tgt, lv, z, pref) {
+      if (!ref || !tgt || (ref.t === tgt.t && ref.id === tgt.id)) return false; this.locks = this.locks || []; const m = (c) => ({ t: c.t, id: c.id, i: c.i, kind: c.kind });
+      this.locks = this.locks.filter((l) => this.lkKey(l.tgt) !== this.lkKey(tgt)); this.locks.push({ ref: m(ref), tgt: m(tgt), lv, z, pref: pref || 'face' }); return true;
+    },
+    removeAlignLock(tgt) { const n = (this.locks || []).length; this.locks = (this.locks || []).filter((l) => this.lkKey(l.tgt) !== this.lkKey(tgt)); return n !== this.locks.length; },
+    /* đường cần dời của khóa l (null nếu phần tử đã bị xóa) */
+    lockLines(l) { const c = this.alignCands(l.lv, l.z, l.pref), f = (x) => c.find((q) => this.lkKey(q) === this.lkKey(x)); const r = f(l.ref), t = f(l.tgt); return r && t ? { ref: r, tgt: t } : null; },
+    /* áp lại mọi khóa: đường bị khóa quay về trùng đường tham chiếu (lặp vài lượt cho chuỗi khóa); khóa mà phần tử đã bị xóa thì bỏ */
+    enforceLocks() {
+      if (!this.locks || !this.locks.length) return 0; let moved = 0;
+      for (let pass = 0; pass < 4; pass++) { let any = false;
+        for (const l of this.locks) { const ln = this.lockLines(l); if (!ln) continue; const r = this.alignApply(ln.ref, ln.tgt); if (r.ok && r.moved > 0.01) { any = true; moved++; } }
+        if (!any) break; }
+      this.locks = this.locks.filter((l) => this.lockLines(l)); return moved;
     },
     /* ===== Kích thước tạm của tường (Temporary Dimensions): chiều dài + khoảng cách tới tường/lưới song song gần nhất ở mỗi bên ===== */
     tempDimsWall(id, lv, z) {

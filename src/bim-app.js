@@ -79,7 +79,7 @@
     m.tabIndex = -1; m.focus();
   }
   function commit(fn) {
-    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn();
+    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn(); if (doc.locks && doc.locks.length) doc.enforceLocks();
     if (pins) { const bad = doc.pinViolations(pins); if (bad.length) { restore(pre); S.undo.pop(); changed(); toast('The object is pinned and cannot be edited/deleted/moved. Unpin it first (Modify ▸ Unpin).', 'err'); return; } }
     changed(); guardOpenings(b0);
   }
@@ -624,6 +624,7 @@
       const k = S.tool, o = Object.assign({ id: 0, kind: k, wall: S.og.w.id, t: S.og.t, hand: S.ohand || 1, swing: S.og.swing }, S.odef[k]), L = doc.length(S.og.w); o.t = Math.max(o.w / 2, Math.min(L - o.w / 2, o.t));
       const g = doc.openingGeom(o), ok = doc._openFits(o, o.t, 0); if (g) { const r = openSym(o, g, 'proj', ok ? ' ghostok' : ' ghostbad'); cov += r.cov; sym += r.sym; }
     }
+    if (S.view === 'plan' && (doc.locks || []).length && (S.tool === 'align' || S.tool === 'select')) for (const m of lockMarks()) { const q = sp2(m.p); h += '<g transform="translate(' + fx(q) + ')" style="pointer-events:none"><rect x="-7" y="-1" width="14" height="10" rx="2" fill="#2563eb" stroke="#fff" stroke-width="1"/><path d="M-4 -1v-3a4 4 0 0 1 8 0v3" fill="none" stroke="#2563eb" stroke-width="2"/></g>'; }
     if (S.tool === 'align' && S.view === 'plan') { const ln = (c, col, da) => '<path d="M' + fx(sp2(c.a)) + 'L' + fx(sp2(c.b)) + '" style="fill:none;stroke:' + col + ';stroke-width:3.5;stroke-dasharray:' + da + ';vector-effect:non-scaling-stroke"/>'; if (S.alr) h += '<g>' + ln(S.alr, '#ffb020', 'none') + '</g>'; if (S.alh && !(S.alr && alKey(S.alr) === alKey(S.alh))) h += '<g>' + ln(S.alh, '#4ade80', '8 5') + '</g>'; }
     if (S.tool === 'column' && S.curP) { const P = doc.columnPolygon(Object.assign({ p: S.curP, rot: 0 }, S.cdef)).map(sp2).map(fx).join('L'); h += '<g class="pw proj ghostok"><path class="pl" d="M' + P + 'Z"/></g>'; }
     if (S.tool === 'railing' && S.rp && S.curP) { const pv = doc.railPoly({ a: S.rp, b: S.curP, t: S.rdef.t }); h += '<g class="pw proj ghostok"><path class="pl" d="M' + pv.map(sp2).map(fx).join('L') + 'Z"/></g>'; }
@@ -1430,9 +1431,9 @@
       if (!S[key]) { S[key] = sn.p; redraw(); return; } const a0 = S[key]; let ok = false; commit(() => { ok = S.tool === 'mline' ? !!doc.addMLine(a0, sn.p, { base: S.planLevel }) : !!doc.addRef(a0, sn.p); }); if (S.tool === 'mline' && ok) S[key] = sn.p; else S[key] = null; return;
     }
     if (S.tool === 'align') {
-      if (!view2or3()) return toast('Use this tool in Plan.', 'err'); const c = alignPick(e); if (!c) return toast('Hover close to a line (wall face, grid, floor edge, column edge...) and click. Tab: switch to another line.', 'err');
+      if (!view2or3()) return toast('Use this tool in Plan.', 'err'); { const lk = lockAt(e); if (lk) { commit(() => { doc.removeAlignLock(lk.tgt); }); toast('Alignment unlocked.'); return; } } const c = alignPick(e); if (!c) return toast('Hover close to a line (wall face, grid, floor edge, column edge...) and click. Tab: switch to another line.', 'err');
       if (!S.alr) { S.alr = c; S.alh = null; redraw(); toast('Reference line selected. Click the line to move so that it coincides.'); return; }
-      let res = null; const ref = S.alr; commit(() => { res = doc.alignApply(ref, c); }); if (!S.alMulti) S.alr = null; S.alh = null;
+      let res = null; const ref = S.alr; commit(() => { res = doc.alignApply(ref, c); if (res.ok && S.alLock) doc.addAlignLock(ref, c, S.planLevel, doc.vrZ(S.planLevel), S.alPref || 'face'); }); if (!S.alMulti) S.alr = null; S.alh = null;
       if (!res.ok) toast({ par: 'The two lines must be parallel.', same: 'Select a line of another element.', fit: 'Cannot move: the wall/floor would shrink or the door no longer fits.', none: 'Could not align.' }[res.err] || 'Could not align.', 'err'); redraw(); return;
     }
     if (S.tool === 'offset' || S.tool === 'split' || S.tool === 'trim') {
@@ -1609,6 +1610,9 @@
     return list.sort((x, y) => x.d - y.d).map((x) => x.c);
   }
   const alKey = (c) => c.t + c.id + ':' + c.i;
+  /* ổ khóa căn chỉnh: vị trí giữa đường bị khóa; bấm vào ổ khóa (khi dùng Align) để mở khóa */
+  function lockMarks() { const out = []; for (const l of doc.locks || []) { const ln = doc.lockLines(l); if (ln) out.push({ tgt: ln.tgt, p: [(ln.tgt.a[0] + ln.tgt.b[0]) / 2, (ln.tgt.a[1] + ln.tgt.b[1]) / 2] }); } return out; }
+  function lockAt(e) { if (!(doc.locks || []).length) return null; const raw = pointAt(e); if (!raw) return null; const tol = mmPerPx(raw) * 11; return lockMarks().find((m) => Math.hypot(m.p[0] - raw[0], m.p[1] - raw[1]) <= tol) || null; }
   function alignPick(e) { const l = alignList(e); if (!l.length) return null; return l[(S.alTab || 0) % l.length]; }
   canvas.addEventListener('pointermove', (e) => {
     if (S.od && !nav) { updateOd(e); return; }
@@ -2272,14 +2276,15 @@
             + '<label>Prefer <select id="optDpref">' + op('face', 'Wall faces', S.dprefer || 'face') + op('center', 'Wall centerlines', S.dprefer || 'face') + '</select></label>'
             + (S.dpick === 'wall' ? '<label>Openings <select id="optDopen">' + op('centers', 'Centers', S.dopen || 'centers') + op('widths', 'Widths', S.dopen || 'centers') + op('none', 'None', S.dopen || 'centers') + '</select></label><label class="ck"><input type="checkbox" id="optDwalls"' + (S.dwalls !== false ? ' checked' : '') + '> Intersecting walls</label>' : '')
             + '<label class="ck"><input type="checkbox" id="optDeq"' + (S.deq ? ' checked' : '') + '> EQ</label>');
-      } else if (S.tool === 'align') ob.innerHTML = lab + '<label>Priority <select id="optAlPref"><option value="face"' + ((S.alPref || 'face') === 'face' ? ' selected' : '') + '>Wall face / column edge</option><option value="center"' + (S.alPref === 'center' ? ' selected' : '') + '>Wall centerline / column centerline</option></select></label><label class="ck"><input type="checkbox" id="optAlMulti"' + (S.alMulti ? ' checked' : '') + '> Multiple align (keep reference line)</label><span class="obh">' + 'Click the reference line, then the line to move (Tab: switch line · Esc: cancel)' + '</span>';
+      } else if (S.tool === 'align') ob.innerHTML = lab + '<label>Priority <select id="optAlPref"><option value="face"' + ((S.alPref || 'face') === 'face' ? ' selected' : '') + '>Wall face / column edge</option><option value="center"' + (S.alPref === 'center' ? ' selected' : '') + '>Wall centerline / column centerline</option><option value="coreface"' + (S.alPref === 'coreface' ? ' selected' : '') + '>Faces of core</option><option value="corecenter"' + (S.alPref === 'corecenter' ? ' selected' : '') + '>Center of core</option></select></label><label class="ck"><input type="checkbox" id="optAlLock"' + (S.alLock ? ' checked' : '') + '> Lock alignment</label>' + ((doc.locks || []).length ? '<button class="pbtn" id="optAlUnlock" type="button">Remove ' + doc.locks.length + ' lock(s)</button>' : '') + '<label class="ck"><input type="checkbox" id="optAlMulti"' + (S.alMulti ? ' checked' : '') + '> Multiple align (keep reference line)</label><span class="obh">' + 'Click the reference line, then the line to move (Tab: switch line · Esc: cancel)' + '</span>';
       else ob.innerHTML = lab;
       ob.hidden = false;
     } else { ob.hidden = false; ob.innerHTML = '<b class="obl idle">Modify</b>'; } // luôn giữ thanh Options để khung làm việc không bị nhảy
     resize();
   }
+  $('#optbar').addEventListener('click', (e) => { if (e.target.id === 'optAlUnlock') { commit(() => { doc.locks = []; }); toast('All alignment locks removed.'); syncRibbon(); } });
   $('#optbar').addEventListener('change', (e) => {
-    const t = e.target; if (t.id === 'optDtk') S.dtk = t.value; else if (t.id === 'optDpick') { S.dpick = t.value; S.dr = null; renderAll(); } else if (t.id === 'optDpref') S.dprefer = t.value; else if (t.id === 'optDopen') S.dopen = t.value; else if (t.id === 'optDwalls') S.dwalls = t.checked; else if (t.id === 'optDeq') S.deq = t.checked; else if (t.id === 'optGrp') { S.cur = +t.value; renderAll(); } else if (t.id === 'optChain') S.chain = t.checked; else if (t.id === 'optLoc') S.wloc = t.value; else if (t.id === 'optOff') S.woff = parseFloat(String(t.value).replace(',', '.')) || 0; else if (t.id === 'optJoin') S.wjoin = t.value; else if (t.id === 'optAlPref') { S.alPref = t.value; S.alr = null; S.alh = null; renderAll(); } else if (t.id === 'optAlMulti') S.alMulti = t.checked; else if (t.id === 'optSides') { S.sides = Math.max(3, Math.min(64, Math.round(+t.value) || 6)); t.value = S.sides; syncTools(); }
+    const t = e.target; if (t.id === 'optDtk') S.dtk = t.value; else if (t.id === 'optDpick') { S.dpick = t.value; S.dr = null; renderAll(); } else if (t.id === 'optDpref') S.dprefer = t.value; else if (t.id === 'optDopen') S.dopen = t.value; else if (t.id === 'optDwalls') S.dwalls = t.checked; else if (t.id === 'optDeq') S.deq = t.checked; else if (t.id === 'optGrp') { S.cur = +t.value; renderAll(); } else if (t.id === 'optChain') S.chain = t.checked; else if (t.id === 'optLoc') S.wloc = t.value; else if (t.id === 'optOff') S.woff = parseFloat(String(t.value).replace(',', '.')) || 0; else if (t.id === 'optJoin') S.wjoin = t.value; else if (t.id === 'optAlPref') { S.alPref = t.value; S.alr = null; S.alh = null; renderAll(); } else if (t.id === 'optAlMulti') S.alMulti = t.checked; else if (t.id === 'optAlLock') S.alLock = t.checked; else if (t.id === 'optSides') { S.sides = Math.max(3, Math.min(64, Math.round(+t.value) || 6)); t.value = S.sides; syncTools(); }
     else if (t.id === 'optH') { const v = parseFloat(String(t.value).replace(',', '.')); if (v > 0) commit(() => doc.setGroup(S.cur, { heightMm: v })); else t.value = doc.group(S.cur).heightMm; }
   });
 
