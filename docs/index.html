@@ -7937,25 +7937,25 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     /* ===== MÁI THEO CHU VI (Roof by Footprint kiểu Revit): chu vi + độ dốc từng cạnh (Defines slope) hoặc Slope Arrow ===== */
     /* nối các đoạn phác thảo thành vòng khép kín; đầu mút lệch nhau (≤ tol) thì lấy giao điểm hai đường thẳng. Trả {pts, edges:[{def,slope}]} hoặc null */
     roofLoop(lines, tol) {
-      tol = tol || 1500; const L = (lines || []).filter((l) =&gt; l &amp;&amp; l.a &amp;&amp; l.b &amp;&amp; dist(l.a, l.b) &gt; 1).map((l) =&gt; ({ a: l.a.slice(), b: l.b.slice(), def: l.def !== false, slope: l.slope })); if (L.length &lt; 3) return null;
+      tol = tol || 1500; const L = (lines || []).filter((l) =&gt; l &amp;&amp; l.a &amp;&amp; l.b &amp;&amp; dist(l.a, l.b) &gt; 1).map((l) =&gt; ({ a: l.a.slice(), b: l.b.slice(), def: l.def !== false, slope: l.slope, off: +l.off || 0 })); if (L.length &lt; 3) return null;
       const used = new Array(L.length).fill(false), order = [L[0]]; used[0] = true; let cur = L[0].b;
       for (let n = 1; n &lt; L.length; n++) { let bi = -1, bd = Infinity, flip = false; for (let i = 0; i &lt; L.length; i++) { if (used[i]) continue; const da = dist(cur, L[i].a), db = dist(cur, L[i].b); if (da &lt; bd) { bd = da; bi = i; flip = false; } if (db &lt; bd) { bd = db; bi = i; flip = true; } } if (bi &lt; 0 || bd &gt; tol) return null; used[bi] = true; const l = L[bi]; if (flip) { const t = l.a; l.a = l.b; l.b = t; } order.push(l); cur = l.b; }
       if (dist(cur, order[0].a) &gt; tol) return null; const n = order.length, pts = [];
       for (let i = 0; i &lt; n; i++) { const pr = order[(i + n - 1) % n], cu = order[i], g = dist(pr.b, cu.a); if (g &lt; 1) { pts.push(cu.a.slice()); continue; } const d1 = norm([pr.b[0] - pr.a[0], pr.b[1] - pr.a[1]]), d2 = norm([cu.b[0] - cu.a[0], cu.b[1] - cu.a[1]]), h = lineHit(pr.a, d1, cu.a, d2); pts.push(h &amp;&amp; dist(h, pr.b) &lt;= tol * 3 &amp;&amp; dist(h, cu.a) &lt;= tol * 3 ? h : [(pr.b[0] + cu.a[0]) / 2, (pr.b[1] + cu.a[1]) / 2]); }
-      if (Math.abs(shoelace(pts)) &lt; 1) return null; return { pts, edges: order.map((l) =&gt; ({ def: l.def, slope: l.slope })) };
+      if (Math.abs(shoelace(pts)) &lt; 1) return null; return { pts, edges: order.map((l) =&gt; ({ def: l.def, slope: l.slope, off: l.off })) };
     },
     addRoofFootprint(lines, props) {
       const loop = this.roofLoop(lines, props &amp;&amp; props.tol); if (!loop) return null; const o = Object.assign({}, props || {}); delete o.tol; const ds = +o.slope &gt; 0 ? +o.slope : 30; delete o.slope;
-      return this.addFloor(loop.pts, Object.assign({ sub: &#39;roof&#39;, thick: 150, off: 0, color: &#39;#b5654a&#39;, form: &#39;fp&#39;, slope: ds, edges: loop.edges.map((e) =&gt; ({ def: !!e.def, slope: +e.slope &gt; 0 ? +e.slope : ds })) }, o));
+      return this.addFloor(loop.pts, Object.assign({ sub: &#39;roof&#39;, thick: 150, off: 0, color: &#39;#b5654a&#39;, form: &#39;fp&#39;, slope: ds, edges: loop.edges.map((e) =&gt; ({ def: !!e.def, slope: +e.slope &gt; 0 ? +e.slope : ds, off: +e.off || 0 })) }, o));
     },
     /* đổi chu vi/độ dốc của mái đã có (Edit Footprint) */
-    setRoofFootprint(id, lines, props) { const f = this.floor(id); if (!f || f.sub !== &#39;roof&#39;) return false; const loop = this.roofLoop(lines); if (!loop) return false; f.pts = loop.pts; f.form = &#39;fp&#39;; const ds = f.slope &gt; 0 ? f.slope : 30; f.edges = loop.edges.map((e) =&gt; ({ def: !!e.def, slope: +e.slope &gt; 0 ? +e.slope : ds })); if (props &amp;&amp; props.arrow !== undefined) f.arrow = props.arrow; delete f.bound; return true; },
+    setRoofFootprint(id, lines, props) { const f = this.floor(id); if (!f || f.sub !== &#39;roof&#39;) return false; const loop = this.roofLoop(lines); if (!loop) return false; f.pts = loop.pts; f.form = &#39;fp&#39;; const ds = f.slope &gt; 0 ? f.slope : 30; f.edges = loop.edges.map((e) =&gt; ({ def: !!e.def, slope: +e.slope &gt; 0 ? +e.slope : ds, off: +e.off || 0 })); if (props &amp;&amp; props.arrow !== undefined) f.arrow = props.arrow; delete f.bound; return true; },
     /* các mặt phẳng dốc của mái theo chu vi: [{poly, tan, e (cạnh định nghĩa), n:[nx,ny] hướng dốc lên}], dùng cho dựng 3D / mặt cắt */
     roofFacets(f) {
       if (!f || f.sub !== &#39;roof&#39; || f.form !== &#39;fp&#39;) return null; let P = f.pts.map((p) =&gt; p.slice()); const n = P.length, ccw = shoelace(P) &gt; 0; if (!ccw) P = P.slice().reverse();
       const E = (i) =&gt; (ccw ? f.edges[i] : f.edges[((n - 2 - i) % n + n) % n]); const planes = [];
       if (f.arrow) { const c = this._centroid(f.pts), a = [c[0] + f.arrow.a[0], c[1] + f.arrow.a[1]], b = [c[0] + f.arrow.b[0], c[1] + f.arrow.b[1]], u = norm([b[0] - a[0], b[1] - a[1]]), t = Math.tan(Math.min(80, Math.max(0, +f.arrow.slope || 0)) * Math.PI / 180), h0 = +f.arrow.h0 || 0; if (t &gt; 0) planes.push({ n: u, k: -(a[0] * u[0] + a[1] * u[1]), t, h0, arrow: true }); }
-      for (let i = 0; i &lt; n; i++) { const ed = E(i); if (!ed || !ed.def) continue; const t = Math.tan(Math.min(80, Math.max(0, +ed.slope || 0)) * Math.PI / 180); if (!(t &gt; 0)) continue; const p = P[i], q = P[(i + 1) % n], d = norm([q[0] - p[0], q[1] - p[1]]), nn = [-d[1], d[0]]; planes.push({ n: nn, k: -(p[0] * nn[0] + p[1] * nn[1]), t, h0: 0, e: i }); } // nn hướng vào trong (đa giác ngược chiều kim đồng hồ)
+      for (let i = 0; i &lt; n; i++) { const ed = E(i); if (!ed || !ed.def) continue; const t = Math.tan(Math.min(80, Math.max(0, +ed.slope || 0)) * Math.PI / 180); if (!(t &gt; 0)) continue; const p = P[i], q = P[(i + 1) % n], d = norm([q[0] - p[0], q[1] - p[1]]), nn = [-d[1], d[0]]; planes.push({ n: nn, k: -(p[0] * nn[0] + p[1] * nn[1]), t, h0: +ed.off || 0, e: i }); } // nn hướng vào trong (đa giác ngược chiều kim đồng hồ)
       if (!planes.length) return { facets: [], planes, P };
       // z_i(p) = h0 + t * (n·p + k)  (khoảng cách có dấu tới đường biên, nhân độ dốc); mái = min các mặt (kiểu hông) — arrow đứng một mình là một mặt phẳng
       const facets = [], clip = (poly, A, B, c) =&gt; { /* giữ nửa mặt phẳng A(p) &lt;= B(p) */ const out = [], m = poly.length, g = (p) =&gt; (A.h0 + A.t * (A.n[0] * p[0] + A.n[1] * p[1] + A.k)) - (B.h0 + B.t * (B.n[0] * p[0] + B.n[1] * p[1] + B.k)); for (let i = 0; i &lt; m; i++) { const p = poly[i], q = poly[(i + 1) % m], gp = g(p), gq = g(q); if (gp &lt;= 1e-9) out.push(p); if ((gp &lt; -1e-9 &amp;&amp; gq &gt; 1e-9) || (gp &gt; 1e-9 &amp;&amp; gq &lt; -1e-9)) { const r = gp / (gp - gq); out.push([p[0] + (q[0] - p[0]) * r, p[1] + (q[1] - p[1]) * r]); } } return out; };
@@ -12789,7 +12789,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   function rfNew(f) {
     const lv = S.planLevel; S.rf = { id: f ? f.id : null, lines: [], arrow: null, mode: &#39;line&#39;, p0: null, first: null, sel: [], selArrow: false, ov: 0, ext: false, def: true, slope: 30, base: lv, off: 3000, thick: 150, color: &#39;#b5654a&#39;, fn: null };
     if (f) { const R = S.rf; R.base = f.base; R.off = f.off; R.thick = f.thick; R.color = f.color; R.slope = f.slope &gt; 0 ? f.slope : 30; R.mode = &#39;sel&#39;;
-      const n = f.pts.length; for (let i = 0; i &lt; n; i++) { const ed = f.edges &amp;&amp; f.edges[i]; R.lines.push({ a: f.pts[i].slice(), b: f.pts[(i + 1) % n].slice(), def: f.form === &#39;fp&#39; ? !!(ed &amp;&amp; ed.def) : f.form === &#39;hip&#39;, slope: ed &amp;&amp; ed.slope &gt; 0 ? ed.slope : R.slope }); }
+      const n = f.pts.length; for (let i = 0; i &lt; n; i++) { const ed = f.edges &amp;&amp; f.edges[i]; R.lines.push({ a: f.pts[i].slice(), b: f.pts[(i + 1) % n].slice(), def: f.form === &#39;fp&#39; ? !!(ed &amp;&amp; ed.def) : f.form === &#39;hip&#39;, slope: ed &amp;&amp; ed.slope &gt; 0 ? ed.slope : R.slope, off: (ed &amp;&amp; ed.off) || 0 }); }
       if (f.arrow) { const c = doc._centroid(f.pts); R.arrow = { a: [c[0] + f.arrow.a[0], c[1] + f.arrow.a[1]], b: [c[0] + f.arrow.b[0], c[1] + f.arrow.b[1]], slope: f.arrow.slope, h0: f.arrow.h0 || 0 }; } }
   }
   function rfStart(f) {
@@ -12798,7 +12798,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   }
   function rfCancel(quiet) { if (!S.rf) return; S.rf = null; if (S.tool === &#39;rooffp&#39;) setTool(&#39;select&#39;); if (!quiet) toast(&#39;Roof sketch cancelled.&#39;); renderAll(); }
   function rfFinish() {
-    const R = S.rf; if (!R) return; const lines = R.lines.map((l) =&gt; ({ a: l.a, b: l.b, def: l.def, slope: l.slope }));
+    const R = S.rf; if (!R) return; const lines = R.lines.map((l) =&gt; ({ a: l.a, b: l.b, def: l.def, slope: l.slope, off: l.off }));
     if (!R.lines.length &amp;&amp; !R.arrow) return toast(&#39;Draw the roof boundary first.&#39;, &#39;err&#39;);
     if (!doc.roofLoop(lines)) return toast(&#39;The boundary must be a single closed loop (lines that touch or nearly touch). Check for gaps, branches or duplicate lines.&#39;, &#39;err&#39;);
     const base = R.base, c0 = null; let f = null, ok = true;
@@ -12826,7 +12826,7 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
   }
   function rfClick(e) {
     const R = S.rf; if (!R) return; if (S.view !== &#39;plan&#39;) return toast(&#39;Sketch the roof in Plan.&#39;, &#39;err&#39;); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), p = sn.p; S.curP = p;
-    const mk = (a, b) =&gt; ({ a: a.slice(), b: b.slice(), def: R.def, slope: R.slope });
+    const mk = (a, b) =&gt; ({ a: a.slice(), b: b.slice(), def: R.def, slope: R.slope, off: 0 });
     if (R.mode === &#39;sel&#39;) { rfPick(p, e.shiftKey || e.ctrlKey); return; }
     if (R.mode === &#39;line&#39;) {
       if (!R.p0) { R.p0 = p; R.first = p; redraw(); return; } if (MD.dist(R.p0, p) &lt; 1) return; R.lines.push(mk(R.p0, p));
@@ -12857,8 +12857,10 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     const sel = (i) =&gt; R.sel.includes(i);
     R.lines.forEach((l, i) =&gt; {
       h += ln(l.a, l.b, sel(i) ? RF_SEL : RF_COL, sel(i) ? 3.5 : 2.5);
-      if (l.def) { const m = [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], d = norm2([l.b[0] - l.a[0], l.b[1] - l.a[1]]), q = sp2(m), q2 = sp2([m[0] + d[0] * 100, m[1] + d[1] * 100]), ux = q2[0] - q[0], uy = q2[1] - q[1], ul = Math.hypot(ux, uy) || 1, tx = ux / ul, ty = uy / ul, nx = -ty, ny = tx, s = 9;
-        h += &#39;&lt;path d=&quot;M&#39; + (q[0] - tx * s) + &#39; &#39; + (q[1] - ty * s) + &#39;L&#39; + (q[0] + tx * s) + &#39; &#39; + (q[1] + ty * s) + &#39;L&#39; + (q[0] + nx * s * 1.6) + &#39; &#39; + (q[1] + ny * s * 1.6) + &#39;Z&quot; style=&quot;fill:&#39; + (sel(i) ? RF_SEL : RF_COL) + &#39;;fill-opacity:.25;stroke:&#39; + (sel(i) ? RF_SEL : RF_COL) + &#39;;stroke-width:1.5;vector-effect:non-scaling-stroke&quot;/&gt;&#39;; }
+      if (l.def) { const m = [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], q = sp2(m), A = sp2(l.a), B = sp2(l.b), ex = B[0] - A[0], ey = B[1] - A[1], el = Math.hypot(ex, ey) || 1, tx = ex / el, ty = ey / el, cx = (R.cx !== undefined ? R.cx : null);
+        /* hướng &quot;ra ngoài&quot; = phía xa tâm chu vi */ const ctr = sp2(rfCenter()), sgn = ((q[0] - ctr[0]) * -ty + (q[1] - ctr[1]) * tx) &gt;= 0 ? 1 : -1, nx = -ty * sgn, ny = tx * sgn, d = 20, hh = 12, w = 14, col = sel(i) ? RF_SEL : RF_COL, P = (u, v) =&gt; (q[0] + tx * u + nx * v).toFixed(1) + &#39; &#39; + (q[1] + ty * u + ny * v).toFixed(1);
+        h += &#39;&lt;path d=&quot;M&#39; + P(-w, d) + &#39;L&#39; + P(w, d) + &#39;L&#39; + P(w, d - hh) + &#39;Z&quot; style=&quot;fill:none;stroke:&#39; + col + &#39;;stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round&quot;/&gt;&#39;;
+        if (sel(i)) h += &#39;&lt;text x=&quot;&#39; + (q[0] + tx * 0 + nx * (d + 14)).toFixed(1) + &#39;&quot; y=&quot;&#39; + (q[1] + ny * (d + 14) + 4).toFixed(1) + &#39;&quot; text-anchor=&quot;middle&quot; style=&quot;font:11px sans-serif;fill:&#39; + RF_SEL + &#39;;paint-order:stroke;stroke:#fff;stroke-width:3px&quot;&gt;&#39; + (Math.round(l.slope * 100) / 100) + &#39;°&lt;/text&gt;&#39;; }
       h += &#39;&lt;circle cx=&quot;&#39; + sp2(l.a)[0].toFixed(1) + &#39;&quot; cy=&quot;&#39; + sp2(l.a)[1].toFixed(1) + &#39;&quot; r=&quot;2.5&quot; fill=&quot;&#39; + RF_COL + &#39;&quot;/&gt;&#39;;
     });
     if (R.arrow) { const a = R.arrow.a, b = R.arrow.b, col = R.selArrow ? RF_SEL : &#39;#0e7490&#39;, A = sp2(a), B = sp2(b), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; h += ln(a, b, col, R.selArrow ? 3.5 : 2.5) + &#39;&lt;path d=&quot;M&#39; + B[0] + &#39; &#39; + B[1] + &#39;L&#39; + (B[0] - ux * 14 - uy * 6) + &#39; &#39; + (B[1] - uy * 14 + ux * 6) + &#39;L&#39; + (B[0] - ux * 14 + uy * 6) + &#39; &#39; + (B[1] - uy * 14 - ux * 6) + &#39;Z&quot; fill=&quot;&#39; + col + &#39;&quot;/&gt;&#39;; }
@@ -12870,22 +12872,23 @@ function(t,e){&quot;object&quot;==typeof exports&amp;&amp;&quot;undefined&quot;!
     }
     return &#39;&lt;g style=&quot;pointer-events:none&quot;&gt;&#39; + h + &#39;&lt;/g&gt;&#39;;
   }
+  const rfCenter = () =&gt; { const R = S.rf, pts = R.lines.flatMap((l) =&gt; [l.a, l.b]); if (!pts.length) return [0, 0]; return [pts.reduce((m, p) =&gt; m + p[0], 0) / pts.length, pts.reduce((m, p) =&gt; m + p[1], 0) / pts.length]; };
   const norm2 = (v) =&gt; { const L = Math.hypot(v[0], v[1]) || 1; return [v[0] / L, v[1] / L]; };
   /* thuộc tính trong chế độ phác thảo */
   function rfProps() {
     const R = S.rf, lvl = doc.levels.map((l) =&gt; &#39;&lt;option value=&quot;&#39; + l.id + &#39;&quot;&#39; + (l.id === R.base ? &#39; selected&#39; : &#39;&#39;) + &#39;&gt;&#39; + esc(l.name) + &#39; (&#39; + l.elev + &#39; mm)&lt;/option&gt;&#39;).join(&#39;&#39;), n = (k, v, st) =&gt; &#39;&lt;input type=&quot;number&quot; data-rf=&quot;&#39; + k + &#39;&quot; step=&quot;&#39; + (st || 10) + &#39;&quot; value=&quot;&#39; + (Math.round(v * 100) / 100) + &#39;&quot;&gt;&#39;;
-    let h = etype(&#39;Roof&#39;, &#39;roof&#39;, R.id ? &#39;Edit Footprint&#39; : &#39;Roof by Footprint&#39;) + psec(&#39;Constraints&#39;, prow(&#39;Base level&#39;, &#39;&lt;select data-rf=&quot;base&quot;&gt;&#39; + lvl + &#39;&lt;/select&gt;&#39;) + prow(&#39;Eave height offset (mm)&#39;, n(&#39;off&#39;, R.off)) + prow(&#39;Cutoff level&#39;, &#39;None&#39;, &#39;ro&#39;))
+    const selL0 = R.sel.map((i) =&gt; R.lines[i]).filter(Boolean); let h = &#39;&#39;;
+    if (selL0.length) { const l0 = selL0[0], d0 = selL0.every((l) =&gt; l.def); h += etype(&#39;Sketch&#39;, &#39;roof&#39;, &#39;&lt;Sketch&gt; (&#39; + selL0.length + &#39;)&#39;) + psec(&#39;Constraints&#39;, prow(&#39;Defines Roof Slope&#39;, &#39;&lt;input type=&quot;checkbox&quot; data-rf=&quot;seldef&quot;&#39; + (d0 ? &#39; checked&#39; : &#39;&#39;) + &#39;&gt;&#39;) + prow(&#39;Offset From Roof Base (mm)&#39;, n(&#39;seloff&#39;, l0.off || 0))) + psec(&#39;Dimensions&#39;, prow(&#39;Slope (°)&#39;, n(&#39;selslope&#39;, l0.slope, 1)) + prow(&#39;Slope (%)&#39;, f2(Math.tan(l0.slope * Math.PI / 180) * 100) + &#39; %&#39;, &#39;ro&#39;) + prow(&#39;Length (mm)&#39;, f2(MD.dist(l0.a, l0.b)), &#39;ro&#39;)); }
+    else if (R.selArrow &amp;&amp; R.arrow) h += etype(&#39;Sketch&#39;, &#39;roof&#39;, &#39;Slope Arrow&#39;) + psec(&#39;Constraints&#39;, prow(&#39;Offset at tail (mm)&#39;, n(&#39;arh0&#39;, R.arrow.h0 || 0))) + psec(&#39;Dimensions&#39;, prow(&#39;Slope (°)&#39;, n(&#39;arslope&#39;, R.arrow.slope, 1)) + prow(&#39;Length (mm)&#39;, f2(MD.dist(R.arrow.a, R.arrow.b)), &#39;ro&#39;));
+    h += etype(&#39;Roof&#39;, &#39;roof&#39;, R.id ? &#39;Edit Footprint&#39; : &#39;Roof by Footprint&#39;) + psec(&#39;Constraints&#39;, prow(&#39;Base level&#39;, &#39;&lt;select data-rf=&quot;base&quot;&gt;&#39; + lvl + &#39;&lt;/select&gt;&#39;) + prow(&#39;Eave height offset (mm)&#39;, n(&#39;off&#39;, R.off)) + prow(&#39;Cutoff level&#39;, &#39;None&#39;, &#39;ro&#39;))
       + psec(&#39;Construction&#39;, prow(&#39;Roof thickness (mm)&#39;, n(&#39;thick&#39;, R.thick)) + prow(&#39;Default slope (°)&#39;, n(&#39;slope&#39;, R.slope, 1)) + prow(&#39;Color&#39;, &#39;&lt;input type=&quot;color&quot; data-rf=&quot;color&quot; value=&quot;&#39; + R.color + &#39;&quot;&gt;&#39;));
-    const selL = R.sel.map((i) =&gt; R.lines[i]).filter(Boolean);
-    if (selL.length) { const d = selL.every((l) =&gt; l.def), s = selL[0].slope; h += psec(&#39;Selected boundary line&#39; + (selL.length &gt; 1 ? &#39;s (&#39; + selL.length + &#39;)&#39; : &#39;&#39;), prow(&#39;Defines slope&#39;, &#39;&lt;input type=&quot;checkbox&quot; data-rf=&quot;seldef&quot;&#39; + (d ? &#39; checked&#39; : &#39;&#39;) + &#39;&gt;&#39;) + prow(&#39;Slope (°)&#39;, n(&#39;selslope&#39;, s, 1)) + prow(&#39;Slope (%)&#39;, f2(Math.tan(s * Math.PI / 180) * 100) + &#39; %&#39;, &#39;ro&#39;) + prow(&#39;Length (mm)&#39;, f2(MD.dist(selL[0].a, selL[0].b)), &#39;ro&#39;)); }
-    if (R.selArrow &amp;&amp; R.arrow) h += psec(&#39;Slope arrow&#39;, prow(&#39;Slope (°)&#39;, n(&#39;arslope&#39;, R.arrow.slope, 1)) + prow(&#39;Height offset at tail (mm)&#39;, n(&#39;arh0&#39;, R.arrow.h0 || 0)) + prow(&#39;Length (mm)&#39;, f2(MD.dist(R.arrow.a, R.arrow.b)), &#39;ro&#39;));
     const nd = R.lines.filter((l) =&gt; l.def).length; h += psec(&#39;Sketch&#39;, prow(&#39;Boundary lines&#39;, R.lines.length, &#39;ro&#39;) + prow(&#39;Lines defining slope&#39;, nd, &#39;ro&#39;) + prow(&#39;Slope arrow&#39;, R.arrow ? &#39;Yes&#39; : &#39;No&#39;, &#39;ro&#39;));
     return h + &#39;&lt;p class=&quot;hintp&quot;&gt;Modify mode: click a line (Shift = add) to change &lt;b&gt;Defines slope&lt;/b&gt; / slope. Delete removes the selection. Esc leaves the draw tool. ✓ Finish creates the roof.&lt;/p&gt;&#39;;
   }
   function rfProp(t) {
     const R = S.rf; if (!R) return; const k = t.dataset.rf, v = t.type === &#39;checkbox&#39; ? t.checked : t.value, num = parseFloat(String(v).replace(&#39;,&#39;, &#39;.&#39;));
     if (k === &#39;base&#39;) R.base = +v; else if (k === &#39;color&#39;) R.color = v; else if (k === &#39;off&#39; &amp;&amp; Number.isFinite(num)) R.off = num; else if (k === &#39;thick&#39; &amp;&amp; num &gt; 0) R.thick = num; else if (k === &#39;slope&#39; &amp;&amp; num &gt; 0 &amp;&amp; num &lt; 80) R.slope = num;
-    else if (k === &#39;seldef&#39;) R.sel.forEach((i) =&gt; { if (R.lines[i]) R.lines[i].def = !!v; }); else if (k === &#39;selslope&#39; &amp;&amp; num &gt; 0 &amp;&amp; num &lt; 80) R.sel.forEach((i) =&gt; { if (R.lines[i]) R.lines[i].slope = num; });
+    else if (k === &#39;seldef&#39;) R.sel.forEach((i) =&gt; { if (R.lines[i]) R.lines[i].def = !!v; }); else if (k === &#39;selslope&#39; &amp;&amp; num &gt; 0 &amp;&amp; num &lt; 80) R.sel.forEach((i) =&gt; { if (R.lines[i]) R.lines[i].slope = num; }); else if (k === &#39;seloff&#39; &amp;&amp; Number.isFinite(num)) R.sel.forEach((i) =&gt; { if (R.lines[i]) R.lines[i].off = num; });
     else if (k === &#39;arslope&#39; &amp;&amp; R.arrow &amp;&amp; num &gt; 0 &amp;&amp; num &lt; 80) R.arrow.slope = num; else if (k === &#39;arh0&#39; &amp;&amp; R.arrow &amp;&amp; Number.isFinite(num)) R.arrow.h0 = num;
     syncRibbon(); renderProps(); redraw();
   }

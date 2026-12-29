@@ -659,25 +659,25 @@
     /* ===== MÁI THEO CHU VI (Roof by Footprint kiểu Revit): chu vi + độ dốc từng cạnh (Defines slope) hoặc Slope Arrow ===== */
     /* nối các đoạn phác thảo thành vòng khép kín; đầu mút lệch nhau (≤ tol) thì lấy giao điểm hai đường thẳng. Trả {pts, edges:[{def,slope}]} hoặc null */
     roofLoop(lines, tol) {
-      tol = tol || 1500; const L = (lines || []).filter((l) => l && l.a && l.b && dist(l.a, l.b) > 1).map((l) => ({ a: l.a.slice(), b: l.b.slice(), def: l.def !== false, slope: l.slope })); if (L.length < 3) return null;
+      tol = tol || 1500; const L = (lines || []).filter((l) => l && l.a && l.b && dist(l.a, l.b) > 1).map((l) => ({ a: l.a.slice(), b: l.b.slice(), def: l.def !== false, slope: l.slope, off: +l.off || 0 })); if (L.length < 3) return null;
       const used = new Array(L.length).fill(false), order = [L[0]]; used[0] = true; let cur = L[0].b;
       for (let n = 1; n < L.length; n++) { let bi = -1, bd = Infinity, flip = false; for (let i = 0; i < L.length; i++) { if (used[i]) continue; const da = dist(cur, L[i].a), db = dist(cur, L[i].b); if (da < bd) { bd = da; bi = i; flip = false; } if (db < bd) { bd = db; bi = i; flip = true; } } if (bi < 0 || bd > tol) return null; used[bi] = true; const l = L[bi]; if (flip) { const t = l.a; l.a = l.b; l.b = t; } order.push(l); cur = l.b; }
       if (dist(cur, order[0].a) > tol) return null; const n = order.length, pts = [];
       for (let i = 0; i < n; i++) { const pr = order[(i + n - 1) % n], cu = order[i], g = dist(pr.b, cu.a); if (g < 1) { pts.push(cu.a.slice()); continue; } const d1 = norm([pr.b[0] - pr.a[0], pr.b[1] - pr.a[1]]), d2 = norm([cu.b[0] - cu.a[0], cu.b[1] - cu.a[1]]), h = lineHit(pr.a, d1, cu.a, d2); pts.push(h && dist(h, pr.b) <= tol * 3 && dist(h, cu.a) <= tol * 3 ? h : [(pr.b[0] + cu.a[0]) / 2, (pr.b[1] + cu.a[1]) / 2]); }
-      if (Math.abs(shoelace(pts)) < 1) return null; return { pts, edges: order.map((l) => ({ def: l.def, slope: l.slope })) };
+      if (Math.abs(shoelace(pts)) < 1) return null; return { pts, edges: order.map((l) => ({ def: l.def, slope: l.slope, off: l.off })) };
     },
     addRoofFootprint(lines, props) {
       const loop = this.roofLoop(lines, props && props.tol); if (!loop) return null; const o = Object.assign({}, props || {}); delete o.tol; const ds = +o.slope > 0 ? +o.slope : 30; delete o.slope;
-      return this.addFloor(loop.pts, Object.assign({ sub: 'roof', thick: 150, off: 0, color: '#b5654a', form: 'fp', slope: ds, edges: loop.edges.map((e) => ({ def: !!e.def, slope: +e.slope > 0 ? +e.slope : ds })) }, o));
+      return this.addFloor(loop.pts, Object.assign({ sub: 'roof', thick: 150, off: 0, color: '#b5654a', form: 'fp', slope: ds, edges: loop.edges.map((e) => ({ def: !!e.def, slope: +e.slope > 0 ? +e.slope : ds, off: +e.off || 0 })) }, o));
     },
     /* đổi chu vi/độ dốc của mái đã có (Edit Footprint) */
-    setRoofFootprint(id, lines, props) { const f = this.floor(id); if (!f || f.sub !== 'roof') return false; const loop = this.roofLoop(lines); if (!loop) return false; f.pts = loop.pts; f.form = 'fp'; const ds = f.slope > 0 ? f.slope : 30; f.edges = loop.edges.map((e) => ({ def: !!e.def, slope: +e.slope > 0 ? +e.slope : ds })); if (props && props.arrow !== undefined) f.arrow = props.arrow; delete f.bound; return true; },
+    setRoofFootprint(id, lines, props) { const f = this.floor(id); if (!f || f.sub !== 'roof') return false; const loop = this.roofLoop(lines); if (!loop) return false; f.pts = loop.pts; f.form = 'fp'; const ds = f.slope > 0 ? f.slope : 30; f.edges = loop.edges.map((e) => ({ def: !!e.def, slope: +e.slope > 0 ? +e.slope : ds, off: +e.off || 0 })); if (props && props.arrow !== undefined) f.arrow = props.arrow; delete f.bound; return true; },
     /* các mặt phẳng dốc của mái theo chu vi: [{poly, tan, e (cạnh định nghĩa), n:[nx,ny] hướng dốc lên}], dùng cho dựng 3D / mặt cắt */
     roofFacets(f) {
       if (!f || f.sub !== 'roof' || f.form !== 'fp') return null; let P = f.pts.map((p) => p.slice()); const n = P.length, ccw = shoelace(P) > 0; if (!ccw) P = P.slice().reverse();
       const E = (i) => (ccw ? f.edges[i] : f.edges[((n - 2 - i) % n + n) % n]); const planes = [];
       if (f.arrow) { const c = this._centroid(f.pts), a = [c[0] + f.arrow.a[0], c[1] + f.arrow.a[1]], b = [c[0] + f.arrow.b[0], c[1] + f.arrow.b[1]], u = norm([b[0] - a[0], b[1] - a[1]]), t = Math.tan(Math.min(80, Math.max(0, +f.arrow.slope || 0)) * Math.PI / 180), h0 = +f.arrow.h0 || 0; if (t > 0) planes.push({ n: u, k: -(a[0] * u[0] + a[1] * u[1]), t, h0, arrow: true }); }
-      for (let i = 0; i < n; i++) { const ed = E(i); if (!ed || !ed.def) continue; const t = Math.tan(Math.min(80, Math.max(0, +ed.slope || 0)) * Math.PI / 180); if (!(t > 0)) continue; const p = P[i], q = P[(i + 1) % n], d = norm([q[0] - p[0], q[1] - p[1]]), nn = [-d[1], d[0]]; planes.push({ n: nn, k: -(p[0] * nn[0] + p[1] * nn[1]), t, h0: 0, e: i }); } // nn hướng vào trong (đa giác ngược chiều kim đồng hồ)
+      for (let i = 0; i < n; i++) { const ed = E(i); if (!ed || !ed.def) continue; const t = Math.tan(Math.min(80, Math.max(0, +ed.slope || 0)) * Math.PI / 180); if (!(t > 0)) continue; const p = P[i], q = P[(i + 1) % n], d = norm([q[0] - p[0], q[1] - p[1]]), nn = [-d[1], d[0]]; planes.push({ n: nn, k: -(p[0] * nn[0] + p[1] * nn[1]), t, h0: +ed.off || 0, e: i }); } // nn hướng vào trong (đa giác ngược chiều kim đồng hồ)
       if (!planes.length) return { facets: [], planes, P };
       // z_i(p) = h0 + t * (n·p + k)  (khoảng cách có dấu tới đường biên, nhân độ dốc); mái = min các mặt (kiểu hông) — arrow đứng một mình là một mặt phẳng
       const facets = [], clip = (poly, A, B, c) => { /* giữ nửa mặt phẳng A(p) <= B(p) */ const out = [], m = poly.length, g = (p) => (A.h0 + A.t * (A.n[0] * p[0] + A.n[1] * p[1] + A.k)) - (B.h0 + B.t * (B.n[0] * p[0] + B.n[1] * p[1] + B.k)); for (let i = 0; i < m; i++) { const p = poly[i], q = poly[(i + 1) % m], gp = g(p), gq = g(q); if (gp <= 1e-9) out.push(p); if ((gp < -1e-9 && gq > 1e-9) || (gp > 1e-9 && gq < -1e-9)) { const r = gp / (gp - gq); out.push([p[0] + (q[0] - p[0]) * r, p[1] + (q[1] - p[1]) * r]); } } return out; };
