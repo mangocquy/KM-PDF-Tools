@@ -497,3 +497,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 /* vòng tròn mờ quanh nút 3D: trục quay để gọi các view (Top / Front / Right / Back / Bottom / Left) */
 .vctl{position:absolute}.vctl::before{content:'';position:absolute;left:50%;top:50%;width:var(--vcr,94px);height:var(--vcr,94px);transform:translate(-50%,-50%);border-radius:50%;border:2px solid rgba(47,111,223,.38);background:radial-gradient(circle,rgba(47,111,223,.10),rgba(47,111,223,.03));pointer-events:none;z-index:0}
 .vctl button{position:relative;z-index:1}
+.vctl::before{--vcr:86px;background:none;border:2px solid rgba(47,111,223,.45);box-shadow:0 0 0 3px transparent,0 0 0 5px rgba(47,111,223,.45)}
+.vctl::before{box-shadow:none;outline:2px solid rgba(47,111,223,.45);outline-offset:3px}
