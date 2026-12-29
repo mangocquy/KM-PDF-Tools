@@ -456,3 +456,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 
 .vsb{display:flex;align-items:center;gap:5px;height:22px;background:var(--bg);border:1px solid var(--line);border-radius:4px;color:var(--text);padding:0 6px;font-size:11px;cursor:pointer}.vsb:hover{border-color:#4f8fd6}.vsb i{font-style:normal;font-size:9px}
 .vsmenu{position:fixed;z-index:9999;min-width:210px;background:#fff;border:1px solid #9aa4b5;box-shadow:0 4px 14px rgba(0,0,0,.25);padding:3px 0;font-size:12px;color:#222}.vsmenu .vsi{display:flex;align-items:center;gap:9px;padding:4px 12px;cursor:pointer}.vsmenu .vsi:hover{background:#dbe8fb}.vsmenu .vsi.on{background:#c9ddf8;font-weight:600}.vsmenu .vss{height:1px;background:#c9ced6;margin:3px 0}
+
+/* ĐỒNG BỘ KÍCH THƯỚC ICON: cỡ lớn/thường = 32px, cỡ nhỏ (dòng, stack, menu) = 20px — mọi tab dùng chung */
+.bb svg,.bb svg.cic,.bb.big svg,.bb.big svg.cic{width:32px;height:32px}
+.rp[data-pl] .bb svg,.rp[data-pl] .bb svg.cic,.rp[data-pl="2"] .bb svg,.rp[data-pl="2"] .bb svg.cic,.rp.ico .bb svg,.rp.ico .bb svg.cic,.stk .bb svg,.stk .bb svg.cic,.stk .bb.ic svg,.stk .bb.ic svg.cic,.rmenu .bb svg,.rmenu .bb svg.cic{width:20px;height:20px}
