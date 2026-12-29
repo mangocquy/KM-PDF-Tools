@@ -2522,7 +2522,9 @@
   }
   function syncView() { syncTools(); renderVcb(); for (const b of $$('[data-view]')) b.classList.toggle('on', b.dataset.view === S.view); $('#stView').textContent = isSheet() ? (curSheet() ? curSheet().number + ' – ' + curSheet().name : '') : isSec() ? (curSec() ? curSec().name : '') : S.view === 'plan' ? 'Plan — ' + doc.level(S.planLevel).name : VIEWS[S.view]; }
   const prow = (l, v, cls) => '<tr><td class="pl">' + l + '</td><td class="pv' + (cls ? ' ' + cls : '') + '">' + v + '</td></tr>';
-  const psec = (title, rows, attr) => '<div class="psec"' + (attr || '') + '><div class="ph"><span>' + title + '</span><span class="car">▴</span></div><table class="pt">' + rows + '</table></div>';
+  /* mục mẹ co/giãn như Revit; với view: chỉ Graphics mở sẵn, các mục còn lại thu gọn */
+  S.pc = {}; let pvMode = false; const PV_COL = ['Underlay', 'Extents', 'Identity Data', 'Phasing', 'View to Sheet Positioning'];
+  const psec = (title, rows, attr) => { const col = S.pc[title] !== undefined ? S.pc[title] : (pvMode && PV_COL.includes(title)); return '<div class="psec' + (col ? ' pcol' : '') + '"' + (attr || '') + ' data-pt="' + title + '"><div class="ph"><span>' + title + '</span><span class="car">' + (col ? '▾' : '▴') + '</span></div>' + (col ? '' : '<table class="pt">' + rows + '</table>') + '</div>'; };
   function typeBar(selId, curId, many) {
     return '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.wall + '</svg></div><div class="psel"><div class="pk">Wall</div><select id="' + selId + '">' + (many ? '<option value="">— multiple groups, choose to merge —</option>' : '') + doc.groups.map((g) => '<option value="' + g.id + '"' + (g.id === curId && !many ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('') + '</select>' + (many ? '' : '<button class="btn" id="editType" data-gid="' + curId + '" title="Edit wall type: layers, materials, thickness">Edit type…</button>') + '</div></div>';
   }
@@ -2539,7 +2541,7 @@
         + prow('Detail Level', sc('detail', [['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp3.detail)) + prow('Parts Visibility', sc('partsVis', [['orig', 'Show Original'], ['parts', 'Show Parts'], ['both', 'Show Both']], vp3.partsVis))
         + prow('Visibility/Graphics Overrides', '<button class="pbtn" id="vvEdit">Edit...</button>') + prow('Graphic Display Options', btn('gdoEdit'))
         + prow('Discipline', sc('discipline', [['Architecture', 'Architecture'], ['Structure', 'Structure'], ['Coordination', 'Coordination']], vp3.discipline)) + prow('Show Hidden Lines', sc('hiddenLines', [['disc', 'By Discipline'], ['none', 'None'], ['all', 'All']], vp3.hiddenLines))
-        + prow('Default Analysis Display Style', sc('analysis', [['none', 'None']], 'none')) + prow('Show Grids', btn('sgEdit')) + prow('Sun Path', ck('sun', false, true)))
+        + prow('Default Analysis Display Style', sc('analysis', [['none', 'None']], 'none')) + prow('Sun Path', ck('sun', false, true)))
       + psec('Extents', prow('Crop View', ck('crop', vp3.cropOn)) + prow('Crop Region Visible', ck('cropShow', vp3.cropShow)) + prow('Annotation Crop', ck('annot', false, true))
         + prow('Far Clip Active', ck('farOn', vp3.farOn)) + prow('Far Clip Offset', '<input type="number" data-v3="farOff" step="1000" min="1" value="' + vp3.farOff + '"' + (vp3.farOn ? '' : ' disabled') + '>')
         + prow('Scope Box', '<select data-ex="scope3"><option value="0">None</option>' + doc.scopes.map((x) => '<option value="' + x.id + '"' + (x.id === doc.crop('3d').scope ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>')
@@ -2567,7 +2569,7 @@
       + prow('Orientation', sc('orient', [['project', 'Project North'], ['true', 'True North']], vp.orient)) + (plan ? prow('Wall Join Display', sc('wjd', [['all', 'Clean all wall joins'], ['same', 'Clean same type wall joins']], vp.wjd)) : '')
       + prow('Discipline', sc('discipline', [['Architecture', 'Architectural'], ['Structure', 'Structural'], ['Coordination', 'Coordination']], vp.discipline)) + prow('Show Hidden Lines', sc('hiddenLines', [['disc', 'By Discipline'], ['none', 'None'], ['all', 'All']], vp.hiddenLines))
       + prow('Color Scheme Location', sc('csLoc', [['bg', 'Background'], ['fg', 'Foreground']], vp.csLoc)) + prow('Color Scheme', '&lt;none&gt;', 'ro dis') + prow('System Color Schemes', btn('csEdit', true))
-      + prow('Default Analysis Display Style', sc('analysis', [['none', 'None']], 'none', true)) + prow('Sun Path', ck('sun', vp.sun)) + prow('Show Grids', btn('sgEdit')));
+      + prow('Default Analysis Display Style', sc('analysis', [['none', 'None']], 'none', true)) + prow('Sun Path', ck('sun', vp.sun)));
     if (plan) h += psec('Underlay', prow('Range: Base Level', sc('ulBase', [[0, 'None']].concat(doc.levels.filter((l) => l.id !== S.planLevel).map((l) => [l.id, l.name])), ulB)) + prow('Range: Top Level', ulB ? (ulUp ? esc(ulUp.name) : 'Unbounded') : 'None', 'ro dis') + prow('Underlay Orientation', sc('ulDir', [['down', 'Look down'], ['up', 'Look up']], up.ulDir, !ulB)));
     if (plan) h += psec('Extents', prow('Crop View', exc('on', cr.on)) + prow('Crop Region Visible', exc('show', cr.show, !cr.on)) + prow('Annotation Crop', exc('annot', cr.annot, !cr.on))
       + prow('View Range', btn('exVR')) + prow('Associated Level', esc(lvN), 'ro dis')
@@ -2983,7 +2985,7 @@
       const st = doc.stats(), plan = S.view === 'plan', vk = vkey(), vp = doc.viewProp(vk), lvN = doc.level(S.planLevel).name;
       const vsel = (k, opts, val) => '<select data-vp="' + k + '">' + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
       const vchk = (k, val) => '<input type="checkbox" data-vp="' + k + '"' + (val ? ' checked' : '') + '>';
-      if (S.view === '3d') h += props3d(); else h += propsView() + '<p class="hintp">Select <b>Wall</b> (Hotkey WA or W) or <b>Grid</b> (GR) in the Architecture tab to start drawing. Display Model, Underlay, View Range, Crop and Scope Box affect the drawing; the remaining properties are stored per view.</p>';
+      pvMode = true; try { if (S.view === '3d') h += props3d(); else h += propsView(); } finally { pvMode = false; } if (S.view !== '3d') h += '<p class="hintp">Select <b>Wall</b> (Hotkey WA or W) or <b>Grid</b> (GR) in the Architecture tab to start drawing. Display Model, Underlay, View Range, Crop and Scope Box affect the drawing; the remaining properties are stored per view.</p>';
     }
     props.innerHTML = h;
   }
@@ -3149,6 +3151,7 @@
     else if (c.contains('gt') || c.contains('gh')) { const v = parseFloat(String(t.value).replace(',', '.')); if (!(v > 0)) { t.value = c.contains('gt') ? doc.group(id).thickMm : doc.group(id).heightMm; return; } commit(() => doc.setGroup(id, c.contains('gt') ? { thickMm: v } : { heightMm: v })); if (doc.duplicateName(id)) toast('Group name "' + doc.group(id).name + '" duplicates another group. Use a different name to tell them apart.', 'err'); }
   });
   props.addEventListener('click', (e) => {
+    { const ph = e.target.closest('.psec > .ph'); if (ph) { const ps = ph.parentNode, k = ps.dataset.pt; S.pc[k] = !ps.classList.contains('pcol'); renderProps(); return; } }
     const t = e.target; if (t.id === 'vrEdit' || t.id === 'exVR') { openViewRange(); return; } if (t.id === 'exDC') { openDepthClip(); return; } if (t.id === 'exSC') { openScopes(); return; } if (t.id === 'scvv') { openScopeVis(S.scsel); return; } if (t.id === 'vvEdit') { openVV(); return; } if (t.id === 'gdoEdit') { openGDO(); return; } if (t.id === 'sgEdit') { openShowGrids(); return; } if (t.id === 'secEdit') { openSecBox(); return; } if (t.id === 'addGrp') { let g; commit(() => { g = newGroupFrom(S.cur); }); S.cur = g.id; renderAll(); return; }
     { const ip = t.closest && t.closest('[data-ifcpick]'); if (ip) return openIfcPicker(ip.dataset.ifcpick.split(' ')); }
     { const pm = t.closest && t.closest('[data-pmat]'); if (pm) { const pk = pm.dataset.pmat, P0 = doc.partOf(pk); if (P0) openMaterialBrowser({ pick: P0.mat, done: (nm) => { if (nm && nm !== P0.mat) commit(() => doc.setPartMat(pk, nm)); else renderProps(); } }); return; }

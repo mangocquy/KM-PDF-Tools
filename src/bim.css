@@ -467,3 +467,4 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .vrdlg .vrkey b{display:block;margin-bottom:4px}.vrdlg .vrsvg{width:330px;flex:none}.vrdlg .vrsvg svg{width:100%;display:block;border:1px solid #aab3c6}
 .vrdlg .vrf{flex:1;min-width:360px}.vrdlg .vrf td.o{width:50px;text-align:right}.vrdlg .vrf td:first-child{width:70px}
 .vrdlg .df{display:flex;gap:8px;align-items:center}
+.psec .ph{cursor:pointer;user-select:none}
