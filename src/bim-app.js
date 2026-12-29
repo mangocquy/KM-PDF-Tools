@@ -369,7 +369,6 @@
   }
   /* con trỏ có biểu tượng phụ cho các lệnh Modify: mũi tên + huy hiệu nhỏ ở góc dưới phải */
   const MODG = {
-    move: 'M8 1v14M1 8h14M8 1l-2 2M8 1l2 2M8 15l-2-2M8 15l2-2M1 8l2-2M1 8l2 2M15 8l-2-2M15 8l-2 2',
     copy: 'M5 5h8v8H5zM3 11V3h8',
     align: 'M3 2v12M3 5h10M3 8h6M3 11h8',
     rotate: 'M13 8a5 5 0 1 1-2-4M11 1v3h3',
@@ -382,7 +381,7 @@
     join: 'M6 10l4-4M4 8a3 3 0 0 1 0-4l1-1a3 3 0 0 1 4 0M12 8a3 3 0 0 1 0 4l-1 1a3 3 0 0 1-4 0',
     measure: 'M1 11L11 1l4 4L5 15zM4 8l2 2M7 5l2 2M10 2l2 2'
   };
-  const MODT = { move: 'move', copy: 'copy', align: 'align', mirpick: 'mirror', mirdraw: 'mirror', offset: 'offset', trim: 'trim', trimm: 'trim', split: 'split', splitg: 'split', array: 'array', paste: 'paste', joingeo: 'join', unjoingeo: 'join', jswitch: 'join', measure: 'measure', rotate: 'rotate' };
+  const MODT = { copy: 'copy', align: 'align', mirpick: 'mirror', mirdraw: 'mirror', offset: 'offset', trim: 'trim', trimm: 'trim', split: 'split', splitg: 'split', array: 'array', paste: 'paste', joingeo: 'join', unjoingeo: 'join', jswitch: 'join', measure: 'measure', rotate: 'rotate' };
   const _curCache = {};
   function toolCursor(t) {
     const g = MODG[MODT[t]]; if (!g) return null; if (_curCache[t]) return _curCache[t];
@@ -410,7 +409,7 @@
     if (sc && (w !== null || g !== null || el)) sc = 0; if (cr && cr[0] === 's') sc = S.scsel;
     if (w === S.hoverW && g === S.hoverG && el === S.hoverE && sc === (S.hoverS || 0) && cr === (S.hoverC || '')) return;
     const scChg = sc !== (S.hoverS || 0); S.hoverW = w; S.hoverG = g; S.hoverE = el; S.hoverS = sc; S.hoverC = cr; if (scChg && S.view === '3d') rebuildScopes(); applyHover();
-    canvas.style.cursor = toolCursor(S.tool) ? toolCursor(S.tool) : ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? 'pointer' : (S.tool === 'wall' || S.tool === 'grid' ? 'crosshair' : 'default');
+    canvas.style.cursor = S.tool === 'move' ? 'move' : toolCursor(S.tool) ? toolCursor(S.tool) : ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? 'pointer' : (S.tool === 'wall' || S.tool === 'grid' ? 'crosshair' : 'default');
   }
   canvas.addEventListener('pointerleave', () => { if (S.hoverW !== null || S.hoverG !== null || S.hoverE || S.hoverS) { S.hoverW = null; S.hoverG = null; S.hoverE = null; S.hoverS = 0; S.hoverC = ''; applyHover(); } });
   $('#bubbles').addEventListener('pointerover', (e) => { const b = e.target.closest('.bub'); if (b && S.tool === 'select') { S.hoverW = null; S.hoverG = +b.dataset.gid; applyHover(); } });
@@ -1750,7 +1749,7 @@
     if (S.tool === 'select' && S.view === '3d' && !nav) { const g3 = crop3GripAt(e); if (g3) { canvas.style.cursor = g3.e === 'l' || g3.e === 'r' ? 'ew-resize' : 'ns-resize'; S.cr3 = true; } else if (S.cr3) { S.cr3 = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'select' && S.view === 'plan' && !nav && !S.crd) { const cg = cropGripAt(e); if (cg) { canvas.style.cursor = cg.e === 'l' || cg.e === 'r' ? 'ew-resize' : 'ns-resize'; S.crCur = true; } else if (S.crCur) { S.crCur = false; canvas.style.cursor = 'default'; } }
     if (S.tool === 'section') { const rw = groundAt(e); if (rw) { S.gripRef = S.secp || null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
-    if ((S.tool === 'rooffp' || S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = snapPlan(e, rw); S.curP = sn.p; S.curRaw = rw; S.snap = sn; redraw(); } }
+    if ((S.tool === 'rooffp' || S.tool === 'column' || S.tool === 'floor' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer'].includes(S.tool)) && S.view !== 'level') { const rw = groundAt(e); if (rw) { if (S.tool === 'floor') S.gripRef = S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null; const sn = S.tool === 'rooffp' ? rfSnap(e, rw) : snapPlan(e, rw); S.curP = sn.p; S.curRaw = rw; S.snap = sn; redraw(); } }
     if ((S.tool === 'room' || S.tool === 'area') && S.view === 'plan') { const rw = groundAt(e); const pv = rw ? doc.faceAt(S.planLevel, rw, S.tool === 'room') : null; if (JSON.stringify(pv) !== JSON.stringify(S.rprev)) { S.rprev = pv; redraw(); } }
     const raw = groundAt(e); if (raw) $('#stPos').textContent = 'X: ' + f2(raw[0] / 1000) + '  Y: ' + f2(raw[1] / 1000);
     if (S.tool === 'grid' && raw) { S.gripRef = S.gshape === 'line' && S.gp && S.gp.length === 1 ? S.gp[0] : null; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; if (S.gp) previewGrid(); redraw(); }
@@ -1943,7 +1942,7 @@
   }
   function pickFile(accept, cb) { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.onchange = () => { const f = i.files[0]; if (f) cb(f); }; i.click(); }
   const odefOf = (k) => { if (S.ofam && doc.family(S.ofam.fam)) { const sz = doc._famOpenSize({ wall: 0, fam: S.ofam.fam, ftype: S.ofam.ftype, fp: {} }); return { w: sz.w, h: sz.h, sill: sz.sill }; } return S.odef[k]; };
-  function setTool(t) { S.ofam = null; if (S.rf && t !== 'rooffp') S.rf = null; if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); disposeGroup(mvOv); S.emv = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = toolCursor(t) || (['rooffp', 'wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'); if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
+  function setTool(t) { S.ofam = null; if (S.rf && t !== 'rooffp') S.rf = null; if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); disposeGroup(mvOv); S.emv = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = t === 'move' ? 'move' : toolCursor(t) || (['rooffp', 'wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'); if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
   function createSimilarSel() {
     if (S.sel.length === 1 && doc.wall(S.sel[0])) { const w = doc.wall(S.sel[0]); S.cur = w.grp; setTool('wall'); toast('Create Similar: draw a wall of the same type "' + doc.group(w.grp).name + '".'); return; }
     const k = S.esel; if (k && k[0] === 'o') { const o = doc.openings.find((q) => q.id === +k.slice(1)); if (o) { setTool(o.kind === 'door' ? 'door' : 'window'); toast('Create Similar: place ' + (o.kind === 'door' ? 'door' : 'window') + '.'); return; } }
@@ -3274,7 +3273,7 @@
     syncRibbon(); renderProps(); redraw();
   }
   function rfClick(e) {
-    const R = S.rf; if (!R) return; if (S.view !== 'plan') return toast('Sketch the roof in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), p = sn.p; S.curP = p;
+    const R = S.rf; if (!R) return; if (R.noClick) { R.noClick = false; return; } if (S.view !== 'plan') return toast('Sketch the roof in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = rfSnap(e, raw), p = sn.p; S.curP = p;
     const mk = (a, b) => ({ a: a.slice(), b: b.slice(), def: R.def, slope: R.slope, off: 0 });
     if (R.mode === 'sel') { rfPick(p, e.shiftKey || e.ctrlKey); return; }
     if (R.mode === 'line') {
@@ -3305,19 +3304,19 @@
     const R = S.rf; if (!R) return ''; let h = ''; const ln = (a, b, col, w, da) => '<path d="M' + fx(sp2(a)) + 'L' + fx(sp2(b)) + '" style="fill:none;stroke:' + col + ';stroke-width:' + w + ';' + (da ? 'stroke-dasharray:' + da + ';' : '') + 'vector-effect:non-scaling-stroke;stroke-linecap:round"/>';
     const sel = (i) => R.sel.includes(i);
     R.lines.forEach((l, i) => {
-      h += ln(l.a, l.b, sel(i) ? RF_SEL : RF_COL, sel(i) ? 3.5 : 2.5);
+      h += ln(l.a, l.b, sel(i) ? RF_SEL : RF_COL, sel(i) ? 2 : 1.2);
       if (l.def) { const m = [(l.a[0] + l.b[0]) / 2, (l.a[1] + l.b[1]) / 2], q = sp2(m), A = sp2(l.a), B = sp2(l.b), ex = B[0] - A[0], ey = B[1] - A[1], el = Math.hypot(ex, ey) || 1, tx = ex / el, ty = ey / el, cx = (R.cx !== undefined ? R.cx : null);
         /* hướng "ra ngoài" = phía xa tâm chu vi */ const ctr = sp2(rfCenter()), sgn = ((q[0] - ctr[0]) * -ty + (q[1] - ctr[1]) * tx) >= 0 ? 1 : -1, nx = -ty * sgn, ny = tx * sgn, d = 20, hh = 12, w = 14, col = sel(i) ? RF_SEL : RF_COL, P = (u, v) => (q[0] + tx * u + nx * v).toFixed(1) + ' ' + (q[1] + ty * u + ny * v).toFixed(1);
         h += '<path d="M' + P(-w, d) + 'L' + P(w, d) + 'L' + P(w, d - hh) + 'Z" style="fill:none;stroke:' + col + ';stroke-width:1.4;vector-effect:non-scaling-stroke;stroke-linejoin:round"/>';
         if (sel(i)) h += '<text x="' + (q[0] + tx * 0 + nx * (d + 14)).toFixed(1) + '" y="' + (q[1] + ny * (d + 14) + 4).toFixed(1) + '" text-anchor="middle" style="font:11px sans-serif;fill:' + RF_SEL + ';paint-order:stroke;stroke:#fff;stroke-width:3px">' + (Math.round(l.slope * 100) / 100) + '°</text>'; }
-      h += '<circle cx="' + sp2(l.a)[0].toFixed(1) + '" cy="' + sp2(l.a)[1].toFixed(1) + '" r="2.5" fill="' + RF_COL + '"/>';
+      h += '<circle cx="' + sp2(l.a)[0].toFixed(1) + '" cy="' + sp2(l.a)[1].toFixed(1) + '" r="1.8" fill="' + RF_COL + '"/>';
     });
-    if (R.arrow) { const a = R.arrow.a, b = R.arrow.b, col = R.selArrow ? RF_SEL : '#0e7490', A = sp2(a), B = sp2(b), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; h += ln(a, b, col, R.selArrow ? 3.5 : 2.5) + '<path d="M' + B[0] + ' ' + B[1] + 'L' + (B[0] - ux * 14 - uy * 6) + ' ' + (B[1] - uy * 14 + ux * 6) + 'L' + (B[0] - ux * 14 + uy * 6) + ' ' + (B[1] - uy * 14 - ux * 6) + 'Z" fill="' + col + '"/>'; }
+    if (R.arrow) { const a = R.arrow.a, b = R.arrow.b, col = R.selArrow ? RF_SEL : '#0e7490', A = sp2(a), B = sp2(b), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L; h += ln(a, b, col, R.selArrow ? 2 : 1.2) + '<path d="M' + B[0] + ' ' + B[1] + 'L' + (B[0] - ux * 14 - uy * 6) + ' ' + (B[1] - uy * 14 + ux * 6) + 'L' + (B[0] - ux * 14 + uy * 6) + ' ' + (B[1] - uy * 14 - ux * 6) + 'Z" fill="' + col + '"/>'; }
     if (S.curP) {
       if (R.mode === 'line' && R.p0) h += ln(R.p0, S.curP, RF_COL, 1.5, '6 4');
       if (R.mode === 'arrow' && R.p0) h += ln(R.p0, S.curP, '#0e7490', 1.5, '6 4');
       if (R.mode === 'rect' && R.p0) { const a = R.p0, b = S.curP, c = [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]]]; for (let i = 0; i < 4; i++) h += ln(c[i], c[(i + 1) % 4], RF_COL, 1.5, '6 4'); }
-      if (R.mode === 'walls') { const rp = S.curRaw || S.curP, w = rfWallAt(rp); if (w) { const l = rfWallLine(w, rp); h += ln(l.a, l.b, '#16a34a', 3, '8 5'); } }
+      if (R.mode === 'walls') { const rp = S.curRaw || S.curP, w = rfWallAt(rp); if (w) { const l = rfWallLine(w, rp); h += ln(l.a, l.b, '#16a34a', 1.6, '8 5'); } }
     }
     return '<g style="pointer-events:none">' + h + '</g>';
   }
@@ -3368,6 +3367,43 @@
   });
   CMD.roofFp = () => rfStart(null); CMD.editroof = roofEditSel; CMD.rffinish = rfFinish; CMD.rfcancel = () => rfCancel(false); CMD.rfdel = rfDelete;
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-rfm]'); if (b && S.rf) { S.rf.mode = b.dataset.rfm; S.rf.p0 = null; S.rf.first = null; syncRibbon(); renderProps(); redraw(); } });
+  /* bắt điểm khi phác thảo mái: góc + cạnh mặt tường, đầu mút nét đã vẽ; sau đó mới tới snap thường */
+  function rfSnap(e, raw) {
+    const sn = snapPlan(e, raw); if (e.altKey) return sn; const tol = 12 * mmPerPx(raw), R = S.rf; let best = null, bd = tol;
+    const pts = []; for (const w of doc.walls.filter(ph)) { if (w.bulge) continue; for (const q of doc.wallPolygon(w)) pts.push(q); }
+    if (R) for (const l of R.lines) { pts.push(l.a, l.b); }
+    for (const q of pts) { const d = MD.dist(q, raw); if (d < bd) { bd = d; best = q; } } if (best) return { p: best.slice(), kind: 'end' };
+    let eb = null; bd = tol;
+    for (const w of doc.walls.filter(ph)) { if (w.bulge) continue; const P = doc.wallPolygon(w); for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], q = MD.nearestOnSeg(raw, a, b), d = MD.dist(q, raw); if (d < bd) { bd = d; eb = q; } } }
+    if (eb) return { p: eb.slice(), kind: 'line' }; return sn;
+  }
+  /* kéo (di chuyển) nét footprint đang chọn: nét đơn → tịnh tiến vuông góc, hai nét kề co giãn theo; nhiều nét / mũi tên dốc → tịnh tiến */
+  let rfDrag = null;
+  function rfApplyDrag(delta) {
+    const R = S.rf, o = rfDrag.orig, L = R.lines; const sel = rfDrag.sel;
+    if (sel.length === 1 && !rfDrag.arrow) {
+      const i = sel[0], l0 = o.lines[i], d = norm2([l0.b[0] - l0.a[0], l0.b[1] - l0.a[1]]), n = [-d[1], d[0]], k = delta[0] * n[0] + delta[1] * n[1], a2 = [l0.a[0] + n[0] * k, l0.a[1] + n[1] * k], b2 = [l0.b[0] + n[0] * k, l0.b[1] + n[1] * k];
+      L[i].a = a2; L[i].b = b2;
+      o.lines.forEach((q, j) => { if (j === i) return; for (const end of ['a', 'b']) { const pt = q[end]; for (const [oe, ne] of [[l0.a, a2], [l0.b, b2]]) if (MD.dist(pt, oe) < 1) { const other = end === 'a' ? q.b : q.a, dq = norm2([pt[0] - other[0], pt[1] - other[1]]), h = lineHit(other, dq, a2, d); L[j][end] = h && MD.dist(h, ne) < 1e6 ? h : [pt[0] + n[0] * k, pt[1] + n[1] * k]; } } });
+      return;
+    }
+    const moved = []; sel.forEach((i) => moved.push(o.lines[i].a, o.lines[i].b));
+    L.forEach((l, j) => { const q = o.lines[j], sj = sel.includes(j); for (const end of ['a', 'b']) { const hit = sj || moved.some((m) => MD.dist(m, q[end]) < 1); l[end] = hit ? [q[end][0] + delta[0], q[end][1] + delta[1]] : q[end].slice(); } });
+    if (rfDrag.arrow && o.arrow) { R.arrow.a = [o.arrow.a[0] + delta[0], o.arrow.a[1] + delta[1]]; R.arrow.b = [o.arrow.b[0] + delta[0], o.arrow.b[1] + delta[1]]; }
+  }
+  const lineHit = (p1, d1, p2, d2) => { const den = d1[0] * d2[1] - d1[1] * d2[0]; if (Math.abs(den) < 1e-6) return null; const t = ((p2[0] - p1[0]) * d2[1] - (p2[1] - p1[1]) * d2[0]) / den; return [p1[0] + d1[0] * t, p1[1] + d1[1] * t]; };
+  function rfOverSel(raw) { const R = S.rf; if (!R || R.mode !== 'sel') return false; if (R.sel.some((i) => R.lines[i] && rfScreenDist(raw, R.lines[i].a, R.lines[i].b) < 7)) return true; return !!(R.selArrow && R.arrow && rfScreenDist(raw, R.arrow.a, R.arrow.b) < 7); }
+  canvas.addEventListener('pointerdown', (e) => {
+    const R = S.rf; if (S.tool !== 'rooffp' || !R || R.mode !== 'sel' || e.button !== 0 || e.shiftKey || e.ctrlKey) return; if (!R.sel.length && !R.selArrow) return; const raw = groundAt(e); if (!raw || !rfOverSel(raw)) return;
+    e.stopImmediatePropagation(); e.preventDefault(); const sn = rfSnap(e, raw); rfDrag = { start: sn.p, sel: R.sel.slice(), arrow: R.selArrow, orig: JSON.parse(JSON.stringify({ lines: R.lines, arrow: R.arrow })), moved: false }; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); canvas.style.cursor = 'move';
+  }, true);
+  canvas.addEventListener('pointermove', (e) => {
+    const R = S.rf; if (S.tool !== 'rooffp' || !R) return; const raw = groundAt(e); if (!raw) return;
+    if (rfDrag) { e.stopImmediatePropagation(); const sn = rfSnap(e, raw); const dl = [sn.p[0] - rfDrag.start[0], sn.p[1] - rfDrag.start[1]]; if (Math.hypot(dl[0], dl[1]) > 1 || rfDrag.moved) { rfDrag.moved = true; rfApplyDrag(dl); renderProps(); redraw(); } return; }
+    canvas.style.cursor = rfOverSel(raw) ? 'move' : (toolCursor(S.tool) || (R.mode === 'sel' ? 'default' : 'crosshair'));
+  }, true);
+  const rfDragEnd = (e) => { if (!rfDrag) return; const mv = rfDrag.moved; rfDrag = null; if (mv) { S.rf.noClick = true; setTimeout(() => { if (S.rf) S.rf.noClick = false; }, 0); } syncRibbon(); renderProps(); redraw(); };
+  canvas.addEventListener('pointerup', rfDragEnd, true); canvas.addEventListener('pointercancel', rfDragEnd, true);
   window.__bim = { famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
