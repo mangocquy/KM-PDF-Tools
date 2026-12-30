@@ -2371,7 +2371,7 @@
   }
   /* tường ellipse trơn: số mốc chia mỗi đoạn theo mức zoom (mỗi mảnh ≲ 5 px) → luôn nhìn như đường cong thật */
   function smTune() {
-    let mx = 0; for (const w of doc.walls) if (w.sme && w.bulge) mx = Math.max(mx, w.sme.ra, w.sme.rb); if (!mx) return;
+    let mx = 0; for (const w of doc.walls) if (w.bulge) { if (w.sme) mx = Math.max(mx, w.sme.ra, w.sme.rb); else { const A = doc.arcInfo(w); if (A) mx = Math.max(mx, A.r); } } if (!mx) return;
     const h = size()[1], half = S.view === '3d' ? V.dist * Math.tan((persp.fov * Math.PI / 180) / 2) : V.half, pxm = h / (2 * Math.max(1e-6, half)), k = Math.ceil(4 * (Math.PI * mx / 1000 * pxm / 5) / 90);
     let K = 4; while (K < k && K < 64) K *= 2; if (K !== (doc.smK || 4)) { doc.smK = K; rebuild(); renderAll(); }
   }

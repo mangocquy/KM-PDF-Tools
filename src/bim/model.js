@@ -353,16 +353,16 @@
     _tanOut(w, end) { if (!w.bulge) return null; const A = this.arcInfo(w); if (!A) return null; const sg = A.sw > 0 ? 1 : -1, th = A.a0 + (end === 'a' ? 0 : A.sw), t = [-Math.sin(th) * sg, Math.cos(th) * sg]; return end === 'a' ? t : [-t[0], -t[1]]; }
     /* phân số góc (0 = đầu a, 1 = đầu b) của bốn góc tường cong sau khi vát nối: {l0,l1,r0,r1}; mặc định 0/1 (cắt hướng tâm) */
     arcEnds(w) {
-      const F = this.arcFaces(w), E = { l0: 0, l1: 1, r0: 0, r1: 1 }; if (!F) return E; const fr = (q) => { let d = Math.atan2(q[1] - F.c[1], q[0] - F.c[0]) - F.a0; const sg = F.sw > 0 ? 1 : -1; d *= sg; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return sg * d / F.sw; };
-      const ja = this._join(w, 'a'), jb = this._join(w, 'b'); if (ja) { E.l0 = fr(ja.left); E.r0 = fr(ja.right); } if (jb) { E.l1 = fr(jb.right); E.r1 = fr(jb.left); } return E;
+      const F = this.arcFaces(w), E = { l0: 0, l1: 1, r0: 0, r1: 1 }; if (!F) return E; const fr = (q, end) => { const sg = F.sw > 0 ? 1 : -1, ref = end === 'b' ? F.sw : 0; let d = Math.atan2(q[1] - F.c[1], q[0] - F.c[0]) - F.a0 - ref; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return (ref + d) / F.sw; }; /* góc tính quanh chính đầu mút (không bị gập ở ±π khi nửa vòng tròn) */
+      const ja = this._join(w, 'a'), jb = this._join(w, 'b'); if (ja) { E.l0 = fr(ja.left, 'a'); E.r0 = fr(ja.right, 'a'); } if (jb) { E.l1 = fr(jb.right, 'b'); E.r1 = fr(jb.left, 'b'); } return E;
     }
     arcPt(A, r, f) { if (A.ell) { const q = this.ellPt(A.ell, this.ellParam(A, f), A.sw >= 0 ? A.r - r : r - A.r); return q.p; } const t = A.a0 + A.sw * f; return [A.c[0] + r * Math.cos(t), A.c[1] + r * Math.sin(t)]; }
-    arcSteps(A) { const n = Math.max(2, Math.ceil(Math.abs(A.sw) / (Math.PI / 90))); return A.ell ? Math.round(n * (this.smK || 4) / 4) : n; }
+    arcSteps(A) { const n = Math.max(2, Math.ceil(Math.abs(A.sw) / (Math.PI / 90))); return Math.round(n * (this.smK || 4) / 4); }
     /* đầu tường cong có chung điểm với tường khác (để khỏi vẽ nét đầu tường, ví dụ chỗ nối hai nửa của hình tròn) */
     capJoined(w, end) { const P = w[end]; return this.walls.some((o) => o !== w && (same(o.a, P) || same(o.b, P))); }
     addArcWall(a, b, via, grp) { const bu = bulgeFrom(a, b, via); if (bu === null) return null; const w = this.addWall(a, b, grp); if (w) w.bulge = bu; return w; }
     /* hình tròn = 2 nửa cung (bulge 1) nối nhau, không có đoạn thẳng nào */
-    addCircleWalls(c, r, a0, grp) { const p = [c[0] + r * Math.cos(a0), c[1] + r * Math.sin(a0)], q = [c[0] - r * Math.cos(a0), c[1] - r * Math.sin(a0)], w1 = this.addWall(p, q, grp), w2 = this.addWall(q, p, grp); if (w1) w1.bulge = 1; if (w2) w2.bulge = 1; return [w1, w2].filter(Boolean); }
+    addCircleWalls(c, r, a0, grp) { const p = [c[0] + r * Math.cos(a0), c[1] + r * Math.sin(a0)], q = [c[0] - r * Math.cos(a0), c[1] - r * Math.sin(a0)], w1 = this.addWall(p, q, grp), w2 = this.addWall(q, p, grp); const sm = (this.eseq = this.eseq || {}, this.eseq.sm = (this.eseq.sm || 0) + 1); for (const w of [w1, w2]) if (w) { w.bulge = 1; w.sm = 700000 + sm; } return [w1, w2].filter(Boolean); }
     /* ---- SỐ LIỆU NET như Revit: chỗ DUY NHẤT liệt kê mọi thứ khoét tường. Loại lỗ mở mới (cửa đặc biệt, vách kính, lỗ kỹ thuật…) chỉ cần thêm vào wallCuts ---- */
     wallCuts(w) {
       const out = []; for (const o of this.openingsOf(w.id)) out.push({ kind: o.kind, key: 'o' + o.id, area: o.w * o.h });
