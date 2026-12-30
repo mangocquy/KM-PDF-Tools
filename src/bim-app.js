@@ -2452,11 +2452,11 @@
   }
   /* kích thước tạm (xanh) của lỗ mở đang chọn: bấm vào số để gõ giá trị */
   function wcDims(c, W, f) {
-    const ts = c.pts.map((q) => q[0]), vs = c.pts.map((q) => q[1]), t0 = Math.min(...ts), t1 = Math.max(...ts), v0 = Math.min(...vs), v1 = Math.max(...vs), o1 = v0 - 350, o2 = v0 - 750, out = [];
-    out.push({ k: 'width', a: [t0, o1], b: [t1, o1], val: t1 - t0, e: [[t0, v0], [t1, v0]] });
+    const ts = c.pts.map((q) => q[0]), vs = c.pts.map((q) => q[1]), t0 = Math.min(...ts), t1 = Math.max(...ts), v0 = Math.min(...vs), v1 = Math.max(...vs), o2 = v0 - 750, out = []; /* một chuỗi kích thước thẳng hàng: trái | rộng | phải cùng một hàng; bệ | cao cùng một cột */
+    out.push({ k: 'width', a: [t0, o2], b: [t1, o2], val: t1 - t0, e: [[t0, v0], [t1, v0]] });
     if (t0 > 0.5) out.push({ k: 'left', a: [0, o2], b: [t0, o2], val: t0, e: [[0, v0], [t0, v0]] });
     if (f.L - t1 > 0.5) out.push({ k: 'right', a: [t1, o2], b: [f.L, o2], val: f.L - t1, e: [[t1, v0], [f.L, v0]] });
-    out.push({ k: 'height', a: [t0 - 350, v0], b: [t0 - 350, v1], val: v1 - v0, e: [[t0, v0], [t0, v1]] });
+    out.push({ k: 'height', a: [t0 - 750, v0], b: [t0 - 750, v1], val: v1 - v0, e: [[t0, v0], [t0, v1]] });
     if (v0 > 0.5) out.push({ k: 'bot', a: [t0 - 750, 0], b: [t0 - 750, v0], val: v0, e: [[t0, 0], [t0, v0]] });
     for (const d of out) { const A = wcScr(W, f, d.a), B = wcScr(W, f, d.b); d.A = A; d.B = B; d.m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; d.ea = wcScr(W, f, d.e[0]); d.eb = wcScr(W, f, d.e[1]); } return out;
   }
