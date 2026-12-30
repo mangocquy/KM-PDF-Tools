@@ -1156,8 +1156,8 @@
       const nrm = (p, q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / L * sg, -(q[0] - p[0]) / L * sg]; };
       for (let i = 0; i < n && (vis0 || e.on); i++) {
         const v = P[i], pv = P[(i + n - 1) % n], nx = P[(i + 1) % n], n1 = nrm(pv, v), n2 = nrm(v, nx), turn = n1[0] * n2[0] + n1[1] * n2[1]; if (turn < Math.cos(25 * Math.PI / 180)) continue; /* góc gấp đã có nét thường */
-        const f1 = n1[0] * (cx - v[0]) + n1[1] * (cy - v[1]), f2 = n2[0] * (cx - v[0]) + n2[1] * (cy - v[1]); if (f1 * f2 >= 0) continue;
-        pos.setXYZ(m++, v[0] * MM, e.z0 * MM + 0.003, -v[1] * MM); pos.setXYZ(m++, v[0] * MM, e.z1 * MM, -v[1] * MM);
+        if (((v[0] - pv[0]) * (nx[1] - v[1]) - (v[1] - pv[1]) * (nx[0] - v[0])) * sg <= 0) continue; /* chỉ mặt lồi (ngoài cùng); mặt lõm bên trong không tạo nét bao */ const f1 = n1[0] * (cx - v[0]) + n1[1] * (cy - v[1]), f2 = n2[0] * (cx - v[0]) + n2[1] * (cy - v[1]); if (f1 * f2 >= 0) continue;
+        const ox = (n1[0] + n2[0]) / 2 * 4, oy = (n1[1] + n2[1]) / 2 * 4; /* đẩy nét ra ngoài 4 mm để không bị mặt tường che (z-fighting) */ pos.setXYZ(m++, (v[0] + ox) * MM, e.z0 * MM + 0.003, -(v[1] + oy) * MM); pos.setXYZ(m++, (v[0] + ox) * MM, e.z1 * MM, -(v[1] + oy) * MM);
       }
       pos.needsUpdate = true; e.ln.geometry.setDrawRange(0, m); e.ln.visible = m > 0;
     }
