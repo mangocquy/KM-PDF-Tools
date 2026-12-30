@@ -578,11 +578,14 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 
 .rp .ropt{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 8px;font-size:12px}.rp .ropt label{white-space:nowrap;display:flex;align-items:center;gap:4px}.rp .ropt select,.rp .ropt input[type=number]{font-size:12px;height:20px}
 /* kích thước tạm kiểu Revit: chữ xanh không khung, xoay theo đường dim; nút ⊢⊣ đổi thành dim cố định */
-#tdim .tdv:not(.ed){background:none;border:0;border-radius:2px;padding:0 2px;color:#1d4fd8;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;font:12px Arial,sans-serif}
+#tdim .tdv:not(.ed){background:none;border:0;border-radius:2px;padding:0 2px;color:#1d4fd8 !important;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;font:12px Arial,sans-serif}
 #tdim .tdv:not(.ed):not(.ro):hover{background:rgba(255,255,255,.85);outline:1px solid #6aa6ff}
 #tdim .tdperm{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);background:none;border:0;padding:2px;cursor:pointer;line-height:0;border-radius:2px}
 #tdim .tdperm:hover{background:rgba(255,255,255,.9);outline:1px solid #6aa6ff}
 #tdim .tdperm svg{position:static;inset:auto;width:18px;height:10px}
+/* cửa / cửa sổ đang chọn: xanh đậm, nét dày hơn như Revit */
+#planSvg .pw.opn.sel path.pl,#planSvg .pw.opn.sel .arc{stroke:#1f55e0;stroke-width:calc(var(--lwp,1.1) * 1.9)}
+#planSvg .pw.opn.sel .arc{stroke-width:calc(var(--lwp,1.1) * 1.3)}
 
 </style>
 </head>
@@ -1367,7 +1370,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
     wcut(id) { return (this.wcuts || []).find((c) => c.id === id); },
     /* lỗ mở vẽ tự do trên mặt tường: pts = [[t (mm dọc tường từ đầu a), v (mm trên đáy tường)], ...] */
-    addWallCut(wallId, pts) { const w = this.wall(wallId); if (!w || !pts || pts.length < 3 || Math.abs(shoelace(pts)) < 1) return null; if (!this.wcuts) this.wcuts = []; const id = (this.eseq.wcut = (this.eseq.wcut || 0) + 1), c = { id, wall: wallId, pts: pts.map((p) => [p[0], p[1]]) }; this.wcuts.push(c); return c; },
+    addWallCut(wallId, pts) { const w = this.wall(wallId); if (!w || !pts || pts.length < 3 || Math.abs(shoelace(pts)) < 1) return null; if (!this.wcuts) this.wcuts = []; const lim = this.cutLimits(w), q = pts.map((p) => [Math.max(lim[0], Math.min(lim[1], p[0])), p[1]]); if (Math.abs(shoelace(q)) < 1 || Math.max(...q.map((p) => p[0])) - Math.min(...q.map((p) => p[0])) < 100) return null; const id = (this.eseq.wcut = (this.eseq.wcut || 0) + 1), c = { id, wall: wallId, pts: q }; this.wcuts.push(c); return c; },
+    /* lỗ mở tường không được lấn vào vùng nối góc (phần tường vuông góc chiếm chỗ): giới hạn [lo, hi] theo t */
+    cutLimits(w) { const L = this.length(w); let lo = 0, hi = L; for (const z of this.openZones(w.id)) { if (z[0] <= 1 && z[1] > lo) lo = z[1]; if (z[1] >= L - 1 && z[0] < hi) hi = z[0]; } return hi - lo > 20 ? [lo, hi] : [0, L]; },
+    cutPts(c) { const w = this.wall(c.wall); if (!w) return c.pts; const [lo, hi] = this.cutLimits(w); return c.pts.map((p) => [Math.max(lo, Math.min(hi, p[0])), p[1]]); },
     removeWallCut(id) { const n = (this.wcuts || []).length; this.wcuts = (this.wcuts || []).filter((c) => c.id !== id); return n !== this.wcuts.length; },
     /* trừ các lỗ vẽ tự do khỏi các mảnh tường: cắt theo dải t, mỗi dải còn phần dưới + phần trên (đáy/đỉnh xiên tuyến tính) */
     _cutWallCuts(w, pieces) {
@@ -1378,7 +1384,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const mk = (n, a, b, zt, zb) => { const Q = n.q.poly, ta0 = n.ta, tb0 = n.tb, side = (t) => [at(Q[0], Q[1], t), at(Q[3], Q[2], t)]; const A = side(a), B = side(b), poly = [A[0], B[0], B[1], A[1]], pc = Object.assign({}, n.q, { poly });
         if (Math.abs(zt[0] - zt[1]) > 0.5 || Math.abs(zb[0] - zb[1]) > 0.5) { pc.ta = a; pc.tb = b; pc.zt = zt; pc.zb = zb; pc.z0 = Math.min(zb[0], zb[1]); pc.z1 = Math.max(zt[0], zt[1]); } else { delete pc.ta; delete pc.tb; delete pc.zt; delete pc.zb; pc.z0 = zb[0]; pc.z1 = zt[0]; } return pc; };
       let cur = pieces.map(norm);
-      for (const c of cuts) for (const T of triangulate(c.pts.map((p) => [p[0], zw.z0 + p[1]]))) {
+      for (const c of cuts) for (const T of triangulate(this.cutPts(c).map((p) => [p[0], zw.z0 + p[1]]))) {
         const tr = (t) => { const r = []; for (let i = 0; i < 3; i++) { const a = T[i], b = T[(i + 1) % 3]; if ((a[0] <= t && b[0] >= t) || (b[0] <= t && a[0] >= t)) { if (Math.abs(b[0] - a[0]) < 1e-9) { r.push(a[1], b[1]); } else r.push(a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])); } } return r.length ? [Math.min(...r), Math.max(...r)] : null; };
         const tmin = Math.min(T[0][0], T[1][0], T[2][0]), tmax = Math.max(T[0][0], T[1][0], T[2][0]), br0 = [T[0][0], T[1][0], T[2][0]], out = [];
         for (const n of cur) { if (n.tb <= tmin + 0.01 || n.ta >= tmax - 0.01) { out.push(n); continue; }
@@ -4441,14 +4447,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         placeCamera(); const sp = (q) => proj3(q[0], q[1], 0), C = sp(F.c), q = F.sw > 0 ? 0.3 : 0.3, Pr = sp(doc.arcPt(F, F.r, q)), px = mmPerPx(F.c), ln = (a, b, c) => '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" class="' + c + '"/>';
         const svg = ln(C, Pr, 'dl') + '<circle cx="' + C[0].toFixed(1) + '" cy="' + C[1].toFixed(1) + '" r="3"/><circle cx="' + Pr[0].toFixed(1) + '" cy="' + Pr[1].toFixed(1) + '" r="3"/>', lm = [(C[0] + Pr[0]) / 2, (C[1] + Pr[1]) / 2];
         const rOut = Math.max(F.rl, F.rr) + px * 14, Bp = sp(doc.arcPt(F, rOut, 0.5)), Bq = sp(doc.arcPt(F, rOut + 100, 0.5)), ang = Math.atan2(Bq[1] - Bp[1], Bq[0] - Bp[0]) * 180 / Math.PI;
-        html = '<svg>' + svg + '</svg><button class="tdv" data-td="rad" title="Radius (click to edit)" style="left:' + lm[0].toFixed(0) + 'px;top:' + lm[1].toFixed(0) + 'px">' + tdFmt(F.r) + '</button>'
+        html = '<svg>' + svg + '</svg>' + tdLab(lm, F.r, 'rad', 'title="Radius (click to edit)"', C, Pr)
           + '<button class="tdf" data-td="flip" title="Flip the wall\'s interior / exterior faces" style="left:' + Bp[0].toFixed(0) + 'px;top:' + Bp[1].toFixed(0) + 'px"><svg viewBox="-10 -10 20 20" width="18" height="18" style="transform:rotate(' + (ang + 90).toFixed(0) + 'deg)"><path d="M0 -8V8M-4 -4L0 -8L4 -4M-4 4L0 8L4 4" fill="none" stroke="#6aa6ff" stroke-width="1.8"/></svg></button>';
       }
     }
     if ((S.tool === 'split' || S.tool === 'splitg') && S.hoverW !== null && S.pvP && (S.view === 'plan' || S.view === '3d') && !S.tdEdit) { /* kích thước tạm chạy theo đường cắt: từ đầu a và đến đầu b */
       const w = doc.wall(S.hoverW); if (w) { placeCamera(); const L = doc.length(w), t = doc.tOnWall(w, S.pvP), g = S.tool === 'splitg' ? S.sgap / 2 : 0, u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], E = doc.edges(w), mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], px = mmPerPx(mid), z0 = S.view === '3d' ? doc.wallZ(w).z0 : 0, d0 = E.eL + px * 26;
         const P = (tt, d) => proj3(w.a[0] + u[0] * tt + n[0] * d, w.a[1] + u[1] * tt + n[1] * d, z0), ln = (p, q, c) => '<line x1="' + p[0].toFixed(1) + '" y1="' + p[1].toFixed(1) + '" x2="' + q[0].toFixed(1) + '" y2="' + q[1].toFixed(1) + '" class="' + c + '"/>', dot = (p) => '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3"/>';
-        let svg = '', lb = ''; const seg = (t0, t1) => { if (t1 - t0 < 1) return; const A0 = P(t0, E.eL), B0 = P(t1, E.eL), A1 = P(t0, d0), B1 = P(t1, d0), m = [(A1[0] + B1[0]) / 2, (A1[1] + B1[1]) / 2]; svg += ln(A0, A1, 'ext') + ln(B0, B1, 'ext') + ln(A1, B1, 'dl') + dot(A1) + dot(B1); lb += '<span class="tdv ro" style="left:' + m[0].toFixed(0) + 'px;top:' + m[1].toFixed(0) + 'px">' + tdFmt(t1 - t0) + '</span>'; };
+        let svg = '', lb = ''; const seg = (t0, t1) => { if (t1 - t0 < 1) return; const A0 = P(t0, E.eL), B0 = P(t1, E.eL), A1 = P(t0, d0), B1 = P(t1, d0), m = [(A1[0] + B1[0]) / 2, (A1[1] + B1[1]) / 2]; svg += ln(A0, A1, 'ext') + ln(B0, B1, 'ext') + ln(A1, B1, 'dl') + dot(A1) + dot(B1); lb += tdLab(m, t1 - t0, '', '', A1, B1, 'ro'); };
         seg(0, Math.max(0, t - g)); seg(Math.min(L, t + g), L);
         html = '<svg>' + svg + '</svg>' + lb; }
     }
@@ -4465,7 +4471,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const DRAW_TOOLS = new Set(['wall', 'grid', 'mline', 'ref', 'railing', 'stair', 'sep', 'section', 'curtain', 'shaft', 'floor', 'column', 'comp', 't3d', 'measure', 'face', 'dormer', 'mgroup', 'cgrid', 'cmull', 'move', 'copy'].concat(Object.keys(NOTE_T)));
   /* kích thước tạm khi vẽ: chiều dài đoạn đang vẽ + khoảng cách từ con trỏ tới vật thể gần nhất */
   function previewDimsHtml(ref, p) {
-    let svg = '', btn = ''; const f = (v) => v.toFixed(1), ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>', lab = (a, v) => '<button class="tdv ro" style="left:' + a[0].toFixed(0) + 'px;top:' + a[1].toFixed(0) + 'px">' + tdFmt(v) + '</button>';
+    let svg = '', btn = ''; const f = (v) => v.toFixed(1), ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>', lab = (a, v, p0, p1) => tdLab(a, v, '', '', p0, p1, 'ro');
     if (ref && MD.dist(ref, p) > 1) {
       const arc = angleArcHtml(ref, p); svg += arc.replace(/^<svg>|<\/svg>$/g, '');
       const A = toScreen(ref), B = toScreen(p), len = Math.hypot(B[0] - A[0], B[1] - A[1]);
@@ -4473,7 +4479,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const ux = (B[0] - A[0]) / len, uy = (B[1] - A[1]) / len, rx = B[0] >= A[0] ? 1 : -1; let nx = -uy, ny = ux; const dr = nx * rx; if (Math.abs(dr) > 1e-3 ? dr > 0 : ny < 0) { nx = -nx; ny = -ny; }
         const o = 34, A2 = [A[0] + nx * o, A[1] + ny * o], B2 = [B[0] + nx * o, B[1] + ny * o];
         svg += ln(A, [A[0] + nx * (o + 6), A[1] + ny * (o + 6)], 'ext') + ln(B, [B[0] + nx * (o + 6), B[1] + ny * (o + 6)], 'ext') + ln(A2, B2, 'dl') + dot(A2) + dot(B2);
-        btn += lab([(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2], MD.dist(ref, p));
+        btn += lab([(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2], MD.dist(ref, p), A2, B2);
       }
     }
     /* vật thể gần nhất (tường, lưới trục, mặt phẳng tham chiếu), bỏ các đoạn nối với điểm đầu đang vẽ */
@@ -4900,7 +4906,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   function openingGenHtml() {
     const F = opnFrame(); if (!F) return ''; placeCamera(); const f1 = (v) => v.toFixed(1), ln = (a, b, c) => '<line x1="' + f1(a[0]) + '" y1="' + f1(a[1]) + '" x2="' + f1(b[0]) + '" y2="' + f1(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '" r="3"/>';
-    let svg = '', btn = ''; const dim = (A, B, A0, B0, val, key) => { svg += ln(A0, A, 'ext') + ln(B0, B, 'ext') + ln(A, B, 'dl') + dot(A) + dot(B); btn += '<button class="tdv" data-opd="' + key + '" style="left:' + ((A[0] + B[0]) / 2).toFixed(0) + 'px;top:' + ((A[1] + B[1]) / 2).toFixed(0) + 'px">' + tdFmt(val) + '</button>'; };
+    let svg = '', btn = ''; const dim = (A, B, A0, B0, val, key) => { svg += ln(A0, A, 'ext') + ln(B0, B, 'ext') + ln(A, B, 'dl') + dot(A) + dot(B); btn += tdLab([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], val, '', 'data-opd="' + key + '"', A, B); };
     const mm = mmPerPx([F.kind === 'g' ? (F.x0 + F.x1) / 2 : 0, F.kind === 'g' ? (F.y0 + F.y1) / 2 : 0]), off = 34 * mm;
     if (F.kind === 'g') {
       const { x0, x1, y0, y1, P } = F, yb = y0 - off, xr = x1 + off;
@@ -4946,7 +4952,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (const z of doc.openZones(w.id)) { if (z[1] <= tl + 0.5) lb = Math.max(lb, z[1]); if (z[0] >= tr - 0.5) rb = Math.min(rb, z[0]); }
     for (const x of doc.openingsOf(w.id)) { if (x.id === o.id) continue; if (x.t + x.w / 2 <= tl + 0.5) lb = Math.max(lb, x.t + x.w / 2); if (x.t - x.w / 2 >= tr - 0.5) rb = Math.min(rb, x.t - x.w / 2); }
     placeCamera(); const f = (v) => v.toFixed(1), off = g.eL + 80, at = (t, z, d) => proj3(w.a[0] + g.u[0] * t + g.n[0] * (d === undefined ? off : d), w.a[1] + g.u[1] * t + g.n[1] * (d === undefined ? off : d), z);
-    const ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>', lab = (a, b, v) => '<button class="tdv ro" style="left:' + ((a[0] + b[0]) / 2).toFixed(0) + 'px;top:' + ((a[1] + b[1]) / 2).toFixed(0) + 'px">' + tdFmt(v) + '</button>';
+    const ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>', lab = (a, b, v) => tdLab([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v, '', '', a, b, 'ro');
     let svg = '', btn = ''; const dim = (A, B, v) => { if (v < 1) return; svg += ln(A, B, 'dl') + dot(A) + dot(B); btn += lab(A, B, v); };
     const zh = g.z1, zs = g.z0; /* ngang: đo ở cao độ đỉnh ô cửa, nằm trên mặt ngoài tường */
     dim(at(lb, zh), at(tl, zh), tl - lb); dim(at(tr, zh), at(rb, zh), rb - tr);
@@ -6070,7 +6076,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function wcPlanGaps(w, zAbs) {
     const out = { gaps: [], sill: [] }; if (!w || w.bulge) return out; const cs = (doc.wcuts || []).filter((c) => c.wall === w.id); if (!cs.length) return out; const zc = zAbs - doc.wallZ(w).z0;
     for (const c of cs) {
-      const P = c.pts, xs = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[1] <= zc) !== (b[1] <= zc)) xs.push(a[0] + (b[0] - a[0]) * (zc - a[1]) / (b[1] - a[1])); }
+      const P = doc.cutPts(c), xs = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[1] <= zc) !== (b[1] <= zc)) xs.push(a[0] + (b[0] - a[0]) * (zc - a[1]) / (b[1] - a[1])); }
       xs.sort((x, y) => x - y); const vmin = Math.min(...P.map((q) => q[1]));
       for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > 1) { out.gaps.push([xs[i], xs[i + 1]]); if (vmin > 1) out.sill.push([xs[i], xs[i + 1]]); }
     }
@@ -6096,7 +6102,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function wcFinish() {
     const C = S.wc; if (!C) return; if (C.step !== 'draw') return toast('Pick a wall first.', 'err'); if (C.mode === 'line' && C.pts.length >= 3) { C.loops.push(C.pts); C.pts = []; }
     if (!C.loops.length) return toast('Sketch a closed shape on the wall first (Line / Rectangle / Polygon / Circle / Arc).', 'err');
-    let n = 0; commit(() => { for (const l of C.loops) if (doc.addWallCut(C.wall, l)) n++; }); const wid = C.wall; setTool('select'); setSel([wid]); toast(n + ' wall opening' + (n > 1 ? 's' : '') + ' created.', 'ok');
+    let n = 0; commit(() => { for (const l of C.loops) if (doc.addWallCut(C.wall, l)) n++; }); const wid = C.wall; setTool('select'); setSel([wid]); if (n) toast(n + ' wall opening' + (n > 1 ? 's' : '') + ' created.', 'ok'); else toast('The opening lies in the wall corner (the joined area of two walls). Sketch it away from the corner.', 'err');
   }
   function wcSvg() {
     const C = S.wc; if (!C || C.step !== 'draw') return ''; const W = doc.wall(C.wall); if (!W) return ''; const f = wcFrame(W), P = (q) => wcScr(W, f, q), F = (q) => { const a = P(q); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }; let h = '';
@@ -6695,6 +6701,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     CTX.sel = { label: 'Modify | Walls', get panels() { return [CTX_SEL, ...MODSTD(), { label: 'Mode', btns: [{ label: 'Edit Profile', ico: 'm_profile', cmd: 'wprofile', big: true, title: 'Edit the wall shape in elevation: drag the top / bottom edge points (select one wall first)' }, { label: 'Reset Profile', ico: 'm_resetprof', cmd: 'wresetprof', big: true, title: 'Return the wall to its original rectangular profile' }] }, { label: 'Modify Wall', btns: [{ label: 'Wall Opening', ico: 'm_wallop', cmd: 'wallcut', big: true, title: 'Cut a rectangular opening in the wall (no door / window)' }, { label: 'Attach', ico: 'm_atop', cmd: 'attachtop', menu: 'wattach', big: true, title: 'Attach Top / Base: attach the selected wall to a floor / ceiling / roof' }, { label: 'Detach', ico: 'm_detach', cmd: 'detachwalls', menu: 'wdetach', big: true, title: 'Detach Top / Base: release the wall from the floor / roof' }] }]; } };
     const hostCtx = (lab) => ({ label: 'Modify | ' + lab, get panels() { return [CTX_SEL, ...MODSTD(), { label: 'Mode', btns: [{ label: 'Edit Family', ico: 'component', soon: true, big: true, title: 'Edit Family: not available yet' }] }, { label: 'Host', btns: [{ label: 'Pick New Host', ico: 'pickhost', cmd: 'pickhost', tool: 'pickhost', big: true, title: 'Pick New Host: click another wall to move the ' + lab.toLowerCase().slice(0, -1) + ' onto it' }] }]; } });
     CTX.dorsel = hostCtx('Doors'); CTX.winsel = hostCtx('Windows');
+    /* các loại đối tượng khác: cùng bộ panel Modify, thêm panel riêng của loại đó */
+    const elCtx = (lab, extra) => ({ label: 'Modify | ' + lab, get panels() { return [CTX_SEL, ...MODSTD(), ...(extra ? extra() : [])]; } });
+    CTX.esel = elCtx('Component'); CTX.colsel = elCtx('Columns'); CTX.stairsel = elCtx('Stairs'); CTX.railsel = elCtx('Railings'); CTX.roomsel = elCtx('Rooms'); CTX.areasel = elCtx('Areas');
+    CTX.ceilsel = elCtx('Ceilings'); CTX.toposel = elCtx('Toposolids'); CTX.masssel = elCtx('Mass');
+    CTX.flrsel = elCtx('Floors', () => [{ label: 'Create', btns: [{ label: 'Railing', ico: 'railing', cmd: 'railFloor', big: true, title: 'Floor railing: create a railing around the edge of the selected floor' }] }]);
+    CTX.rsel = elCtx('Roofs', () => [{ label: 'Mode', btns: [{ label: 'Edit Footprint', ico: 'roof', cmd: 'editroof', big: true, title: 'Edit the roof boundary, which edges define slope, and the slope arrow' }] }]);
+    window.__eselMode = (k) => { const c = k[0]; if (c === 'o') { const o = doc.opening(+k.slice(1)); return o ? (o.kind === 'door' ? 'dorsel' : 'winsel') : 'esel'; } if (c === 'f') { const f = doc.floor(+k.slice(1)), b = f && f.sub; return b === 'roof' ? 'rsel' : b === 'ceiling' ? 'ceilsel' : b === 'topo' ? 'toposel' : b === 'mass' ? 'masssel' : b ? 'esel' : 'flrsel'; } return { c: 'colsel', t: 'stairsel', r: 'railsel', m: 'roomsel', a: 'areasel' }[c] || 'esel'; };
     CTX.msplit = { label: 'Modify | Split', get panels() { return [CTX_SEL, ...MODSTD(), { label: 'Adjustments', btns: [{ html: '<div class="ropt"><label class="ck"><input type="checkbox" disabled> Delete Inner Segment</label></div>' }] }]; } };
     CTX.msplitg = { label: 'Modify | Split Elements With Gap', get panels() { return [CTX_SEL, ...MODSTD(), { label: 'Constraints', btns: [{ html: '<div class="ropt"><label>Joint Gap: <input data-sgap="1" type="number" step="10" min="1" value="' + S.sgap + '"></label></div>' }] }]; } };
   };
@@ -6764,7 +6777,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const CPL = { mline: 'Place Model Line', ref: 'Place Reference Plane', t3d: 'Place 3D Text', mgroup: 'Create Group', shaft: 'Create Shaft Opening Sketch', face: 'Opening by Face', dormer: 'Dormer Opening', curtain: 'Place Curtain Wall', cgrid: 'Place Curtain Grid', cmull: 'Place Mullion', mbf: 'Model by Face', lcont: 'Label Contours', room: 'Place Room', area: 'Place Area', sep: 'Place Room Separation', stair: 'Create Stair', railing: 'Create Railing Path', comp: 'Place Component' };
   const ctxLabel = (mode) => (mode === 'cplace' && CPL[S.tool] ? 'Modify | ' + CPL[S.tool] : CTX[mode].label);
   function syncRibbon() {
-    const MODCTX = { align: 'malign', split: 'msplit', splitg: 'msplitg' }, mode = MODCTX[S.tool] || (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw' && S.view === '3d' ? 'wcut' : S.tool === 'rooffp' && S.rf ? (S.rf.open ? 'ofp' : 'rfp') : S.tool === 'wall' ? 'place' : S.tool === 'door' ? 'oplace' : S.tool === 'window' ? 'wplace' : S.tool === 'comp' ? 'compl' : S.tool === 'column' ? 'colpl' : S.tool === 'stair' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'mbf', 'lcont'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? (S.esel[0] === 'f' && (doc.floor(+S.esel.slice(1)) || {}).sub === 'roof' ? 'rsel' : S.esel[0] === 'o' && doc.opening(+S.esel.slice(1)) ? (doc.opening(+S.esel.slice(1)).kind === 'door' ? 'dorsel' : 'winsel') : 'esel') : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null)), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
+    const MODCTX = { align: 'malign', split: 'msplit', splitg: 'msplitg' }, mode = MODCTX[S.tool] || (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw' && S.view === '3d' ? 'wcut' : S.tool === 'rooffp' && S.rf ? (S.rf.open ? 'ofp' : 'rfp') : S.tool === 'wall' ? 'place' : S.tool === 'door' ? 'oplace' : S.tool === 'window' ? 'wplace' : S.tool === 'comp' ? 'compl' : S.tool === 'column' ? 'colpl' : S.tool === 'stair' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'mbf', 'lcont'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? window.__eselMode(S.esel) : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null)), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
     if (!mode && MODSTAY.has(S.tool) && S.rt !== 'mod') showTab('mod');
     if (mode !== S.ctx) {
       if (mode) { tab.hidden = false; tab.textContent = ctxLabel(mode); pane.innerHTML = CTX[mode].panels.map(panelHtml).join(''); injectIcons(pane); for (const b of $$('.rtab[data-rtab=ctx] [data-tool]')) b.classList.toggle('on', b.dataset.tool === S.tool); if (!S.ctx && S.rt !== 'ctx') S.prevRt = S.rt; showTab('ctx'); }
@@ -6993,6 +7006,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       h += psec('Material & Structure', prow('Material', matSel()) + prow('Structure', pk('struct', !!E.struct)))
         + psec('Dimensions (calculated)', prow('Section', m2(ar) + ' m²', 'ro') + prow('Actual height (mm)', Math.round(z.z1 - z.z0), 'ro') + prow('Volume', m3(ar * (z.z1 - z.z0)) + ' m³', 'ro') + prow('Base / top elevation (mm)', Math.round(z.z0) + ' / ' + Math.round(z.z1), 'ro'));
     } else if (k === 'o') {
+      if (!E.fam || !doc.family(E.fam)) return '';
       const w = doc.wall(E.wall), g = doc.openingGeom(E);
       h += psec('Material & Finish', prow('Frame/sash color', '<input type="color" data-ep="color" value="' + (E.color || (E.kind === 'door' ? '#8a6a4a' : '#8fb8d8')) + '">') + prow('Framing type', pt('frame', E.frame)) + (E.kind === 'door' ? prow('Fire-rated', pt('fire', E.fire)) : prow('Glass transparency (0.05–1)', '<input type="number" data-ep="glaze" step="0.05" min="0.05" max="1" value="' + (E.glaze === undefined ? 0.5 : E.glaze) + '">')))
         + psec('Dimensions (calculated)', prow('Door head elevation (mm)', g ? Math.round(g.z1) : '', 'ro') + prow('Area', m2(E.w * E.h) + ' m²', 'ro') + prow('Absolute threshold elevation (mm)', g ? Math.round(g.z0) : '', 'ro') + prow('Host wall thickness', w ? doc.group(w.grp).thickMm + ' mm' : '', 'ro'));
@@ -7273,9 +7287,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         h += etype('Column', 'column', 'Column ' + E.id) + psec('Constraints', prow('Base level', ps('base', lvl, E.base)) + prow('Base offset (mm)', pn('baseOff', E.baseOff)) + prow('Top level', ps('top', [['unc', 'Not joined (clear height)']].concat(lvl), E.top)) + prow('Clear height (mm)', '<input type="number" data-ep="h" step="50" value="' + E.h + '"' + (E.top !== 'unc' ? ' disabled' : '') + '>') + prow('Top offset (mm)', '<input type="number" data-ep="topOff" step="10" value="' + E.topOff + '"' + (E.top === 'unc' ? ' disabled' : '') + '>'))
           + psec('Dimension', prow('Shape — by Type', E.shape === 'round' ? 'Round' : 'Rectangle', 'ro') + prow(E.shape === 'round' ? 'Diameter (mm)' : 'Width (mm)', E.w, 'ro') + prow('Depth (mm)', E.d, 'ro') + prow('Rotate (degrees)', pn('rot', E.rot, 5)) + prow('Position X (mm)', pn('px', E.p[0], 1)) + prow('Position Y (mm)', pn('py', E.p[1], 1))) + psec('Identity', prow('Color', pc('color', E.color)) + prow('Mark', pt('mark', E.mark)));
       } else {
-        const FO = E.fam && doc.family(E.fam);
-        h += etype(E.kind === 'door' ? 'Door' : 'Window', E.kind, (E.kind === 'door' ? 'Door ' : 'Window ') + E.id) + psec('Constraints', prow('Host wall', 'Wall ' + E.wall, 'ro') + prow('Position along wall (mm)', pn('t', E.t, 10)) + (FO ? prow('Threshold elevation (mm)', E.sill, 'ro') : prow('Threshold elevation (mm)', pn('sill', E.sill, 50)))) + (FO ? famOpenProps(E, { pn, ps, pt }) : tyElem(E.kind, E)) + psec('Dimensions (by Type)', prow('Width (mm)', E.w, 'ro') + prow('Cao (mm)', E.h, 'ro'))
-          + (E.kind === 'door' ? psec('Swing', prow('Hinge', ps('hand', [[1, 'Left side'], [-1, 'Right side']], E.hand)) + prow('Opens toward', ps('swing', [[1, 'Left side of wall'], [-1, 'Right side of wall']], E.swing))) : '') + psec('Identity', prow('Mark', pt('mark', E.mark)));
+        const FO = E.fam && doc.family(E.fam), dor = E.kind === 'door', ow = doc.wall(E.wall), og = doc.openingGeom(E), lvn = (doc.level(ow && ow.base !== undefined ? ow.base : S.planLevel) || {}).name || '', m2 = (v) => f2(v / 1e6);
+        /* nhóm và tên tham số theo Revit: Constraints / Construction / Materials and Finishes / Dimensions / Identity Data / Phasing / IFC Parameters */
+        h += etype(dor ? 'Door' : 'Window', E.kind, (dor ? 'Door ' : 'Window ') + E.id) + psec('Constraints', prow('Level', esc(lvn), 'ro') + prow('Sill Height', FO ? E.sill : pn('sill', E.sill, 50), FO ? 'ro' : '') + prow('Host wall', 'Wall ' + E.wall, 'ro') + prow('Position along wall (mm)', pn('t', E.t, 10)))
+          + (dor ? psec('Construction', prow('Swing Angle', '90.00°', 'ro') + prow('Hinge', ps('hand', [[1, 'Left side'], [-1, 'Right side']], E.hand)) + prow('Opens toward', ps('swing', [[1, 'Left side of wall'], [-1, 'Right side of wall']], E.swing))) : '')
+          + (FO ? famOpenProps(E, { pn, ps, pt }) : tyElem(E.kind, E)
+            + psec('Materials and Finishes', prow('Frame Material', '<input type="color" data-ep="color" value="' + (E.color || (dor ? '#8a6a4a' : '#8fb8d8')) + '">') + prow('Framing type', pt('frame', E.frame)) + (dor ? prow('Fire-rated', pt('fire', E.fire)) : prow('Glass transparency (0.05–1)', '<input type="number" data-ep="glaze" step="0.05" min="0.05" max="1" value="' + (E.glaze === undefined ? 0.5 : E.glaze) + '">')))
+            + psec('Dimensions', prow('Rough Width', E.w, 'ro') + prow('Rough Height', E.h, 'ro') + prow('Area', m2(E.w * E.h) + ' m²', 'ro') + prow('Head Height', og ? Math.round(og.z1) : '', 'ro') + prow('Absolute threshold elevation (mm)', og ? Math.round(og.z0) : '', 'ro') + prow('Host wall thickness', ow ? doc.group(ow.grp).thickMm + ' mm' : '', 'ro')))
+          + psec('Identity Data', prow('Comments', pt('comments', E.comments)) + prow('Mark', pt('mark', E.mark)))
+          + psec('Phasing', prow('Phase Created', ps('phase', [['new', 'New construction'], ['exist', 'Existing']], E.phase || 'new')) + prow('Phase Demolished', ps('phaseDem', [['none', 'None'], ['new', 'New construction'], ['exist', 'Existing']], E.phaseDem || 'none')));
       }
       if (k === 'f' && E.graded) { const src = doc.floor(E.src), ar = Math.abs(E.pts.reduce((t, q, i) => { const r = E.pts[(i + 1) % E.pts.length]; return t + q[0] * r[1] - r[0] * q[1]; }, 0)) / 2 / 1e6, d = src ? (src.off - E.off) / 1000 : 0, vol = ar * d; h += psec('Graded Region (cut / fill)', prow('Source toposolid', src ? 'Toposolid ' + src.id : '(deleted)', 'ro') + prow('Area', f2(ar) + ' m²', 'ro') + prow('Cut (m³)', f2(Math.max(0, vol)), 'ro') + prow('Fill (m³)', f2(Math.max(0, -vol)), 'ro') + prow('Net cut / fill (m³)', f2(vol), 'ro')); }
       const isRoofE = k === 'f' && E.sub === 'roof'; if ('cf'.includes(k) && !isRoofE) h += joinSec(S.esel);
@@ -8003,7 +8023,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   /* nạp mái cũ vào phác thảo để sửa; mái không phải kiểu chu vi được chuyển sang dạng chu vi */
   function roofEditSel() { const f = S.esel && S.esel[0] === 'f' ? doc.floor(+S.esel.slice(1)) : null; if (!f || f.sub !== 'roof') return toast('Select a roof, then click Edit Footprint.', 'err'); rfStart(f); }
-  CTX.rsel = { label: 'Modify | Roofs', panels: CTX.esel.panels.concat([{ label: 'Mode', btns: [{ label: 'Edit Footprint', ico: 'roof', cmd: 'editroof', big: true, title: 'Edit the roof boundary, which edges define slope, and the slope arrow' }] }]) };
   /* thuộc tính mái đúng cấu trúc Revit: Constraints / Construction / Dimensions / Identity Data / Phasing (+ IFC Parameters thêm ở ngoài) */
   function roofRevitProps(E, H) {
     const { pn, ps, pt, pc, lvl } = H, F = E.form === 'fp' ? doc.roofFacets(E) : null; let mx = E.form === 'fp' ? 0 : (E.slope || 0), hi = 0, area = 0, vol = 0;

@@ -491,7 +491,10 @@
 
     wcut(id) { return (this.wcuts || []).find((c) => c.id === id); },
     /* lỗ mở vẽ tự do trên mặt tường: pts = [[t (mm dọc tường từ đầu a), v (mm trên đáy tường)], ...] */
-    addWallCut(wallId, pts) { const w = this.wall(wallId); if (!w || !pts || pts.length < 3 || Math.abs(shoelace(pts)) < 1) return null; if (!this.wcuts) this.wcuts = []; const id = (this.eseq.wcut = (this.eseq.wcut || 0) + 1), c = { id, wall: wallId, pts: pts.map((p) => [p[0], p[1]]) }; this.wcuts.push(c); return c; },
+    addWallCut(wallId, pts) { const w = this.wall(wallId); if (!w || !pts || pts.length < 3 || Math.abs(shoelace(pts)) < 1) return null; if (!this.wcuts) this.wcuts = []; const lim = this.cutLimits(w), q = pts.map((p) => [Math.max(lim[0], Math.min(lim[1], p[0])), p[1]]); if (Math.abs(shoelace(q)) < 1 || Math.max(...q.map((p) => p[0])) - Math.min(...q.map((p) => p[0])) < 100) return null; const id = (this.eseq.wcut = (this.eseq.wcut || 0) + 1), c = { id, wall: wallId, pts: q }; this.wcuts.push(c); return c; },
+    /* lỗ mở tường không được lấn vào vùng nối góc (phần tường vuông góc chiếm chỗ): giới hạn [lo, hi] theo t */
+    cutLimits(w) { const L = this.length(w); let lo = 0, hi = L; for (const z of this.openZones(w.id)) { if (z[0] <= 1 && z[1] > lo) lo = z[1]; if (z[1] >= L - 1 && z[0] < hi) hi = z[0]; } return hi - lo > 20 ? [lo, hi] : [0, L]; },
+    cutPts(c) { const w = this.wall(c.wall); if (!w) return c.pts; const [lo, hi] = this.cutLimits(w); return c.pts.map((p) => [Math.max(lo, Math.min(hi, p[0])), p[1]]); },
     removeWallCut(id) { const n = (this.wcuts || []).length; this.wcuts = (this.wcuts || []).filter((c) => c.id !== id); return n !== this.wcuts.length; },
     /* trừ các lỗ vẽ tự do khỏi các mảnh tường: cắt theo dải t, mỗi dải còn phần dưới + phần trên (đáy/đỉnh xiên tuyến tính) */
     _cutWallCuts(w, pieces) {
@@ -502,7 +505,7 @@
       const mk = (n, a, b, zt, zb) => { const Q = n.q.poly, ta0 = n.ta, tb0 = n.tb, side = (t) => [at(Q[0], Q[1], t), at(Q[3], Q[2], t)]; const A = side(a), B = side(b), poly = [A[0], B[0], B[1], A[1]], pc = Object.assign({}, n.q, { poly });
         if (Math.abs(zt[0] - zt[1]) > 0.5 || Math.abs(zb[0] - zb[1]) > 0.5) { pc.ta = a; pc.tb = b; pc.zt = zt; pc.zb = zb; pc.z0 = Math.min(zb[0], zb[1]); pc.z1 = Math.max(zt[0], zt[1]); } else { delete pc.ta; delete pc.tb; delete pc.zt; delete pc.zb; pc.z0 = zb[0]; pc.z1 = zt[0]; } return pc; };
       let cur = pieces.map(norm);
-      for (const c of cuts) for (const T of triangulate(c.pts.map((p) => [p[0], zw.z0 + p[1]]))) {
+      for (const c of cuts) for (const T of triangulate(this.cutPts(c).map((p) => [p[0], zw.z0 + p[1]]))) {
         const tr = (t) => { const r = []; for (let i = 0; i < 3; i++) { const a = T[i], b = T[(i + 1) % 3]; if ((a[0] <= t && b[0] >= t) || (b[0] <= t && a[0] >= t)) { if (Math.abs(b[0] - a[0]) < 1e-9) { r.push(a[1], b[1]); } else r.push(a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])); } } return r.length ? [Math.min(...r), Math.max(...r)] : null; };
         const tmin = Math.min(T[0][0], T[1][0], T[2][0]), tmax = Math.max(T[0][0], T[1][0], T[2][0]), br0 = [T[0][0], T[1][0], T[2][0]], out = [];
         for (const n of cur) { if (n.tb <= tmin + 0.01 || n.ta >= tmax - 0.01) { out.push(n); continue; }
