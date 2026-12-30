@@ -650,11 +650,10 @@
     if (S.tool === 'shaft' && S.shp && S.curP) { const a = S.shp, b = S.curP; h += '<g class="shf"><path d="M' + [a, [b[0], a[1]], b, [a[0], b[1]]].map(sp2).map(fx).join('L') + 'Z"/></g>'; }
     if (S.tool === 'curtain' && S.cup && S.curP) h += '<g class="cur"><path d="M' + fx(sp2(S.cup)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
     if (vis('comps')) for (const c of doc.comps.filter(on)) h += '<g class="cmp' + eCls('k' + c.id) + '"><path class="pl" style="' + (isShd() ? 'fill:' + c.color + ';fill-opacity:.35' : 'fill:none') + '" d="M' + doc.compOutline(c).map(sp2).map(fx).join('L') + 'Z' + doc.compParts(c).map((q) => 'M' + q.poly.map(sp2).map(fx).join('L') + 'Z').join('') + '"/></g>';
-    if (vis('mlines')) for (const m of doc.mlines.filter(on)) h += '<g class="mln' + eCls('l' + m.id) + '"><path d="M' + fx(sp2(m.a)) + 'L' + fx(sp2(m.b)) + '" style="stroke:' + m.color + '"/></g>';
+    if (vis('mlines')) for (const m of doc.mlines.filter(on)) h += '<g class="mln' + eCls('l' + m.id) + '"><path d="M' + fx(sp2(m.a)) + 'L' + fx(sp2(m.b)) + '" style="stroke:' + mlStyleCss(m, eCls('l' + m.id)) + '"/></g>';
     if (vis('t3d')) for (const t of doc.texts3d.filter(on)) { const o = t3dOutline(t), q = sp2(t.p), K = S.ann.fs * 0.9; h += '<g class="t3d' + eCls('x' + t.id) + '"><path d="M' + o.map(sp2).map(fx).join('L') + 'Z"/><text transform="translate(' + q[0].toFixed(1) + ' ' + (q[1] - 3).toFixed(1) + ') rotate(' + (-(t.rot || 0)).toFixed(1) + ')" style="font-size:' + K.toFixed(1) + 'px">' + esc(t.text) + '</text></g>'; }
     if (S.tool === 'comp' && S.curP) { const g = S.cmp.kind === 'fam' ? { kind: 'fam', fam: S.cmp.fam, ftype: S.cmp.ftype, fp: {}, p: S.curP, rot: S.cmp.rot } : { p: S.curP, rot: S.cmp.rot, w: doc.COMP_DEF(S.cmp.kind).w, d: doc.COMP_DEF(S.cmp.kind).d }; h += '<g class="cmp ghostok"><path class="pl" d="M' + doc.compOutline(g).map(sp2).map(fx).join('L') + 'Z"/></g>'; }
-    if (S.tool === 'mline' && S.mlp && S.curP) h += '<g class="mln"><path d="M' + fx(sp2(S.mlp)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
-    if (S.tool === 'ref' && S.rfp && S.curP) h += '<g class="refl"><path d="M' + fx(sp2(S.rfp)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
+    if (DKCFG[S.tool] && S.curP) h += dkPreviewHtml(S.tool);
     return h;
   }
   const rmOn = (r) => r.base === S.planLevel && ph(r);
@@ -670,7 +669,6 @@
     if (vis('rooms')) for (const r of doc.rooms.filter(rmOn)) if (r.tag) h += '<g class="rmt">' + tx(doc.labelPoint(r.pts), [[r.name, 'b'], ['(' + r.num + ')', ''], [f2(doc.polyArea(r.pts) / 1e6) + ' m²', '']]) + '</g>';
     if (vis('areas')) for (const r of doc.areas.filter(rmOn)) if (r.tag) h += '<g class="rmt art">' + tx(doc.labelPoint(r.pts), [[(r.name || r.scheme), 'b'], [f2(doc.polyArea(r.pts) / 1e6) + ' m²', '']]) + '</g>';
     if (S.rprev && (S.tool === 'room' || S.tool === 'area')) h += '<g class="pw proj ghostok"><path class="pl" d="M' + S.rprev.map(sp2).map(fx).join('L') + 'Z"/></g>';
-    if (S.tool === 'sep' && S.sp && S.curP) h += '<g class="sepl"><path d="M' + fx(sp2(S.sp)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
     return h + notesSvg();
   }
   /* tường cong trên mặt bằng: vẽ bằng cung SVG thật (lệnh A), không chia đoạn */
@@ -1608,6 +1606,7 @@
     return best;
   }
   /* bộ công cụ vẽ phác CHUNG (Line, Rectangle, Polygon, Circle, Arc) cho mọi lệnh phác: tường, sàn, mái, lỗ mở, lỗ mở tường */
+  const DKS = {}, DKCFG = {}; /* trạng thái và cấu hình của bộ Draw chuẩn (xem dkReg) */
   const SK = [['Line', 'line', 'Line: click each point; click the first point to close'], ['Rectangle', 'rect', 'Rectangle: click two opposite corners'], ['Polygon', 'polygon', 'Polygon: click the center, then a vertex (number of sides in the options bar)'], ['Circle', 'circle', 'Circle: click the center, then the radius'], ['Arc', 'arc', 'Arc: click the start, the end, then a point on the arc']];
   const skBtns = (f) => SK.map(([label, k, title]) => Object.assign({ label, ico: k, title }, f(k)));
   function skPoints(mode, sp, cur) { const sh = shapePoints(mode, sp, cur); if (!sh) return null; if (mode === 'circle') sh.points = ringPts(sp[0], MD.dist(sp[0], cur), 0, 48); return sh; }
@@ -1693,7 +1692,7 @@
   function toScreen(p) { placeCamera(); const v = new T.Vector3(p[0] * MM, 0, -p[1] * MM).project(cam), [w, h] = size(); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
   /* điểm đầu đang chờ của mọi lệnh vẽ đoạn thẳng: dùng làm gốc để khóa góc/hiện góc */
   function lineRef() {
-    if (S.draft) return S.draft.last; const t = S.tool;
+    if (S.draft) return S.draft.last; const t = S.tool; if (DKCFG[t]) return dkRef(t);
     if (t === 'grid') return S.gshape === 'line' && S.gp && S.gp.length === 1 ? S.gp[0] : null;
     if (t === 'section') return S.secp || null; if (t === 'sep') return S.sp || null; if (t === 'railing') return S.rp || null; if (t === 'stair') return S.stp || null;
     if (t === 'rooffp') return S.rf && S.rf.mode === 'line' && S.rf.p0 && S.view === 'plan' && !S.rf.fs ? S.rf.p0 : null;
@@ -1768,7 +1767,8 @@
   /* ---------- vẽ tường ---------- */
   function startDraft(p) { pushUndo(); S.draft = { first: p, last: p, added: 0 }; S.num = ''; renderAll(); }
   function endDraft() {
-    if (S.rp || S.stp || S.sp || S.np || S.mp || S.mlp || S.rfp || S.shp || S.cup || S.fhp || S.alr || S.al3 || S.emv || S.tk || S.msr) { S.tk = null; S.msr = null; S.alr = null; S.alh = null; if (S.emv) { S.emv = null; S.curP = null; disposeGroup(mvOv); } if (S.al3 || S.al3h) { S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); renderAll(); } S.shp = null; S.cup = null; S.fhp = null; S.jp = null; S.mlp = null; S.rfp = null; S.shp = null; S.cup = null; S.fhp = null; if (S.tool !== 'mgroup') S.gp = null; S.rp = null; S.stp = null; S.sp = null; S.np = null; if (S.mp) { S.mp = null; S.sel = []; rebuild(); renderAll(); } redraw(); }
+    dkReset();
+    if (S.rp || S.stp || S.sp || S.np || S.mp || dkBusy() || S.rfp || S.shp || S.cup || S.fhp || S.alr || S.al3 || S.emv || S.tk || S.msr) { S.tk = null; S.msr = null; S.alr = null; S.alh = null; if (S.emv) { S.emv = null; S.curP = null; disposeGroup(mvOv); } if (S.al3 || S.al3h) { S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); renderAll(); } S.shp = null; S.cup = null; S.fhp = null; S.jp = null; S.mlp = null; S.msp = null; S.mfirst = null; S.mlLast = null; S.rfp = null; S.shp = null; S.cup = null; S.fhp = null; if (S.tool !== 'mgroup') S.gp = null; S.rp = null; S.stp = null; S.sp = null; S.np = null; if (S.mp) { S.mp = null; S.sel = []; rebuild(); renderAll(); } redraw(); }
     if (S.sp) { S.sp = null; ghost(null); hideMarks(); renderAll(); }
     if (mv) { cancelMove(); }
     if (S.dr) { S.dr = null; S.dhover = null; renderAll(); redraw(); }
@@ -1940,10 +1940,7 @@
       if (!S[key]) { S[key] = sn.p; redraw(); return; } const a0 = S[key]; S[key] = null; let ok = false;
       commit(() => { ok = S.tool === 'shaft' ? !!doc.addShaft([a0, [sn.p[0], a0[1]], sn.p, [a0[0], sn.p[1]]], { base: S.planLevel, top: S.planLevel, name: S.shname }) : !!doc.addCurtain(a0, sn.p, { base: S.planLevel }); }); if (!ok) toast('Too small.', 'err'); return;
     }
-    if (S.tool === 'mline' || S.tool === 'ref') {
-      if (S.view !== 'plan') return toast('Draw in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), key = S.tool === 'mline' ? 'mlp' : 'rfp';
-      if (!S[key]) { S[key] = sn.p; redraw(); return; } const a0 = S[key]; let ok = false; commit(() => { ok = S.tool === 'mline' ? !!doc.addMLine(a0, sn.p, { base: S.planLevel }) : !!doc.addRef(a0, sn.p); }); if (S.tool === 'mline' && ok) S[key] = sn.p; else S[key] = null; return;
-    }
+    if (DKCFG[S.tool]) { dkClick(S.tool, e); return; }
     if (S.tool === 'align') {
       if (S.view === '3d') {
         const f = faceAt(e); if (!f) return toast('Hover over a face (wall, floor, column...) and click.', 'err'); if (S.al3 && Math.abs(f.n[0] * S.al3.n[0] + f.n[1] * S.al3.n[1] + f.n[2] * S.al3.n[2]) < 0.9995) return toast('Pick a face parallel to the reference face.', 'err');
@@ -1978,10 +1975,6 @@
     }
     if (S.tool === 'room' || S.tool === 'area') {
       if (S.view !== 'plan') return toast('Place in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; let r = null; commit(() => { r = S.tool === 'room' ? doc.addRoomAt(raw, S.planLevel) : doc.addAreaAt(raw, S.planLevel); }); if (!r) toast('No closed region found: check that the walls form a closed loop (or use Room Separator).', 'err'); return;
-    }
-    if (S.tool === 'sep') {
-      if (S.view !== 'plan') return toast('Draw in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw);
-      if (!S.sp) { S.sp = sn.p; redraw(); return; } const a0 = S.sp; S.sp = null; commit(() => { doc.addSep(a0, sn.p, S.planLevel); }); return;
     }
     if (S.tool === 'railing') {
       if (S.view !== 'plan') return toast('Draw railings in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw);
@@ -2392,7 +2385,7 @@
     return [{ label: 'Zoom out (2×)', fn: () => zoomBy(2) }, { label: 'Zoom in (2×)', fn: () => zoomBy(0.5) }, { label: 'Fit', hint: 'ZF', fn: fit }, '-', { label: 'Switch view', sub: vs.map(([v, l]) => ({ label: l, fn: () => { setView(v); } })) }];
   }
   function emptyItems() {
-    const its = [], busy = S.tool !== 'select' || S.draft || S.fp || S.rp || S.stp || S.sp || S.np || S.mp || S.mlp || S.rfp || S.shp || S.cup || S.fhp || S.gp || S.jp;
+    const its = [], busy = S.tool !== 'select' || S.draft || S.fp || S.rp || S.stp || S.sp || S.np || S.mp || dkBusy() || S.rfp || S.shp || S.cup || S.fhp || S.gp || S.jp;
     if (busy) { its.push({ label: 'Finish', hint: 'Enter', fn: () => { endDraft(); renderAll(); } }, { label: 'Cancel', hint: 'Esc', fn: () => { endDraft(); setTool('select'); renderAll(); } }, '-'); }
     if (S.lastTool && S.lastTool !== S.tool) its.push({ label: 'Repeat "' + toolLabel(S.lastTool) + '"', fn: () => setTool(S.lastTool) });
     const rec = (S.recent || []).filter((t) => t !== S.lastTool).slice(0, 7); if (rec.length) its.push({ label: 'Recent commands', sub: rec.map((t) => ({ label: toolLabel(t), fn: () => setTool(t) })) });
@@ -2432,7 +2425,7 @@
     return its;
   }
   function openCtx(e) {
-    const busy = S.tool !== 'select' || S.draft || S.fp || S.rp || S.stp || S.sp || S.np || S.mp || S.mlp || S.rfp || S.shp || S.cup || S.fhp || S.gp || S.jp;
+    const busy = S.tool !== 'select' || S.draft || S.fp || S.rp || S.stp || S.sp || S.np || S.mp || dkBusy() || S.rfp || S.shp || S.cup || S.fhp || S.gp || S.jp;
     if (busy) { showCtx(e.clientX, e.clientY, emptyItems()); return; }
     const t = (S.view === 'plan' || S.view === '3d') ? pickAt(e) : null;
     if (t) { if (t.k) { if (S.esel !== t.k) setE(t.k); } else if (t.w) { if (!S.sel.includes(t.w) || S.esel) setSel(S.sel.includes(t.w) ? S.sel : [t.w]); } else if (t.g) { if (S.gsel !== t.g) selectGrid(t.g); } showCtx(e.clientX, e.clientY, selItems()); return; }
@@ -2480,7 +2473,7 @@
     if ((S.tool === 'door' || S.tool === 'window') && k === ' ') { e.preventDefault(); S.ohand = -(S.ohand || 1); redraw(); return; }
     if (k === 'Enter' && S.tool === 'dim' && S.dr && S.dr.refs.length >= 2 && S.curRaw) { e.preventDefault(); pushUndo(); const d = doc.addDim(dimOpts(S.dr.refs, S.curRaw)); S.dr = null; S.dhover = null; if (!d) { S.undo.pop(); toast('Cannot measure here.', 'err'); } else changed(); renderAll(); redraw(); return; }
     if (S.tool === 'rooffp' && S.rf && k === 'Escape') { e.preventDefault(); rfEsc(); return; }
-    if ((S.sp || S.gp || S.dr || mv || S.fp || S.rp || S.stp || S.sp || S.np || S.mp || S.mlp || S.rfp || S.shp || S.cup || S.fhp || S.alr || S.tk || S.msr) && k === 'Escape') { e.preventDefault(); endDraft(); return; }
+    if ((S.sp || S.gp || S.dr || mv || S.fp || S.rp || S.stp || S.sp || S.np || S.mp || dkBusy() || S.rfp || S.shp || S.cup || S.fhp || S.alr || S.tk || S.msr) && k === 'Escape') { e.preventDefault(); endDraft(); return; }
     if (S.draft) {
       if (/^[0-9.,]$/.test(k)) { S.num += k; redraw(); e.preventDefault(); return; }
       if (k === 'Backspace') { S.num = S.num.slice(0, -1); redraw(); e.preventDefault(); return; }
@@ -2820,7 +2813,7 @@
     r.readAsText(f);
   });
   document.addEventListener('click', (e) => { const fe0 = e.target.closest('#props [data-fedit]'); if (fe0) { openFamilyEditor(fe0.dataset.fedit); return; } const jb = e.target.closest('[data-jact]'); if (jb) { const a = jb.dataset.ja, b = jb.dataset.jb; commit(() => { if (jb.dataset.jact === 'unjoin') doc.removeJoin(a, b); else doc.switchJoin(a, b); }); return; } if (e.target.closest('[data-cgreset]') && S.esel && S.esel[0] === 'v') { const id = +S.esel.slice(1); commit(() => doc.resetCurtainGrid(id)); return; } const ga = e.target.closest('[data-gact]'); if (ga) { const a = ga.dataset.gact, g = doc.mgroup(S.mgs); if (a === 'make') { CMD.mgmake(); return; } if (!g) return; if (a === 'move' || a === 'copy') groupMove(g.id, [S.gdx, S.gdy], a === 'copy'); else if (a === 'ungroup') { commit(() => doc.removeMGroup(g.id)); S.mgs = null; renderAll(); } else if (a === 'del') { const mem = g.members.filter(memberOk); commit(() => { for (const k of mem) doc.removeKey(k); doc.removeMGroup(g.id); }); S.mgs = null; S.esel = null; S.sel = []; renderAll(); } return; } const te = e.target.closest('[data-tyedit]'); if (te) { const c = te.dataset.tyedit; openTypeDlg(c, +te.dataset.tyid || (c === 'column' ? S.ctype : c === 'floor' ? S.ftype : S.otype[c])); return; } { if (e.target.closest('[data-arapply]')) { CMD.arrayApply(); return; } const ns = e.target.closest('[data-newsch]'); if (ns) { let sc; commit(() => { sc = doc.addSchedule(ns.dataset.newsch); }); setView('sch:' + sc.id); return; } const sa = e.target.closest('[data-schact]'); if (sa) { const sc = curSch(); if (!sc) return; const act = sa.dataset.schact; if (act === 'del') { commit(() => doc.removeSchedule(sc.id)); setView('plan'); } else if (act === 'csv') { const d = doc.scheduleData(sc.cat), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + CSV([d.cols].concat(d.rows, d.tot ? [d.tot] : []))], { type: 'text/csv' })); a.download = sc.name + '.csv'; a.click(); } else window.print(); return; } }
-    if (e.target.closest('[data-newsheet]')) { CMD.newsheet(); return; } const sa = e.target.closest('[data-shact]'); if (sa) { shAct(sa.dataset.shact); return; } const so = e.target.closest('[data-secopen]'); if (so) { setView('sec:' + so.dataset.secopen); return; } const dk = e.target.closest('[data-dkind]'); if (dk && !dk.disabled) { endDraft(); S.dkind = dk.dataset.dkind; if (S.tool !== 'dim') setTool('dim'); else renderAll(); return; } const fs2 = e.target.closest('[data-fshape]'); if (fs2 && !fs2.disabled) { endDraft(); S.fshape = fs2.dataset.fshape; if (S.tool !== 'floor') setTool('floor'); else renderAll(); return; } const gs = e.target.closest('[data-gshape]'); if (gs && !gs.disabled) { endDraft(); S.gshape = gs.dataset.gshape; if (S.tool !== 'grid') setTool('grid'); else renderAll(); return; } const sh = e.target.closest('[data-shape]'); if (sh && !sh.disabled) { setShape(sh.dataset.shape); return; } const b = e.target.closest('[data-cmd]'); if (b && !b.disabled && CMD[b.dataset.cmd]) { CMD[b.dataset.cmd](); return; } const v = e.target.closest('.vctl [data-view]'); if (v) setView(v.dataset.view); });
+    if (e.target.closest('[data-newsheet]')) { CMD.newsheet(); return; } const sa = e.target.closest('[data-shact]'); if (sa) { shAct(sa.dataset.shact); return; } const so = e.target.closest('[data-secopen]'); if (so) { setView('sec:' + so.dataset.secopen); return; } const dk = e.target.closest('[data-dkind]'); if (dk && !dk.disabled) { endDraft(); S.dkind = dk.dataset.dkind; if (S.tool !== 'dim') setTool('dim'); else renderAll(); return; } const fs2 = e.target.closest('[data-fshape]'); if (fs2 && !fs2.disabled) { endDraft(); S.fshape = fs2.dataset.fshape; if (S.tool !== 'floor') setTool('floor'); else renderAll(); return; } const gs = e.target.closest('[data-gshape]'); if (gs && !gs.disabled) { endDraft(); S.gshape = gs.dataset.gshape; if (S.tool !== 'grid') setTool('grid'); else renderAll(); return; } const ms = e.target.closest('[data-dkshape]'); if (ms && !ms.disabled) { const [did, dk] = ms.dataset.dkshape.split(':'); endDraft(); dkOf(did).shape = dk; if (S.tool !== did) setTool(did); else { renderAll(); syncRibbon(); syncTools(); } return; } const sh = e.target.closest('[data-shape]'); if (sh && !sh.disabled) { setShape(sh.dataset.shape); return; } const b = e.target.closest('[data-cmd]'); if (b && !b.disabled && CMD[b.dataset.cmd]) { CMD[b.dataset.cmd](); return; } const v = e.target.closest('.vctl [data-view]'); if (v) setView(v.dataset.view); });
 
 
   /* ===== Công cụ bổ sung của tab Sửa đổi: khớp kiểu, cắt nhiều, tách khe, đo, đối xứng theo trục, ghim, ẩn/cô lập, ghi đè, tỷ lệ, gắn đỉnh/đáy ===== */
@@ -3111,6 +3104,8 @@
     esel: { label: 'Modify | Component', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete' }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV): click the base point, then the destination point (in Plan)' }, { label: 'Copy', ico: 'm_copyelem', cmd: 'copyTool', tool: 'copy', title: 'Copy (CO): click the base point, then the destination point' }, { label: 'Xoay 90°', ico: 'rotate', cmd: 'erot', title: 'Rotate 90° about the center (columns, floors, sections)' }, { label: 'Floor railing', ico: 'railing', cmd: 'railFloor', title: 'Select a floor: create a railing around the floor edge' }, { label: 'Mirror', ico: 'mirror', cmd: 'emir', title: 'Mirror (flip door hinge side, flip section view direction, flip floor/column)' }] }] },
     dplace: { label: 'Modify | Place Dimensions', panels: [CTX_SEL, { label: 'Dimension', btns: [{ label: 'Aligned', ico: 'dimAl', dkind: 'aligned', title: 'Click 2 edges, then click the placement position' }, { label: 'Linear', ico: 'dimLi', dkind: 'linear', title: 'Horizontal / vertical between edges' }, { label: 'Angular', ico: 'dimAn', dkind: 'angular', title: 'Angle between 2 edges' }] }] },
     dsel: { label: 'Modify | Dimension', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete dimension (Delete)' }] }] },
+    mlplace: { label: 'Modify | Place Lines', get panels() { return [CTX_SEL, { label: 'Draw', btns: dkDrawBtns('mline') }, { label: 'Line Style', btns: [{ html: '<div class="gsz"><label>Line Style: <select id="mlStyle">' + mlStyleOpts() + '</select></label></div>' }] }]; } },
+    sepplace: { label: 'Modify | Place Room Separation', get panels() { return [CTX_SEL, { label: 'Draw', btns: dkDrawBtns('sep') }]; } },
     gplace: { label: 'Modify | Place Grid', panels: [CTX_SEL, { label: 'Draw', btns: [{ label: 'Line', ico: 'line', gshape: 'line', title: 'Click the start point, then the end point' }, { label: 'Arc', ico: 'arc', gshape: 'arc', title: 'Click the start point, end point, then a point on the arc' }, { label: 'Select line', ico: 'pick', gshape: 'pick', title: 'Click a wall to create a grid along its centerline' }, so('Multi-segment', 'mline')] }] },
     gsel: { label: 'Modify | Grid', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete grid (Delete)' }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV)' }, { label: 'Copy', ico: 'm_copyelem', cmd: 'copyTool', tool: 'copy', title: 'Copy (CO)' }, { label: 'Copy to clipboard', ico: 'm_copy', cmd: 'clipcopy', title: 'Ctrl+C' }, { label: 'Paste', ico: 'm_paste', cmd: 'paste', title: 'Ctrl+V' }] }] },
     sel: { label: 'Modify | Walls', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete the selected walls (Delete)' }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV): click the base point, then the destination point. Or drag the object directly' }, G(I.cpy, 'cpy'), { label: 'Rotate', ico: 'm_rotate', cmd: 'wrot', title: 'Rotate the selected walls by the angle on the Modify tab (default 90°)' }, { label: 'Mirror', ico: 'm_mirror', cmd: 'wmirv', title: 'Mirror vertical' }, { label: 'Cut / join', ico: 'm_cornertrim', cmd: 'trimtool', tool: 'trim', title: 'Join corner' }, { label: 'Align', ico: 'm_align', cmd: 'aligntool', tool: 'align' }, { label: 'Array', ico: 'm_array', cmd: 'arraytool', tool: 'array' }] }, { label: 'Mode', btns: [{ label: 'Edit Profile', ico: 'm_profile', cmd: 'wprofile', big: true, title: 'Edit the wall shape in elevation: drag the top / bottom edge points (select one wall first)' }, { label: 'Reset Profile', ico: 'm_resetprof', cmd: 'wresetprof', big: true, title: 'Return the wall to its original rectangular profile' }] }, { label: 'Modify Wall', btns: [{ label: 'Wall Opening', ico: 'm_wallop', cmd: 'wallcut', big: true, title: 'Cut a rectangular opening in the wall (no door / window)' }, { label: 'Attach Top', ico: 'm_atop', cmd: 'attachtop', big: true, title: 'Attach the selected wall tops to the underside of a floor / ceiling / roof' }, { label: 'Attach Base', ico: 'm_abase', cmd: 'attachbase', big: true, title: 'Attach the wall base to the top of a floor' }, { label: 'Detach', ico: 'm_detach', cmd: 'detachwalls', big: true, title: 'Detach the wall top / base from the floor / roof' }] }] },
@@ -3118,7 +3113,7 @@
   function btnHtml(b) {
     if (b.html) return b.html;
     if (b.stack) return '<div class="stk">' + b.stack.map(btnHtml).join('') + '</div>';
-    const at = [b.cmd ? 'data-cmd="' + b.cmd + '"' : '', b.tool ? 'data-tool="' + b.tool + '"' : '', b.tg ? 'data-tg="' + b.tg + '"' : '', b.view ? 'data-view="' + b.view + '"' : '', b.shape ? 'data-shape="' + b.shape + '"' : '', b.gshape ? 'data-gshape="' + b.gshape + '"' : '', b.dkind ? 'data-dkind="' + b.dkind + '"' : '', b.fshape ? 'data-fshape="' + b.fshape + '"' : '', b.rfm ? 'data-rfm="' + b.rfm + '"' : '', 'data-ico="' + b.ico + '"', b.soon ? 'disabled' : ''].filter(Boolean).join(' ');
+    const at = [b.cmd ? 'data-cmd="' + b.cmd + '"' : '', b.tool ? 'data-tool="' + b.tool + '"' : '', b.tg ? 'data-tg="' + b.tg + '"' : '', b.view ? 'data-view="' + b.view + '"' : '', b.shape ? 'data-shape="' + b.shape + '"' : '', b.gshape ? 'data-gshape="' + b.gshape + '"' : '', b.dkshape ? 'data-dkshape="' + b.dkshape + '"' : '', b.dkind ? 'data-dkind="' + b.dkind + '"' : '', b.fshape ? 'data-fshape="' + b.fshape + '"' : '', b.rfm ? 'data-rfm="' + b.rfm + '"' : '', 'data-ico="' + b.ico + '"', b.soon ? 'disabled' : ''].filter(Boolean).join(' ');
     return '<button class="bb' + (b.big ? ' big' : '') + (b.ic ? ' ic' : '') + (b.soon ? ' soon' : '') + (b.tg ? ' tg' : '') + '" ' + at + ' title="' + esc(b.soon ? b.label + ' — coming soon' : (b.title || b.label)) + '"' + (b.menu ? ' data-menu="' + b.menu + '"' : '') + '>' + esc(b.label) + (b.menu ? '<i class="ar" title="More options">▾</i>' : '') + '</button>';
   }
   let rmenu = null; const closeRMenu = () => { if (rmenu) { rmenu.remove(); rmenu = null; } };
@@ -3244,7 +3239,7 @@
   const CPL = { mline: 'Place Model Line', ref: 'Place Reference Plane', t3d: 'Place 3D Text', mgroup: 'Create Group', shaft: 'Create Shaft Opening Sketch', face: 'Opening by Face', dormer: 'Dormer Opening', curtain: 'Place Curtain Wall', cgrid: 'Place Curtain Grid', cmull: 'Place Mullion', mbf: 'Model by Face', lcont: 'Label Contours', room: 'Place Room', area: 'Place Area', sep: 'Place Room Separation', stair: 'Create Stair', railing: 'Create Railing Path', comp: 'Place Component' };
   const ctxLabel = (mode) => (mode === 'cplace' && CPL[S.tool] ? 'Modify | ' + CPL[S.tool] : CTX[mode].label);
   function syncRibbon() {
-    const MODCTX = { align: 'malign', split: 'msplit', splitg: 'msplitg' }, mode = MODCTX[S.tool] || (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw' && S.view === '3d' ? 'wcut' : S.tool === 'rooffp' && S.rf ? (S.rf.open ? 'ofp' : 'rfp') : S.tool === 'wall' ? 'place' : S.tool === 'door' ? 'oplace' : S.tool === 'window' ? 'wplace' : S.tool === 'comp' ? 'compl' : S.tool === 'column' ? 'colpl' : S.tool === 'stair' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'mbf', 'lcont'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? window.__eselMode(S.esel) : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null)), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
+    const MODCTX = { align: 'malign', split: 'msplit', splitg: 'msplitg' }, mode = MODCTX[S.tool] || (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw' && S.view === '3d' ? 'wcut' : S.tool === 'rooffp' && S.rf ? (S.rf.open ? 'ofp' : 'rfp') : S.tool === 'wall' ? 'place' : S.tool === 'mline' ? 'mlplace' : S.tool === 'sep' ? 'sepplace' : S.tool === 'door' ? 'oplace' : S.tool === 'window' ? 'wplace' : S.tool === 'comp' ? 'compl' : S.tool === 'column' ? 'colpl' : S.tool === 'stair' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'mbf', 'lcont'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? window.__eselMode(S.esel) : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null)), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
     if (!mode && MODSTAY.has(S.tool) && S.rt !== 'mod') showTab('mod');
     if (mode !== S.ctx) {
       if (mode) { tab.hidden = false; tab.textContent = ctxLabel(mode); pane.innerHTML = CTX[mode].panels.map(panelHtml).join(''); injectIcons(pane); for (const b of $$('.rtab[data-rtab=ctx] [data-tool]')) b.classList.toggle('on', b.dataset.tool === S.tool); if (!S.ctx && S.rt !== 'ctx') S.prevRt = S.rt; showTab('ctx'); }
@@ -3254,7 +3249,9 @@
     const ob = $('#optbar');
     if (mode) {
       const lab = '<b class="obl">' + esc(ctxLabel(mode)) + '</b>';
-      if (S.tool === 'wall') {
+      if (DKCFG[S.tool]) {
+        ob.innerHTML = lab + dkOptionsHtml(S.tool);
+      } else if (S.tool === 'wall') {
         const g = doc.group(S.cur), opt = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>';
         ob.innerHTML = lab + '<label>Level: <select id="optLvl">' + doc.levels.map((x) => '<option value="' + x.id + '"' + (x.id === S.planLevel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>'
           + '<label>Height: <select disabled><option>Unconnected</option></select><input id="optH" type="number" min="1" step="50" value="' + g.heightMm + '"> mm</label>'
@@ -3306,6 +3303,7 @@
     $('#dimSvg').classList.toggle('pick', S.tool === 'select');
     for (const b of $$('[data-gshape]')) b.classList.toggle('on', b.dataset.gshape === S.gshape);
     for (const b of $$('[data-shape]')) b.classList.toggle('on', b.dataset.shape === S.shape);
+    for (const b of $$('[data-dkshape]')) b.classList.toggle('on', b.dataset.dkshape === S.tool + ':' + dkOf(S.tool).shape);
     for (const b of $$('[data-fshape]')) b.classList.toggle('on', b.dataset.fshape === S.fshape);
     for (const b of $$('[data-rfm]')) b.classList.toggle('on', !!S.rf && b.dataset.rfm === S.rf.mode);
     for (const b of $$('.rp.gal [data-cmd^=wc]')) b.classList.toggle('on', !!S.wc && b.dataset.cmd === 'wc' + S.wc.mode);
@@ -3321,6 +3319,7 @@
     if (S.tool === 'lcont') $('#stHint').textContent = S.lcA ? 'Click the end of the line across the toposolid · Esc: cancel' : 'Label Contours: click the start of a line across a toposolid · Esc: done';
     if (S.tool === 'door' || S.tool === 'window') $('#stHint').textContent = 'Hover over a wall (green mark = can place, red = not enough room), click to place · Space: flip hinge · Esc: done';
     if (S.tool === 'column') $('#stHint').textContent = 'Click to place a column (snaps like drawing walls) · Esc: done';
+    if (DKCFG[S.tool]) $('#stHint').textContent = dkHint(S.tool);
     if (S.tool === 'floor') $('#stHint').textContent = (SHINT[S.fshape] ? SHINT[S.fshape][S.fp ? Math.min(S.fp.length, 2) : 0] : S.fshape === 'rect' ? (S.fp ? 'Click the opposite corner' : 'Click the first corner of the floor') : S.fshape === 'polygon' || S.fshape === 'circle' ? (S.fp ? 'Click a point (sets the radius)' : 'Click the center') : S.fshape === 'arc' ? (S.fp ? (S.fp.length > 1 ? 'Click a point on the arc' : 'Click the end point') : 'Click the start point') : S.fp ? 'Click the next vertices · Enter or click the first vertex again to close' : 'Click the first vertex of the floor') + ' · Esc: cancel';
     if (S.tool === 'level') $('#stHint').textContent = 'Move the mouse to the required height and click to place the new level (snaps to 50 mm) · Esc: done';
     if (S.tool === 'grid') $('#stHint').textContent = (S.gshape === 'pick' ? 'Click a wall to create a grid along the centerline' : S.gshape === 'arc' ? (S.gp ? (S.gp.length === 1 ? 'Click the arc end point' : 'Click a point on the arc') : 'Click the arc start point') : S.gp ? 'Click the grid end point' : 'Click the grid start point') + ' · Esc / right-click: cancel';
@@ -3667,7 +3666,9 @@
       h += etype('Component', 'component', 'Placing') + psec('Placing', (S.cmp.kind === 'fam' ? prow('Family', esc(S.cmp.fam), 'ro') + prow('Type', '<select data-cmp="ftype">' + (doc.family(S.cmp.fam) ? doc.family(S.cmp.fam).types : []).map((t) => '<option value="' + esc(t.name) + '"' + (t.name === S.cmp.ftype ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select>') : prow('Kind', '<select data-cmp="kind">' + Object.keys(MD.COMP_LIB).map((k) => '<option value="' + k + '"' + (S.cmp.kind === k ? ' selected' : '') + '>' + esc(MD.COMP_LIB[k].name) + '</option>').join('') + '</select>')) + prow('Rotate (degrees)', '<input type="number" data-cmp="rot" step="15" value="' + S.cmp.rot + '">') + prow('Level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">Click to place. You can change the size in properties after placing. Esc to finish.</p>';
     } else if (S.tool === 't3d') {
       h += etype('3D Text', 'text3d', 'Placing') + psec('Placing', prow('Text', '<input type="text" data-t3="text" value="' + esc(S.t3.text) + '">') + prow('Text height (mm)', '<input type="number" data-t3="size" step="50" value="' + S.t3.size + '">') + prow('Thickness (mm)', '<input type="number" data-t3="thick" step="10" value="' + S.t3.thick + '">')) + '<p class="hintp">Click to place 3D text (the click point is the start of the text line).</p>';
-    } else if (S.tool === 'mline' || S.tool === 'ref') {
+    } else if (S.tool === 'mline') {
+      h += etype('Model Lines', 'mline', 'New Lines') + psec('Constraints', prow('Work Plane', 'Level : ' + esc(doc.level(S.planLevel).name), 'ro') + prow('Moves With Nearby Elements', '<input type="checkbox" disabled>')) + psec('Graphics', prow('Line Style', '<select id="mlStyleP">' + mlStyleOpts() + '</select>') + prow('Detail Line', '<input type="checkbox" disabled>'));
+    } else if (S.tool === 'ref') {
       h += etype(S.tool === 'ref' ? 'Reference plane' : 'Model line', S.tool === 'ref' ? 'axis' : 'mline', 'Drawing') + psec('Drawing', prow('Level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">' + (S.tool === 'ref' ? 'Click 2 points to draw a reference line (used to align modeling).' : 'Click consecutive points to draw a model line (3D line). Esc to finish.') + '</p>';
     } else if (S.tool === 'array') {
       const A = S.arr, inp = (f, v, st) => '<input type="number" data-ar="' + f + '" step="' + (st || 10) + '" value="' + v + '">';
@@ -3724,7 +3725,7 @@
         h += etype('Component', 'component', L.name + ' ' + E.id) + psec('Constraints', prow('Level', ps('base', lvl, E.base)) + prow('Height offset (mm)', pn('baseOff', E.baseOff)) + prow('Rotate (degrees)', pn('rot', E.rot, 15)) + prow('Position X (mm)', pn('px', E.p[0], 1)) + prow('Position Y (mm)', pn('py', E.p[1], 1)))
           + psec('Dimension', prow('Width (mm)', pn('w', E.w, 50)) + prow('Depth (mm)', pn('d', E.d, 50)) + prow('Cao (mm)', pn('h', E.h, 50))) + psec('Identity', prow('Kind', esc(L.name), 'ro') + prow('Color', pc('color', E.color)) + prow('Mark', pt('mark', E.mark)));
       } else if (k === 'l') {
-        h += etype('Model line', 'mline', 'Line ' + E.id) + psec('Information', prow('Level', ps('base', lvl, E.base)) + prow('Offset elevation (mm)', pn('off', E.off, 50)) + prow('Length (mm)', f2(MD.dist(E.a, E.b)), 'ro') + prow('Color', pc('color', E.color)));
+        h += etype('Model line', 'mline', 'Line ' + E.id) + psec('Information', prow('Level', ps('base', lvl, E.base)) + prow('Offset elevation (mm)', pn('off', E.off, 50)) + prow('Length (mm)', f2(MD.dist(E.a, E.b)), 'ro') + prow('Line Style', esc(E.style || '<Lines>'), 'ro') + prow('Color', pc('color', E.color)));
       } else if (k === 'p') {
         h += etype('Reference plane', 'axis', E.name) + psec('Information', prow('Name', pt('name', E.name)) + prow('Length (mm)', f2(MD.dist(E.a, E.b)), 'ro'));
       } else if (k === 'x') {
@@ -4692,6 +4693,82 @@
     vthWhite: () => themeSet('white', 'white'), vthGray: () => themeSet('gray', 'light gray'), vthSky: () => themeSet('sky', 'sky')
   });
   for (const c of Object.keys(MD.SCHED_NAME)) CMD['vsch_' + c] = () => { let sc; commit(() => { sc = doc.addSchedule(c); }); S.bTab = 'schedules'; setView('sch:' + sc.id); };
+
+  /* ===== Model Line: bộ Draw chung (Line/Rectangle/Polygon/Circle/Arc), Chain, Offset, Radius, Line Style ===== */
+  function mlStyleOpts() { return '<option value="">&lt;Lines&gt;</option>' + doc.mng.lineStyles.map((x) => '<option value="' + esc(x.name) + '"' + (S.mstyle === x.name ? ' selected' : '') + '>' + esc(x.name) + '</option>').join(''); }
+  function mlStyleCss(m, cls) {
+    const st = m.style && doc.mng.lineStyles.find((x) => x.name === m.style); if (!st) return m.color;
+    const pat = doc.mng.linePatterns.find((x) => x.id === st.pat), da = pat && pat.segs && pat.segs.length ? pat.segs.map((x) => x[1] * 2).join(' ') : 'none';
+    return st.color + ';stroke-dasharray:' + da + (/ sel| hv/.test(cls || '') ? '' : ';stroke-width:' + (1 + st.w * 0.5));
+  }
+  function mlProps() { const st = S.mstyle && doc.mng.lineStyles.find((x) => x.name === S.mstyle); return Object.assign({ base: S.planLevel }, st ? { style: st.name, color: st.color } : {}); }
+  /* ===== BỘ DRAW CHUẨN (Draw kit): MỘT cách vẽ phác chung cho mọi tool. Tool chỉ đăng ký: tạo đối tượng từ (a, b) + các tùy chọn.
+     Bộ này lo: hình vẽ (Line/Rectangle/Polygon/Circle/Arc), Chain, Offset, Radius (bo góc), snap + khóa góc + dim tạm (qua snapPlan/lineRef),
+     xem trước, Esc, thanh Options, bảng Draw trên ribbon, gợi ý thanh trạng thái. ===== */
+  const dkReg = (id, cfg) => { DKCFG[id] = cfg; };
+  function dkOf(id) { return DKS[id] || (DKS[id] = { shape: 'line', chain: !DKCFG[id] || DKCFG[id].chain !== false, off: 0, radOn: false, rad: 1000, sides: 6, pts: null, last: null, first: null, lastId: null }); }
+  function dkBusy() { for (const k of Object.keys(DKS)) { const q = DKS[k]; if (q.pts || q.last) return true; } return false; }
+  const dkRef = (id) => (DKS[id] && DKS[id].last) || null;
+  function dkReset(id) { for (const k of id ? [id] : Object.keys(DKS)) { const q = DKS[k]; if (q) { q.pts = null; q.last = null; q.first = null; q.lastId = null; } } }
+  const dkShapes = (id) => (DKCFG[id].shapes || SK.map((x) => x[1]));
+  const dkDrawBtns = (id) => SK.filter((x) => dkShapes(id).includes(x[1])).map(([label, k, title]) => ({ label, ico: k, title, dkshape: id + ':' + k }));
+  function dkOptionsHtml(id) {
+    const q = dkOf(id), c = DKCFG[id], sh = q.shape, rad = c.radius && sh === 'line' && q.chain; const at = (k) => 'data-dko="' + id + ':' + k + '"';
+    return (sh === 'line' && c.chain !== false && dkShapes(id).includes('line') ? '<label class="ck"><input type="checkbox" ' + at('chain') + (q.chain ? ' checked' : '') + '> Chain</label>' : '')
+      + ((sh === 'polygon' || sh === 'cpolygon') ? '<label>Number of sides: <input ' + at('sides') + ' type="number" min="3" max="64" value="' + q.sides + '"></label>' : '')
+      + '<label>Offset: <input ' + at('off') + ' type="number" step="10" value="' + q.off + '"> mm</label>'
+      + '<label class="ck"><input type="checkbox" ' + at('radOn') + (rad ? '' : ' disabled') + (q.radOn && rad ? ' checked' : '') + '> Radius:</label><input ' + at('rad') + ' type="number" step="50" min="1" size="5" value="' + q.rad + '"' + (rad ? '' : ' disabled') + '>';
+  }
+  function dkHint(id) {
+    const q = dkOf(id), sh = q.shape; if (sh === 'line') return q.last ? 'Click the next point (click the first point to close, Esc to finish).' : 'Click to enter the line start point.';
+    const h = SHINT[sh]; return h ? h[Math.min((q.pts || []).length, h.length - 1)] : (SK.find((x) => x[1] === sh) || [0, 0, ''])[2];
+  }
+  function dkOffsetSeg(a, b, off) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!off || L < 1) return [a, b]; const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; return [[a[0] + n[0] * off, a[1] + n[1] * off], [b[0] + n[0] * off, b[1] + n[1] * off]]; }
+  const dkAdd = (id, a, b) => { const [A, B] = dkOffsetSeg(a, b, dkOf(id).off); return DKCFG[id].add(A, B); };
+  function dkFillet(prev, P, B, r) {
+    const A = prev.a, L1 = MD.dist(A, P), L2 = MD.dist(P, B); if (L1 < 1 || L2 < 1) return null; const d1 = [(P[0] - A[0]) / L1, (P[1] - A[1]) / L1], d2 = [(B[0] - P[0]) / L2, (B[1] - P[1]) / L2];
+    const th = Math.acos(Math.max(-1, Math.min(1, -(d1[0] * d2[0] + d1[1] * d2[1])))); if (!(th > 0.05 && th < Math.PI - 0.05)) return null;
+    const t = r / Math.tan(th / 2); if (t >= L1 - 1 || t >= L2 - 1) return null;
+    const T1 = [P[0] - d1[0] * t, P[1] - d1[1] * t], T2 = [P[0] + d2[0] * t, P[1] + d2[1] * t]; let ux = -d1[0] + d2[0], uy = -d1[1] + d2[1]; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+    const dc = r / Math.sin(th / 2), C = [P[0] + ux * dc, P[1] + uy * dc], a1 = Math.atan2(T1[1] - C[1], T1[0] - C[0]), a2 = Math.atan2(T2[1] - C[1], T2[0] - C[0]); let sw = a2 - a1; while (sw > Math.PI) sw -= 2 * Math.PI; while (sw < -Math.PI) sw += 2 * Math.PI;
+    const n = Math.max(4, Math.ceil(Math.abs(sw) / (Math.PI / 18))), arc = []; for (let i = 0; i <= n; i++) arc.push(i === 0 ? T1 : i === n ? T2 : [C[0] + r * Math.cos(a1 + sw * i / n), C[1] + r * Math.sin(a1 + sw * i / n)]);
+    return { t1: T1, t2: T2, arc };
+  }
+  function dkSeg(id, a, b) {
+    const q = dkOf(id), c = DKCFG[id], r = c.radius && q.radOn && q.chain && !q.off ? q.rad : 0, prev = q.lastId && c.find ? c.find(q.lastId) : null; let start = a;
+    if (r > 0 && prev) { const f = dkFillet(prev, a, b, r); if (f) { prev.b = f.t1; for (let i = 0; i < f.arc.length - 1; i++) c.add(f.arc[i], f.arc[i + 1]); start = f.t2; } }
+    const m = r > 0 ? c.add(start, b) : dkAdd(id, start, b); q.lastId = m ? m.id : null; return m;
+  }
+  function dkClick(id, e) {
+    const c = DKCFG[id], q = dkOf(id); if (S.view !== 'plan') return toast('Draw in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; const sh = q.shape;
+    if (sh !== 'line') {
+      const need = shpNeed(sh); q.pts = q.pts || [];
+      if (q.pts.length + 1 >= need) { S.sides = q.sides; const shp = skPoints(sh, q.pts, sn.p); q.pts = null; q.last = null; if (shp) commit(() => { for (const [a, b] of shapeSegs(shp)) dkAdd(id, a, b); }); else renderAll(); }
+      else { q.pts.push(sn.p); q.last = sn.p; }
+      redraw(); return;
+    }
+    if (!q.last) { q.last = sn.p; q.first = sn.p; q.lastId = null; redraw(); return; }
+    const a0 = q.last; if (MD.dist(a0, sn.p) < 10) return; commit(() => { dkSeg(id, a0, sn.p); });
+    if (!q.chain || (q.first && MD.dist(sn.p, q.first) < 1)) { q.last = null; q.first = null; q.lastId = null; } else q.last = sn.p;
+    redraw();
+  }
+  function dkPreviewSegs(id) {
+    const q = dkOf(id); if (!S.curP) return []; if (q.shape === 'line') return q.last ? [dkOffsetSeg(q.last, S.curP, q.off)] : [];
+    if (!q.pts || !q.pts.length) return []; S.sides = q.sides; const shp = skPoints(q.shape, q.pts, S.curP); return shp ? shapeSegs(shp).map(([a, b]) => dkOffsetSeg(a, b, q.off)) : [];
+  }
+  const dkPreviewHtml = (id) => { const sg = dkPreviewSegs(id); return sg.length ? '<g class="' + DKCFG[id].cls + '">' + sg.map(([a, b]) => '<path d="M' + fx(sp2(a)) + 'L' + fx(sp2(b)) + '"/>').join('') + '</g>' : ''; };
+  document.addEventListener('change', (e) => {
+    const t = e.target; if (!t) return;
+    if (t.dataset && t.dataset.dko) {
+      const [id, k] = t.dataset.dko.split(':'), q = dkOf(id);
+      if (k === 'chain') { q.chain = t.checked; dkReset(id); syncRibbon(); redraw(); } else if (k === 'off') q.off = parseFloat(t.value) || 0; else if (k === 'radOn') q.radOn = t.checked; else if (k === 'rad') q.rad = Math.max(1, parseFloat(t.value) || 1000); else if (k === 'sides') q.sides = Math.max(3, Math.min(64, Math.round(+t.value) || 6));
+      return;
+    }
+    if (t.id === 'mlStyle' || t.id === 'mlStyleP') { S.mstyle = t.value; for (const x of $$('#mlStyle,#mlStyleP')) x.value = t.value; }
+  });
+  dkReg('mline', { cls: 'mln', radius: true, add: (a, b) => doc.addMLine(a, b, mlProps()), find: (id) => doc.mline(id) });
+  dkReg('sep', { cls: 'sepl', radius: true, add: (a, b) => doc.addSep(a, b, S.planLevel), find: (id) => doc.seps.find((x) => x.id === id) });
+  dkReg('ref', { cls: 'refl', shapes: ['line'], chain: false, add: (a, b) => doc.addRef(a, b) });
   window.__bimCtx = { doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
   window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
