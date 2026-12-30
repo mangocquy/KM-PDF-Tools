@@ -528,3 +528,4 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .rp.gal .galar{display:flex;flex-direction:column;justify-content:space-between;height:66px;margin:3px 0 0 2px;font-size:8px;color:#6b7788;line-height:1}.rp.gal .galar i{font-style:normal}
 .rp.joinp .stk{padding-top:6px;gap:6px}.rp.joinp .stk .bb{font-size:12px;gap:8px;padding:2px 6px}.rp.joinp .stk .bb svg{width:32px;height:32px}
 .ribbon .rp.joinp .bb{white-space:nowrap;max-width:none;text-align:left}
+.rp.joinp .stk{padding-top:2px;gap:2px}.rp.joinp .stk .bb{padding:0 6px}.rp.joinp .stk .bb svg{width:28px;height:28px}
