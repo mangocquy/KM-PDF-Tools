@@ -1633,8 +1633,27 @@
     if (f >= 0 && f <= 1 && Math.hypot(p[0] - A.c[0], p[1] - A.c[1]) > 1e-6) return [A.c[0] + A.r * Math.cos(A.a0 + A.sw * f), A.c[1] + A.r * Math.sin(A.a0 + A.sw * f)];
     return MD.dist(p, w.a) <= MD.dist(p, w.b) ? w.a.slice() : w.b.slice();
   }
-  function snapPlan(ev, raw) { const r = snapPlan0(ev, raw); const sn = doc.mng && doc.mng.snaps; if (!sn) return r; if (sn.off) return { p: raw, kind: 'none' }; if (r.kind === 'end' && !sn.end) return { p: raw, kind: 'none' }; if (r.kind === 'center' && !sn.cen) return { p: raw, kind: 'none' }; if (r.kind === 'line' && !sn.near) return { p: raw, kind: 'none' }; if (r.kind === 'grid' && !sn.grid) return { p: raw, kind: 'none' };
+  function snapPlan(ev, raw) { const r = snapTrack(ev, raw, snapPlanB(ev, raw)); S.trk = r.trk || null; return r; }
+  function snapPlanB(ev, raw) { const r = snapPlan0(ev, raw); const sn = doc.mng && doc.mng.snaps; if (!sn) return r; if (sn.off) return { p: raw, kind: 'none' }; if (r.kind === 'end' && !sn.end) return { p: raw, kind: 'none' }; if (r.kind === 'center' && !sn.cen) return { p: raw, kind: 'none' }; if (r.kind === 'line' && !sn.near) return { p: raw, kind: 'none' }; if (r.kind === 'grid' && !sn.grid) return { p: raw, kind: 'none' };
     if (r.kind === 'none' && !ev.altKey && sn.dim && sn.dim.length) { const ref = lineRef() || S.gripRef || null; if (ref) { const mp = mmPerPx(raw), steps = sn.dim.slice().sort((a, b) => a - b), st = steps.find((x) => x >= 6 * mp) || steps[steps.length - 1], dx = r.p[0] - ref[0], dy = r.p[1] - ref[1], L = Math.hypot(dx, dy); if (L > st / 2 && st > 0) { const L2 = Math.round(L / st) * st, k = L2 / L; return { p: [ref[0] + dx * k, ref[1] + dy * k], kind: 'none' }; } } } return r; }
+  /* đường dóng (tracking): từ các điểm đã có (đầu mút tường/lưới, điểm đang vẽ) kéo đường ngang/dọc; con trỏ gần đường nào thì bám vào, gần cả hai thì bám vào giao điểm */
+  function snapTrack(ev, raw, r) {
+    if (ev.altKey || S.snapTrk === false || S.view !== 'plan' || (r.kind !== 'none' && r.kind !== 'grid')) return r;
+    const sn = doc.mng && doc.mng.snaps; if (sn && sn.off) return r;
+    const tol = 8 * mmPerPx(raw), ex = S.exclude || [], pts = [];
+    for (const w of doc.walls) if (!ex.includes(w.id)) pts.push(w.a, w.b);
+    for (const g of doc.grids) if (g.kind === 'line') pts.push(g.a, g.b);
+    for (const q of doc.refs) if (q.base === S.planLevel) pts.push(q.a, q.b);
+    for (const arr of [S.fp, S.sp, S.gp]) if (Array.isArray(arr)) pts.push(...arr);
+    if (S.draft) pts.push(S.draft.first, S.draft.last); if (S.rf && S.rf.lines) for (const l of S.rf.lines) pts.push(l.a, l.b);
+    const ref = lineRef() || S.gripRef || null; if (ref) pts.push(ref);
+    let vx = null, hy = null, vq = null, hq = null, dv = tol, dh = tol; const p = r.p;
+    for (const q of pts) { if (!q) continue; const a = Math.abs(q[0] - p[0]), b = Math.abs(q[1] - p[1]); if (a <= dv && b > tol) { dv = a; vx = q[0]; vq = q; } if (b <= dh && a > tol) { dh = b; hy = q[1]; hq = q; } }
+    if (vx === null && hy === null) return r;
+    const np = [vx !== null ? vx : p[0], hy !== null ? hy : p[1]], trk = [];
+    if (vx !== null) trk.push([vq, np]); if (hy !== null) trk.push([hq, np]);
+    return { p: np, kind: r.kind === 'grid' ? 'none' : r.kind, trk };
+  }
   function snapPlan0(ev, raw) {
     if (ev.altKey) return { p: raw, kind: 'none' };
     const tol = 10 * mmPerPx(raw), ref = lineRef() || S.gripRef || null, ex = S.exclude || [], free = !(S.ortho !== !!ev.shiftKey), g = S.gridMm;
@@ -1760,6 +1779,9 @@
       if (ef) { const rp = roofApex(ef), c = rp ? rp.p : doc._centroid(ef.pts), z = doc.floorZv(ef).z1, q = proj3(c[0], c[1], z); zR.style.left = q[0] + 'px'; zR.style.top = Math.max(18, Math.min(size()[1] - 18, q[1] - 16)) + 'px'; } }
     const gone = S.tool === 'select' && S.gsel ? doc.grid(S.gsel) : null, tgt = one || gone; updateBubbles();
     for (const [el, end] of [[gripA, 'a'], [gripB, 'b']]) { el.hidden = !tgt; if (tgt) { const c = proj3(tgt[end][0], tgt[end][1], one ? doc.wallZ(one).z0 : 0); el.style.left = c[0] + 'px'; el.style.top = c[1] + 'px'; } }
+    { let ts = $('#trkSvg'); if (!ts) { ts = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ts.id = 'trkSvg'; ts.setAttribute('style', 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'); $('#dimSvg').after(ts); }
+      let h = ''; if (S.view === 'plan' && S.tool !== 'select' && S.trk && S.curP) for (const [q, e2] of S.trk) { const A = toScreen(q), B = toScreen(e2), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ex = dx / L * 24, ey = dy / L * 24; h += '<line x1="' + A[0] + '" y1="' + A[1] + '" x2="' + (B[0] + ex) + '" y2="' + (B[1] + ey) + '" stroke="#16a34a" stroke-width="1" stroke-dasharray="5 4"/><circle cx="' + A[0] + '" cy="' + A[1] + '" r="3" fill="none" stroke="#16a34a"/>'; }
+      ts.innerHTML = h; }
     if ((S.tool === 'wall' || S.tool === 'grid') && S.curP && S.snap) { const s = toScreen(S.curP); mk.hidden = false; mk.className = S.snap.kind === 'none' ? 'grid' : S.snap.kind; mk.style.left = s[0] + 'px'; mk.style.top = s[1] + 'px'; } else mk.hidden = true;
     const sl = shapeLabel(); if (sl) { const c = toScreen(S.curP); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = sl; } else if (S.draft && S.curP) { const b = toScreen(S.curP); lb.hidden = false; lb.style.left = (b[0] + 150) + 'px'; lb.style.top = (b[1] + 30) + 'px'; lb.textContent = S.num ? 'Input: ' + S.num + ' mm' : (angTxt(S.draft.last, S.curP).trim() || fmtM(MD.dist(S.draft.last, S.curP))); } else lb.hidden = true;
   }
