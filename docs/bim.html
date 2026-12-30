@@ -542,9 +542,9 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .ribbon .rp.joinp .bb{white-space:nowrap;max-width:none;text-align:left}
 .rp.joinp .stk{padding-top:2px;gap:2px}.rp.joinp .stk .bb{padding:0 6px}.rp.joinp .stk .bb svg{width:28px;height:28px}
 /* tab Analyze / Massing & Site: nhiều panel → nút gọn hơn để vừa 1 hàng */
-.rtab[data-rtab="analyze"] .bb.big,.rtab[data-rtab="massing"] .bb.big{min-width:50px;padding:2px 2px;font-size:11px;line-height:1.1}
-.rtab[data-rtab="analyze"] .rp,.rtab[data-rtab="massing"] .rp{padding:0 4px}
-.rtab[data-rtab="analyze"] .rp:not([data-pl]) .bb,.rtab[data-rtab="massing"] .rp:not([data-pl]) .bb{max-width:68px}
+.rtab[data-rtab="analyze"] .rp:not(:first-child) .bb.big,.rtab[data-rtab="massing"] .rp:not(:first-child) .bb.big{min-width:50px;padding:2px 2px;font-size:11px;line-height:1.1}
+.rtab[data-rtab="analyze"] .rp:not(:first-child),.rtab[data-rtab="massing"] .rp:not(:first-child){padding:0 4px}
+.rtab[data-rtab="analyze"] .rp:not(:first-child):not([data-pl]) .bb,.rtab[data-rtab="massing"] .rp:not(:first-child):not([data-pl]) .bb{max-width:68px}
 .rtab[data-rtab="analyze"] .rp.wide:not([data-pl]) .bb{max-width:100px}
 .ribbon{height:114px;min-height:114px;max-height:114px}
 
