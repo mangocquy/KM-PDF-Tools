@@ -498,7 +498,7 @@
     removeWallCut(id) { const n = (this.wcuts || []).length; this.wcuts = (this.wcuts || []).filter((c) => c.id !== id); return n !== this.wcuts.length; },
     /* trừ các lỗ vẽ tự do khỏi các mảnh tường: cắt theo dải t, mỗi dải còn phần dưới + phần trên (đáy/đỉnh xiên tuyến tính) */
     _cutWallCuts(w, pieces) {
-      const cuts = (this.wcuts || []).filter((c) => c.wall === w.id); if (!cuts.length) return pieces; const L = this.length(w); if (L < 1) return pieces;
+      const cuts = (this.wcuts || []).filter((c) => c.wall === w.id); if (!cuts.length) return pieces; const L = this.length(w); if (L < 1) return pieces; if (w.bulge) return this._cutArcCuts(w, pieces, cuts);
       const zw = this.wallZ(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1];
       const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
       const norm = (q) => { const ts = q.poly.map(pr), ta = q.ta !== undefined ? q.ta : Math.min(...ts), tb = q.tb !== undefined ? q.tb : Math.max(...ts); return { q, ta, tb, zt: q.zt || [q.z1, q.z1], zb: q.zb || [q.z0, q.z0] }; };
@@ -524,10 +524,11 @@
     openingsOf(wid) { return this.openings.filter((o) => o.wall === wid).sort((a, b) => a.t - b.t); },
     opening(id) { return this.openings.find((o) => o.id === id); },
     /* vị trí t (mm tính từ đầu a của tường) của điểm p chiếu lên tường */
-    tOnWall(w, p) { const L = this.length(w); return ((p[0] - w.a[0]) * (w.b[0] - w.a[0]) + (p[1] - w.a[1]) * (w.b[1] - w.a[1])) / L; },
+    tOnWall(w, p) { const L = this.length(w); if (w.bulge) { const A = this.arcInfo(w); if (A) { let d = Math.atan2(p[1] - A.c[1], p[0] - A.c[0]) - A.a0; const sg = A.sw >= 0 ? 1 : -1; d *= sg; d = ((d % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); const sw = Math.abs(A.sw); if (d > sw) d = d - sw < 2 * Math.PI - d ? sw : 0; return d * A.r; } } return ((p[0] - w.a[0]) * (w.b[0] - w.a[0]) + (p[1] - w.a[1]) * (w.b[1] - w.a[1])) / L; },
     /* các đoạn của tường bị chiếm bởi chỗ giao với tường khác (cửa không được nằm đè lên): [[t0, t1], ...] tính từ đầu a, mm */
     openZones(wallId) {
       const w = this.wall(wallId); if (!w) return []; const L = this.length(w); if (L < 1) return [];
+      if (w.bulge) { const tw0 = this.group(w.grp).thickMm, out0 = []; for (const x of this.walls) { if (x.id === w.id || (x.base !== undefined && w.base !== undefined && x.base !== w.base)) continue; const tx = this.group(x.grp).thickMm, near = (P, Q) => dist(P, Q) < 1; if (near(x.a, w.a) || near(x.b, w.a)) out0.push([0, tx / 2 + 1, x.id]); if (near(x.a, w.b) || near(x.b, w.b)) out0.push([L - tx / 2 - 1, L, x.id]); } void tw0; return out0; }
       const d1 = [w.b[0] - w.a[0], w.b[1] - w.a[1]], tw = this.group(w.grp).thickMm, out = [];
       for (const x of this.walls) {
         if (x.id === w.id || (x.base !== undefined && w.base !== undefined && x.base !== w.base)) continue;
@@ -550,7 +551,7 @@
     },
     _openFits(o, t, ignoreId) { const w = this.wall(o.wall), L = this.length(w); if (o.w > L - 1) return false; if (t - o.w / 2 < -0.5 || t + o.w / 2 > L + 0.5) return false; if (this._inZone(o.wall, t - o.w / 2, t + o.w / 2)) return false; return !this.openings.some((x) => x.wall === o.wall && x.id !== ignoreId && Math.abs(x.t - t) < (x.w + o.w) / 2 - 0.5); },
     addOpening(kind, wallId, t, props) {
-      const w = this.wall(wallId); if (!w || w.bulge || !OPEN_DEF[kind]) return null; const d = OPEN_DEF[kind], L = this.length(w);
+      const w = this.wall(wallId); if (!w || !OPEN_DEF[kind]) return null; const d = OPEN_DEF[kind], L = this.length(w);
       const o = Object.assign({ id: 0, kind, wall: wallId, t: 0, w: d.w, h: d.h, sill: d.sill, hand: 1, swing: 1, mark: '' }, props || {}); o.t = Math.max(o.w / 2, Math.min(L - o.w / 2, t)); { const n = this._nudgeT(o, o.t); if (n === null) return null; o.t = n; }
       if (!this._openFits(o, o.t, 0)) return null; o.id = ++this.eseq.open; this.openings.push(o); return o;
     },
@@ -651,8 +652,43 @@
       }
       return out;
     },
+    /* mảnh tường cong sau khi khoét cửa: cắt theo góc (đường cắt hướng tâm), mỗi mảnh = cung trái + cung phải đảo chiều */
+    _arcPieces(w, slabs, ops) {
+      const F = this.arcFaces(w), L = this.length(w), out = [], zw = this.wallZ(w); if (!F) return slabs.map((s) => ({ poly: s.poly, z0: s.z0, z1: s.z1 }));
+      const sub = (f0, f1) => this._arcSub(F, f0, f1);
+      for (const sl of slabs) {
+        const br = [0, 1]; for (const o of ops) br.push(Math.max(0, Math.min(1, (o.t - o.w / 2) / L)), Math.max(0, Math.min(1, (o.t + o.w / 2) / L))); br.sort((a, b) => a - b);
+        for (let i = 0; i + 1 < br.length; i++) {
+          const fa = br[i], fb = br[i + 1]; if ((fb - fa) * L < 0.5) continue; const mid = (fa + fb) / 2 * L, op = ops.find((o) => mid > o.t - o.w / 2 && mid < o.t + o.w / 2), poly = sub(fa, fb);
+          if (!op) { out.push({ poly, z0: sl.z0, z1: sl.z1, fa, fb }); continue; }
+          const oz0 = zw.z0 + op.sill, oz1 = oz0 + op.h;
+          if (Math.min(sl.z1, oz0) - sl.z0 > 0.5) out.push({ poly, z0: sl.z0, z1: Math.min(sl.z1, oz0), fa, fb });
+          if (sl.z1 - Math.max(sl.z0, oz1) > 0.5) out.push({ poly, z0: Math.max(sl.z0, oz1), z1: sl.z1, fa, fb });
+        }
+      }
+      return out;
+    },
+    _arcSub(F, f0, f1) { const n = Math.max(1, Math.ceil(Math.abs(F.sw) * (f1 - f0) / (Math.PI / 90))), P = [], Q = []; for (let i = 0; i <= n; i++) { const f = f0 + (f1 - f0) * i / n; P.push(this.arcPt(F, F.rl, f)); Q.push(this.arcPt(F, F.rr, f)); } return P.concat(Q.reverse()); },
+    /* lỗ vẽ tự do trên tường cong: cắt theo dải góc hẹp, mỗi dải trừ khoảng z của lỗ (mặt cắt đứng của đa giác); dải liền kề cùng kết quả được gộp lại. Mặt cắt xiên → bậc thang (~100 mm) */
+    _cutArcCuts(w, pieces, cuts) {
+      const F = this.arcFaces(w), L = this.length(w), zw = this.wallZ(w); if (!F || L < 1) return pieces; let cur = pieces.map((q) => Object.assign({ fa: 0, fb: 1 }, q));
+      for (const c of cuts) {
+        const P = this.cutPts(c).map((p) => [p[0], zw.z0 + p[1]]), tmin = Math.min(...P.map((p) => p[0])), tmax = Math.max(...P.map((p) => p[0])), out = [];
+        const ivs = (t) => { const xs = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[0] <= t) !== (b[0] <= t)) xs.push(a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])); } xs.sort((x, y) => x - y); const r = []; for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > 0.5) r.push([xs[i], xs[i + 1]]); return r; };
+        for (const q of cur) {
+          const ta = q.fa * L, tb = q.fb * L; if (tb <= tmin + 0.01 || ta >= tmax - 0.01) { out.push(q); continue; }
+          const br = [ta, tb]; for (const p of P) if (p[0] > ta + 0.01 && p[0] < tb - 0.01) br.push(p[0]); const lo0 = Math.max(ta, tmin), hi0 = Math.min(tb, tmax); for (let t = lo0 + 100; t < hi0 - 1; t += 100) br.push(t); br.sort((x, y) => x - y);
+          const strips = []; for (let i = 0; i + 1 < br.length; i++) { const a = br[i], b = br[i + 1]; if (b - a < 0.01) continue; const mid = (a + b) / 2, rem = []; let z = q.z0; const iv = mid > tmin && mid < tmax ? ivs(mid) : [];
+            for (const [x0, x1] of iv) { if (x0 > z + 0.5) rem.push([z, Math.min(x0, q.z1)]); z = Math.max(z, x1); } if (q.z1 > z + 0.5) rem.push([z, q.z1]); const key = rem.map((r) => r[0].toFixed(0) + ':' + r[1].toFixed(0)).join('|');
+            const last = strips[strips.length - 1]; if (last && last.key === key && Math.abs(last.b - a) < 0.02) last.b = b; else strips.push({ a, b, rem: rem.filter((r) => r[1] - r[0] > 0.5), key }); }
+          for (const st of strips) for (const [z0, z1] of st.rem) out.push({ poly: this._arcSub(F, st.a / L, st.b / L), z0, z1, fa: st.a / L, fb: st.b / L });
+        }
+        cur = out;
+      }
+      return cur;
+    },
     _wallPiecesRaw(w) {
-      const slabs = this.wallSlabs(w), ops = this.openingsOf(w.id); if (!ops.length) return slabs.map((s) => ({ poly: s.poly, z0: s.z0, z1: s.z1 }));
+      const slabs = this.wallSlabs(w), ops = this.openingsOf(w.id); if (w.bulge) return this._arcPieces(w, slabs, ops); if (!ops.length) return slabs.map((s) => ({ poly: s.poly, z0: s.z0, z1: s.z1 }));
       const L = this.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], zw = this.wallZ(w), out = [];
       const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); t = Math.max(Math.min(t0, t1), Math.min(Math.max(t0, t1), t)); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
       for (const sl of slabs) {
@@ -672,7 +708,12 @@
     },
     /* hình học cửa trong mặt bằng: tâm, hướng tường u, pháp tuyến n, bề rộng, bề dày tường */
     openingGeom(o) {
-      const w = this.wall(o.wall); if (!w) return null; const L = this.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], { eL, eR } = this.edges(w), c = [w.a[0] + u[0] * o.t, w.a[1] + u[1] * o.t], z0 = this.wallZ(w).z0 + o.sill;
+      const w = this.wall(o.wall); if (!w) return null;
+      if (w.bulge) { /* tường cong: tâm cửa trên cung (theo chiều dài cung t), hướng u = tiếp tuyến tại đó; khung cửa là hộp thẳng tiếp tuyến với cung */
+        const F = this.arcFaces(w); if (!F) return null; const L = this.length(w), f = o.t / L, th = F.a0 + F.sw * f, sg = F.sw >= 0 ? 1 : -1, u = [-Math.sin(th) * sg, Math.cos(th) * sg], n = [-u[1], u[0]], { eL, eR } = this.edges(w), c = this.arcPt(F, F.r, f), z0 = this.wallZ(w).z0 + o.sill;
+        return { c, u, n, eL, eR, p0: [c[0] - u[0] * o.w / 2, c[1] - u[1] * o.w / 2], p1: [c[0] + u[0] * o.w / 2, c[1] + u[1] * o.w / 2], z0, z1: z0 + o.h, arc: F, f0: (o.t - o.w / 2) / L, f1: (o.t + o.w / 2) / L, sag: F.r - Math.sqrt(Math.max(0, F.r * F.r - o.w * o.w / 4)) + Math.abs(eL - eR) * 0 };
+      }
+      const L = this.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], { eL, eR } = this.edges(w), c = [w.a[0] + u[0] * o.t, w.a[1] + u[1] * o.t], z0 = this.wallZ(w).z0 + o.sill;
       return { c, u, n, eL, eR, p0: [c[0] - u[0] * o.w / 2, c[1] - u[1] * o.w / 2], p1: [c[0] + u[0] * o.w / 2, c[1] + u[1] * o.w / 2], z0, z1: z0 + o.h };
     },
     /* ----- sàn ----- */

@@ -701,11 +701,12 @@
   /* ký hiệu cửa trong mặt bằng: khoét nền chỗ cửa, hai mép cửa, cửa sổ có 4 nét, cửa đi có cánh và cung mở */
   function openSym(o, g, cls, extra) {
     const pt = (b, du, dn) => sp2([b[0] + g.u[0] * du + g.n[0] * dn, b[1] + g.u[1] * du + g.n[1] * dn]), hi = Math.max(g.eL, g.eR), lo = Math.min(g.eL, g.eR), pf = (q) => fx(q), ln = (p, q) => 'M' + pf(p) + 'L' + pf(q);
-    const cov = '<path class="ocov" d="M' + [pt(g.p0, 0, hi + 3), pt(g.p1, 0, hi + 3), pt(g.p1, 0, lo - 3), pt(g.p0, 0, lo - 3)].map(pf).join('L') + 'Z"/>';
-    let d = ln(pt(g.p0, 0, lo), pt(g.p0, 0, hi)) + ln(pt(g.p1, 0, lo), pt(g.p1, 0, hi)), arc = '';
-    if (o.kind === 'window' && o.open) { /* lỗ mở: chỉ có má */ } else if (o.kind === 'window') { const t = hi - lo; for (const dn of (doc.viewProp(vkey()).detail === 'coarse' ? [lo, hi] : [lo, hi, (lo + hi) / 2 - t / 6, (lo + hi) / 2 + t / 6])) d += ln(pt(g.p0, 0, dn), pt(g.p1, 0, dn)); }
+    const F = g.arc, aP = F ? (f, dn) => sp2(doc.arcPt(F, F.sw >= 0 ? F.r - dn : F.r + dn, f)) : null, aLn = F ? (dn, a, b) => { const k = Math.max(2, Math.ceil(Math.abs(F.sw) * (b - a) / (Math.PI / 36))), o2 = []; for (let i = 0; i <= k; i++) o2.push(aP(a + (b - a) * i / k, dn)); return 'M' + o2.map(pf).join('L'); } : null; /* tường cong: mọi nét chạy theo cung, má cửa hướng tâm */
+    const cov = F ? '<path class="ocov" d="' + aLn(hi + 3, g.f0, g.f1) + 'L' + aLn(lo - 3, g.f1, g.f0).slice(1) + 'Z"/>' : '<path class="ocov" d="M' + [pt(g.p0, 0, hi + 3), pt(g.p1, 0, hi + 3), pt(g.p1, 0, lo - 3), pt(g.p0, 0, lo - 3)].map(pf).join('L') + 'Z"/>';
+    let d = F ? ln(aP(g.f0, lo), aP(g.f0, hi)) + ln(aP(g.f1, lo), aP(g.f1, hi)) : ln(pt(g.p0, 0, lo), pt(g.p0, 0, hi)) + ln(pt(g.p1, 0, lo), pt(g.p1, 0, hi)), arc = '';
+    if (o.kind === 'window' && o.open) { /* lỗ mở: chỉ có má */ } else if (o.kind === 'window') { const t = hi - lo; for (const dn of (doc.viewProp(vkey()).detail === 'coarse' ? [lo, hi] : [lo, hi, (lo + hi) / 2 - t / 6, (lo + hi) / 2 + t / 6])) d += F ? aLn(dn, g.f0, g.f1) : ln(pt(g.p0, 0, dn), pt(g.p1, 0, dn)); }
     else {
-      const hg = o.hand >= 0 ? g.p0 : g.p1, ot = o.hand >= 0 ? g.p1 : g.p0, sd = o.swing >= 0 ? 1 : -1, H = pt(hg, 0, 0), Ee = pt(hg, 0, sd * o.w), O = pt(ot, 0, 0), r = Math.hypot(Ee[0] - H[0], Ee[1] - H[1]), cr = (Ee[0] - H[0]) * (O[1] - H[1]) - (Ee[1] - H[1]) * (O[0] - H[0]);
+      const A0 = F ? doc.arcPt(F, F.r, g.f0) : g.p0, A1 = F ? doc.arcPt(F, F.r, g.f1) : g.p1, hg = o.hand >= 0 ? A0 : A1, ot = o.hand >= 0 ? A1 : A0, sd = o.swing >= 0 ? 1 : -1, H = pt(hg, 0, 0), Ee = pt(hg, 0, sd * o.w), O = pt(ot, 0, 0), r = Math.hypot(Ee[0] - H[0], Ee[1] - H[1]), cr = (Ee[0] - H[0]) * (O[1] - H[1]) - (Ee[1] - H[1]) * (O[0] - H[0]);
       d += ln(H, Ee); arc = '<path class="pl arc" d="M' + pf(Ee) + 'A' + r.toFixed(1) + ' ' + r.toFixed(1) + ' 0 0 ' + (cr > 0 ? 1 : 0) + ' ' + pf(O) + '"/>';
     }
     return { cov, sym: '<g class="pw ' + cls + ' opn' + (extra || '') + '"><path class="pl" d="' + d + '"/>' + arc + '</g>' };
@@ -874,7 +875,7 @@
   const tdFmt = (v) => (Math.round(v * 10) / 10).toFixed(1);
   /* chữ kích thước tạm kiểu Revit: xoay theo đường dim, luôn nằm phía trên (dim ngang) / bên trái (dim dọc); nút ⊢⊣ bên cạnh để đổi thành dim cố định */
   const tdAng = (a, b) => { let dx = b[0] - a[0], dy = b[1] - a[1]; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; if (dx < -1e-3 || (Math.abs(dx) <= 1e-3 && dy > 0)) { dx = -dx; dy = -dy; } return { dx, dy, r: Math.atan2(dy, dx) * 180 / Math.PI }; };
-  const tdLab = (p, v, k, extra, a, b, cls) => { let x = p[0], y = p[1], rot = ''; if (a && b) { const A = tdAng(a, b); x += A.dy * 9; y -= A.dx * 9; rot = ' rotate(' + A.r.toFixed(1) + 'deg)'; } return '<button class="tdv' + (cls ? ' ' + cls : '') + '"' + (k ? ' data-td="' + k + '"' : '') + ' ' + (extra || '') + ' style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px' + (rot ? ';transform:translate(-50%,-50%)' + rot : '') + '">' + tdFmt(v) + '</button>'; };
+  const tdLab = (p, v, k, extra, a, b, cls) => { let x = p[0], y = p[1], rot = ''; if (a && b) { const A = tdAng(a, b); x += A.dy * 9; y -= A.dx * 9; rot = ' rotate(' + A.r.toFixed(1) + 'deg)'; } return '<button class="tdv' + (cls ? ' ' + cls : '') + '"' + (k ? ' data-td="' + k + '"' : '') + ' ' + (extra || '') + ' style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px' + (rot ? ';transform:translate(-50%,-50%)' + rot : '') + '">' + (typeof v === 'string' ? v : tdFmt(v)) + '</button>'; };
   const tdPerm = (p, a, b, key, v) => { const A = a && b ? tdAng(a, b) : { dx: 1, dy: 0 }, vert = Math.abs(A.dy) > 0.7, x = vert ? p[0] + 14 : p[0] + 7 * tdFmt(v).length / 2 + 16, y = vert ? p[1] : p[1] - 9; return '<button class="tdperm" data-perm="' + key + '" title="Convert to a permanent dimension" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px"><svg viewBox="0 0 18 10" width="18" height="10"><path d="M1.5 0.5V9.5M16.5 0.5V9.5M1.5 5H16.5" fill="none" stroke="#2457d6" stroke-width="1.4"/></svg></button>'; };
   function updateTemp() {
     const el = $('#tdim'); if (!el || S.tdEdit) return; let html = '';
@@ -1328,8 +1329,13 @@
   let mv = null; const WPROPS = ['base', 'baseOff', 'top', 'topOff', 'h', 'loc', 'room', 'struct', 'comments', 'mark', 'phase', 'phaseDem'];
   const near2 = (p, q) => Math.abs(p[0] - q[0]) <= 2 && Math.abs(p[1] - q[1]) <= 2;
   /* kéo cửa đi / cửa sổ dọc theo tường (và sang tường khác) trong mặt bằng */
+  /* điểm gần nhất trên tim tường (thẳng hoặc cung) và phía của p so với hướng trái a→b */
+  function wallNear(w, p) {
+    if (w.bulge) { const A = doc.arcInfo(w); if (A) { const L = doc.length(w), t = Math.max(0, Math.min(L, doc.tOnWall(w, p))), q = doc.arcPt(A, A.r, t / L), inside = MD.dist(p, A.c) < A.r; return { q, t, side: (A.sw >= 0 ? inside : !inside) ? 1 : -1 }; } }
+    const q = MD.nearestOnSeg(p, w.a, w.b), L = doc.length(w), n = [-(w.b[1] - w.a[1]) / L, (w.b[0] - w.a[0]) / L]; return { q, t: doc.tOnWall(w, p), side: ((p[0] - w.a[0]) * n[0] + (p[1] - w.a[1]) * n[1]) >= 0 ? 1 : -1 };
+  }
   function wallAtPoint(raw) {
-    let best = null; for (const w of doc.walls.filter(ph)) { const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], t = (raw[0] - w.a[0]) * u[0] + (raw[1] - w.a[1]) * u[1], dn = Math.abs(-(raw[0] - w.a[0]) * u[1] + (raw[1] - w.a[1]) * u[0]); if (t > 0 && t < L && dn <= doc.group(w.grp).thickMm / 2 + 200 && (!best || dn < best.dn)) best = { w, t, dn }; }
+    let best = null; for (const w of doc.walls.filter(ph)) { const L = doc.length(w), r = wallNear(w, raw), dn = MD.dist(raw, r.q); if (r.t > 0 && r.t < L && dn <= doc.group(w.grp).thickMm / 2 + 200 && (!best || dn < best.dn)) best = { w, t: r.t, dn }; }
     return best;
   }
   function startOd(id, e) {
@@ -1353,11 +1359,13 @@
     for (const z of doc.openZones(w.id)) { if (z[1] <= tl + 0.5 && z[1] >= lb) { lb = z[1]; lr = zref(z, z[1]); } if (z[0] >= tr - 0.5 && z[0] <= rb) { rb = z[0]; rr = zref(z, z[0]); } }
     for (const x of doc.openingsOf(w.id)) { if (x.id === o.id) continue; if (x.t + x.w / 2 <= tl + 0.5 && x.t + x.w / 2 >= lb) { lb = x.t + x.w / 2; lr = { t: 'o', id: x.id, e: 2 }; } if (x.t - x.w / 2 >= tr - 0.5 && x.t - x.w / 2 <= rb) { rb = x.t - x.w / 2; rr = { t: 'o', id: x.id, e: 1 }; } }
     S.opSegs = { l: lr && { refs: [lr, { t: 'o', id: o.id, e: 1 }], t0: lb, t1: tl }, r: rr && { refs: [{ t: 'o', id: o.id, e: 2 }, rr], t0: tr, t1: rb }, w: w.id, n: g.n, h: doc.group(w.grp).thickMm / 2, u };
-    placeCamera(); const P = (t) => toScreen([w.a[0] + u[0] * t, w.a[1] + u[1] * t]), c0 = P(o.t), cn = toScreen([w.a[0] + u[0] * o.t + g.n[0] * 100, w.a[1] + u[1] * o.t + g.n[1] * 100]);
+    const Fa = g.arc, wp = (t) => Fa ? doc.arcPt(Fa, Fa.r, t / L) : [w.a[0] + u[0] * t, w.a[1] + u[1] * t], wn = (t) => { if (!Fa) return g.n; const th = Fa.a0 + Fa.sw * t / L; return [Math.cos(th), Math.sin(th)]; }; /* kích thước tạm của cửa trên tường cong: đo bằng ĐỘ, đường dim là cung đồng tâm nằm phía ngoài, gióng hướng tâm (như Revit) */ /* tường cong: điểm và pháp tuyến (trái) theo chiều dài cung */
+    placeCamera(); const P = (t) => toScreen(wp(t)), c0 = P(o.t), cn = toScreen([wp(o.t)[0] + g.n[0] * 100, wp(o.t)[1] + g.n[1] * 100]);
     let nx = cn[0] - c0[0], ny = cn[1] - c0[1]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; const off = 40, f = (v) => v.toFixed(1);
-    let svg = '', btn = ''; const seg = (t0, t1, key) => { if (t1 - t0 < 1) return; const A = P(t0), B = P(t1), A2 = [A[0] + nx * off, A[1] + ny * off], B2 = [B[0] + nx * off, B[1] + ny * off], ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>';
-      svg += ln(A, [A[0] + nx * (off + 6), A[1] + ny * (off + 6)], 'ext') + ln(B, [B[0] + nx * (off + 6), B[1] + ny * (off + 6)], 'ext') + ln(A2, B2, 'dl') + dot(A2) + dot(B2);
-      const m = [(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2]; btn += tdLab(m, t1 - t0, '', '', A, B, 'ro') + ((key === 'l' ? lr : rr) ? tdPerm(m, A, B, 'o' + key, t1 - t0) : ''); };
+    let svg = '', btn = ''; const NS = (t) => { const q = wp(t), m = wn(t), c = toScreen(q), d = toScreen([q[0] + m[0] * 100, q[1] + m[1] * 100]); let x = d[0] - c[0], y = d[1] - c[1]; const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }; const seg = (t0, t1, key) => { if (t1 - t0 < 1) return; const A = P(t0), B = P(t1), nA = NS(t0), nB = NS(t1), A2 = [A[0] + nA[0] * off, A[1] + nA[1] * off], B2 = [B[0] + nB[0] * off, B[1] + nB[1] * off], ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>';
+      svg += ln(A, [A[0] + nA[0] * (off + 6), A[1] + nA[1] * (off + 6)], 'ext') + ln(B, [B[0] + nB[0] * (off + 6), B[1] + nB[1] * (off + 6)], 'ext'); let m = [(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2];
+      if (Fa) { const k = Math.max(2, Math.ceil(Math.abs(Fa.sw) * (t1 - t0) / L / (Math.PI / 36))), pts = []; for (let i = 0; i <= k; i++) { const t = t0 + (t1 - t0) * i / k, c = P(t), q = NS(t); pts.push([c[0] + q[0] * off, c[1] + q[1] * off]); } svg += '<polyline points="' + pts.map((q) => f(q[0]) + ',' + f(q[1])).join(' ') + '" class="dl" fill="none"/>'; m = pts[Math.floor(k / 2)]; } else svg += ln(A2, B2, 'dl');
+      svg += dot(A2) + dot(B2); btn += tdLab(m, Fa ? ((t1 - t0) / Fa.r * 180 / Math.PI).toFixed(2) + '°' : t1 - t0, '', '', A, B, 'ro') + ((key === 'l' ? lr : rr) ? tdPerm(m, A, B, 'o' + key, t1 - t0) : ''); };
     seg(lb, tl, 'l'); seg(tr, rb, 'r');
     /* nút lật cửa như Revit: ⇆ đổi bản lề (hand), ⇅ đổi chiều mở (facing); đặt ở phía ngoài tường, đối diện đường dim */
     if (o.kind === 'door') { const pxmm = nl / 100, half = doc.group(w.grp).thickMm / 2, p1 = P(o.t + 100), ul = Math.hypot(p1[0] - c0[0], p1[1] - c0[1]) || 1, ux = (p1[0] - c0[0]) / ul, uy = (p1[1] - c0[1]) / ul, d = half * pxmm + 26, bx = c0[0] - nx * d, by = c0[1] - ny * d;
@@ -1376,7 +1384,7 @@
     }
     if (k[0] === 'h' && S.view === 'plan') {
       const c = doc.wcut(+k.slice(1)), W = c && doc.wall(c.wall); if (!W) return null; const f = wcFrame(W), ts = c.pts.map((q) => q[0]);
-      return { kind: 'h', o: c, W, f, x0: Math.min(...ts), x1: Math.max(...ts), P: (t, n) => proj3(W.a[0] + f.u[0] * t - f.u[1] * n, W.a[1] + f.u[1] * t + f.u[0] * n, 0) };
+      return { kind: 'h', o: c, W, f, x0: Math.min(...ts), x1: Math.max(...ts), P: (t, n) => { const l = wcLoc(W, f, t, n); return proj3(l[0], l[1], 0); } };
     }
     return null;
   }
@@ -1406,7 +1414,7 @@
     if (key === 'w' || key === 'left' || key === 'right') wcSetDim(c, key === 'w' ? 'width' : key, val); else if (key === 'L') { if (F.x1 - val < 20) return; sc0(Math.max(0, val), F.x1); } else if (key === 'R') { if (val - F.x0 < 20) return; sc0(F.x0, Math.min(F.f.L, val)); }
   }
   function opnPoint(e, F) { /* điểm (u,v) dưới con trỏ: Plan = mặt đất; 3D = mặt ngang tại cao độ đỉnh lỗ mở */
-    if (S.view === 'plan') { const g = groundAt(e); if (!g) return null; return F.kind === 'g' ? g : [(g[0] - F.W.a[0]) * F.f.u[0] + (g[1] - F.W.a[1]) * F.f.u[1]]; }
+    if (S.view === 'plan') { const g = groundAt(e); if (!g) return null; return F.kind === 'g' ? g : [F.f.arc ? doc.tOnWall(F.W, g) : (g[0] - F.W.a[0]) * F.f.u[0] + (g[1] - F.W.a[1]) * F.f.u[1]]; }
     placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const t = new T.Vector3(); return raycaster.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -F.z * MM), t) ? [t.x / MM, -t.z / MM] : null;
   }
   { const td = $('#tdim');
@@ -2075,9 +2083,9 @@
   canvas.addEventListener('pointerdown', (e) => { if (e.button !== 0 || S.tool !== 'select') return; if (wcDimEdit(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; } const g = wcGripAt(e); if (!g) return; e.stopImmediatePropagation(); e.preventDefault(); pushUndo(); wcg = g; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); }, true);
   canvas.addEventListener('pointermove', (e) => {
     if (!wcg) { const g = wcGripAt(e); if (g) canvas.style.cursor = 'move'; return; } e.stopImmediatePropagation(); const { c, W, f, i, side } = wcg; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
-    const pl = new T.Plane(new T.Vector3(-f.u[1], 0, -f.u[0]), 0); pl.constant = -pl.normal.dot(new T.Vector3(W.a[0] * MM, 0, -W.a[1] * MM)); const t = new T.Vector3(); if (!raycaster.ray.intersectPlane(pl, t)) return;
-    if (wcg.move) { const ux = ((t.x / MM - W.a[0]) * f.u[0] + (-t.z / MM - W.a[1]) * f.u[1]), uz = t.y / MM - f.z0; if (!wcg.p0) { wcg.p0 = [ux, uz]; wcg.o = c.pts.map((p) => p.slice()); } const ts = wcg.o.map((p) => p[0]), vs = wcg.o.map((p) => p[1]); let dt = Math.round((ux - wcg.p0[0]) / 10) * 10, dv = Math.round((uz - wcg.p0[1]) / 10) * 10; dt = Math.max(-Math.min(...ts), Math.min(f.L - Math.max(...ts), dt)); dv = Math.max(-Math.min(...vs), Math.min(f.H - Math.max(...vs), dv)); c.pts.forEach((p, j) => { p[0] = wcg.o[j][0] + dt; p[1] = wcg.o[j][1] + dv; }); changed(); return; }
-    const q = [Math.max(0, Math.min(f.L, Math.round(((t.x / MM - W.a[0]) * f.u[0] + (-t.z / MM - W.a[1]) * f.u[1]) / 10) * 10)), Math.max(0, Math.min(f.H, Math.round((t.y / MM - f.z0) / 10) * 10))], old = side ? null : c.pts[i].slice();
+    const t = wcHit(W, f); if (!t) return;
+    if (wcg.move) { const [ux, uz] = wcUV(W, f, t); if (!wcg.p0) { wcg.p0 = [ux, uz]; wcg.o = c.pts.map((p) => p.slice()); } const ts = wcg.o.map((p) => p[0]), vs = wcg.o.map((p) => p[1]); let dt = Math.round((ux - wcg.p0[0]) / 10) * 10, dv = Math.round((uz - wcg.p0[1]) / 10) * 10; dt = Math.max(-Math.min(...ts), Math.min(f.L - Math.max(...ts), dt)); dv = Math.max(-Math.min(...vs), Math.min(f.H - Math.max(...vs), dv)); c.pts.forEach((p, j) => { p[0] = wcg.o[j][0] + dt; p[1] = wcg.o[j][1] + dv; }); changed(); return; }
+    const uv = wcUV(W, f, t), q = [Math.max(0, Math.min(f.L, Math.round(uv[0] / 10) * 10)), Math.max(0, Math.min(f.H, Math.round(uv[1] / 10) * 10))], old = side ? null : c.pts[i].slice();
     if (side) { const ax = side === 'L' || side === 'R' ? 0 : 1, ex = c.pts.map((p) => p[ax]), lowSide = side === 'L' || side === 'B', tgt = lowSide ? Math.min(...ex) : Math.max(...ex), oth = lowSide ? Math.max(...ex) : Math.min(...ex), nv = q[ax]; if (Math.abs(nv - oth) >= 20) for (const p of c.pts) if (Math.abs(p[ax] - tgt) < 0.5) p[ax] = nv; changed(); return; }
     if (c.pts.length === 4 && c.pts.every((p, j) => { const n = c.pts[(j + 1) % 4]; return Math.abs(p[0] - n[0]) < 0.5 || Math.abs(p[1] - n[1]) < 0.5; })) { for (const p of c.pts) { if (Math.abs(p[0] - old[0]) < 0.5) p[0] = q[0]; if (Math.abs(p[1] - old[1]) < 0.5) p[1] = q[1]; } } else c.pts[i] = q;
     changed();
@@ -2161,9 +2169,9 @@
     let p = null;
     if (S.view === 'plan') p = groundAt(e); else { placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh && c.userData.id !== undefined), false)[0]; if (hit) p = [hit.point.x / MM, -hit.point.z / MM]; }
     if (!p) return null; let best = null, bd = 1e9;
-    for (const w of doc.walls.filter(ph)) { const q = MD.nearestOnSeg(p, w.a, w.b), d = MD.dist(p, q), { eL, eR } = doc.edges(w), tol = Math.max(Math.abs(eL), Math.abs(eR)) + 120; if (d < tol && d < bd) { bd = d; best = w; } }
-    if (!best) return null; const L = doc.length(best), n = [-(best.b[1] - best.a[1]) / L, (best.b[0] - best.a[0]) / L];
-    return { w: best, t: doc.tOnWall(best, p), swing: ((p[0] - best.a[0]) * n[0] + (p[1] - best.a[1]) * n[1]) >= 0 ? 1 : -1 };
+    for (const w of doc.walls.filter(ph)) { const q = wallNear(w, p).q, d = MD.dist(p, q), { eL, eR } = doc.edges(w), tol = Math.max(Math.abs(eL), Math.abs(eR)) + 120; if (d < tol && d < bd) { bd = d; best = w; } }
+    if (!best) return null; const nr = wallNear(best, p);
+    return { w: best, t: nr.t, swing: nr.side };
   }
   function finishFloor(pts, bound) { if (S.fsub === 'area') { commit(() => { doc.addArea(pts, { base: S.planLevel }); }); return; } let f; commit(() => { f = doc.addFloor(pts, Object.assign({ base: S.planLevel, off: S.fdef.off }, doc.typeProps('floor', S.ftype), S.fsub === 'topo' ? { sub: 'topo', thick: 1500, off: 0, color: '#8aa968' } : S.fsub === 'mass' ? { sub: 'mass', thick: 3000, off: 3000, color: '#9ec8e6' } : S.fsub === 'prop' ? { sub: 'prop', thick: 10, off: 0, color: '#d9453f' } : S.fsub === 'ceiling' ? { sub: 'ceiling', thick: 20, off: 2700, color: '#e9e6df' } : S.fsub === 'roof' ? { sub: 'roof', thick: 150, off: 3000, color: '#b5654a' } : {}, bound ? { bound } : {})); }); if (!f) toast('Invalid floor boundary (needs ≥ 3 points with an area).', 'err'); }
   function levelZ(e) { const z = zAt(e, 0, 0); return z === null ? null : Math.round(z / 50) * 50; }
@@ -2525,13 +2533,22 @@
   function wcStart() {
     if (S.view !== '3d' && S.view !== 'plan') setView('3d'); S.esel = null; S.sel = []; setTool('wallcut'); S.wc = { step: 'pick', wall: null, pts: [], loops: [], mode: 'rect', cur: null }; syncTools(); renderAll();
   }
-  function wcFrame(w) { const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], z = doc.wallZ(w); return { L, u, z0: z.z0, H: z.z1 - z.z0 }; }
-  const wcXYZ = (w, f, q) => [w.a[0] + f.u[0] * q[0], w.a[1] + f.u[1] * q[0], f.z0 + q[1]];
+  function wcFrame(w) { const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], z = doc.wallZ(w); return { L, u, z0: z.z0, H: z.z1 - z.z0, arc: w.bulge ? doc.arcFaces(w) : null }; }
+  /* vị trí mặt bằng của điểm t (dọc tim tường, tường cong: theo chiều dài cung) lệch d về phía trái; tia chiếu vào mặt tường (cong: hình trụ) → điểm 3D; điểm 3D → [t, z] */
+  const wcLoc = (w, f, t, d) => f.arc ? doc.arcPt(f.arc, f.arc.sw >= 0 ? f.arc.r - d : f.arc.r + d, t / f.L) : [w.a[0] + f.u[0] * t - f.u[1] * d, w.a[1] + f.u[1] * t + f.u[0] * d];
+  const wcXYZ = (w, f, q) => { const l = wcLoc(w, f, q[0], 0); return [l[0], l[1], f.z0 + q[1]]; };
+  function wcHit(W, f) {
+    const t = new T.Vector3(); if (!f.arc) { const pl = new T.Plane(new T.Vector3(-f.u[1], 0, -f.u[0]), 0); pl.constant = -pl.normal.dot(new T.Vector3(W.a[0] * MM, 0, -W.a[1] * MM)); return raycaster.ray.intersectPlane(pl, t) ? t : null; }
+    const o = raycaster.ray.origin, d = raycaster.ray.direction, C = f.arc.c, ox = o.x / MM - C[0], oy = -o.z / MM - C[1], dx = d.x, dy = -d.z, A = dx * dx + dy * dy; if (A < 1e-12) return null;
+    const B = 2 * (ox * dx + oy * dy), D = B * B - 4 * A * (ox * ox + oy * oy - f.arc.r * f.arc.r); if (D < 0) return null; const sq = Math.sqrt(D), cand = [(-B - sq) / (2 * A), (-B + sq) / (2 * A)].filter((x) => x > 0).sort((x, y) => x - y);
+    for (const sv of cand) { const px = o.x / MM + d.x * sv, py = -o.z / MM + dy * sv, tt = doc.tOnWall(W, [px, py]), ll = wcLoc(W, f, tt, 0); if (Math.hypot(ll[0] - px, ll[1] - py) < 2000) { t.set(px * MM, (o.y / MM + d.y * sv) * MM, -py * MM); return t; } } return null;
+  }
+  const wcUV = (W, f, v) => [f.arc ? doc.tOnWall(W, [v.x / MM, -v.z / MM]) : ((v.x / MM - W.a[0]) * f.u[0] + (-v.z / MM - W.a[1]) * f.u[1]), v.y / MM - f.z0];
   const wcScr = (w, f, q) => { const P = wcXYZ(w, f, q); return proj3(P[0], P[1], P[2]); };
   function wcPoint(e) {
     const W = S.wc && doc.wall(S.wc.wall); if (!W) return null; const f = wcFrame(W); placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
-    const pl = new T.Plane(new T.Vector3(-f.u[1], 0, -f.u[0]), 0); pl.constant = -pl.normal.dot(new T.Vector3(W.a[0] * MM, 0, -W.a[1] * MM)); const t = new T.Vector3(); if (!raycaster.ray.intersectPlane(pl, t)) return null;
-    let q = [((t.x / MM - W.a[0]) * f.u[0] + (-t.z / MM - W.a[1]) * f.u[1]), t.y / MM - f.z0];
+    const t = wcHit(W, f); if (!t) return null;
+    let q = wcUV(W, f, t);
     q = [Math.max(0, Math.min(f.L, Math.round(q[0] / 10) * 10)), Math.max(0, Math.min(f.H, Math.round(q[1] / 10) * 10))];
     const sc = wcScr(W, f, q), cand = [[0, 0], [f.L, 0], [0, f.H], [f.L, f.H]]; for (const l of S.wc.loops) cand.push(...l); cand.push(...S.wc.pts);
     for (const c of cand) { const d = wcScr(W, f, c); if (Math.hypot(d[0] - sc[0], d[1] - sc[1]) < 9) return c.slice(); }
@@ -2540,7 +2557,7 @@
   }
   function wcPlanT(e) { const W = S.wc && doc.wall(S.wc.wall); const g = groundAt(e); if (!W || !g) return null; const L = doc.length(W); return Math.max(0, Math.min(L, Math.round(doc.tOnWall(W, g) / 10) * 10)); }
   function wcPlanSvg() {
-    const C = S.wc; let h = ''; const W = C && C.step === 'draw' ? doc.wall(C.wall) : null; if (W) { const f = wcFrame(W), P = (t, d) => proj3(W.a[0] + f.u[0] * t - f.u[1] * d, W.a[1] + f.u[1] * t + f.u[0] * d, 0), th = doc.group(W.grp).thickMm / 2 + 120;
+    const C = S.wc; let h = ''; const W = C && C.step === 'draw' ? doc.wall(C.wall) : null; if (W) { const f = wcFrame(W), P = (t, d) => { const l = wcLoc(W, f, t, d); return proj3(l[0], l[1], 0); }, th = doc.group(W.grp).thickMm / 2 + 120;
       const seg = (t) => { const A = P(t, -th), B = P(t, th); return 'M' + A[0].toFixed(1) + ' ' + A[1].toFixed(1) + 'L' + B[0].toFixed(1) + ' ' + B[1].toFixed(1); };
       if (C.pa !== null && C.pa !== undefined) { const t = C.cur === null || C.cur === undefined ? C.pa : C.cur, a = Math.min(C.pa, t), b = Math.max(C.pa, t); h += '<path d="' + seg(a) + seg(b) + '" stroke="#e8317a" stroke-width="2" fill="none"/>'; const A = P(a, 0), B = P(b, 0); h += '<path d="M' + A[0].toFixed(1) + ' ' + A[1].toFixed(1) + 'L' + B[0].toFixed(1) + ' ' + B[1].toFixed(1) + '" stroke="#2f6fdf" stroke-width="3" opacity=".6" fill="none"/><text x="' + ((A[0] + B[0]) / 2).toFixed(1) + '" y="' + (((A[1] + B[1]) / 2) - 8).toFixed(1) + '" fill="#2f6fdf" font-size="12" text-anchor="middle">' + Math.round(b - a) + '</text>'; } }
     return h;
@@ -2555,7 +2572,7 @@
     }
     out.gaps.sort((x, y) => x[0] - y[0]); return out;
   }
-  function wcPlanOutlines() { let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), th = doc.group(W.grp).thickMm / 2, ts = c.pts.map((q) => q[0]), a = Math.min(...ts), b = Math.max(...ts), P = (t, d) => proj3(W.a[0] + f.u[0] * t - f.u[1] * d, W.a[1] + f.u[1] * t + f.u[0] * d, 0), sel = S.esel === 'h' + c.id; if (sel) for (const t of [a, b]) { const A = P(t, -th), B = P(t, th); h += '<path d="M' + A[0].toFixed(1) + ' ' + A[1].toFixed(1) + 'L' + B[0].toFixed(1) + ' ' + B[1].toFixed(1) + '" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1.2) + '" fill="none"/>'; } } return h; }
+  function wcPlanOutlines() { let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), th = doc.group(W.grp).thickMm / 2, ts = c.pts.map((q) => q[0]), a = Math.min(...ts), b = Math.max(...ts), P = (t, d) => { const l = wcLoc(W, f, t, d); return proj3(l[0], l[1], 0); }, sel = S.esel === 'h' + c.id; if (sel) for (const t of [a, b]) { const A = P(t, -th), B = P(t, th); h += '<path d="M' + A[0].toFixed(1) + ' ' + A[1].toFixed(1) + 'L' + B[0].toFixed(1) + ' ' + B[1].toFixed(1) + '" stroke="' + (sel ? '#1f4fc2' : '#7a8') + '" stroke-width="' + (sel ? 2.5 : 1.2) + '" fill="none"/>'; } } return h; }
   function wcShape(a, b) {
     if (S.wc.mode === 'rect') return [a, [b[0], a[1]], b, [a[0], b[1]]];
     if (S.wc.mode === 'polygon') return ringPts(a, Math.hypot(b[0] - a[0], b[1] - a[1]), Math.atan2(b[1] - a[1], b[0] - a[0]), S.sides);
@@ -2590,7 +2607,7 @@
   }
   function wcOutlines() { /* viền các lỗ mở trên tường (luôn hiện trong 3D để chọn / nhận biết) */
     let h = ''; for (const c of doc.wcuts || []) { const W = doc.wall(c.wall); if (!W) continue; const f = wcFrame(W), sel = S.esel === 'h' + c.id, th = doc.group(W.grp).thickMm / 2, col = sel ? '#1f4fc2' : '#7a8', sw = sel ? 2.5 : 1, da = sel ? '' : '4 3'; /* lỗ mở = KHỐI bằng đúng bề dày tường: viền mặt trước + mặt sau + các cạnh nối */
-      const sc = (q, d) => { const P = wcXYZ(W, f, q), a = proj3(P[0] - f.u[1] * d, P[1] + f.u[0] * d, P[2]); return a; }, ln = (d) => 'M' + c.pts.map((q) => { const a = sc(q, d); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z', st = Math.max(1, Math.ceil(c.pts.length / 12));
+      const sc = (q, d) => { const l = wcLoc(W, f, q[0], d), a = proj3(l[0], l[1], f.z0 + q[1]); return a; }, ln = (d) => 'M' + c.pts.map((q) => { const a = sc(q, d); return a[0].toFixed(1) + ' ' + a[1].toFixed(1); }).join('L') + 'Z', st = Math.max(1, Math.ceil(c.pts.length / 12));
       let ed = ''; c.pts.forEach((q, i) => { if (i % st) return; const a = sc(q, -th), b = sc(q, th); ed += 'M' + a[0].toFixed(1) + ' ' + a[1].toFixed(1) + 'L' + b[0].toFixed(1) + ' ' + b[1].toFixed(1); });
       if (sel) h += '<path d="' + ln(-th) + ln(th) + ed + '" style="fill:rgba(110,140,225,.55);fill-rule:nonzero;stroke:#3f66c8;stroke-width:1.6" stroke-linejoin="round"/>'; /* như lỗ mở mái: lúc thường chỉ thấy cạnh thật của khối khoét (nét liền), chọn thì tô xanh như mọi element; không vẽ nét đứt riêng */ if (sel) for (const q of c.pts) { const a = wcScr(W, f, q); h += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="5" fill="#fff" stroke="#1f4fc2" stroke-width="2"/>'; } if (sel) { h += wcDimSvg(c, W, f); } if (sel) for (const g of wcArrows(c, W, f)) { const tri = g.tri.map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L'); h += '<path d="M' + tri + 'Z" style="fill:#3f66c8;stroke:#fff;stroke-width:1.2"/>'; } } return h;
   }
