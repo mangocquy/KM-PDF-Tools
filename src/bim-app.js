@@ -804,6 +804,7 @@
     const lv = S.planLevel; let pushed = false; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
     const sn = (v) => Math.round(v / 50) * 50, mvH = (ev) => {
       const p = groundAt(ev); if (!p) return; const sbx = g.k === 's' ? doc.scope(S.scsel) : null; if (g.k === 's' && !sbx) return; const r = sbx ? [sbx.x0, sbx.y0, sbx.x1, sbx.y1] : doc.cropRect(lv); let patch;
+      if (g.k === 's' && sbx.par) { const pa = doc.scope(sbx.par); if (!pa) return; const d = { l: sn(p[0]) - pa.x0, r: pa.x1 - sn(p[0]), t: pa.y1 - sn(p[1]), b: sn(p[1]) - pa.y0 }[g.e]; if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; } doc.setScopeInset(sbx.id, d); redraw(); return; }
       if (g.k === 's') { const i = { l: 0, r: 2, t: 3, b: 1 }[g.e]; r[i] = sn(i % 2 ? p[1] : p[0]); if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; } doc.setScopeRect(sbx.id, r); redraw(); return; }
       if (g.k === 'c') { const i = { l: 0, r: 2, t: 3, b: 1 }[g.e]; r[i] = sn(i % 2 ? p[1] : p[0]); patch = { rect: r }; } else { patch = { am: Math.max(0, sn({ l: r[0] - p[0], r: p[0] - r[2], t: p[1] - r[3], b: r[1] - p[1] }[g.e])) }; }
       if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; } doc.setCrop(lv, patch); redraw();
@@ -1667,9 +1668,10 @@
   function startScopeFace(e) {
     const b = e.target.closest('.scg'); if (!b || e.button !== 0) return; const sb = doc.scope(S.scsel); if (!sb) return; e.stopPropagation(); e.preventDefault();
     const k = b.dataset.face, ax = FACES.find((f) => f[0] === k)[1], c = faceC(sb, k); placeCamera(); const d = [0, 0, 0]; d[ax] = 1000; const p0 = proj3(c[0], c[1], c[2]), p1 = proj3(c[0] + d[0], c[1] + d[1], c[2] + d[2]), dir = [p1[0] - p0[0], p1[1] - p0[1]], L2 = dir[0] * dir[0] + dir[1] * dir[1] || 1;
-    const o = { x0: sb.x0, y0: sb.y0, x1: sb.x1, y1: sb.y1, z0: sb.z0 || 0, h: sb.h }, sx = e.clientX, sy = e.clientY; let pushed = false; b.setPointerCapture(e.pointerId);
+    const o = { x0: sb.x0, y0: sb.y0, x1: sb.x1, y1: sb.y1, z0: sb.z0 || 0, h: sb.h, inset: sb.inset }, sx = e.clientX, sy = e.clientY; let pushed = false; b.setPointerCapture(e.pointerId);
     const mvH = (ev) => {
       const t = Math.round(((ev.clientX - sx) * dir[0] + (ev.clientY - sy) * dir[1]) / L2 * 1000 / 100) * 100; if (!pushed && t === 0) return; if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; }
+      if (sb.par) { const d = o.inset + (k === 'x1' || k === 'y1' || k === 'zt' ? -t : t); if (!doc.setScopeInset(sb.id, d)) return; rebuildScopes(); rebuildLevelPlanes(); redraw(); return; }
       const r = [o.x0, o.y0, o.x1, o.y1]; let ok = true;
       if (k === 'x0') r[0] = o.x0 + t; else if (k === 'x1') r[2] = o.x1 + t; else if (k === 'y0') r[1] = o.y0 + t; else if (k === 'y1') r[3] = o.y1 + t;
       if (k[0] === 'x' || k[0] === 'y') { if (!doc.setScopeRect(sb.id, r)) ok = false; } else if (k === 'zt') ok = doc.setScopeZ(sb.id, o.z0, o.h + t); else ok = doc.setScopeZ(sb.id, o.z0 + t, o.h - t);
@@ -3276,9 +3278,9 @@
     }
     if (S.scsel && !S.lsel && S.tool === 'select' && doc.scope(S.scsel)) {
       const sb = doc.scope(S.scsel), ni = (k, v, st) => '<input type="number" data-sc="' + k + '" step="' + (st || 100) + '" value="' + v + '">';
-      $('#props').innerHTML = etype('Scope Box', 'plan', 'Scope Boxes (1)') + psec('Extents', prow('Views Visible', '<button class="pbtn" id="scvv">Edit...</button>') + prow('Base elevation (mm)', ni('z0', sb.z0 || 0)) + prow('Height (mm)', ni('h', sb.h)))
-        + psec('Position & size (mm)', prow('Min X', ni('x0', sb.x0)) + prow('Min Y', ni('y0', sb.y0)) + prow('Max X', ni('x1', sb.x1)) + prow('Max Y', ni('y1', sb.y1)) + prow('Width × length', ((sb.x1 - sb.x0) / 1000).toFixed(2) + ' × ' + ((sb.y1 - sb.y0) / 1000).toFixed(2) + ' m', 'ro'))
-        + psec('Identity Data', prow('Name', '<input type="text" data-sc="name" value="' + esc(sb.name) + '">')) + '<p class="hintp">Drag the dot at the middle of each edge in Plan to resize the box. Del: delete box. Esc: deselect.</p>';
+      $('#props').innerHTML = etype('Scope Box', 'plan', 'Scope Boxes (1)') + psec('Extents', prow('Views Visible', '<button class="pbtn" id="scvv">Edit...</button>') + (sb.par ? '' : prow('Base elevation (mm)', ni('z0', sb.z0 || 0)) + prow('Height (mm)', ni('h', sb.h))) + (sb.par ? prow('Outer box', esc((doc.scope(sb.par) || {}).name || '?'), 'ro') + prow('Offset from outer box (mm)', ni('inset', sb.inset)) : prow('Inner box', '<button class="pbtn" id="scinner">Add inner box</button>')))
+        + (sb.par ? psec('Position & size (mm)', prow('Base elevation (mm)', String(sb.z0), 'ro') + prow('Height (mm)', String(sb.h), 'ro') + prow('Width × length', ((sb.x1 - sb.x0) / 1000).toFixed(2) + ' × ' + ((sb.y1 - sb.y0) / 1000).toFixed(2) + ' m', 'ro')) : psec('Position & size (mm)', prow('Min X', ni('x0', sb.x0)) + prow('Min Y', ni('y0', sb.y0)) + prow('Max X', ni('x1', sb.x1)) + prow('Max Y', ni('y1', sb.y1)) + prow('Width × length', ((sb.x1 - sb.x0) / 1000).toFixed(2) + ' × ' + ((sb.y1 - sb.y0) / 1000).toFixed(2) + ' m', 'ro')))
+        + psec('Identity Data', prow('Name', '<input type="text" data-sc="name" value="' + esc(sb.name) + '">')) + '<p class="hintp">Drag the dot at the middle of each edge in Plan (or the arrows in 3D) to resize the box. An inner box keeps the same distance from all 6 faces of its outer box. Del: delete box. Esc: deselect.</p>';
       return;
     }
     if (isSch()) { const sc = curSch(); $('#props').innerHTML = sc ? etype('Schedule', 'area', sc.name) + psec('Information', prow('Kind', esc(doc.constructor.SCHED_NAME ? sc.cat : sc.cat), 'ro') + prow('Name', '<input type="text" data-schname value="' + esc(sc.name) + '">')) : ''; return; }
@@ -3648,7 +3650,7 @@
     if (t.dataset.fd) { const v = parseFloat(t.value); if (Number.isFinite(v) && (t.dataset.fd !== 'thick' || v > 0)) S.fdef[t.dataset.fd] = v; return; }
     if (t.dataset.ep) { applyElemProp(t); return; }
     if (t.dataset.sc) { const id = S.scsel, sb = doc.scope(id); if (!sb) return; const k = t.dataset.sc; let ok = true;
-      commit(() => { if (k === 'name') ok = doc.renameScope(id, t.value); else if (k === 'h') ok = doc.setScopeH(id, t.value); else if (k === 'z0') ok = doc.setScopeZ(id, t.value, sb.h); else { const r = [sb.x0, sb.y0, sb.x1, sb.y1]; r[['x0', 'y0', 'x1', 'y1'].indexOf(k)] = parseFloat(t.value); ok = doc.setScopeRect(id, r); } });
+      commit(() => { if (k === 'name') ok = doc.renameScope(id, t.value); else if (k === 'inset') ok = doc.setScopeInset(id, t.value); else if (k === 'h') ok = doc.setScopeH(id, t.value); else if (k === 'z0') ok = doc.setScopeZ(id, t.value, sb.h); else { const r = [sb.x0, sb.y0, sb.x1, sb.y1]; r[['x0', 'y0', 'x1', 'y1'].indexOf(k)] = parseFloat(t.value); ok = doc.setScopeRect(id, r); } });
       if (!ok) toast('Invalid value (duplicate name, height < 100 or box smaller than 200 mm).', 'err'); return; }
     if (t.dataset.v3) { apply3d(t); return; }
     if (t.dataset.ex) { applyExtent(t); return; }
@@ -3664,7 +3666,7 @@
   });
   props.addEventListener('click', (e) => {
     { const ph = e.target.closest('.psec > .ph'); if (ph) { const ps = ph.parentNode, k = ps.dataset.pt; S.pc[k] = !ps.classList.contains('pcol'); renderProps(); return; } }
-    const t = e.target; if (t.id === 'vrEdit' || t.id === 'exVR') { openViewRange(); return; } if (t.id === 'exDC') { openDepthClip(); return; } if (t.id === 'exSC') { openScopes(); return; } if (t.id === 'scvv') { openScopeVis(S.scsel); return; } if (t.id === 'vvEdit') { openVV(); return; } if (t.id === 'gdoEdit') { openGDO(); return; } if (t.id === 'sgEdit') { openShowGrids(); return; } if (t.id === 'secEdit') { openSecBox(); return; } if (t.id === 'addGrp') { let g; commit(() => { g = newGroupFrom(S.cur); }); S.cur = g.id; renderAll(); return; }
+    const t = e.target; if (t.id === 'vrEdit' || t.id === 'exVR') { openViewRange(); return; } if (t.id === 'exDC') { openDepthClip(); return; } if (t.id === 'exSC') { openScopes(); return; } if (t.id === 'scvv') { openScopeVis(S.scsel); return; } if (t.id === 'scinner') { let ns = null; commit(() => { ns = doc.addInnerScope(S.scsel, 1500); }); if (ns) { S.scsel = ns.id; rebuild(); renderAll(); toast('Inner box added: its 6 faces are 1500 mm inside the outer box. Drag any face (or edit the offset) to change the spacing.', 'ok'); } return; } if (t.id === 'vvEdit') { openVV(); return; } if (t.id === 'gdoEdit') { openGDO(); return; } if (t.id === 'sgEdit') { openShowGrids(); return; } if (t.id === 'secEdit') { openSecBox(); return; } if (t.id === 'addGrp') { let g; commit(() => { g = newGroupFrom(S.cur); }); S.cur = g.id; renderAll(); return; }
     { const ip = t.closest && t.closest('[data-ifcpick]'); if (ip) return openIfcPicker(ip.dataset.ifcpick.split(' ')); }
     { const pm = t.closest && t.closest('[data-pmat]'); if (pm) { const pk = pm.dataset.pmat, P0 = doc.partOf(pk); if (P0) openMaterialBrowser({ pick: P0.mat, done: (nm) => { if (nm && nm !== P0.mat) commit(() => doc.setPartMat(pk, nm)); else renderProps(); } }); return; }
       const pa = t.closest && t.closest('[data-pact]'); if (pa) { const wid = +pa.dataset.pw; S.esel = null; setSel([wid]); commit(() => doc.revertParts([wid])); toast('Reverted to the original wall.', 'ok'); return; } }
