@@ -503,3 +503,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #planSvg .lv3 line{stroke:#2a2a2a;stroke-dasharray:14 5 2 5}#planSvg .lv3 .lhd path{fill:#2f6fdf;stroke:none}#planSvg .lv3 .lhd line.lh{stroke:#2f6fdf;stroke-width:1.5}#planSvg .lv3 text{fill:#2a2a2a;font-size:11px}#planSvg .lv3.sel line{stroke:#6aa6ff}body.bw #planSvg .lv3 text{fill:#000}
 
 .zgrip svg{display:block;pointer-events:none}
+
+.logo3d{display:inline-flex;align-self:center;margin-right:2px}.logo3d svg{width:30px;height:30px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
