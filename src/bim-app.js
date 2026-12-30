@@ -347,7 +347,7 @@
     for (const sb of doc.scopes) {
       if (!doc.scopeVisible(sb.id, '3d') && S.scsel !== sb.id) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, yb = (sb.z0 || 0) * MM, y1 = ((sb.z0 || 0) + sb.h) * MM, c = [[x0, yb, z0], [x1, yb, z0], [x1, yb, z1], [x0, yb, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
-      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.hoverS === sb.id ? 0x22c7ff : S.scsel === sb.id ? 0x4da3ff : 0x3fd06a, dashSize: 0.6, gapSize: 0.4, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
+      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.hoverS === sb.id ? 0x22c7ff : S.scsel === sb.id ? 0x4da3ff : 0x3fd06a, dashSize: 0.12, gapSize: 0.22, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
     }
   }
   function rebuildGrids() {
@@ -1633,7 +1633,7 @@
   function updateScopeGrips() {
     const sb = S.scsel && S.tool === 'select' && S.view === '3d' ? doc.scope(S.scsel) : null;
     if (!sb) { if (scgHost) scgHost.hidden = true; return; }
-    if (!scgHost) { scgHost = document.createElement('div'); scgHost.id = 'scgrips'; $('#gripA').parentNode.appendChild(scgHost); for (const [k] of FACES) { const b = document.createElement('div'); b.className = 'scg'; b.dataset.face = k; b.textContent = '⟷'; scgHost.appendChild(b); } scgHost.addEventListener('pointerdown', startScopeFace); }
+    if (!scgHost) { scgHost = document.createElement('div'); scgHost.id = 'scgrips'; $('#gripA').parentNode.appendChild(scgHost); for (const [k] of FACES) { const b = document.createElement('div'); b.className = 'scg'; b.dataset.face = k; b.title = 'Drag to resize the scope box'; b.innerHTML = '<svg viewBox="0 0 30 16" width="30" height="16"><path d="M1 8L12 1.5V14.5Z" style="fill:#3f66c8;stroke:#fff;stroke-width:1.2px"/><path d="M29 8L18 1.5V14.5Z" style="fill:#3f66c8;stroke:#fff;stroke-width:1.2px"/></svg>'; scgHost.appendChild(b); } scgHost.addEventListener('pointerdown', startScopeFace); }
     scgHost.hidden = false; placeCamera();
     for (const b of scgHost.children) {
       const k = b.dataset.face, ax = FACES.find((f) => f[0] === k)[1], c = faceC(sb, k), p0 = proj3(c[0], c[1], c[2]), d = [0, 0, 0]; d[ax] = 1000; const p1 = proj3(c[0] + d[0], c[1] + d[1], c[2] + d[2]);

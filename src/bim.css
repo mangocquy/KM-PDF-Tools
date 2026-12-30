@@ -306,8 +306,8 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
 #planSvg g.scp.sel .scb{stroke:#4da3ff;stroke-width:2;fill:rgba(77,163,255,.08)}
 #planSvg g.scp.hv .scb{stroke:#22c7ff!important;stroke-width:2.6;fill:rgba(34,199,255,.1)}#planSvg g.crp.hv .crb,#planSvg g.crp.hv .acb{stroke:#22c7ff;stroke-width:2.2}
 #scgrips{position:absolute;inset:0;pointer-events:none;z-index:6}
-.scg{position:absolute;width:26px;height:20px;margin:-10px 0 0 -13px;border-radius:10px;background:#cbd9eb;border:1.5px solid #4da3ff;color:#7cc0ff;font-size:15px;line-height:17px;text-align:center;cursor:grab;pointer-events:auto;user-select:none}
-.scg:hover{background:#22c7ff;color:#d5e6f6;border-color:#22c7ff}
+.scg{position:absolute;width:30px;height:16px;margin:-8px 0 0 -15px;background:transparent;border:0;line-height:0;cursor:grab;pointer-events:auto;user-select:none}.scg svg{display:block;pointer-events:none}
+.scg:hover svg path{fill:#22c7ff !important}
 #planSvg g.scp.sel .sga{fill:#4da3ff;stroke:#d9e3f2;stroke-width:1}
 .bb svg.cic{width:34px;height:34px;stroke:none;fill:none;stroke-width:1}.bb.big svg.cic{width:36px;height:36px}.bb svg.cic text{user-select:none}
 .bb:hover{background:#e6edf8}.bb.on{background:#d3e4fb;border-color:var(--accent)}
