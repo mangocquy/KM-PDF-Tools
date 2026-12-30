@@ -561,3 +561,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .ribbon .rp.joinp .stk>.bb svg,.ribbon .rp.joinp .stk>.bb svg.cic{width:30px;height:30px}
 .ribbon .rp .stk>.bb.ic{padding:0 3px;min-width:0;justify-content:center}.ribbon .rp .stk>.bb.ic:has(.ar){min-width:0}
 .ribbon .rp .stk>.bb.ic .ar{margin-left:1px;font-size:9px}
+
+#tdim .tdarr{position:absolute;pointer-events:auto;background:none;border:0;padding:0;cursor:move;width:18px;height:18px;line-height:0}

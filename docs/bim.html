@@ -574,6 +574,8 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .ribbon .rp .stk>.bb.ic{padding:0 3px;min-width:0;justify-content:center}.ribbon .rp .stk>.bb.ic:has(.ar){min-width:0}
 .ribbon .rp .stk>.bb.ic .ar{margin-left:1px;font-size:9px}
 
+#tdim .tdarr{position:absolute;pointer-events:auto;background:none;border:0;padding:0;cursor:move;width:18px;height:18px;line-height:0}
+
 </style>
 </head>
 <body>
@@ -4436,6 +4438,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
     if (!html && S.view === 'plan' && S.curP && !S.tdEdit && (DRAW_TOOLS.has(S.tool) || S.gdMv || (mv && mv.moved))) html = previewDimsHtml(S.gdMv ? S.gripRef : (mv && mv.moved ? mv.base : lineRef()), S.curP);
     if (!html && S.view === 'plan' && !S.tdEdit && S.tool === 'select') { const ok = S.od ? S.od.id : (S.esel && S.esel[0] === 'o' ? +S.esel.slice(1) : null); if (ok) html = openingDimsHtml(doc.opening(ok)); }
+    if (!html && !S.tdEdit && S.tool === 'select' && S.esel && (S.esel[0] === 'g' || S.esel[0] === 'h') && !S.sel.length) html = openingGenHtml();
     if (!html && S.view === '3d' && !S.tdEdit && S.tool === 'select' && S.esel && S.esel[0] === 'o') html = openingDims3Html(doc.opening(+S.esel.slice(1)));
     if (S.axG && S.gdMv && (S.view === 'plan' || S.view === '3d')) { /* đường tim (trục) hiện tại của tường khi đang kéo dọc trục */
       placeCamera(); const A = S.axG, zz = S.view === '3d' && S.sel.length === 1 && doc.wall(S.sel[0]) ? doc.wallZ(doc.wall(S.sel[0])).z0 : 0, R = S.view === '3d' ? 12000 : 60000, sp = (q) => proj3(q[0], q[1], zz), P0 = sp([A.o[0] - A.d[0] * R, A.o[1] - A.d[1] * R]), P1 = sp([A.o[0] + A.d[0] * R, A.o[1] + A.d[1] * R]), l = (c) => '<line x1="' + P0[0].toFixed(1) + '" y1="' + P0[1].toFixed(1) + '" x2="' + P1[0].toFixed(1) + '" y2="' + P1[1].toFixed(1) + '" class="' + c + '"/>', g = l('aclh') + l('acl');
@@ -4853,6 +4856,62 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       svg += ln(A, [A[0] + nx * (off + 6), A[1] + ny * (off + 6)], 'ext') + ln(B, [B[0] + nx * (off + 6), B[1] + ny * (off + 6)], 'ext') + ln(A2, B2, 'dl') + dot(A2) + dot(B2);
       btn += '<button class="tdv ro" style="left:' + ((A2[0] + B2[0]) / 2).toFixed(0) + 'px;top:' + ((A2[1] + B2[1]) / 2).toFixed(0) + 'px">' + tdFmt(t1 - t0) + '</button>'; };
     seg(lb, tl); seg(tr, rb); return svg || btn ? '<svg>' + svg + '</svg>' + btn : '';
+  }
+  /* ===== lỗ mở các loại (lỗ mở sàn/mái/shaft/theo mặt/đứng/dormer + lỗ mở tường): khi chọn đều hiện kích thước tạm + 4 mũi tên co kéo, cùng một kiểu ===== */
+  const triBtn = (side, x, y, ang) => '<button class="tdarr" data-opa="' + side + '" title="Drag to resize the opening" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;transform:translate(-50%,-50%) rotate(' + ang.toFixed(0) + 'deg)"><svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 2L18 16L2 16Z" fill="#3f66c8" stroke="#fff" stroke-width="1.2"/></svg></button>';
+  function opnFrame() { /* khung của lỗ mở đang chọn: hàm đổi tọa độ cục bộ (u,v) → màn hình, hộp bao, khóa kích thước */
+    const k = S.esel; if (typeof k !== 'string' || S.tool !== 'select' || (S.view !== 'plan' && S.view !== '3d')) return null;
+    if (k[0] === 'g') {
+      const sh = doc.shaft(+k.slice(1)); if (!sh || !sh.pts || sh.pts.length < 3) return null; const zz = doc.shaftZ(sh), z = S.view === '3d' ? zz.z1 : 0, xs = sh.pts.map((q) => q[0]), ys = sh.pts.map((q) => q[1]);
+      return { kind: 'g', o: sh, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), z, P: (u, v) => proj3(u, v, z), au: [1, 0], av: [0, 1] };
+    }
+    if (k[0] === 'h' && S.view === 'plan') {
+      const c = doc.wcut(+k.slice(1)), W = c && doc.wall(c.wall); if (!W) return null; const f = wcFrame(W), ts = c.pts.map((q) => q[0]);
+      return { kind: 'h', o: c, W, f, x0: Math.min(...ts), x1: Math.max(...ts), P: (t, n) => proj3(W.a[0] + f.u[0] * t - f.u[1] * n, W.a[1] + f.u[1] * t + f.u[0] * n, 0) };
+    }
+    return null;
+  }
+  function openingGenHtml() {
+    const F = opnFrame(); if (!F) return ''; placeCamera(); const f1 = (v) => v.toFixed(1), ln = (a, b, c) => '<line x1="' + f1(a[0]) + '" y1="' + f1(a[1]) + '" x2="' + f1(b[0]) + '" y2="' + f1(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f1(a[0]) + '" cy="' + f1(a[1]) + '" r="3"/>';
+    let svg = '', btn = ''; const dim = (A, B, A0, B0, val, key) => { svg += ln(A0, A, 'ext') + ln(B0, B, 'ext') + ln(A, B, 'dl') + dot(A) + dot(B); btn += '<button class="tdv" data-opd="' + key + '" style="left:' + ((A[0] + B[0]) / 2).toFixed(0) + 'px;top:' + ((A[1] + B[1]) / 2).toFixed(0) + 'px">' + tdFmt(val) + '</button>'; };
+    const mm = mmPerPx([F.kind === 'g' ? (F.x0 + F.x1) / 2 : 0, F.kind === 'g' ? (F.y0 + F.y1) / 2 : 0]), off = 34 * mm;
+    if (F.kind === 'g') {
+      const { x0, x1, y0, y1, P } = F, yb = y0 - off, xr = x1 + off;
+      dim(P(x0, yb), P(x1, yb), P(x0, y0), P(x1, y0), x1 - x0, 'w'); dim(P(xr, y0), P(xr, y1), P(x1, y0), P(x1, y1), y1 - y0, 'd');
+      const m = [P((x0 + x1) / 2, (y0 + y1) / 2)][0], g = (u, v, dx, dy) => { const A = P(u, v), B = P(u + dx * 100, v + dy * 100); let ex = B[0] - A[0], ey = B[1] - A[1]; const L = Math.hypot(ex, ey) || 1; ex /= L; ey /= L; return [A[0] + ex * 16, A[1] + ey * 16, Math.atan2(ey, ex) * 180 / Math.PI + 90]; };
+      for (const [side, u, v, dx, dy] of [['L', x0, (y0 + y1) / 2, -1, 0], ['R', x1, (y0 + y1) / 2, 1, 0], ['B', (x0 + x1) / 2, y0, 0, -1], ['T', (x0 + x1) / 2, y1, 0, 1]]) { const q = g(u, v, dx, dy); btn += triBtn(side, q[0], q[1], q[2]); } void m;
+    } else {
+      const { x0, x1, W, f, P } = F, n = (doc.group(W.grp).thickMm / 2) + off, tl = P(x0, 0), tr = P(x1, 0); void tl; void tr;
+      dim(P(x0, n), P(x1, n), P(x0, 0), P(x1, 0), x1 - x0, 'w'); if (x0 > 0.5) dim(P(0, n), P(x0, n), P(0, 0), P(x0, 0), x0, 'left'); if (f.L - x1 > 0.5) dim(P(x1, n), P(f.L, n), P(x1, 0), P(f.L, 0), f.L - x1, 'right');
+      for (const [side, t, dt] of [['L', x0, -1], ['R', x1, 1]]) { const A = P(t, 0), B = P(t + dt * 100, 0); let ex = B[0] - A[0], ey = B[1] - A[1]; const L = Math.hypot(ex, ey) || 1; ex /= L; ey /= L; btn += triBtn(side, A[0] + ex * 16, A[1] + ey * 16, Math.atan2(ey, ex) * 180 / Math.PI + 90); }
+    }
+    return '<svg>' + svg + '</svg>' + btn;
+  }
+  /* đặt lại cạnh / kích thước của lỗ mở: shaft co giãn theo hộp bao, lỗ mở tường theo phương dọc tường */
+  function opnSet(F, key, val) {
+    if (!(val >= 0) || !isFinite(val)) return;
+    if (F.kind === 'g') { const sc = (ax, from, to, lo, hi) => { for (const p of F.o.pts) p[ax] = hi - lo < 1e-6 ? p[ax] : from + (p[ax] - lo) * (to - from) / (hi - lo); };
+      if (key === 'w') { if (val < 20) return; sc(0, F.x0, F.x0 + val, F.x0, F.x1); } else if (key === 'd') { if (val < 20) return; sc(1, F.y0, F.y0 + val, F.y0, F.y1); }
+      else if (key === 'L') { if (F.x1 - val < 20) return; sc(0, val, F.x1, F.x0, F.x1); } else if (key === 'R') { if (val - F.x0 < 20) return; sc(0, F.x0, val, F.x0, F.x1); } else if (key === 'B') { if (F.y1 - val < 20) return; sc(1, val, F.y1, F.y0, F.y1); } else if (key === 'T') { if (val - F.y0 < 20) return; sc(1, F.y0, val, F.y0, F.y1); } return; }
+    const c = F.o, sc0 = (from, to) => { for (const p of c.pts) p[0] = F.x1 - F.x0 < 1e-6 ? p[0] : from + (p[0] - F.x0) * (to - from) / (F.x1 - F.x0); };
+    if (key === 'w' || key === 'left' || key === 'right') wcSetDim(c, key === 'w' ? 'width' : key, val); else if (key === 'L') { if (F.x1 - val < 20) return; sc0(Math.max(0, val), F.x1); } else if (key === 'R') { if (val - F.x0 < 20) return; sc0(F.x0, Math.min(F.f.L, val)); }
+  }
+  function opnPoint(e, F) { /* điểm (u,v) dưới con trỏ: Plan = mặt đất; 3D = mặt ngang tại cao độ đỉnh lỗ mở */
+    if (S.view === 'plan') { const g = groundAt(e); if (!g) return null; return F.kind === 'g' ? g : [(g[0] - F.W.a[0]) * F.f.u[0] + (g[1] - F.W.a[1]) * F.f.u[1]]; }
+    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const t = new T.Vector3(); return raycaster.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -F.z * MM), t) ? [t.x / MM, -t.z / MM] : null;
+  }
+  { const td = $('#tdim');
+    td.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-opd]'); if (!b || S.tdEdit) return; const F = opnFrame(); if (!F) return; const key = b.dataset.opd; S.tdEdit = true;
+      b.outerHTML = '<span class="tdv ed" style="left:' + b.style.left + ';top:' + b.style.top + '"><input type="text" value="' + parseFloat(b.textContent) + '"></span>'; const inp = td.querySelector('input'); inp.focus(); inp.select();
+      let fin = false; const end = (ok) => { if (fin) return; fin = true; const v = parseFloat(String(inp.value).replace(',', '.')); S.tdEdit = false; tdLast = null; if (ok && isFinite(v)) { pushUndo(); const F2 = opnFrame(); if (F2) opnSet(F2, key, v); changed(); } else updateTemp(); };
+      inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); end(true); } else if (ev.key === 'Escape') { ev.preventDefault(); end(false); } }); inp.addEventListener('blur', () => end(false));
+    });
+    td.addEventListener('pointerdown', (e) => {
+      const b = e.target.closest('[data-opa]'); if (!b || e.button !== 0) return; const F = opnFrame(); if (!F) return; e.stopPropagation(); e.preventDefault(); const side = b.dataset.opa; let pushed = false;
+      const mvh = (ev) => { const F2 = opnFrame(); if (!F2) return; const q = opnPoint(ev, F2); if (!q) return; if (!pushed) { pushUndo(); pushed = true; } const sn = (v) => Math.round(v / 10) * 10, val = F2.kind === 'g' ? sn(side === 'L' || side === 'R' ? q[0] : q[1]) : sn(q[0]); opnSet(F2, side, val); changed(); };
+      const up = () => { window.removeEventListener('pointermove', mvh); window.removeEventListener('pointerup', up); }; window.addEventListener('pointermove', mvh); window.addEventListener('pointerup', up);
+    });
   }
   /* kích thước tạm của cửa/cửa sổ trong 3D: khoảng cách ngang tới đầu tường/cửa bên cạnh, chiều cao ô cửa, cao độ ngưỡng và phần từ đỉnh ô cửa lên đỉnh tường */
   function openingDims3Html(o) {
