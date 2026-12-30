@@ -922,7 +922,7 @@
     }
     if (html !== tdLast) { tdLast = html; el.innerHTML = html; }
   }
-  const DRAW_TOOLS = new Set(['wall', 'grid', 'mline', 'ref', 'railing', 'stair', 'sep', 'section', 'curtain', 'shaft', 'floor', 'column', 'comp', 't3d', 'measure', 'face', 'dormer', 'mgroup', 'cgrid', 'cmull', 'move', 'copy'].concat(Object.keys(NOTE_T)));
+  const DRAW_TOOLS = new Set(['wall', 'grid', 'mline', 'ref', 'railing', 'stair', 'sep', 'section', 'curtain', 'shaft', 'floor', 'column', 'comp', 't3d', 'measure', 'face', 'dormer', 'mgroup', 'cgrid', 'cmull', 'move', 'copy', 'rooffp'].concat(Object.keys(NOTE_T)));
   /* kích thước tạm khi vẽ: chiều dài đoạn đang vẽ + khoảng cách từ con trỏ tới vật thể gần nhất */
   function previewDimsHtml(ref, p) {
     let svg = '', btn = ''; const f = (v) => v.toFixed(1), ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>', lab = (a, v, p0, p1) => tdLab(a, v, '', '', p0, p1, 'ro');
@@ -1696,6 +1696,7 @@
     if (S.draft) return S.draft.last; const t = S.tool;
     if (t === 'grid') return S.gshape === 'line' && S.gp && S.gp.length === 1 ? S.gp[0] : null;
     if (t === 'section') return S.secp || null; if (t === 'sep') return S.sp || null; if (t === 'railing') return S.rp || null; if (t === 'stair') return S.stp || null;
+    if (t === 'rooffp') return S.rf && S.rf.mode === 'line' && S.rf.p0 && S.view === 'plan' && !S.rf.fs ? S.rf.p0 : null;
     if (t === 'mline') return S.mlp || null; if (t === 'ref') return S.rfp || null; if (t === 'curtain') return S.cup || null; if (t === 'measure') return S.tk || null;
     if (t === 'move' || t === 'copy') return S.emv ? S.emv.base : null; if (t === 'floor') return S.fp && S.fshape === 'poly' ? S.fp[S.fp.length - 1] : null;
     return null;
