@@ -534,6 +534,12 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .mgh{background:var(--bg2,#eef0f4);font-weight:600;padding:3px 6px}
 .mgchk{display:block;margin:3px 0}.mut{color:#7a828f}
 .ribbon .bb.big,.ribbon .bb:not(.ic):not(.stkb){white-space:normal;text-align:center;line-height:1.15}.ribbon .rp:not([data-pl]) .bb{max-width:78px}
+/* Draw gallery + Join (Revit Place Wall) */
+.rp.gal .rb{gap:0;align-items:flex-start}
+.rp.gal .stk{padding-top:3px;gap:0}.rp.gal .stk .bb{padding:2px;font-size:0;gap:0;min-width:0}.rp.gal .stk .bb svg{width:20px;height:20px}
+.rp.gal .galar{display:flex;flex-direction:column;justify-content:space-between;height:66px;margin:3px 0 0 2px;font-size:8px;color:#6b7788;line-height:1}.rp.gal .galar i{font-style:normal}
+.rp.joinp .stk{padding-top:6px;gap:6px}.rp.joinp .stk .bb{font-size:12px;gap:8px;padding:2px 6px}.rp.joinp .stk .bb svg{width:32px;height:32px}
+.ribbon .rp.joinp .bb{white-space:nowrap;max-width:none;text-align:left}
 
 </style>
 </head>
@@ -6409,7 +6415,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     ] }
   ];
   function setShape(k) { if (S.shape === k && S.tool === 'wall') return; endDraft(); S.shape = k; if (S.tool !== 'wall') setTool('wall'); else renderAll(); }
-  const CTX_SEL = { label: 'Select', btns: [{ label: 'Modify', ico: 'm_modify', cmd: 'select', tool: 'select', big: true }] };
+  const CTX_SEL = { label: 'Select', foot: 'Select ▾', btns: [{ label: 'Modify', ico: 'm_modify', cmd: 'select', tool: 'select', big: true }] };
   const CTX = {
     place: { label: 'Modify | Place Wall', panels: [CTX_SEL, { label: 'Draw', btns: [...skBtns((k) => ({ shape: k }))] }] },
     oplace: { label: 'Modify | Place Door', panels: [CTX_SEL, { label: 'Place', btns: [{ label: 'Flip hinge', ico: 'door', cmd: 'flipHand', title: 'Flip hinge side (Space)' }] }] },
@@ -6441,7 +6447,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   document.addEventListener('click', (e) => { if (rmenu && e.target.closest('.rmenu .bb')) setTimeout(closeRMenu, 0); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && rmenu) { closeRMenu(); e.stopPropagation(); } }, true);
   window.addEventListener('blur', closeRMenu); window.addEventListener('resize', closeRMenu);
-  const panelHtml = (p) => '<div class="rp' + (p.cls ? ' ' + p.cls : '') + '"><div class="rb">' + p.btns.map(btnHtml).join('') + '</div><div class="rl">' + esc(p.label) + (p.foot ? '' : '') + '</div></div>';
+  const panelHtml = (p) => '<div class="rp' + (p.cls ? ' ' + p.cls : '') + '"><div class="rb">' + p.btns.map(btnHtml).join('') + '</div><div class="rl">' + esc(p.label) + (p.foot ? ' ▾' : '') + '</div></div>';
   function buildRibbon() {
     $('#rtabs').innerHTML = RIB.map((t) => '<button class="rt" data-rt="' + t.id + '">' + esc(t.label) + '</button>').join('') + '<button class="rt ctx" data-rt="ctx" hidden></button>';
     $('#ribbon').innerHTML = RIB.map((t) => '<div class="rtab" data-rtab="' + t.id + '">' + t.panels.map(panelHtml).join('') + '</div>').join('') + '<div class="rtab" data-rtab="ctx"></div>';
@@ -6468,10 +6474,32 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   (() => {
     const std = MODSTD(), soon = (label, ico, big, title) => ({ label, ico, soon: true, big, title });
     const mode = (lab) => ({ label: 'Mode', btns: [{ label: 'Load Family', ico: 'loadfam', cmd: 'loadfam', big: true, title: 'Load Family: load a family file (.kbf) into the project' }, Object.assign(soon('Model In-place', 'component', true), { title: 'Model In-place: not available yet' })] });
+    const IC = (b) => '<g fill="none" stroke="#36485f" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' + b + '</g>', BL = '#3f66c8';
+    Object.assign(window.KMIcons, {
+      arcSER: IC('<path d="M5 24A14 14 0 0 1 27 24"/>') + '<circle cx="5" cy="24" r="2" fill="' + BL + '"/><circle cx="27" cy="24" r="2" fill="' + BL + '"/><circle cx="16" cy="10" r="2" fill="' + BL + '"/>',
+      arcCE: IC('<path d="M6 22A12 12 0 0 1 26 22" stroke-dasharray="2 2"/><path d="M16 22L6 22M16 22L26 22"/>') + '<circle cx="16" cy="22" r="2" fill="' + BL + '"/>',
+      arcTan: IC('<path d="M4 24H14A9 9 0 0 0 23 15"/>') + '<circle cx="23" cy="15" r="2" fill="' + BL + '"/>',
+      arcFil: IC('<path d="M6 26V12A8 8 0 0 1 14 4H27" stroke-dasharray="2 2"/><path d="M6 26V14Q6 6 14 6H26"/>'),
+      ellipse: IC('<ellipse cx="16" cy="16" rx="12" ry="8" stroke-dasharray="2 2"/>') + '<circle cx="16" cy="16" r="2" fill="' + BL + '"/>',
+      pellipse: IC('<path d="M5 20A12 8 0 0 1 27 12" stroke-dasharray="2 2"/>') + '<circle cx="5" cy="20" r="2" fill="' + BL + '"/><circle cx="27" cy="12" r="2" fill="' + BL + '"/>',
+      spline: IC('<path d="M4 22C10 4 14 28 20 14S26 8 28 10" stroke-dasharray="2 2"/>') + '<circle cx="4" cy="22" r="2" fill="' + BL + '"/><circle cx="28" cy="10" r="2" fill="' + BL + '"/>',
+      picklines: IC('<path d="M4 26L26 8" stroke-dasharray="3 2"/>') + '<path d="M18 16l8 3-3 2 4 5-2 2-5-4-2 3z" fill="#fff" stroke="#222" stroke-width="1"/>',
+      pickfaces: '<rect x="6" y="10" width="14" height="14" fill="#7fc47f" stroke="#2f7a2f" stroke-width="1.5"/><path d="M18 16l8 3-3 2 4 5-2 2-5-4-2 3z" fill="#fff" stroke="#222" stroke-width="1"/>',
+      cpolygon: IC('<path d="M16 3L28 12L23 27H9L4 12z" stroke-dasharray="2 2"/><circle cx="16" cy="16" r="11" stroke-width="1"/>'),
+      joinA: '<rect x="3" y="5" width="20" height="14" rx="2" fill="#4a78d6" stroke="#2b4f9e" stroke-width="1.5"/><rect x="9" y="13" width="20" height="14" rx="2" fill="#6f98e8" stroke="#2b4f9e" stroke-width="1.5"/>',
+      joinAL: '<rect x="3" y="5" width="20" height="14" rx="2" fill="#4a78d6" stroke="#2b4f9e" stroke-width="1.5"/><rect x="9" y="13" width="20" height="14" rx="2" fill="#6f98e8" stroke="#2b4f9e" stroke-width="1.5"/><rect x="17" y="18" width="11" height="9" rx="1.5" fill="#f2b632" stroke="#8a5d00"/>'
+    });
+    const gb = (label, ico, shape, title) => shape ? { label, ico, shape, title, ic: true } : { label, ico, soon: true, title: label + ': not available yet', ic: true };
+    const GAL = [
+      [gb('Line', 'line', 'line', 'Line: click each point; click the first point to close'), gb('Start-End-Radius Arc', 'arcSER', 'arc', 'Start-End-Radius Arc: click start, end, then a point on the arc'), gb('Spline', 'spline')],
+      [gb('Rectangle', 'rect', 'rect', 'Rectangle: click two opposite corners'), gb('Center-ends Arc', 'arcCE'), gb('Partial Ellipse', 'pellipse')],
+      [gb('Inscribed Polygon', 'polygon', 'polygon', 'Inscribed Polygon: click the center, then a vertex'), gb('Tangent End Arc', 'arcTan'), gb('Pick Lines', 'picklines')],
+      [gb('Circumscribed Polygon', 'cpolygon'), gb('Fillet Arc', 'arcFil'), gb('Pick Faces', 'pickfaces')],
+      [gb('Circle', 'circle', 'circle', 'Circle: click the center, then the radius'), gb('Ellipse', 'ellipse')]];
     CTX.place.panels = [CTX_SEL, ...std,
-      { label: 'Draw', btns: [{ stack: skBtns((k) => ({ shape: k })).slice(0, 3).map((b) => Object.assign(b, { ic: true })) }, { stack: skBtns((k) => ({ shape: k })).slice(3).map((b) => Object.assign(b, { ic: true })) }] },
+      { label: 'Draw', cls: 'gal', btns: GAL.map((col) => ({ stack: col })).concat([{ html: '<div class="galar"><i>▲</i><i>▼</i><i>▾</i></div>' }]) },
       { label: 'Placement', btns: [soon('Place By Room', 'room', true, 'Place walls by room boundary: not available yet'), soon('Place By Segment', 'wall', true, 'Place walls by segment: not available yet')] },
-      { label: 'Join', btns: [{ stack: [soon('Auto Join', 'm_join', false, 'Auto Join: not available yet'), soon('Auto Join & Lock', 'm_join', false, 'Auto Join & Lock: not available yet')] }] }];
+      { label: 'Join', cls: 'joinp', btns: [{ stack: [{ label: 'Auto Join', ico: 'joinA', cmd: 'wjoinA', title: 'Auto Join: walls join automatically where they meet (Join Status: Allow)' }, soon('Auto Join & Lock', 'joinAL', false, 'Auto Join & Lock: not available yet')] }] }];
     CTX.oplace = { label: 'Modify | Place Door', panels: [CTX_SEL, ...std, mode()] };
     CTX.wplace = { label: 'Modify | Place Window', panels: [CTX_SEL, ...std, mode()] };
     CTX.compl = { label: 'Modify | Place Component', panels: [CTX_SEL, ...std, mode()] };
@@ -6497,12 +6525,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const lab = '<b class="obl">' + esc(CTX[mode].label) + '</b>';
       if (S.tool === 'wall') {
         const g = doc.group(S.cur), opt = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>';
-        ob.innerHTML = lab + '<label>Kind <select id="optGrp">' + doc.groups.map((x) => '<option value="' + x.id + '"' + (x.id === S.cur ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>'
-          + '<label>Height <select disabled><option>Not joined</option></select><input id="optH" type="number" min="1" step="50" value="' + g.heightMm + '"> mm</label>'
-          + '<label>Location line <select id="optLoc">' + Object.keys(MD.LOC).map((k) => opt(k, esc(MD.LOC[k]), S.wloc || 'center')).join('') + '</select></label>'
-          + (S.shape === 'line' ? '<label class="ck"><input type="checkbox" id="optChain"' + (S.chain ? ' checked' : '') + '> Draw continuously</label>' : '') + (S.shape === 'polygon' ? '<label>Number of sides <input id="optSides" type="number" min="3" max="64" step="1" value="' + S.sides + '"></label>' : '')
-          + '<label>Offset <input id="optOff" type="number" step="10" value="' + (S.woff || 0) + '"> mm</label><label>Radius <input disabled value="1000" size="5"></label>'
-          + '<label>Join status <select id="optJoin">' + opt('yes', 'Allow', S.wjoin || 'yes') + opt('no', 'Not allowed', S.wjoin || 'yes') + '</select></label>';
+        ob.innerHTML = lab + '<label>Level: <select id="optLvl">' + doc.levels.map((x) => '<option value="' + x.id + '"' + (x.id === S.planLevel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></label>'
+          + '<label>Height: <select disabled><option>Unconnected</option></select><input id="optH" type="number" min="1" step="50" value="' + g.heightMm + '"> mm</label>'
+          + '<label>Location Line: <select id="optLoc">' + Object.keys(MD.LOC).map((k) => opt(k, esc(MD.LOC[k]), S.wloc || 'center')).join('') + '</select></label>'
+          + (S.shape === 'line' ? '<label class="ck"><input type="checkbox" id="optChain"' + (S.chain ? ' checked' : '') + '> Chain</label>' : '') + (S.shape === 'polygon' ? '<label>Number of sides: <input id="optSides" type="number" min="3" max="64" value="' + S.sides + '"></label>' : '')
+          + '<label>Offset: <input id="optOff" type="number" step="10" value="' + (S.woff || 0) + '"> mm</label><label class="ck"><input type="checkbox" disabled> Radius:</label><input disabled value="1000" size="5">'
+          + '<label>Join Status: <select id="optJoin">' + opt('yes', 'Allow', S.wjoin || 'yes') + opt('no', 'Disallow', S.wjoin || 'yes') + '</select></label>';
       } else if (S.tool === 'dim') {
         const op = (v, l, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + l + '</option>', ang = S.dkind === 'angular' || S.dkind === 'radial' || S.dkind === 'diameter';
         ob.innerHTML = lab + '<label>Type <select id="optDtk">' + op('diag', 'Diagonal 3 mm', S.dtk || 'diag') + op('arrow', 'Arrow filled 3 mm', S.dtk || 'diag') + op('dot', 'Dot', S.dtk || 'diag') + '</select></label>'
@@ -6523,6 +6551,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (const b of $$('[data-rfm]')) b.classList.toggle('on', !!S.rf && b.dataset.rfm === S.rf.mode);
     resize();
   }
+  $('#optbar').addEventListener('change', (e) => { if (e.target.id === 'optLvl') { S.planLevel = +e.target.value; rebuild(); renderAll(); redraw(); } });
   $('#optbar').addEventListener('click', (e) => { if (e.target.id === 'optAlUnlock') { commit(() => { doc.locks = []; }); toast('All alignment locks removed.'); syncRibbon(); } });
   $('#optbar').addEventListener('change', (e) => {
     const t = e.target; if (t.id === 'optDtk') S.dtk = t.value; else if (t.id === 'optDpick') { S.dpick = t.value; S.dr = null; renderAll(); } else if (t.id === 'optDpref') S.dprefer = t.value; else if (t.id === 'optDopen') S.dopen = t.value; else if (t.id === 'optDwalls') S.dwalls = t.checked; else if (t.id === 'optDeq') S.deq = t.checked; else if (t.id === 'optGrp') { S.cur = +t.value; renderAll(); } else if (t.id === 'optChain') S.chain = t.checked; else if (t.id === 'optLoc') S.wloc = t.value; else if (t.id === 'optOff') S.woff = parseFloat(String(t.value).replace(',', '.')) || 0; else if (t.id === 'optJoin') S.wjoin = t.value; else if (t.id === 'optAlPref') { S.alPref = t.value; S.alr = null; S.alh = null; renderAll(); } else if (t.id === 'optAlMulti') S.alMulti = t.checked; else if (t.id === 'optAlLock') S.alLock = t.checked; else if (t.id === 'optSides') { S.sides = Math.max(3, Math.min(64, Math.round(+t.value) || 6)); t.value = S.sides; syncTools(); }
@@ -7740,6 +7769,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     else if (t.id === 'optRfOv' && Number.isFinite(num)) R.ov = num; else if (t.id === 'optRfExt') R.ext = t.checked; syncRibbon(); renderProps(); redraw();
   });
   CMD.wcfinish = wcFinish; CMD.wccancel = () => setTool('select'); for (const k of ['line', 'rect', 'polygon', 'circle', 'arc']) CMD['wc' + k] = () => { if (S.wc) { S.wc.mode = k; S.wc.pts = []; syncRibbon(); redraw(); } };
+  CMD.wjoinA = () => { S.wjoin = 'yes'; syncRibbon(); toast('Auto Join: Join Status = Allow'); };
   CMD.roofFp = () => rfStart(null); CMD.editroof = roofEditSel; CMD.rffinish = rfFinish; CMD.rfcancel = () => rfCancel(false); CMD.rfdel = rfDelete;
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-rfm]'); if (b && S.rf) { S.rf.mode = b.dataset.rfm; S.rf.p0 = null; S.rf.first = null; S.rf.sp = null; syncRibbon(); renderProps(); redraw(); } });
   /* bắt điểm khi phác thảo mái: góc + cạnh mặt tường, đầu mút nét đã vẽ; sau đó mới tới snap thường */

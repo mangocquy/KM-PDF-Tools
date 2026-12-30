@@ -522,3 +522,9 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .mgh{background:var(--bg2,#eef0f4);font-weight:600;padding:3px 6px}
 .mgchk{display:block;margin:3px 0}.mut{color:#7a828f}
 .ribbon .bb.big,.ribbon .bb:not(.ic):not(.stkb){white-space:normal;text-align:center;line-height:1.15}.ribbon .rp:not([data-pl]) .bb{max-width:78px}
+/* Draw gallery + Join (Revit Place Wall) */
+.rp.gal .rb{gap:0;align-items:flex-start}
+.rp.gal .stk{padding-top:3px;gap:0}.rp.gal .stk .bb{padding:2px;font-size:0;gap:0;min-width:0}.rp.gal .stk .bb svg{width:20px;height:20px}
+.rp.gal .galar{display:flex;flex-direction:column;justify-content:space-between;height:66px;margin:3px 0 0 2px;font-size:8px;color:#6b7788;line-height:1}.rp.gal .galar i{font-style:normal}
+.rp.joinp .stk{padding-top:6px;gap:6px}.rp.joinp .stk .bb{font-size:12px;gap:8px;padding:2px 6px}.rp.joinp .stk .bb svg{width:32px;height:32px}
+.ribbon .rp.joinp .bb{white-space:nowrap;max-width:none;text-align:left}
