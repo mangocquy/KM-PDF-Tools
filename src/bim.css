@@ -92,7 +92,7 @@ table.pt{width:100%;border-collapse:collapse}
 .pbtn{display:flex;gap:6px;padding:8px}
 .side .hintp{padding:0 10px}
 .tree .t0{padding:6px 10px;font-weight:600;background:#c8cfde;border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
-.ribbon{overflow:hidden}
+.ribbon{overflow-x:auto;overflow-y:hidden}
 .ribbon::-webkit-scrollbar{height:6px}.ribbon::-webkit-scrollbar-thumb{background:#a3afc5;border-radius:3px}
 .rtab{width:max-content;min-width:100%}
 .bb{min-width:52px;padding:6px 4px 4px}
@@ -574,3 +574,4 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 /* cửa / cửa sổ đang chọn: xanh đậm, nét dày hơn như Revit */
 #planSvg .pw.opn.sel path.pl,#planSvg .pw.opn.sel .arc{stroke:#1f55e0;stroke-width:calc(var(--lwp,1.1) * 1.9)}
 #planSvg .pw.opn.sel .arc{stroke-width:calc(var(--lwp,1.1) * 1.3)}
+.rtab[data-rtab="view"] .rp.wide:not([data-pl]) .bb{max-width:100px}
