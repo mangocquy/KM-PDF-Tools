@@ -3897,7 +3897,17 @@
       const n = f.pts.length; for (let i = 0; i < n; i++) { const ed = f.edges && f.edges[i]; R.lines.push({ a: f.pts[i].slice(), b: f.pts[(i + 1) % n].slice(), def: f.form === 'fp' ? !!(ed && ed.def) : f.form === 'hip', slope: ed && ed.slope > 0 ? ed.slope : R.slope, off: (ed && ed.off) || 0 }); }
       if (f.arrow) { const c = doc._centroid(f.pts); R.arrow = { a: [c[0] + f.arrow.a[0], c[1] + f.arrow.a[1]], b: [c[0] + f.arrow.b[0], c[1] + f.arrow.b[1]], slope: f.arrow.slope, h0: f.arrow.h0 || 0 }; } }
   }
+  /* Revit "Lowest Level Notice": vẽ mái trên level thấp nhất → hỏi có chuyển lên level trên (mặc định level kế tiếp) không */
+  function roofLowestAsk(go) {
+    const lvs = lvSorted(), cur = lvs.find((l) => l.id === S.planLevel); if (lvs.length < 2 || !cur || cur.id !== lvs[0].id) return go();
+    const old = document.getElementById('lowModal'); if (old) old.remove(); const m = document.createElement('div'); m.id = 'lowModal'; m.className = 'modal';
+    m.innerHTML = '<div class="dlg" style="min-width:0;width:420px"><div class="dh">Lowest Level Notice<button class="x" data-lw="no">✕</button></div><div class="db" style="display:block"><p style="margin:4px 0 10px;font-size:13px">You have created the Roof on the lowest level. Would you like to move it to:</p><div style="display:flex;align-items:center;gap:6px;margin-bottom:12px"><select id="lowSel" style="flex:1">' + lvs.slice(1).map((l) => '<option value="' + l.id + '">' + esc(l.name) + '</option>').join('') + '</select><span>?</span></div><div style="text-align:right"><button class="bb" data-lw="yes" style="min-width:80px">Yes</button> <button class="bb" data-lw="no" style="min-width:80px">No</button></div></div></div>';
+    document.body.appendChild(m); const done = (yes) => { const id = +m.querySelector('#lowSel').value; m.remove(); if (yes) setView('plan', false, id); go(); };
+    m.addEventListener('click', (e) => { const b = e.target.closest('[data-lw]'); if (b) done(b.dataset.lw === 'yes'); });
+    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') done(false); else if (e.key === 'Enter') done(true); }); const sel = m.querySelector('#lowSel'); sel.focus();
+  }
   function rfStart(f) {
+    if (!f && !S.rfSkip) { roofLowestAsk(() => { S.rfSkip = true; try { rfStart(null); } finally { S.rfSkip = false; } }); return; }
     if (S.view !== 'plan') setView('plan'); S.esel = null; S.sel = []; rfNew(f || null); setTool('rooffp'); S.rf.mode = f ? 'sel' : 'line'; syncRibbon(); renderProps(); renderAll();
     toast(f ? 'Editing roof footprint. Finish ✓ to apply, ✕ to cancel.' : 'Roof by Footprint: draw the boundary (Line / Rectangle / Pick Walls), set "Defines slope" per edge, then Finish ✓.', 'ok');
   }
