@@ -3065,7 +3065,7 @@
       { label: 'Export', btns: [{ label: 'Export IFC', ico: 'ifc', cmd: 'exportifc', big: true, title: 'Export the model to an IFC4 file (.ifc)' }] }
     ] }
   ];
-  function setShape(k) { if (S.shape === k && S.tool === 'wall') return; endDraft(); S.shape = k; if (S.tool !== 'wall') setTool('wall'); else renderAll(); }
+  function setShape(k) { if (S.shape === k && S.tool === 'wall') { syncTools(); return; } endDraft(); S.shape = k; if (S.tool !== 'wall') setTool('wall'); else renderAll(); syncRibbon(); syncTools(); }
   const CTX_SEL = { label: 'Select', foot: 'Select ▾', btns: [{ label: 'Modify', ico: 'm_modify', cmd: 'select', tool: 'select', big: true }] };
   const CTX = {
     place: { label: 'Modify | Place Wall', panels: [CTX_SEL, { label: 'Draw', btns: [...skBtns((k) => ({ shape: k }))] }] },
@@ -3240,6 +3240,7 @@
     for (const b of $$('[data-shape]')) b.classList.toggle('on', b.dataset.shape === S.shape);
     for (const b of $$('[data-fshape]')) b.classList.toggle('on', b.dataset.fshape === S.fshape);
     for (const b of $$('[data-rfm]')) b.classList.toggle('on', !!S.rf && b.dataset.rfm === S.rf.mode);
+    for (const b of $$('.rp.gal [data-cmd^=wc]')) b.classList.toggle('on', !!S.wc && b.dataset.cmd === 'wc' + S.wc.mode);
     $('#stHint').textContent = S.tool === 'wall' && S.shape !== 'line' ? (SHINT[S.shape] ? SHINT[S.shape][S.sp ? Math.min(S.sp.length, 2) : 0] + ' · Esc / right-click: cancel' : { rect: S.sp ? 'Click the opposite corner' : 'Click the first corner of the rectangle', polygon: S.sp ? 'Click a vertex (sets radius and direction)' : 'Click the polygon center (' + S.sides + ' sides)', circle: S.sp ? 'Click to choose the radius' : 'Click the circle center', arc: S.sp ? (S.sp.length === 1 ? 'Click the arc end point' : 'Click a point on the arc') : 'Click the arc start point' }[S.shape] + ' · Esc / right-click: cancel') : S.tool === 'wall' ? (S.draft ? 'Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°' : 'Click to set the wall start point · Alt: snapping off') : 'Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan';
     $('#hint').textContent = S.tool === 'move' ? 'MOVE' : S.tool === 'copy' ? 'COPY' : S.tool === 'paste' ? 'PASTE' : S.tool === 'dim' ? 'PLACE DIMENSION' : S.tool === 'wall' ? 'PLACE WALL' : S.tool === 'grid' ? 'PLACE GRID' : '';
     if (S.tool === 'move' || S.tool === 'copy') $('#stHint').textContent = (!hasSelection() ? 'Click the object to ' + (S.tool === 'move' ? 'move' : 'copy') : mv ? 'Click the destination point · Shift: lock axis · Alt: snapping off' : 'Click the origin point') + ' · Esc / right-click: cancel';
@@ -4435,7 +4436,7 @@
     if (t.id === 'optRfDef') { if (sl.length) sl.forEach((l) => { l.def = t.checked; }); else R.def = t.checked; } else if (t.id === 'optRfSlope' && num > 0 && num < 80) { if (sl.length) sl.forEach((l) => { l.slope = num; }); else rfDefSlope(num); }
     else if (t.id === 'optRfOv' && Number.isFinite(num)) R.ov = num; else if (t.id === 'optRfExt') R.ext = t.checked; syncRibbon(); renderProps(); redraw();
   });
-  CMD.wcfinish = wcFinish; CMD.wccancel = () => setTool('select'); for (const k of ['line', 'rect', 'polygon', 'circle', 'arc']) CMD['wc' + k] = () => { if (S.wc) { S.wc.mode = k; S.wc.pts = []; syncRibbon(); redraw(); } };
+  CMD.wcfinish = wcFinish; CMD.wccancel = () => setTool('select'); for (const k of ['line', 'rect', 'polygon', 'circle', 'arc']) CMD['wc' + k] = () => { if (S.wc) { S.wc.mode = k; S.wc.pts = []; syncRibbon(); syncTools(); redraw(); } };
   CMD.wjoinA = () => { S.wjoin = 'yes'; syncRibbon(); toast('Auto Join: Join Status = Allow'); };
   CMD.roofFp = () => rfStart(null); CMD.editroof = roofEditSel; CMD.rffinish = rfFinish; CMD.rfcancel = () => rfCancel(false); CMD.rfdel = rfDelete;
   document.addEventListener('click', (e) => { const b = e.target.closest('[data-rfm]'); if (b && S.rf) { S.rf.mode = b.dataset.rfm; S.rf.p0 = null; S.rf.first = null; S.rf.sp = null; syncRibbon(); renderProps(); redraw(); } });
