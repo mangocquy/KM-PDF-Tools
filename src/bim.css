@@ -565,3 +565,9 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #tdim .tdarr{position:absolute;pointer-events:auto;background:none;border:0;padding:0;cursor:move;width:18px;height:18px;line-height:0}
 
 .rp .ropt{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 8px;font-size:12px}.rp .ropt label{white-space:nowrap;display:flex;align-items:center;gap:4px}.rp .ropt select,.rp .ropt input[type=number]{font-size:12px;height:20px}
+/* kích thước tạm kiểu Revit: chữ xanh không khung, xoay theo đường dim; nút ⊢⊣ đổi thành dim cố định */
+#tdim .tdv:not(.ed){background:none;border:0;border-radius:2px;padding:0 2px;color:#1d4fd8;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;font:12px Arial,sans-serif}
+#tdim .tdv:not(.ed):not(.ro):hover{background:rgba(255,255,255,.85);outline:1px solid #6aa6ff}
+#tdim .tdperm{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);background:none;border:0;padding:2px;cursor:pointer;line-height:0;border-radius:2px}
+#tdim .tdperm:hover{background:rgba(255,255,255,.9);outline:1px solid #6aa6ff}
+#tdim .tdperm svg{position:static;inset:auto;width:18px;height:10px}

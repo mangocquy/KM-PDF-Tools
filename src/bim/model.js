@@ -532,7 +532,7 @@
         const den = d1[0] * d2[1] - d1[1] * d2[0], sin = Math.abs(den) / (L * Lx); if (sin < 0.02) continue;
         const qx = x.a[0] - w.a[0], qy = x.a[1] - w.a[1], tf = (qx * d2[1] - qy * d2[0]) / den, sf = (qx * d1[1] - qy * d1[0]) / den;
         if (tf < -1 / L || tf > 1 + 1 / L || sf < -1 / Lx || sf > 1 + 1 / Lx) continue;
-        const tx = this.group(x.grp).thickMm, cos = Math.sqrt(Math.max(0, 1 - sin * sin)), half = Math.min(L, (tx / 2 + (tw / 2) * cos) / sin), tc = tf * L; out.push([tc - half, tc + half]);
+        const tx = this.group(x.grp).thickMm, cos = Math.sqrt(Math.max(0, 1 - sin * sin)), half = Math.min(L, (tx / 2 + (tw / 2) * cos) / sin), tc = tf * L; out.push([tc - half, tc + half, x.id]);
       }
       return out;
     },
