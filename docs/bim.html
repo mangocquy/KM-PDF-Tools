@@ -4703,14 +4703,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const silList = [], on0 = () => false;
   function silAdd(poly, z0, z1, em, on) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(poly.length * 6), 3)); g.setDrawRange(0, 0); const ln = new T.LineSegments(g, em); ln.frustumCulled = false; ln.renderOrder = 1; wallsGroup.add(ln); silList.push({ poly, z0, z1, ln, on }); }
   function silUpdate() {
-    if (S.view !== '3d') return; const cx = cam.position.x / MM, cy = -cam.position.z / MM, vis0 = edgesOn();
+    if (S.view !== '3d') return; const cx = cam.position.x / MM, cy = -cam.position.z / MM, vis0 = edgesOn(), orth = !!cam.isOrthographicCamera, wd = cam.getWorldDirection(new T.Vector3()), dx = -wd.x, dy = wd.z; /* hướng nhìn (ngang) → camera trực giao: đường bao song song, không phụ thuộc vị trí camera */
     for (let k = silList.length - 1; k >= 0; k--) {
       const e = silList[k]; if (e.ln.parent !== wallsGroup) { silList.splice(k, 1); continue; }
       const P = e.poly, n = P.length, pos = e.ln.geometry.attributes.position; let ar = 0; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; ar += p[0] * q[1] - q[0] * p[1]; } const sg = ar >= 0 ? 1 : -1; let m = 0;
       const nrm = (p, q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / L * sg, -(q[0] - p[0]) / L * sg]; };
       for (let i = 0; i < n && (vis0 || e.on); i++) {
         const v = P[i], pv = P[(i + n - 1) % n], nx = P[(i + 1) % n], n1 = nrm(pv, v), n2 = nrm(v, nx), turn = n1[0] * n2[0] + n1[1] * n2[1]; if (turn < Math.cos(25 * Math.PI / 180)) continue; /* góc gấp đã có nét thường */
-        if (((v[0] - pv[0]) * (nx[1] - v[1]) - (v[1] - pv[1]) * (nx[0] - v[0])) * sg <= 0) continue; /* chỉ mặt lồi (ngoài cùng); mặt lõm bên trong không tạo nét bao */ const f1 = n1[0] * (cx - v[0]) + n1[1] * (cy - v[1]), f2 = n2[0] * (cx - v[0]) + n2[1] * (cy - v[1]); if (f1 * f2 >= 0) continue;
+        if (((v[0] - pv[0]) * (nx[1] - v[1]) - (v[1] - pv[1]) * (nx[0] - v[0])) * sg <= 0) continue; /* chỉ mặt lồi (ngoài cùng); mặt lõm bên trong không tạo nét bao */ const f1 = orth ? n1[0] * -dx + n1[1] * -dy : n1[0] * (cx - v[0]) + n1[1] * (cy - v[1]), f2 = orth ? n2[0] * -dx + n2[1] * -dy : n2[0] * (cx - v[0]) + n2[1] * (cy - v[1]); if (f1 * f2 >= 0) continue;
         const ox = (n1[0] + n2[0]) / 2 * 4, oy = (n1[1] + n2[1]) / 2 * 4; /* đẩy nét ra ngoài 4 mm để không bị mặt tường che (z-fighting) */ pos.setXYZ(m++, (v[0] + ox) * MM, e.z0 * MM + 0.003, -(v[1] + oy) * MM); pos.setXYZ(m++, (v[0] + ox) * MM, e.z1 * MM, -(v[1] + oy) * MM);
       }
       pos.needsUpdate = true; e.ln.geometry.setDrawRange(0, m); e.ln.visible = m > 0;
@@ -8515,7 +8515,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   dkReg('sep', { cls: 'sepl', radius: true, add: (a, b) => doc.addSep(a, b, S.planLevel), find: (id) => doc.seps.find((x) => x.id === id), list: () => doc.seps.filter(ph) });
   dkReg('ref', { cls: 'refl', shapes: ['line', 'pick'], chain: false, add: (a, b) => doc.addRef(a, b) });
   window.__bimCtx = { doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
-  window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
+  window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam, V };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
 </script>
