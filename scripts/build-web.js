@@ -128,24 +128,32 @@ function buildOuter() {
   const cmp = buildCmp(read(path.join(src, 'index.html')));
   const riot = buildRiot(read(path.join(src, 'riot.html')));
   const feng = buildPlain(read(path.join(src, 'fengshui.html')));
-  const bim = buildBim(read(path.join(src, 'bim.html')));
   const libs = `<script>
 const b=(s)=>{const a=atob(s),u=new Uint8Array(a.length);for(let i=0;i<a.length;i++)u[i]=a.charCodeAt(i);return URL.createObjectURL(new Blob([u],{type:"text/javascript"}));};
 window.__KMLIB={pdf:b("${b64(path.join(nm, 'pdfjs-dist', 'build', 'pdf.min.js'))}"),worker:b("${b64(path.join(nm, 'pdfjs-dist', 'build', 'pdf.worker.min.js'))}")};
 </script>`;
   let html = shell.replace(/<link rel="stylesheet" href="shell.css">/, () => `<style>\n${read(path.join(src, 'shell.css'))}\n</style>`);
-  html = html.replace('<iframe id="frCmp" class="fr" title="So sánh bản vẽ" data-src="index.html"></iframe>',
-    () => `<iframe id="frCmp" class="fr" title="So sánh bản vẽ" data-srcdoc="${esc(cmp)}"></iframe>`);
+  html = html.replace('<iframe id="frCmp" class="fr on" title="So sánh bản vẽ" data-src="index.html"></iframe>',
+    () => `<iframe id="frCmp" class="fr on" title="So sánh bản vẽ" data-srcdoc="${esc(cmp)}"></iframe>`);
   html = html.replace('<iframe id="frRiot" class="fr" title="KM riot" data-src="riot.html"></iframe>',
     () => `<iframe id="frRiot" class="fr" title="KM riot" data-srcdoc="${esc(riot)}"></iframe>`);
   html = html.replace('<iframe id="frFeng" class="fr" title="PDF feng shui" data-src="fengshui.html"></iframe>',
     () => `<iframe id="frFeng" class="fr" title="PDF feng shui" data-srcdoc="${esc(feng)}"></iframe>`);
-  html = html.replace('<iframe id="frBim" class="fr on" title="BIM tool 3D" data-src="bim.html"></iframe>',
-    () => `<iframe id="frBim" class="fr on" title="BIM tool 3D" data-srcdoc="${esc(bim)}"></iframe>`);
   html = html.replace('<script src="shell.js"></script>', () => libs + `\n<script>${read(path.join(src, 'shell.js'))}</script>`);
-  if (html.includes('src="index.html"') || html.includes('data-src="riot.html"') || html.includes('data-src="fengshui.html"') || html.includes('data-src="bim.html"')) throw new Error('Thiếu iframe trong shell.html');
+  if (html.includes('src="index.html"') || html.includes('data-src="riot.html"') || html.includes('data-src="fengshui.html"')) throw new Error('Thiếu iframe trong shell.html');
   return html;
 }
 
 fs.writeFileSync(out, buildOuter(), 'utf8');
+// BIM tool 3D: trang riêng docs/bim.html (không nằm trong khung PDF tools); cần pdf.js cho chèn PDF làm nền
+{
+  let bim = buildBim(read(path.join(src, 'bim.html')));
+  const libs = `<script>
+const b=(s)=>{const a=atob(s),u=new Uint8Array(a.length);for(let i=0;i<a.length;i++)u[i]=a.charCodeAt(i);return URL.createObjectURL(new Blob([u],{type:"text/javascript"}));};
+window.__KMLIB={pdf:b("${b64(path.join(nm, 'pdfjs-dist', 'build', 'pdf.min.js'))}"),worker:b("${b64(path.join(nm, 'pdfjs-dist', 'build', 'pdf.worker.min.js'))}")};
+</script>`;
+  bim = bim.replace('<head>', () => '<head>\n' + libs);
+  fs.writeFileSync(path.join(root, 'docs', 'bim.html'), bim, 'utf8');
+  console.log('Đã tạo docs/bim.html (' + fs.statSync(path.join(root, 'docs', 'bim.html')).size + ' bytes)');
+}
 console.log('Đã tạo ' + path.relative(root, out) + ' (' + fs.statSync(out).size + ' bytes)');
