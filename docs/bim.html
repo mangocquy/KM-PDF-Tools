@@ -548,6 +548,30 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .rtab[data-rtab="analyze"] .rp.wide:not([data-pl]) .bb{max-width:100px}
 .ribbon{height:114px;min-height:114px;max-height:114px}
 
+/* ===== Ribbon dạng bảng ẩn như Revit: vùng icon cao cố định, panel nào cũng 1 / 2 / 3 hàng chia đều; tên nhóm nằm dưới ===== */
+.ribbon{--rbh:70px}
+.ribbon .rp{padding:2px 6px 0}
+.ribbon .rp .rb{height:var(--rbh);min-height:var(--rbh);max-height:var(--rbh);flex:none;align-items:stretch;gap:2px;padding-top:0}
+.ribbon .rp .rl{flex:none;height:16px;line-height:16px;display:flex;align-items:center;justify-content:center;margin-top:2px;white-space:nowrap}
+/* nút lớn: chiếm trọn chiều cao vùng icon (icon cố định ở trên, chữ ngay dưới) */
+.ribbon .rp .rb>.bb:not(.ic){height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:3px 4px 0;gap:2px;font-size:11px;line-height:1.1;overflow:hidden}
+.ribbon .rp .rb>.bb:not(.ic) svg,.ribbon .rp .rb>.bb:not(.ic) svg.cic{width:34px;height:34px;flex:none}
+/* cụm 2 / 3 nút: chia đều chiều cao vùng icon, bị chặn ở đỉnh và đáy */
+.ribbon .rp .stk{height:100%;box-sizing:border-box;padding:0;gap:0;justify-content:space-between;align-self:stretch}
+.ribbon .rp .stk>.bb{flex:1 1 0;min-height:0;height:auto;padding-top:0;padding-bottom:0;flex-direction:row;align-items:center}
+.ribbon .rp .stk:has(>.bb:nth-child(3))>.bb svg,.ribbon .rp .stk:has(>.bb:nth-child(3))>.bb svg.cic{width:18px;height:18px}
+.ribbon .rp .stk:not(:has(>.bb:nth-child(3)))>.bb svg,.ribbon .rp .stk:not(:has(>.bb:nth-child(3)))>.bb svg.cic{width:24px;height:24px}
+/* panel thuần icon nhỏ (lưới 3 hàng): 3 hàng chia đều */
+.ribbon .rp.ico .rb,.ribbon .rp[data-pl] .rb{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,1fr);align-content:stretch;gap:0 2px}
+.ribbon .rp.ico .rb>.bb,.ribbon .rp[data-pl] .rb>.bb{height:100%;min-height:0;padding-top:0;padding-bottom:0;flex-direction:row;align-items:center;justify-content:flex-start}
+.ribbon .rp.ico .rb>.bb svg,.ribbon .rp.ico .rb>.bb svg.cic{width:20px;height:20px}
+.ribbon .rp[data-pl] .rb>.bb svg,.ribbon .rp[data-pl] .rb>.bb svg.cic{width:18px;height:18px}
+.ribbon .rp.ico .rb>.bb:not(.ic){flex-direction:row}
+.ribbon .rp .stk>.bb{max-width:96px;overflow:hidden}
+.ribbon .rp .stk>.bb{max-width:150px;white-space:nowrap;text-align:left}
+.ribbon .rp.joinp .stk>.bb{max-width:none}
+.ribbon .rp.joinp .stk>.bb svg,.ribbon .rp.joinp .stk>.bb svg.cic{width:30px;height:30px}
+
 </style>
 </head>
 <body>
@@ -6502,9 +6526,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   /* chiều cao ribbon tự co theo nội dung cao nhất của mọi tab (nhãn panel luôn hiện đủ, không nhảy khi đổi tab) */
   function lockRibbonH() {
-    const rb = $('#ribbon'); if (!rb) return; rb.style.height = 'auto'; rb.style.maxHeight = 'none'; let mx = 0; const tabs = $$('.rtab'), cur = tabs.find((x) => x.classList.contains('on'));
+    const rb = $('#ribbon'); if (!rb) return; rb.style.height = 'auto'; rb.style.maxHeight = 'none'; rb.style.minHeight = '0'; let mx = 0; const tabs = $$('.rtab'), cur = tabs.find((x) => x.classList.contains('on'));
     for (const t of tabs) { const was = t.classList.contains('on'); t.classList.add('on'); for (const o of tabs) if (o !== t) o.classList.remove('on'); mx = Math.max(mx, rb.scrollHeight); if (!was) t.classList.remove('on'); }
-    for (const t of tabs) t.classList.toggle('on', t === cur); const h = Math.max(114, mx + 2); rb.style.height = h + 'px'; rb.style.minHeight = h + 'px'; rb.style.maxHeight = h + 'px';
+    for (const t of tabs) t.classList.toggle('on', t === cur); const h = Math.max(90, mx + 2); rb.style.height = h + 'px'; rb.style.minHeight = h + 'px'; rb.style.maxHeight = h + 'px';
   }
   window.addEventListener('load', () => setTimeout(lockRibbonH, 300)); window.addEventListener('resize', () => { clearTimeout(lockRibbonH.t); lockRibbonH.t = setTimeout(lockRibbonH, 200); });
   const fitSoon = () => { if (fitQ) return; fitQ = requestAnimationFrame(() => { fitQ = 0; fitRibbon(); }); };

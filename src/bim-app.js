@@ -3002,9 +3002,9 @@
   }
   /* chiều cao ribbon tự co theo nội dung cao nhất của mọi tab (nhãn panel luôn hiện đủ, không nhảy khi đổi tab) */
   function lockRibbonH() {
-    const rb = $('#ribbon'); if (!rb) return; rb.style.height = 'auto'; rb.style.maxHeight = 'none'; let mx = 0; const tabs = $$('.rtab'), cur = tabs.find((x) => x.classList.contains('on'));
+    const rb = $('#ribbon'); if (!rb) return; rb.style.height = 'auto'; rb.style.maxHeight = 'none'; rb.style.minHeight = '0'; let mx = 0; const tabs = $$('.rtab'), cur = tabs.find((x) => x.classList.contains('on'));
     for (const t of tabs) { const was = t.classList.contains('on'); t.classList.add('on'); for (const o of tabs) if (o !== t) o.classList.remove('on'); mx = Math.max(mx, rb.scrollHeight); if (!was) t.classList.remove('on'); }
-    for (const t of tabs) t.classList.toggle('on', t === cur); const h = Math.max(114, mx + 2); rb.style.height = h + 'px'; rb.style.minHeight = h + 'px'; rb.style.maxHeight = h + 'px';
+    for (const t of tabs) t.classList.toggle('on', t === cur); const h = Math.max(90, mx + 2); rb.style.height = h + 'px'; rb.style.minHeight = h + 'px'; rb.style.maxHeight = h + 'px';
   }
   window.addEventListener('load', () => setTimeout(lockRibbonH, 300)); window.addEventListener('resize', () => { clearTimeout(lockRibbonH.t); lockRibbonH.t = setTimeout(lockRibbonH, 200); });
   const fitSoon = () => { if (fitQ) return; fitQ = requestAnimationFrame(() => { fitQ = 0; fitRibbon(); }); };
