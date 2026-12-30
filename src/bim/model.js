@@ -168,7 +168,7 @@
     levelRectDefault() {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const add = (p) => { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); };
       for (const w of this.walls) { add(w.a); add(w.b); } for (const f of this.floors) for (const p of f.pts || []) add(p); if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; x1 = 9000; y1 = 6000; }
-      x0 -= 3000; y0 -= 3000; x1 += 3000; y1 += 3000; const W = Math.max(12000, x1 - x0), H = Math.max(9000, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; return [cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2].map(Math.round);
+      x0 -= 1500; y0 -= 1500; x1 += 1500; y1 += 1500; const W = Math.max(7000, x1 - x0), H = Math.max(5000, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; return [cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2].map(Math.round);
     }
     levelScope(id, create) {
       const l = this.levels.find((x) => x.id === id); if (!l) return null; let s = l.scope ? this.scope(l.scope) : null;

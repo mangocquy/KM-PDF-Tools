@@ -313,6 +313,13 @@
       if (window_ ? ed.every((e) => inR(e.p0) && inR(e.p1)) : ed.some((e) => segHitsRect(e.p0, e.p1, r))) out.push(l.id); }
     return out;
   }
+  /* hộp scope ôm khít công trình (nét chấm xanh lá, như Revit): các Level nằm gọn trong hộp này */
+  function scopeFit3d() {
+    if (!doc.levels.length) return ''; const lvs = doc.levels.slice().sort((a, b) => a.elev - b.elev), r = doc.levelRect(lvs[0].id); let zt = lvs[lvs.length - 1].elev;
+    for (const w of doc.walls) { const z = doc.wallZ(w); if (z.z1 > zt) zt = z.z1; } const z0 = lvs[0].elev, P = (x, y, z) => proj3(x, y, z), c = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], f = (a) => a[0].toFixed(1) + ' ' + a[1].toFixed(1); let d = '';
+    for (const z of [z0, zt]) d += 'M' + c.map((q) => f(P(q[0], q[1], z))).join('L') + 'Z'; for (const q of c) d += 'M' + f(P(q[0], q[1], z0)) + 'L' + f(P(q[0], q[1], zt));
+    return '<path d="' + d + '" fill="none" style="fill:none;stroke:#4caf50;stroke-width:1.2px;stroke-dasharray:1.5 3" pointer-events="none"/>';
+  }
   function levelLines3d() {
     let h = ''; for (const l of doc.levels) {
       const on = lvOn(l.id); h += '<g class="lv lv3' + (on ? ' sel' : '') + '" data-lvl="' + l.id + '">';
@@ -831,7 +838,7 @@
         if (cr.on) { defs += clipEl('crpM', doc.cropRect(S.planLevel)); h = '<g clip-path="url(#crpM)">' + h + '</g>'; if (cr.annot) { defs += clipEl('crpA', doc.annotRect(S.planLevel)); hAnn = '<g clip-path="url(#crpA)">' + hAnn + '</g>'; } }
         h = (defs ? '<defs>' + defs + '</defs>' : '') + h + hAnn + cropSvg(S.planLevel); }
     } else if (S.view === '3d') {
-      if (vis('levels')) h += levelLines3d();
+      if (vis('levels')) h += scopeFit3d() + levelLines3d();
       if (S.tool === 'rooffp' && S.rf && S.rf.fs) h += rfSvg();
       h += wcOutlines(); if (S.wc) h += wcSvg();
     } else if (S.view !== '3d') {
