@@ -563,3 +563,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .ribbon .rp .stk>.bb.ic .ar{margin-left:1px;font-size:9px}
 
 #tdim .tdarr{position:absolute;pointer-events:auto;background:none;border:0;padding:0;cursor:move;width:18px;height:18px;line-height:0}
+
+.rp .ropt{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:0 8px;font-size:12px}.rp .ropt label{white-space:nowrap;display:flex;align-items:center;gap:4px}.rp .ropt select,.rp .ropt input[type=number]{font-size:12px;height:20px}
