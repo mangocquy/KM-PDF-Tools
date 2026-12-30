@@ -196,6 +196,8 @@
     else { const ww = S.view === 'plan' || S.view === 'bottom' ? ex : (S.view === 'front' || S.view === 'back' ? ex : ey), hh2 = S.view === 'plan' || S.view === 'bottom' ? ey : hh; V.half = Math.max(hh2 / 2, ww / 2 / asp) * 1.25 + 0.5; }
     redraw();
   }
+  /* mặt bằng: vật thể nằm hẳn trên mặt phẳng cắt (mái, tầng trên…) không được "che" việc chọn/hover tường của tầng đang xem */
+  { const _add = wallsGroup.add.bind(wallsGroup); wallsGroup.add = function (...os) { for (const o of os) if (o && o.isMesh && !o._pk) { o._pk = 1; const base = o.raycast.bind(o); o.raycast = function (rc, hits) { if (S.view === 'plan') { const lv = doc.level(S.planLevel); if (lv && o.position.y / MM >= doc.vrZ(S.planLevel).cut - 1) return; } base(rc, hits); }; } return _add(...os); }; }
   let hidC = null; const hidSet = () => { if (hidC && hidC.doc === doc && hidC.st === S.hst) return hidC; const set = new Set(), walls = new Set(); for (const k of (S.iso || S.hk || [])) { const e = doc.elemOf(k); if (e) { set.add(e); if (k[0] === 'w') walls.add(e.id); } } for (const o of doc.openings) if (walls.has(o.wall)) set.add(o); hidC = { doc, st: S.hst, set }; return hidC; };
   const hidOk = (e) => { if (!S.iso && !(S.hk && S.hk.length)) return true; const h = hidSet().set.has(e); return S.iso ? h : !h; };
   const ph = (e) => { const vp = doc.viewProp(vkey()); return doc.phaseOk(e, vp.phaseFilter, vp.phase) && hidOk(e); };
