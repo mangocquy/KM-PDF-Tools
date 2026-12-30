@@ -963,6 +963,7 @@
   }
   /* nút ⊢⊣ cạnh kích thước tạm: đổi thành kích thước cố định (đối tượng khóa vào các cạnh/tim tham chiếu) */
   $('#tdim').addEventListener('click', (e) => {
+    const fl = e.target.closest('[data-oflip]'); if (fl) { e.stopPropagation(); const oo = S.esel && S.esel[0] === 'o' ? doc.opening(+S.esel.slice(1)) : null; if (oo) { const k = fl.dataset.oflip; commit(() => doc.setOpening(oo.id, { [k]: -(oo[k] || 1) })); } return; }
     const b = e.target.closest('[data-perm]'); if (!b) return; e.stopPropagation(); const key = b.dataset.perm; let refs = null, p = null;
     if (key[0] === 'o') { const o = S.esel && S.esel[0] === 'o' ? doc.opening(+S.esel.slice(1)) : null; if (o) openingDimsHtml(o); const Q = S.opSegs && S.opSegs[key[1]]; if (Q) { refs = Q.refs; const t = (Q.t0 + Q.t1) / 2, w = doc.wall(S.opSegs.w); if (w) p = [w.a[0] + S.opSegs.u[0] * t + S.opSegs.n[0] * (S.opSegs.h + 500), w.a[1] + S.opSegs.u[1] * t + S.opSegs.n[1] * (S.opSegs.h + 500)]; } }
     else if (S.sel.length === 1) { const id = S.sel[0], w = doc.wall(id), T = w && doc.tempDimsWall(id, S.planLevel, doc.vrZ(S.planLevel));
@@ -1342,7 +1343,13 @@
     let svg = '', btn = ''; const seg = (t0, t1, key) => { if (t1 - t0 < 1) return; const A = P(t0), B = P(t1), A2 = [A[0] + nx * off, A[1] + ny * off], B2 = [B[0] + nx * off, B[1] + ny * off], ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>';
       svg += ln(A, [A[0] + nx * (off + 6), A[1] + ny * (off + 6)], 'ext') + ln(B, [B[0] + nx * (off + 6), B[1] + ny * (off + 6)], 'ext') + ln(A2, B2, 'dl') + dot(A2) + dot(B2);
       const m = [(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2]; btn += tdLab(m, t1 - t0, '', '', A, B, 'ro') + ((key === 'l' ? lr : rr) ? tdPerm(m, A, B, 'o' + key, t1 - t0) : ''); };
-    seg(lb, tl, 'l'); seg(tr, rb, 'r'); return svg || btn ? '<svg>' + svg + '</svg>' + btn : '';
+    seg(lb, tl, 'l'); seg(tr, rb, 'r');
+    /* nút lật cửa như Revit: ⇆ đổi bản lề (hand), ⇅ đổi chiều mở (facing); đặt ở phía ngoài tường, đối diện đường dim */
+    if (o.kind === 'door') { const pxmm = nl / 100, half = doc.group(w.grp).thickMm / 2, p1 = P(o.t + 100), ul = Math.hypot(p1[0] - c0[0], p1[1] - c0[1]) || 1, ux = (p1[0] - c0[0]) / ul, uy = (p1[1] - c0[1]) / ul, d = half * pxmm + 26, bx = c0[0] - nx * d, by = c0[1] - ny * d;
+      const fb = (k, x, y, ttl, path) => '<button class="tdflip" data-oflip="' + k + '" title="' + ttl + '" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px"><svg viewBox="0 0 20 20" width="16" height="16"><path d="' + path + '" fill="none" stroke="#1d4fd8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></button>';
+      const hp = Math.abs(ux) > Math.abs(uy) ? 'M3 7h14M13 3l4 4-4 4M17 13H3M7 9l-4 4 4 4' : 'M7 3v14M3 7l4-4 4 4M13 17V3M9 13l4 4 4-4';
+      btn += fb('hand', bx + ux * 13, by + uy * 13, 'Flip hand (hinge side)', Math.abs(ux) > Math.abs(uy) ? 'M3 7h14M13 3l4 4-4 4M17 13H3M7 9l-4 4 4 4' : 'M7 3v14M3 7l4-4 4 4M13 17V3M9 13l4 4 4-4') + fb('swing', bx - ux * 13, by - uy * 13, 'Flip facing (opening side)', Math.abs(ux) > Math.abs(uy) ? 'M7 3v14M3 7l4-4 4 4M13 17V3M9 13l4 4 4-4' : 'M3 7h14M13 3l4 4-4 4M17 13H3M7 9l-4 4 4 4'); void hp; }
+    return svg || btn ? '<svg>' + svg + '</svg>' + btn : '';
   }
   /* ===== lỗ mở các loại (lỗ mở sàn/mái/shaft/theo mặt/đứng/dormer + lỗ mở tường): khi chọn đều hiện kích thước tạm + 4 mũi tên co kéo, cùng một kiểu ===== */
   const triBtn = (side, x, y, ang) => '<button class="tdarr" data-opa="' + side + '" title="Drag to resize the opening" style="left:' + x.toFixed(0) + 'px;top:' + y.toFixed(0) + 'px;transform:translate(-50%,-50%) rotate(' + ang.toFixed(0) + 'deg)"><svg viewBox="0 0 20 20" width="18" height="18"><path d="M10 2L18 16L2 16Z" fill="#3f66c8" stroke="#fff" stroke-width="1.2"/></svg></button>';
