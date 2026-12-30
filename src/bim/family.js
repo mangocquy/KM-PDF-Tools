@@ -214,6 +214,14 @@
         { id: 'ft', name: 'Khung trên', shape: 'box', x0: '-Half + Frame', x1: 'Half - Frame', y0: '-HW', y1: 'HW', z0: 'Height - Frame', z1: 'Height', color: '#e8e8e8' },
         { id: 'mu', name: 'Đố giữa', shape: 'box', x0: '-Frame / 2', x1: 'Frame / 2', y0: '-HW + 20', y1: 'HW - 20', z0: 'Frame', z1: 'Height - Frame', color: '#e8e8e8' },
         { id: 'gl', name: 'Kính', shape: 'box', x0: '-Half + Frame', x1: 'Half - Frame', y0: '-Glass_Thick / 2', y1: 'Glass_Thick / 2', z0: 'Frame', z1: 'Height - Frame', color: '#bfe3f2' }] }),
+    makeFamily({ name: 'Cay_xanh', category: 'Planting', note: 'Cây xanh tổng mặt bằng: thân + tán, đổi chiều cao và đường kính tán theo loại.',
+      params: [L('Height', 6000), L('Crown_D', 4000), L('Trunk_D', 300), { name: 'CR', kind: 'length', value: 0, formula: 'Crown_D / 2' }, { name: 'TR', kind: 'length', value: 0, formula: 'Trunk_D / 2' }],
+      types: [{ name: 'Cây bóng mát 6m', v: {} }, { name: 'Cây nhỏ 3m', v: { Height: 3000, Crown_D: 2000, Trunk_D: 150 } }, { name: 'Cây lớn 10m', v: { Height: 10000, Crown_D: 7000, Trunk_D: 450 } }],
+      geom: [{ id: 'tr', name: 'Thân', shape: 'cyl', cx: '0', cy: '0', r: 'TR', z0: '0', z1: 'Height * 0.45', seg: 16, color: '#7a5a3a' }, { id: 'cr', name: 'Tán', shape: 'cyl', cx: '0', cy: '0', r: 'CR', z0: 'Height * 0.35', z1: 'Height', seg: 24, color: '#5d9a4a' }] }),
+    makeFamily({ name: 'O_do_xe', category: 'Entourage', note: 'Ô đỗ xe: vạch sơn trên mặt đất, đổi kích thước theo loại xe.',
+      params: [L('Width', 2500), L('Length', 5000), L('Line', 100), { name: 'HW', kind: 'length', value: 0, formula: 'Width / 2' }, { name: 'HL', kind: 'length', value: 0, formula: 'Length / 2' }],
+      types: [{ name: 'Ô tô 2.5x5', v: {} }, { name: 'Xe máy 1x2', v: { Width: 1000, Length: 2000, Line: 60 } }, { name: 'Người khuyết tật 3.5x5', v: { Width: 3500 } }],
+      geom: [{ id: 'l1', name: 'Vạch trái', shape: 'box', x0: '-HW', x1: '-HW + Line', y0: '-HL', y1: 'HL', z0: '0', z1: '15', color: '#f3f3f0' }, { id: 'l2', name: 'Vạch phải', shape: 'box', x0: 'HW - Line', x1: 'HW', y0: '-HL', y1: 'HL', z0: '0', z1: '15', color: '#f3f3f0' }, { id: 'l3', name: 'Vạch cuối', shape: 'box', x0: '-HW', x1: 'HW', y0: 'HL - Line', y1: 'HL', z0: '0', z1: '15', color: '#f3f3f0' }] }),
   ];
 
   const api = { FILE_VERSION, EXT, CATEGORIES, PKIND, ID_RE, evaluate, idsIn, makeFamily, normParam, normGeom, validate, resolveParams, build, serialize, parseFile, SAMPLES, coerce, defVal, truthy };
