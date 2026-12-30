@@ -8,7 +8,7 @@
     'Doors': { host: 'wall', label: 'Cửa đi' }, 'Windows': { host: 'wall', label: 'Cửa sổ' },
     'Furniture': { host: 'none', label: 'Nội thất' }, 'Casework': { host: 'none', label: 'Tủ / kệ' }, 'Plumbing Fixtures': { host: 'none', label: 'Thiết bị vệ sinh' },
     'Electrical Fixtures': { host: 'none', label: 'Thiết bị điện' }, 'Lighting Fixtures': { host: 'none', label: 'Thiết bị chiếu sáng' }, 'Mechanical Equipment': { host: 'none', label: 'Thiết bị cơ khí' },
-    'Specialty Equipment': { host: 'none', label: 'Thiết bị đặc biệt' }, 'Columns': { host: 'none', label: 'Cột' }, 'Planting': { host: 'none', label: 'Cây xanh' }, 'Entourage': { host: 'none', label: 'Môi trường' }, 'Generic Models': { host: 'none', label: 'Mô hình chung' },
+    'Specialty Equipment': { host: 'none', label: 'Thiết bị đặc biệt' }, 'Columns': { host: 'none', label: 'Cột' }, 'Planting': { host: 'none', label: 'Cây xanh' }, 'Mass': { host: 'none', label: 'Khối Mass' }, 'Entourage': { host: 'none', label: 'Môi trường' }, 'Generic Models': { host: 'none', label: 'Mô hình chung' },
   };
   const PKIND = ['length', 'number', 'integer', 'angle', 'yesno', 'text', 'material'];
   const ID_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -222,6 +222,10 @@
       params: [L('Width', 2500), L('Length', 5000), L('Line', 100), { name: 'HW', kind: 'length', value: 0, formula: 'Width / 2' }, { name: 'HL', kind: 'length', value: 0, formula: 'Length / 2' }],
       types: [{ name: 'Ô tô 2.5x5', v: {} }, { name: 'Xe máy 1x2', v: { Width: 1000, Length: 2000, Line: 60 } }, { name: 'Người khuyết tật 3.5x5', v: { Width: 3500 } }],
       geom: [{ id: 'l1', name: 'Vạch trái', shape: 'box', x0: '-HW', x1: '-HW + Line', y0: '-HL', y1: 'HL', z0: '0', z1: '15', color: '#f3f3f0' }, { id: 'l2', name: 'Vạch phải', shape: 'box', x0: 'HW - Line', x1: 'HW', y0: '-HL', y1: 'HL', z0: '0', z1: '15', color: '#f3f3f0' }, { id: 'l3', name: 'Vạch cuối', shape: 'box', x0: '-HW', x1: 'HW', y0: 'HL - Line', y1: 'HL', z0: '0', z1: '15', color: '#f3f3f0' }] }),
+    makeFamily({ name: 'Khoi_Mass', category: 'Mass', note: 'Khối Mass khái niệm (hộp): đổi rộng, sâu, cao theo loại; dùng làm khối nghiên cứu hình khối.',
+      params: [L('Width', 20000), L('Depth', 20000), L('Height', 30000), { name: 'HW', kind: 'length', value: 0, formula: 'Width / 2' }, { name: 'HD', kind: 'length', value: 0, formula: 'Depth / 2' }],
+      types: [{ name: 'Khối 20x20x30', v: {} }, { name: 'Tháp 15x15x60', v: { Width: 15000, Depth: 15000, Height: 60000 } }, { name: 'Khối thấp 40x20x12', v: { Width: 40000, Depth: 20000, Height: 12000 } }],
+      geom: [{ id: 'm', name: 'Khối', shape: 'box', x0: '-HW', x1: 'HW', y0: '-HD', y1: 'HD', z0: '0', z1: 'Height', color: '#9ec8e6' }] }),
   ];
 
   const api = { FILE_VERSION, EXT, CATEGORIES, PKIND, ID_RE, evaluate, idsIn, makeFamily, normParam, normGeom, validate, resolveParams, build, serialize, parseFile, SAMPLES, coerce, defVal, truthy };
