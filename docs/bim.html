@@ -5413,7 +5413,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       let h = ''; if (S.view === 'plan' && S.tool !== 'select' && S.trk && S.curP) for (const [q, e2] of S.trk) { const A = toScreen(q), B = toScreen(e2), dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, ex = dx / L * 24, ey = dy / L * 24; h += '<line x1="' + A[0] + '" y1="' + A[1] + '" x2="' + (B[0] + ex) + '" y2="' + (B[1] + ey) + '" stroke="#16a34a" stroke-width="1" stroke-dasharray="5 4"/><circle cx="' + A[0] + '" cy="' + A[1] + '" r="3" fill="none" stroke="#16a34a"/>'; }
       ts.innerHTML = h; }
     if ((S.tool === 'wall' || S.tool === 'grid') && S.curP && S.snap) { const s = toScreen(S.curP); mk.hidden = false; mk.className = S.snap.kind === 'none' ? 'grid' : S.snap.kind; mk.style.left = s[0] + 'px'; mk.style.top = s[1] + 'px'; } else mk.hidden = true;
-    const sl = shapeLabel(); if (sl) { const c = toScreen(S.curP); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = sl; } else if (S.draft && S.curP) { const b = toScreen(S.curP); lb.hidden = false; lb.style.left = (b[0] + 150) + 'px'; lb.style.top = (b[1] + 30) + 'px'; lb.textContent = S.num ? 'Input: ' + S.num + ' mm' : (angTxt(S.draft.last, S.curP).trim() || fmtM(MD.dist(S.draft.last, S.curP))); } else lb.hidden = true;
+    const dkl = dkLabel(), sl = dkl ? null : shapeLabel(); if (dkl && S.curP) { const c = toScreen(S.curP); lb.hidden = false; lb.style.left = (c[0] + 20) + 'px'; lb.style.top = (c[1] + 20) + 'px'; lb.textContent = dkl; } else if (sl) { const c = toScreen(S.curP); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = sl; } else if (S.draft && S.curP) { const b = toScreen(S.curP); lb.hidden = false; lb.style.left = (b[0] + 150) + 'px'; lb.style.top = (b[1] + 30) + 'px'; lb.textContent = S.num ? 'Input: ' + S.num + ' mm' : (angTxt(S.draft.last, S.curP).trim() || fmtM(MD.dist(S.draft.last, S.curP))); } else lb.hidden = true;
   }
 
   /* ---------- chuột / bàn phím trên khung nhìn ---------- */
@@ -6016,6 +6016,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (ctrl && (k === 'x' || k === 'X')) { e.preventDefault(); if (hasSelection()) copyToClip(true); return; }
     if (ctrl && (k === 'v' || k === 'V')) { e.preventDefault(); startPaste(); return; }
     if (ctrl) return;
+    if (DKCFG[S.tool] && dkKey(e)) { e.preventDefault(); return; }
     if (S.tool === 'mgroup' && k === 'Enter') { e.preventDefault(); CMD.mgmake(); return; }
     if (POLY_N[S.tool] && S.rg && k === 'Enter') { e.preventDefault(); if (S.rg.length >= 3) { const pts = S.rg; S.rg = null; commit(() => { doc.addNote(POLY_N[S.tool], { base: S.planLevel, pts, p: pts[0] }); }); } return; }
     if (S.tool === 'floor' && S.fp && S.fshape === 'poly' && k === 'Enter') { e.preventDefault(); if (S.fp.length >= 3) { const pts = S.fp; S.fp = null; S.gripRef = null; finishFloor(pts); } return; }
@@ -6654,8 +6655,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     esel: { label: 'Modify | Component', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete' }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV): click the base point, then the destination point (in Plan)' }, { label: 'Copy', ico: 'm_copyelem', cmd: 'copyTool', tool: 'copy', title: 'Copy (CO): click the base point, then the destination point' }, { label: 'Xoay 90°', ico: 'rotate', cmd: 'erot', title: 'Rotate 90° about the center (columns, floors, sections)' }, { label: 'Floor railing', ico: 'railing', cmd: 'railFloor', title: 'Select a floor: create a railing around the floor edge' }, { label: 'Mirror', ico: 'mirror', cmd: 'emir', title: 'Mirror (flip door hinge side, flip section view direction, flip floor/column)' }] }] },
     dplace: { label: 'Modify | Place Dimensions', panels: [CTX_SEL, { label: 'Dimension', btns: [{ label: 'Aligned', ico: 'dimAl', dkind: 'aligned', title: 'Click 2 edges, then click the placement position' }, { label: 'Linear', ico: 'dimLi', dkind: 'linear', title: 'Horizontal / vertical between edges' }, { label: 'Angular', ico: 'dimAn', dkind: 'angular', title: 'Angle between 2 edges' }] }] },
     dsel: { label: 'Modify | Dimension', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete dimension (Delete)' }] }] },
-    mlplace: { label: 'Modify | Place Lines', get panels() { return [CTX_SEL, { label: 'Draw', btns: dkDrawBtns('mline') }, { label: 'Line Style', btns: [{ html: '<div class="gsz"><label>Line Style: <select id="mlStyle">' + mlStyleOpts() + '</select></label></div>' }] }]; } },
-    sepplace: { label: 'Modify | Place Room Separation', get panels() { return [CTX_SEL, { label: 'Draw', btns: dkDrawBtns('sep') }]; } },
+    mlplace: { label: 'Modify | Place Lines', get panels() { return [CTX_SEL, dkPanel('mline'), { label: 'Line Style', btns: [{ html: '<div class="gsz"><label>Line Style: <select id="mlStyle">' + mlStyleOpts() + '</select></label></div>' }] }]; } },
+    sepplace: { label: 'Modify | Place Room Separation', get panels() { return [CTX_SEL, dkPanel('sep')]; } },
     gplace: { label: 'Modify | Place Grid', panels: [CTX_SEL, { label: 'Draw', btns: [{ label: 'Line', ico: 'line', gshape: 'line', title: 'Click the start point, then the end point' }, { label: 'Arc', ico: 'arc', gshape: 'arc', title: 'Click the start point, end point, then a point on the arc' }, { label: 'Select line', ico: 'pick', gshape: 'pick', title: 'Click a wall to create a grid along its centerline' }, so('Multi-segment', 'mline')] }] },
     gsel: { label: 'Modify | Grid', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete grid (Delete)' }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV)' }, { label: 'Copy', ico: 'm_copyelem', cmd: 'copyTool', tool: 'copy', title: 'Copy (CO)' }, { label: 'Copy to clipboard', ico: 'm_copy', cmd: 'clipcopy', title: 'Ctrl+C' }, { label: 'Paste', ico: 'm_paste', cmd: 'paste', title: 'Ctrl+V' }] }] },
     sel: { label: 'Modify | Walls', panels: [CTX_SEL, { label: 'Edit', btns: [{ label: 'Delete', ico: 'm_delete', cmd: 'delete', title: 'Delete the selected walls (Delete)' }, { label: 'Move', ico: 'm_move', cmd: 'moveTool', tool: 'move', title: 'Move (MV): click the base point, then the destination point. Or drag the object directly' }, G(I.cpy, 'cpy'), { label: 'Rotate', ico: 'm_rotate', cmd: 'wrot', title: 'Rotate the selected walls by the angle on the Modify tab (default 90°)' }, { label: 'Mirror', ico: 'm_mirror', cmd: 'wmirv', title: 'Mirror vertical' }, { label: 'Cut / join', ico: 'm_cornertrim', cmd: 'trimtool', tool: 'trim', title: 'Join corner' }, { label: 'Align', ico: 'm_align', cmd: 'aligntool', tool: 'align' }, { label: 'Array', ico: 'm_array', cmd: 'arraytool', tool: 'array' }] }, { label: 'Mode', btns: [{ label: 'Edit Profile', ico: 'm_profile', cmd: 'wprofile', big: true, title: 'Edit the wall shape in elevation: drag the top / bottom edge points (select one wall first)' }, { label: 'Reset Profile', ico: 'm_resetprof', cmd: 'wresetprof', big: true, title: 'Return the wall to its original rectangular profile' }] }, { label: 'Modify Wall', btns: [{ label: 'Wall Opening', ico: 'm_wallop', cmd: 'wallcut', big: true, title: 'Cut a rectangular opening in the wall (no door / window)' }, { label: 'Attach Top', ico: 'm_atop', cmd: 'attachtop', big: true, title: 'Attach the selected wall tops to the underside of a floor / ceiling / roof' }, { label: 'Attach Base', ico: 'm_abase', cmd: 'attachbase', big: true, title: 'Attach the wall base to the top of a floor' }, { label: 'Detach', ico: 'm_detach', cmd: 'detachwalls', big: true, title: 'Detach the wall top / base from the floor / roof' }] }] },
@@ -8252,73 +8253,226 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return st.color + ';stroke-dasharray:' + da + (/ sel| hv/.test(cls || '') ? '' : ';stroke-width:' + (1 + st.w * 0.5));
   }
   function mlProps() { const st = S.mstyle && doc.mng.lineStyles.find((x) => x.name === S.mstyle); return Object.assign({ base: S.planLevel }, st ? { style: st.name, color: st.color } : {}); }
-  /* ===== BỘ DRAW CHUẨN (Draw kit): MỘT cách vẽ phác chung cho mọi tool. Tool chỉ đăng ký: tạo đối tượng từ (a, b) + các tùy chọn.
-     Bộ này lo: hình vẽ (Line/Rectangle/Polygon/Circle/Arc), Chain, Offset, Radius (bo góc), snap + khóa góc + dim tạm (qua snapPlan/lineRef),
-     xem trước, Esc, thanh Options, bảng Draw trên ribbon, gợi ý thanh trạng thái. ===== */
+  /* ===== BỘ DRAW CHUẨN (Draw kit) — đặc tả 13 công cụ: Line, Rectangle, Inscribed/Circumscribed Polygon, Circle,
+     Start-End-Radius Arc, Center-ends Arc, Tangent End Arc, Fillet Arc, Spline, Ellipse, Partial Ellipse, Pick Lines.
+     Mỗi hình = máy trạng thái click → (preview rubber-band) → COMMIT ra các "thực thể chuẩn":
+       {type:'line',a,b} · {type:'rect',points} · {type:'polygon',n,points} · {type:'circle',c,r} · {type:'arc',c,r,a0,sw,a,b,via}
+       {type:'ellipse',c,a,b,rot} · {type:'pellipse',c,a,b,rot,sg} · {type:'spline',pts}
+     Tool chỉ đăng ký dkReg(id, {cls, add(a,b), find(id), list(), radius, chain, shapes}); bộ Draw lo toàn bộ phần còn lại.
+     Phím: số + Enter = khóa độ dài/bán kính · Enter/Esc = chốt Spline · Esc = hủy · Space = đổi chiều cung tâm-điểm đầu-điểm cuối. ===== */
   const dkReg = (id, cfg) => { DKCFG[id] = cfg; };
-  function dkOf(id) { return DKS[id] || (DKS[id] = { shape: 'line', chain: !DKCFG[id] || DKCFG[id].chain !== false, off: 0, radOn: false, rad: 1000, sides: 6, pts: null, last: null, first: null, lastId: null }); }
-  function dkBusy() { for (const k of Object.keys(DKS)) { const q = DKS[k]; if (q.pts || q.last) return true; } return false; }
+  const DKSH = [['Line', 'line', 'Line'], ['Rectangle', 'rect', 'Rectangle'], ['Inscribed Polygon', 'polygon', 'Inscribed Polygon'], ['Circumscribed Polygon', 'cpolygon', 'Circumscribed Polygon'], ['Circle', 'circle', 'Circle'],
+    ['Start-End-Radius Arc', 'arc', 'Start-End-Radius Arc'], ['Center-ends Arc', 'arcce', 'Center-ends Arc'], ['Tangent End Arc', 'arctan', 'Tangent End Arc'], ['Fillet Arc', 'fillet', 'Fillet Arc'], ['Spline', 'spline', 'Spline'],
+    ['Ellipse', 'ellipse', 'Ellipse'], ['Partial Ellipse', 'pellipse', 'Partial Ellipse'], ['Pick Lines', 'pick', 'Pick Lines']];
+  const DKNEED = { rect: 2, polygon: 2, cpolygon: 2, circle: 2, arc: 3, arcce: 3, arctan: 2, ellipse: 3, pellipse: 3 };
+  const DKHINT = {
+    line: ['Click the line start point (type a length + Enter to lock it).', 'Click the next point (click the first point to close, Esc to finish).'],
+    rect: ['Click the first corner.', 'Click the opposite corner.'], polygon: ['Click the center.', 'Click a vertex (sets radius and rotation; type a radius + Enter).'],
+    cpolygon: ['Click the center.', 'Click the midpoint of an edge (sets the apothem; type a value + Enter).'], circle: ['Click the center.', 'Click a point on the circle (type a radius + Enter).'],
+    arc: ['Click the arc start point.', 'Click the arc end point.', 'Move to set the radius / curve side, then click.'], arcce: ['Click the arc center.', 'Click the arc start (sets the radius).', 'Click the arc end (Space = reverse direction).'],
+    arctan: ['Click an endpoint of an existing line to continue tangentially.', 'Click the arc end point.'], fillet: ['Click the first line.', 'Click the second line.', 'Move to set the fillet radius, then click.'],
+    spline: ['Click the first control point.', 'Click the next control point (Enter or Esc to finish).'], ellipse: ['Click the center.', 'Click the end of the first semi-axis.', 'Click to set the second semi-axis.'],
+    pellipse: ['Click the first end of the main axis.', 'Click the other end of the main axis.', 'Click to set the height / side.'], pick: ['Hover over a line, edge or axis and click to pick it (Offset sets the distance).']
+  };
+  function dkOf(id) { return DKS[id] || (DKS[id] = { shape: 'line', chain: !DKCFG[id] || DKCFG[id].chain !== false, off: 0, radOn: false, rad: 1000, sides: 6, pts: null, last: null, first: null, lastId: null, num: '', flip: false, tan: null, f1: null, f2: null }); }
+  function dkBusy() { for (const k of Object.keys(DKS)) { const q = DKS[k]; if (q.pts || q.last || q.f1) return true; } return false; }
   const dkRef = (id) => (DKS[id] && DKS[id].last) || null;
-  function dkReset(id) { for (const k of id ? [id] : Object.keys(DKS)) { const q = DKS[k]; if (q) { q.pts = null; q.last = null; q.first = null; q.lastId = null; } } }
-  const dkShapes = (id) => (DKCFG[id].shapes || SK.map((x) => x[1]));
-  const dkDrawBtns = (id) => SK.filter((x) => dkShapes(id).includes(x[1])).map(([label, k, title]) => ({ label, ico: k, title, dkshape: id + ':' + k }));
+  function dkReset(id) { for (const k of id ? [id] : Object.keys(DKS)) { const q = DKS[k]; if (q) { q.pts = null; q.last = null; q.first = null; q.lastId = null; q.num = ''; q.tan = null; q.f1 = null; q.f2 = null; } } }
+  const dkShapes = (id) => (DKCFG[id].shapes || DKSH.map((x) => x[1]));
+  const dkDrawBtns = (id) => { const all = DKSH.filter((x) => dkShapes(id).includes(x[1])), cols = []; all.forEach(([label, k, title], i) => { (cols[i % 5] = cols[i % 5] || { stack: [] }).stack.push({ label, ico: k === 'fillet' ? 'dkfillet' : k, title, dkshape: id + ':' + k, ic: true }); }); return cols.concat([{ html: '<div class="galar"><i>▲</i><i>▼</i><i>▾</i></div>' }]); };
+  const dkPanel = (id) => ({ label: 'Draw', cls: 'gal', btns: dkDrawBtns(id) });
+  Object.assign(ICONS, { dkfillet: '<path d="M4 4v10a6 6 0 0 0 6 6h10"/><path d="M4 4h0M20 20h0" stroke-linecap="round"/>' });
   function dkOptionsHtml(id) {
-    const q = dkOf(id), c = DKCFG[id], sh = q.shape, rad = c.radius && sh === 'line' && q.chain; const at = (k) => 'data-dko="' + id + ':' + k + '"';
+    const q = dkOf(id), c = DKCFG[id], sh = q.shape, at = (k) => 'data-dko="' + id + ':' + k + '"';
+    const radOk = c.radius && ((sh === 'line' && q.chain) || sh === 'arc' || sh === 'fillet');
     return (sh === 'line' && c.chain !== false && dkShapes(id).includes('line') ? '<label class="ck"><input type="checkbox" ' + at('chain') + (q.chain ? ' checked' : '') + '> Chain</label>' : '')
-      + ((sh === 'polygon' || sh === 'cpolygon') ? '<label>Number of sides: <input ' + at('sides') + ' type="number" min="3" max="64" value="' + q.sides + '"></label>' : '')
+      + ((sh === 'polygon' || sh === 'cpolygon') ? '<label>Sides: <input ' + at('sides') + ' type="number" min="3" max="64" value="' + q.sides + '"></label>' : '')
       + '<label>Offset: <input ' + at('off') + ' type="number" step="10" value="' + q.off + '"> mm</label>'
-      + '<label class="ck"><input type="checkbox" ' + at('radOn') + (rad ? '' : ' disabled') + (q.radOn && rad ? ' checked' : '') + '> Radius:</label><input ' + at('rad') + ' type="number" step="50" min="1" size="5" value="' + q.rad + '"' + (rad ? '' : ' disabled') + '>';
+      + '<label class="ck"><input type="checkbox" ' + at('radOn') + (radOk ? '' : ' disabled') + (q.radOn && radOk ? ' checked' : '') + '> Radius:</label><input ' + at('rad') + ' type="number" step="50" min="1" size="5" value="' + q.rad + '"' + (radOk ? '' : ' disabled') + '>'
+      + (sh === 'pick' ? '<label class="ck" title="Lock to the source line (needs the constraint system, not available yet)"><input type="checkbox" disabled> Lock</label>' : '');
   }
-  function dkHint(id) {
-    const q = dkOf(id), sh = q.shape; if (sh === 'line') return q.last ? 'Click the next point (click the first point to close, Esc to finish).' : 'Click to enter the line start point.';
-    const h = SHINT[sh]; return h ? h[Math.min((q.pts || []).length, h.length - 1)] : (SK.find((x) => x[1] === sh) || [0, 0, ''])[2];
+  function dkHint(id) { const q = dkOf(id), h = DKHINT[q.shape] || [''], n = q.shape === 'line' ? (q.last ? 1 : 0) : q.shape === 'fillet' ? (q.f2 ? 2 : q.f1 ? 1 : 0) : (q.pts || []).length; return h[Math.min(n, h.length - 1)]; }
+  /* ---- hình học ---- */
+  const TAU = 2 * Math.PI, dkNorm = (x) => ((x % TAU) + TAU) % TAU, dkUnit = (a, b) => { const L = MD.dist(a, b) || 1; return [(b[0] - a[0]) / L, (b[1] - a[1]) / L]; };
+  function dkArc(C, r, a0, sw) { const at = (t) => [C[0] + r * Math.cos(t), C[1] + r * Math.sin(t)]; return { type: 'arc', c: C, r, a0, sw, a: at(a0), b: at(a0 + sw), via: at(a0 + sw / 2) }; }
+  function dkPoly(n, C, R, th0) { const o = []; for (let k = 0; k < n; k++) o.push([C[0] + R * Math.cos(th0 + k * TAU / n), C[1] + R * Math.sin(th0 + k * TAU / n)]); return o; }
+  function dkSpline(P, N) { /* Catmull-Rom đi qua mọi điểm điều khiển */ if (P.length < 2) return P.slice(); const Q = [P[0]].concat(P, [P[P.length - 1]]), out = [P[0]]; for (let i = 1; i < Q.length - 2; i++) { const p0 = Q[i - 1], p1 = Q[i], p2 = Q[i + 1], p3 = Q[i + 2]; for (let j = 1; j <= N; j++) { const t = j / N, t2 = t * t, t3 = t2 * t, f = (k) => 0.5 * ((2 * p1[k]) + (-p0[k] + p2[k]) * t + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * t2 + (-p0[k] + 3 * p1[k] - 3 * p2[k] + p3[k]) * t3); out.push([f(0), f(1)]); } } return out; }
+  function dkInt(a1, b1, a2, b2) { const r = [b1[0] - a1[0], b1[1] - a1[1]], s = [b2[0] - a2[0], b2[1] - a2[1]], den = r[0] * s[1] - r[1] * s[0]; if (Math.abs(den) < 1e-9) return null; const t = ((a2[0] - a1[0]) * s[1] - (a2[1] - a1[1]) * s[0]) / den; return [a1[0] + r[0] * t, a1[1] + r[1] * t]; }
+  /* fillet giữa hai đường thẳng (a,b mỗi đường): trả về điểm tiếp xúc, đầu mút cần cắt và cung; R=0 → chỉ trả giao điểm/giới hạn */
+  function dkFilletGeom(L1, L2, R, cur) {
+    const I = dkInt(L1.a, L1.b, L2.a, L2.b); if (!I) return { err: 'parallel' };
+    const e1 = MD.dist(L1.a, I) <= MD.dist(L1.b, I) ? 'a' : 'b', e2 = MD.dist(L2.a, I) <= MD.dist(L2.b, I) ? 'a' : 'b', f1 = e1 === 'a' ? L1.b : L1.a, f2 = e2 === 'a' ? L2.b : L2.a;
+    if (MD.dist(I, f1) < 1 || MD.dist(I, f2) < 1) return { err: 'degenerate' }; const v1 = dkUnit(I, f1), v2 = dkUnit(I, f2), th = Math.acos(Math.max(-1, Math.min(1, v1[0] * v2[0] + v1[1] * v2[1])));
+    if (!(th > 0.05 && th < Math.PI - 0.05)) return { err: 'angle' }; const tmax = Math.min(MD.dist(I, f1), MD.dist(I, f2)), rmax = tmax * Math.tan(th / 2); let ux = v1[0] + v2[0], uy = v1[1] + v2[1]; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
+    let r = R; if (!(r > 0)) { const dc = cur ? (cur[0] - I[0]) * ux + (cur[1] - I[1]) * uy : 0; r = dc * Math.sin(th / 2); } if (!(r >= 1)) return { err: 'radius', I, e1, e2 }; if (r > rmax + 0.5) return { err: 'big', I, e1, e2, rmax };
+    const t = r / Math.tan(th / 2), T1 = [I[0] + v1[0] * t, I[1] + v1[1] * t], T2 = [I[0] + v2[0] * t, I[1] + v2[1] * t], dc2 = r / Math.sin(th / 2), C = [I[0] + ux * dc2, I[1] + uy * dc2];
+    const a1 = Math.atan2(T1[1] - C[1], T1[0] - C[0]), a2 = Math.atan2(T2[1] - C[1], T2[0] - C[0]); let sw = a2 - a1; while (sw > Math.PI) sw -= TAU; while (sw < -Math.PI) sw += TAU;
+    return { I, e1, e2, T1, T2, arc: dkArc(C, r, a1, sw), r, rmax };
   }
+  /* ---- nguồn nét để Pick Lines / Fillet / Tangent: nét của chính tool + tường + lưới + mặt phẳng tham chiếu + sàn ---- */
+  function dkSources(id) {
+    const out = [], add = (a, b, kind, obj) => { if (a && b && MD.dist(a, b) > 1) out.push({ a, b, kind, obj }); }, c = DKCFG[id];
+    if (c.list) for (const o of c.list()) add(o.a, o.b, 'own', o);
+    for (const w of doc.walls.filter(ph)) { if (w.bulge) continue; const P = doc.wallPolygon(w); for (let i = 0; i < P.length; i++) add(P[i], P[(i + 1) % P.length], 'wall'); add(w.a, w.b, 'wall'); }
+    for (const g of doc.grids) if (g.kind === 'line') add(g.a, g.b, 'grid'); for (const r of doc.refs.filter((x) => x.base === S.planLevel)) add(r.a, r.b, 'ref');
+    for (const m of doc.mlines.filter(ph)) if (!(c.list && id === 'mline')) add(m.a, m.b, 'mline'); for (const m of doc.seps.filter(ph)) if (!(c.list && id === 'sep')) add(m.a, m.b, 'sep');
+    for (const f of doc.floors.filter(ph)) { const P = f.pts; if (P && P.length > 2) for (let i = 0; i < P.length; i++) add(P[i], P[(i + 1) % P.length], 'floor'); }
+    return out;
+  }
+  function dkHover(id, raw, own) {
+    if (!raw) return null; const tol = 12 * mmPerPx(raw); let best = null, bd = tol; for (const s of dkSources(id)) { if (own && s.kind !== 'own') continue; const q = MD.nearestOnSeg(raw, s.a, s.b), d = MD.dist(q, raw); if (d < bd) { bd = d; best = s; } } return best;
+  }
+  function dkTan(id, p) {
+    let best = null, bd = 250; for (const s of dkSources(id)) if (s.kind === 'own') for (const [e, o] of [[s.a, s.b], [s.b, s.a]]) { const d = MD.dist(e, p); if (d < bd) { bd = d; best = dkUnit(o, e); } }
+    return best || tanAt(p);
+  }
+  /* ---- tính hình: trả {ents, guide} (ents = thực thể chuẩn khi đủ điểm; guide = nét phụ khi chưa đủ) ---- */
+  function dkGeom(id, q, cur) {
+    const sh = q.shape, P = q.pts || [], a = P[0], n = Math.max(3, q.sides | 0), none = { ents: [], guide: a ? [[a, cur]] : [] };
+    if (sh === 'rect') { if (!a) return none; if (Math.abs(cur[0] - a[0]) < 1 || Math.abs(cur[1] - a[1]) < 1) return none; return { ents: [{ type: 'rect', points: [a, [cur[0], a[1]], cur, [a[0], cur[1]]] }], guide: [] }; }
+    if (sh === 'polygon') { const R = MD.dist(a, cur); if (!a || R < 1) return none; return { ents: [{ type: 'polygon', n, points: dkPoly(n, a, R, ang(a, cur)) }], guide: [[a, cur]] }; }
+    if (sh === 'cpolygon') { const r = MD.dist(a, cur); if (!a || r < 1) return none; const phi = ang(a, cur); return { ents: [{ type: 'polygon', n, points: dkPoly(n, a, r / Math.cos(Math.PI / n), phi + Math.PI / n) }], guide: [[a, cur]] }; }
+    if (sh === 'circle') { const R = MD.dist(a, cur); if (!a || R < 1) return none; return { ents: [{ type: 'circle', c: a, r: R }], guide: [[a, cur]] }; }
+    if (sh === 'arc') {
+      if (P.length < 2) return none; const A = P[0], B = P[1], c = MD.dist(A, B); if (c < 1) return none; const M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], nr = [-(B[1] - A[1]) / c, (B[0] - A[0]) / c]; let h = (cur[0] - M[0]) * nr[0] + (cur[1] - M[1]) * nr[1]; const sg = h >= 0 ? 1 : -1;
+      if (q.radOn) { const R0 = Math.max(q.rad, c / 2 + 0.01); h = sg * (R0 - Math.sqrt(R0 * R0 - c * c / 4)); }
+      if (Math.abs(h) < 1) return { ents: [{ type: 'line', a: A, b: B }], guide: [] };
+      const R = (c * c / 4 + h * h) / (2 * Math.abs(h)), apex = [M[0] + nr[0] * h, M[1] + nr[1] * h], C = [apex[0] - nr[0] * sg * R, apex[1] - nr[1] * sg * R], a0 = ang(C, A), a1 = ang(C, B), av = ang(C, apex); let sw = dkNorm(a1 - a0); if (dkNorm(av - a0) > sw) sw -= TAU;
+      return { ents: [dkArc(C, R, a0, sw)], guide: [] };
+    }
+    if (sh === 'arcce') {
+      if (P.length < 2) return { ents: [], guide: a ? [[a, cur]] : [] }; const S0 = P[1], r = MD.dist(a, S0), a0 = ang(a, S0); if (r < 1 || MD.dist(a, cur) < 1) return { ents: [], guide: [[a, S0]] };
+      let sw = dkNorm(ang(a, cur) - a0); if (sw < 0.01) return { ents: [], guide: [[a, S0]] }; if (q.flip) sw -= TAU; return { ents: [dkArc(a, r, a0, sw)], guide: [[a, S0], [a, cur]] };
+    }
+    if (sh === 'arctan') {
+      if (!a || !q.tan) return none; const t = q.tan, nr = [-t[1], t[0]], d = [cur[0] - a[0], cur[1] - a[1]], dn = d[0] * nr[0] + d[1] * nr[1]; if (MD.dist(a, cur) < 1) return none; if (Math.abs(dn) < 1) return { ents: [{ type: 'line', a, b: cur }], guide: [] };
+      const r = (d[0] * d[0] + d[1] * d[1]) / (2 * dn), C = [a[0] + nr[0] * r, a[1] + nr[1] * r], a0 = ang(C, a); let sw = dkNorm(ang(C, cur) - a0); if (r < 0) sw -= TAU; return { ents: [dkArc(C, Math.abs(r), a0, sw)], guide: [] };
+    }
+    if (sh === 'spline') { const ctrl = P.concat([cur]); return { ents: P.length >= 1 ? [{ type: 'spline', pts: ctrl }] : [], guide: [] }; }
+    if (sh === 'ellipse') {
+      if (P.length < 2) return { ents: [], guide: a ? [[a, cur]] : [] }; const p1 = P[1], ra = MD.dist(a, p1); if (ra < 1) return none; const u = dkUnit(a, p1), v = [-u[1], u[0]], b = Math.abs((cur[0] - a[0]) * v[0] + (cur[1] - a[1]) * v[1]);
+      if (b < 1) return { ents: [], guide: [[a, p1]] }; return { ents: [{ type: 'ellipse', c: a, a: ra, b, rot: Math.atan2(u[1], u[0]) }], guide: [[a, p1]] };
+    }
+    if (sh === 'pellipse') {
+      if (P.length < 2) return { ents: [], guide: a ? [[a, cur]] : [] }; const A = P[0], B = P[1], L = MD.dist(A, B); if (L < 1) return none; const C = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], u = dkUnit(A, B), v = [-u[1], u[0]], h = (cur[0] - C[0]) * v[0] + (cur[1] - C[1]) * v[1];
+      if (Math.abs(h) < 1) return { ents: [], guide: [[A, B]] }; return { ents: [{ type: 'pellipse', c: C, a: L / 2, b: Math.abs(h), rot: Math.atan2(u[1], u[0]), sg: h >= 0 ? 1 : -1 }], guide: [[A, B]] };
+    }
+    return none;
+  }
+  /* thực thể chuẩn → đa tuyến (điểm + đóng/mở) */
+  function dkEntPts(en) {
+    if (en.type === 'line') return { pts: [en.a, en.b], closed: false };
+    if (en.type === 'rect' || en.type === 'polygon') return { pts: en.points, closed: true };
+    if (en.type === 'circle') return { pts: dkPoly(48, en.c, en.r, 0), closed: true };
+    if (en.type === 'arc') { const n = Math.max(6, Math.ceil(Math.abs(en.sw) / (Math.PI / 36))), o = []; for (let i = 0; i <= n; i++) o.push(i === 0 ? en.a : i === n ? en.b : [en.c[0] + en.r * Math.cos(en.a0 + en.sw * i / n), en.c[1] + en.r * Math.sin(en.a0 + en.sw * i / n)]); return { pts: o, closed: false }; }
+    if (en.type === 'ellipse' || en.type === 'pellipse') {
+      const cs = Math.cos(en.rot), sn = Math.sin(en.rot), full = en.type === 'ellipse', N = 64, o = [];
+      for (let i = 0; i < (full ? N : N + 1); i++) { const t = full ? TAU * i / N : Math.PI * i / N, x = full ? en.a * Math.cos(t) : -en.a * Math.cos(t), y = (full ? 1 : en.sg) * en.b * Math.sin(t); o.push([en.c[0] + x * cs - y * sn, en.c[1] + x * sn + y * cs]); }
+      return { pts: o, closed: full };
+    }
+    if (en.type === 'spline') return { pts: dkSpline(en.pts, 12), closed: false };
+    return { pts: [], closed: false };
+  }
+  /* offset: đa tuyến kín → offset góc nhọn (miter) ra phía ngoài khi Offset > 0; đa tuyến hở → dịch từng đoạn về bên trái hướng vẽ */
+  function dkOffsetPoly(pts, off, closed) {
+    if (!off) return pts.map((p) => p.slice()); const n = pts.length;
+    if (!closed) { const o = []; for (let i = 0; i < n - 1; i++) { const [A, B] = dkOffsetSeg(pts[i], pts[i + 1], off); if (i === 0) o.push(A); else { const prevB = o[o.length - 1], I = dkInt(dkOffsetSeg(pts[i - 1], pts[i], off)[0], prevB, A, B); o.push(I && MD.dist(I, pts[i]) < Math.abs(off) * 4 ? I : A); } if (i === n - 2) o.push(B); } return o; }
+    let ar = 0; for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; ar += p[0] * q[1] - q[0] * p[1]; } const s = ar > 0 ? -1 : 1; /* phía ngoài */
+    const E = []; for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n], L = MD.dist(p, q) || 1, nr = [-(q[1] - p[1]) / L * s, (q[0] - p[0]) / L * s]; E.push([[p[0] + nr[0] * off, p[1] + nr[1] * off], [q[0] + nr[0] * off, q[1] + nr[1] * off]]); }
+    return pts.map((p, i) => { const e0 = E[(i + n - 1) % n], e1 = E[i], I = dkInt(e0[0], e0[1], e1[0], e1[1]); return I && MD.dist(I, p) < Math.abs(off) * 6 ? I : e1[0]; });
+  }
+  function dkEntSegs(id, en) { const { pts, closed } = dkEntPts(en), P = dkOffsetPoly(pts, dkOf(id).off, closed), o = []; for (let i = 0; i < (closed ? P.length : P.length - 1); i++) { if (MD.dist(P[i], P[(i + 1) % P.length]) > 0.5) o.push([P[i], P[(i + 1) % P.length]]); } return o; }
   function dkOffsetSeg(a, b, off) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (!off || L < 1) return [a, b]; const n = [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; return [[a[0] + n[0] * off, a[1] + n[1] * off], [b[0] + n[0] * off, b[1] + n[1] * off]]; }
   const dkAdd = (id, a, b) => { const [A, B] = dkOffsetSeg(a, b, dkOf(id).off); return DKCFG[id].add(A, B); };
-  function dkFillet(prev, P, B, r) {
-    const A = prev.a, L1 = MD.dist(A, P), L2 = MD.dist(P, B); if (L1 < 1 || L2 < 1) return null; const d1 = [(P[0] - A[0]) / L1, (P[1] - A[1]) / L1], d2 = [(B[0] - P[0]) / L2, (B[1] - P[1]) / L2];
-    const th = Math.acos(Math.max(-1, Math.min(1, -(d1[0] * d2[0] + d1[1] * d2[1])))); if (!(th > 0.05 && th < Math.PI - 0.05)) return null;
-    const t = r / Math.tan(th / 2); if (t >= L1 - 1 || t >= L2 - 1) return null;
-    const T1 = [P[0] - d1[0] * t, P[1] - d1[1] * t], T2 = [P[0] + d2[0] * t, P[1] + d2[1] * t]; let ux = -d1[0] + d2[0], uy = -d1[1] + d2[1]; const ul = Math.hypot(ux, uy) || 1; ux /= ul; uy /= ul;
-    const dc = r / Math.sin(th / 2), C = [P[0] + ux * dc, P[1] + uy * dc], a1 = Math.atan2(T1[1] - C[1], T1[0] - C[0]), a2 = Math.atan2(T2[1] - C[1], T2[0] - C[0]); let sw = a2 - a1; while (sw > Math.PI) sw -= 2 * Math.PI; while (sw < -Math.PI) sw += 2 * Math.PI;
-    const n = Math.max(4, Math.ceil(Math.abs(sw) / (Math.PI / 18))), arc = []; for (let i = 0; i <= n; i++) arc.push(i === 0 ? T1 : i === n ? T2 : [C[0] + r * Math.cos(a1 + sw * i / n), C[1] + r * Math.sin(a1 + sw * i / n)]);
-    return { t1: T1, t2: T2, arc };
-  }
+  /* ---- Line + Chain + Radius (bo góc giữa hai đoạn liên tiếp) ---- */
   function dkSeg(id, a, b) {
     const q = dkOf(id), c = DKCFG[id], r = c.radius && q.radOn && q.chain && !q.off ? q.rad : 0, prev = q.lastId && c.find ? c.find(q.lastId) : null; let start = a;
-    if (r > 0 && prev) { const f = dkFillet(prev, a, b, r); if (f) { prev.b = f.t1; for (let i = 0; i < f.arc.length - 1; i++) c.add(f.arc[i], f.arc[i + 1]); start = f.t2; } }
+    if (r > 0 && prev) { const f = dkFilletGeom({ a: prev.a, b: prev.b }, { a: a, b: b }, r); if (f && !f.err) { prev.b = f.T1; for (const [p0, p1] of dkEntSegs0(f.arc)) c.add(p0, p1); start = f.T2; } }
     const m = r > 0 ? c.add(start, b) : dkAdd(id, start, b); q.lastId = m ? m.id : null; return m;
   }
-  function dkClick(id, e) {
-    const c = DKCFG[id], q = dkOf(id); if (S.view !== 'plan') return toast('Draw in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; const sh = q.shape;
-    if (sh !== 'line') {
-      const need = shpNeed(sh); q.pts = q.pts || [];
-      if (q.pts.length + 1 >= need) { S.sides = q.sides; const shp = skPoints(sh, q.pts, sn.p); q.pts = null; q.last = null; if (shp) commit(() => { for (const [a, b] of shapeSegs(shp)) dkAdd(id, a, b); }); else renderAll(); }
-      else { q.pts.push(sn.p); q.last = sn.p; }
-      redraw(); return;
+  const dkEntSegs0 = (en) => { const { pts } = dkEntPts(en), o = []; for (let i = 0; i < pts.length - 1; i++) o.push([pts[i], pts[i + 1]]); return o; };
+  function dkCommit(id, ents) { const c = DKCFG[id]; if (!ents.length) return renderAll(); commit(() => { for (const en of ents) for (const [a, b] of dkEntSegs(id, en)) c.add(a, b); }); }
+  /* ---- một bước click (điểm đã snap p; raw = chuột chưa snap) ---- */
+  function dkStep(id, p, raw) {
+    const c = DKCFG[id], q = dkOf(id), sh = q.shape; q.num = '';
+    if (sh === 'line') {
+      if (!q.last) { q.last = p; q.first = p; q.lastId = null; return; } const a0 = q.last; if (MD.dist(a0, p) < 1) return; commit(() => { dkSeg(id, a0, p); });
+      if (!q.chain || (q.first && MD.dist(p, q.first) < 1)) { q.last = null; q.first = null; q.lastId = null; } else q.last = p; return;
     }
-    if (!q.last) { q.last = sn.p; q.first = sn.p; q.lastId = null; redraw(); return; }
-    const a0 = q.last; if (MD.dist(a0, sn.p) < 10) return; commit(() => { dkSeg(id, a0, sn.p); });
-    if (!q.chain || (q.first && MD.dist(sn.p, q.first) < 1)) { q.last = null; q.first = null; q.lastId = null; } else q.last = sn.p;
-    redraw();
+    if (sh === 'pick') {
+      const h = dkHover(id, raw || p); if (!h) return toast('Hover over a line, edge or axis, then click.', 'err'); const r = dkPickSeg(q, h, raw || p); commit(() => { c.add(r[0], r[1]); }); return;
+    }
+    if (sh === 'fillet') {
+      if (!c.list) return toast('Fillet Arc is not available for this tool.', 'err');
+      if (!q.f1 || !q.f2) { const h = dkHover(id, raw || p, true); if (!h) return toast('Click one of the lines you drew (not a wall or axis).', 'err'); if (!q.f1) { q.f1 = { id: h.obj.id }; q.last = p; return; } if (h.obj.id === q.f1.id) return toast('Pick a different line.', 'err'); q.f2 = { id: h.obj.id };
+        if (!q.radOn) return; }
+      return dkFilletCommit(id, raw || p);
+    }
+    if (sh === 'arctan' && !(q.pts && q.pts.length)) { const t = dkTan(id, p); if (!t) return toast('Click an endpoint of an existing line or arc to start the tangent arc.', 'err'); q.pts = [p]; q.tan = t; q.last = p; return; }
+    q.pts = q.pts || [];
+    if (sh === 'spline') { if (!q.pts.length || MD.dist(q.pts[q.pts.length - 1], p) > 1) q.pts.push(p); q.last = p; return; }
+    if (q.pts.length + 1 >= DKNEED[sh]) { const g = dkGeom(id, q, p); q.pts = null; q.last = null; q.tan = null; dkCommit(id, g.ents); return; }
+    q.pts.push(p); q.last = p;
   }
-  function dkPreviewSegs(id) {
-    const q = dkOf(id); if (!S.curP) return []; if (q.shape === 'line') return q.last ? [dkOffsetSeg(q.last, S.curP, q.off)] : [];
-    if (!q.pts || !q.pts.length) return []; S.sides = q.sides; const shp = skPoints(q.shape, q.pts, S.curP); return shp ? shapeSegs(shp).map(([a, b]) => dkOffsetSeg(a, b, q.off)) : [];
+  function dkPickSeg(q, h, raw) {
+    const A = h.a, B = h.b, L = MD.dist(A, B); if (!q.off) return [A, B]; const n = [-(B[1] - A[1]) / L, (B[0] - A[0]) / L], side = ((raw[0] - A[0]) * n[0] + (raw[1] - A[1]) * n[1]) >= 0 ? 1 : -1, d = Math.abs(q.off) * side;
+    return [[A[0] + n[0] * d, A[1] + n[1] * d], [B[0] + n[0] * d, B[1] + n[1] * d]];
   }
-  const dkPreviewHtml = (id) => { const sg = dkPreviewSegs(id); return sg.length ? '<g class="' + DKCFG[id].cls + '">' + sg.map(([a, b]) => '<path d="M' + fx(sp2(a)) + 'L' + fx(sp2(b)) + '"/>').join('') + '</g>' : ''; };
+  function dkFilletCommit(id, cur) {
+    const c = DKCFG[id], q = dkOf(id), o1 = c.find(q.f1.id), o2 = c.find(q.f2.id); if (!o1 || !o2) { dkReset(id); return; }
+    const f = dkFilletGeom(o1, o2, q.radOn ? q.rad : 0, cur); if (f.err) { toast(f.err === 'parallel' ? 'The two lines are parallel: no fillet.' : f.err === 'big' ? 'Radius too large for these lines (max ' + Math.round(f.rmax) + ' mm).' : 'Cannot fillet these two lines.', 'err'); q.f2 = null; return; }
+    commit(() => { o1[f.e1] = f.T1; o2[f.e2] = f.T2; for (const [a, b] of dkEntSegs0(f.arc)) c.add(a, b); }); dkReset(id);
+  }
+  function dkFinishSpline(id) { const q = dkOf(id); if (!q.pts || q.pts.length < 2) { dkReset(id); redraw(); return; } const ents = [{ type: 'spline', pts: q.pts.slice() }]; q.pts = null; q.last = null; dkCommit(id, ents); }
+  function dkClick(id, e) {
+    if (S.view !== 'plan') return toast('Draw in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; S.curRaw = raw; dkStep(id, sn.p, raw); redraw();
+  }
+  /* ---- xem trước ---- */
+  function dkPreview(id) {
+    const q = dkOf(id), sh = q.shape, cur = S.curP, raw = S.curRaw || cur, o = { segs: [], hi: [], guide: [] }; if (!cur) return o;
+    if (sh === 'line') { if (q.last) o.segs = [dkOffsetSeg(q.last, cur, q.off)]; return o; }
+    if (sh === 'pick') { const h = dkHover(id, raw); if (h) { o.hi = [[h.a, h.b]]; o.segs = [dkPickSeg(q, h, raw)]; } return o; }
+    if (sh === 'fillet') {
+      const c = DKCFG[id]; if (!c.list) return o; const l1 = q.f1 && c.find(q.f1.id), l2 = q.f2 && c.find(q.f2.id);
+      if (l1) o.hi.push([l1.a, l1.b]); if (l2) o.hi.push([l2.a, l2.b]); if (!l2) { const h = dkHover(id, raw, true); if (h && !(l1 && h.obj.id === l1.id)) o.hi.push([h.a, h.b]); return o; }
+      const f = dkFilletGeom(l1, l2, q.radOn ? q.rad : 0, raw); if (f && !f.err) o.segs = dkEntSegs0(f.arc); return o;
+    }
+    if (sh === 'spline') { if (!q.pts || !q.pts.length) return o; const g = dkGeom(id, q, cur); for (const en of g.ents) o.segs = dkEntSegs(id, en); return o; }
+    if (!q.pts || !q.pts.length) return o; if (sh === 'arc' && q.pts.length < 2) { o.guide = [[q.pts[0], cur]]; return o; }
+    S.sides = q.sides; const g = dkGeom(id, q, cur); o.guide = g.guide; for (const en of g.ents) o.segs = o.segs.concat(dkEntSegs(id, en)); return o;
+  }
+  function dkPreviewHtml(id) {
+    const o = dkPreview(id), P = (s) => s.map(([a, b]) => '<path d="M' + fx(sp2(a)) + 'L' + fx(sp2(b)) + '"/>').join('');
+    return (o.hi.length ? '<g style="pointer-events:none;stroke:#22c7ff;stroke-width:3;fill:none">' + P(o.hi) + '</g>' : '') + (o.guide.length ? '<g style="pointer-events:none;stroke:#8aa0c8;stroke-width:1;stroke-dasharray:4 3;fill:none">' + P(o.guide) + '</g>' : '') + (o.segs.length ? '<g class="' + DKCFG[id].cls + '">' + P(o.segs) + '</g>' : '');
+  }
+  /* ---- nhập số (độ dài / bán kính) + phím ---- */
+  const dkTypedOk = (q) => (q.shape === 'line' && q.last) || ((q.shape === 'circle' || q.shape === 'polygon' || q.shape === 'cpolygon') && q.pts && q.pts.length === 1) || (q.shape === 'arc' && q.pts && q.pts.length === 2 && false);
+  function dkLabel() { if (!DKCFG[S.tool]) return ''; const q = dkOf(S.tool); return q.num ? 'Input: ' + q.num + ' mm' : ''; }
+  function dkKey(e) {
+    const id = S.tool, q = dkOf(id), k = e.key; if (!dkBusy() && !(k === ' ' && q.shape === 'arcce')) return false;
+    if (q.shape === 'spline' && q.pts && q.pts.length >= 2 && (k === 'Enter' || k === 'Escape')) { dkFinishSpline(id); redraw(); return true; }
+    if (k === ' ' && q.shape === 'arcce') { q.flip = !q.flip; redraw(); return true; }
+    if (!dkTypedOk(q)) return false;
+    if (/^[0-9.,]$/.test(k)) { q.num += k; redraw(); return true; } if (k === 'Backspace' && q.num) { q.num = q.num.slice(0, -1); redraw(); return true; }
+    if (k === 'Escape' && q.num) { q.num = ''; redraw(); return true; }
+    if (k === 'Enter' && q.num) {
+      const len = parseFloat(q.num.replace(',', '.')), cur = S.curRaw || S.curP, o = q.shape === 'line' ? q.last : q.pts[0]; if (!(len > 0) || !cur || MD.dist(o, cur) < 0.01) { q.num = ''; redraw(); return true; }
+      const u = dkUnit(o, cur); dkStep(id, [o[0] + u[0] * len, o[1] + u[1] * len], null); S.curP = null; redraw(); return true;
+    }
+    return false;
+  }
   document.addEventListener('change', (e) => {
     const t = e.target; if (!t) return;
     if (t.dataset && t.dataset.dko) {
       const [id, k] = t.dataset.dko.split(':'), q = dkOf(id);
-      if (k === 'chain') { q.chain = t.checked; dkReset(id); syncRibbon(); redraw(); } else if (k === 'off') q.off = parseFloat(t.value) || 0; else if (k === 'radOn') q.radOn = t.checked; else if (k === 'rad') q.rad = Math.max(1, parseFloat(t.value) || 1000); else if (k === 'sides') q.sides = Math.max(3, Math.min(64, Math.round(+t.value) || 6));
+      if (k === 'chain') { q.chain = t.checked; dkReset(id); syncRibbon(); redraw(); } else if (k === 'off') { q.off = parseFloat(t.value) || 0; redraw(); } else if (k === 'radOn') q.radOn = t.checked; else if (k === 'rad') q.rad = Math.max(1, parseFloat(t.value) || 1000); else if (k === 'sides') { q.sides = Math.max(3, Math.min(64, Math.round(+t.value) || 6)); redraw(); }
       return;
     }
     if (t.id === 'mlStyle' || t.id === 'mlStyleP') { S.mstyle = t.value; for (const x of $$('#mlStyle,#mlStyleP')) x.value = t.value; }
   });
-  dkReg('mline', { cls: 'mln', radius: true, add: (a, b) => doc.addMLine(a, b, mlProps()), find: (id) => doc.mline(id) });
-  dkReg('sep', { cls: 'sepl', radius: true, add: (a, b) => doc.addSep(a, b, S.planLevel), find: (id) => doc.seps.find((x) => x.id === id) });
-  dkReg('ref', { cls: 'refl', shapes: ['line'], chain: false, add: (a, b) => doc.addRef(a, b) });
+  dkReg('mline', { cls: 'mln', radius: true, add: (a, b) => doc.addMLine(a, b, mlProps()), find: (id) => doc.mline(id), list: () => doc.mlines.filter(ph) });
+  dkReg('sep', { cls: 'sepl', radius: true, add: (a, b) => doc.addSep(a, b, S.planLevel), find: (id) => doc.seps.find((x) => x.id === id), list: () => doc.seps.filter(ph) });
+  dkReg('ref', { cls: 'refl', shapes: ['line', 'pick'], chain: false, add: (a, b) => doc.addRef(a, b) });
   window.__bimCtx = { doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
   window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
