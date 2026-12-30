@@ -444,12 +444,14 @@
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M12 2V22M2 12H22" stroke="#fff" stroke-width="3.4"/><path d="M12 2V22M2 12H22" stroke="#111" stroke-width="1.3"/>' + ic + '</svg>';
     return (_dcCache[kind] = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '") 12 12, crosshair');
   }
-  const DRAW_T = new Set(['wall', 'grid', 'floor', 'column', 'stair', 'railing', 'shaft', 'curtain', 'mline', 'ref', 'sep', 'room', 'area', 'rooffp', 'level', 'section', 'scope', 'dim', 'text', 't3d']);
+  const DRAW_T = new Set(['wallcut', 'wall', 'grid', 'floor', 'column', 'stair', 'railing', 'shaft', 'curtain', 'mline', 'ref', 'sep', 'room', 'area', 'rooffp', 'level', 'section', 'scope', 'dim', 'text', 't3d']);
+  const SKK = { rect: 'rect', circle: 'circle', arc: 'arc', polygon: 'poly', poly: 'poly' }; /* hình phác → biểu tượng nhỏ cạnh dấu thập (line = chỉ dấu thập) */
   function drawKind() {
     const t = S.tool; if (!(DRAW_T.has(t) || NOTE_T[t] || POLY_N[t])) return null;
-    if (t === 'rooffp') { const R = S.rf; if (!R || R.mode === 'sel') return null; return R.mode === 'rect' ? 'rect' : 'line'; }
-    if (t === 'wall') return { rect: 'rect', circle: 'circle', arc: 'arc', polygon: 'poly' }[S.shape] || 'line';
-    if (t === 'floor') return S.fshape === 'rect' ? 'rect' : 'poly';
+    if (t === 'rooffp') { const R = S.rf; if (!R || R.mode === 'sel') return null; return SKK[R.mode] || 'line'; }
+    if (t === 'wall') return SKK[S.shape] || 'line';
+    if (t === 'floor') return SKK[S.fshape] || 'line';
+    if (t === 'wallcut') { if (!S.wc || S.wc.step !== 'draw') return null; return SKK[S.wc.mode] || 'line'; }
     if (t === 'grid') return S.gshape === 'arc' ? 'arc' : 'line';
     if (t === 'shaft') return 'rect'; if (POLY_N[t]) return 'poly';
     return 'line';
