@@ -362,7 +362,7 @@
     capJoined(w, end) { const P = w[end]; return this.walls.some((o) => o !== w && (same(o.a, P) || same(o.b, P))); }
     addArcWall(a, b, via, grp) { const bu = bulgeFrom(a, b, via); if (bu === null) return null; const w = this.addWall(a, b, grp); if (w) w.bulge = bu; return w; }
     /* hình tròn = 2 nửa cung (bulge 1) nối nhau, không có đoạn thẳng nào */
-    addCircleWalls(c, r, a0, grp) { const p = [c[0] + r * Math.cos(a0), c[1] + r * Math.sin(a0)], q = [c[0] - r * Math.cos(a0), c[1] - r * Math.sin(a0)], w1 = this.addWall(p, q, grp), w2 = this.addWall(q, p, grp); const sm = (this.eseq = this.eseq || {}, this.eseq.sm = (this.eseq.sm || 0) + 1); for (const w of [w1, w2]) if (w) { w.bulge = 1; w.sm = 700000 + sm; } return [w1, w2].filter(Boolean); }
+    addCircleWalls(c, r, a0, grp) { return this.addEllipseWalls(c, r, r, a0 || 0, grp); }
     /* ---- SỐ LIỆU NET như Revit: chỗ DUY NHẤT liệt kê mọi thứ khoét tường. Loại lỗ mở mới (cửa đặc biệt, vách kính, lỗ kỹ thuật…) chỉ cần thêm vào wallCuts ---- */
     wallCuts(w) {
       const out = []; for (const o of this.openingsOf(w.id)) out.push({ kind: o.kind, key: 'o' + o.id, area: o.w * o.h });
@@ -582,7 +582,7 @@
     /* các đoạn của tường bị chiếm bởi chỗ giao với tường khác (cửa không được nằm đè lên): [[t0, t1], ...] tính từ đầu a, mm */
     openZones(wallId) {
       const w = this.wall(wallId); if (!w) return []; const L = this.length(w); if (L < 1) return [];
-      if (w.bulge) { const tw0 = this.group(w.grp).thickMm, out0 = []; for (const x of this.walls) { if (x.id === w.id || (x.base !== undefined && w.base !== undefined && x.base !== w.base)) continue; const tx = this.group(x.grp).thickMm, near = (P, Q) => dist(P, Q) < 1; if (near(x.a, w.a) || near(x.b, w.a)) out0.push([0, tx / 2 + 1, x.id]); if (near(x.a, w.b) || near(x.b, w.b)) out0.push([L - tx / 2 - 1, L, x.id]); } void tw0; return out0; }
+      if (w.bulge) { const tw0 = this.group(w.grp).thickMm, out0 = []; for (const x of this.walls) { if (x.id === w.id || (w.sm && x.sm === w.sm) || (x.base !== undefined && w.base !== undefined && x.base !== w.base)) continue; const tx = this.group(x.grp).thickMm, near = (P, Q) => dist(P, Q) < 1; if (near(x.a, w.a) || near(x.b, w.a)) out0.push([0, tx / 2 + 1, x.id]); if (near(x.a, w.b) || near(x.b, w.b)) out0.push([L - tx / 2 - 1, L, x.id]); } void tw0; return out0; }
       const d1 = [w.b[0] - w.a[0], w.b[1] - w.a[1]], tw = this.group(w.grp).thickMm, out = [];
       for (const x of this.walls) {
         if (x.id === w.id || (x.base !== undefined && w.base !== undefined && x.base !== w.base)) continue;
@@ -604,12 +604,51 @@
       if (!lo.length) return null; let best = null, bd = Infinity; for (const [p, q] of lo) { const c = Math.max(p, Math.min(q, t)), d = Math.abs(c - t); if (d < bd) { bd = d; best = c; } } return best;
     },
     _openFits(o, t, ignoreId) { const w = this.wall(o.wall), L = this.length(w); if (o.w > L - 1) return false; if (t - o.w / 2 < -0.5 || t + o.w / 2 > L + 0.5) return false; if (this._inZone(o.wall, t - o.w / 2, t + o.w / 2)) return false; return !this.openings.some((x) => x.wall === o.wall && x.id !== ignoreId && Math.abs(x.t - t) < (x.w + o.w) / 2 - 0.5); },
+    /* ---- VÒNG KÍN (hình tròn / elip = 2 nửa nối nhau): cửa và lỗ mở đặt ở BẤT KỲ đâu. Chỗ nối (seam) là chuyện nội bộ: khi một vật sắp vắt qua seam, xoay vòng (đổi gốc) cho seam rơi vào chỗ trống ---- */
+    _chainClosed(w) {
+      if (!w || !w.sm || !w.bulge) return null; const ws = this.walls.filter((o) => o.sm === w.sm && o.bulge).sort((a, b) => a.id - b.id); if (ws.length !== 2) return null;
+      for (const o of ws) { if (o.sme) { if (Math.abs(Math.abs(o.sme.dt) - Math.PI) > 1e-6) return null; } else { const A = this.arcInfo(o); if (!A || Math.abs(Math.abs(A.sw) - Math.PI) > 1e-6) return null; } }
+      return ws;
+    },
+    _chainRotate(ws, theta) { /* gốc vòng dời theo chiều đi một đoạn cung theta (mm) trên nửa thứ nhất */
+      const [w1, w2] = ws;
+      if (w1.sme) { const A1 = this.ellInfo(w1), t0 = this.ellParam(A1, theta / A1.L), E1 = Object.assign({}, w1.sme, { t0 }), E2 = Object.assign({}, w2.sme, { t0: t0 + w1.sme.dt }); w1.sme = E1; w2.sme = E2; w1.a = this.ellPt(E1, t0, 0).p; w1.b = this.ellPt(E1, t0 + E1.dt, 0).p; w2.a = w1.b.slice(); w2.b = w1.a.slice(); }
+      else { const A = this.arcInfo(w1), ph = (A.sw > 0 ? 1 : -1) * theta / A.r, cs = Math.cos(ph), sn = Math.sin(ph), rot = (q) => [A.c[0] + (q[0] - A.c[0]) * cs - (q[1] - A.c[1]) * sn, A.c[1] + (q[0] - A.c[0]) * sn + (q[1] - A.c[1]) * cs]; w1.a = rot(w1.a); w1.b = rot(w1.b); w2.a = w1.b.slice(); w2.b = w1.a.slice(); }
+    },
+    /* đặt một vật rộng `width` tâm ở t trên tường w: xoay vòng nếu cần; trả {wall, t} (có thể sang nửa kia) hoặc null nếu đè lên cửa khác. span>0: còn ép seam cách xa (dùng khi vẽ lỗ mở tự do) */
+    _chainPlace(w, t, width, ignoreOpening, span) {
+      const ws = this._chainClosed(w); if (!ws) return { wall: w.id, t };
+      const [w1, w2] = ws, L1 = this.length(w1), L2 = this.length(w2), Lt = L1 + L2, H = Lt / 2, off = (x) => (x.id === w1.id ? 0 : L1), mod = (v) => ((v % Lt) + Lt) % Lt;
+      const sNew = mod(off(w) + t), items = [];
+      for (const o of this.openings) { if (o.id === ignoreOpening) continue; const ow = this.wall(o.wall); if (ow && (ow.id === w1.id || ow.id === w2.id)) items.push([mod(off(ow) + o.t), o.w]); }
+      for (const c of this.wcuts || []) { const cw = this.wall(c.wall); if (cw && (cw.id === w1.id || cw.id === w2.id)) { const xs = c.pts.map((p) => p[0]), a = Math.min(...xs), b = Math.max(...xs); items.push([mod(off(cw) + (a + b) / 2), b - a]); } }
+      const cd = (a, b) => { const d = Math.abs(a - b) % Lt; return Math.min(d, Lt - d); };
+      for (const [s0, wd] of items) if (width > 0 && cd(s0, sNew) < (wd + width) / 2 - 0.5) return null;
+      const inside = (th, c, wd) => { const d = mod(c - th), dd = d - Math.floor(d / H) * H; return dd - wd / 2 >= -0.5 && dd + wd / 2 <= H + 0.5; }; /* [c-wd/2, c+wd/2] nằm gọn trong một nửa tính từ th */
+      const okTheta = (th, sp) => items.every(([c, wd]) => inside(th, c, wd)) && inside(th, sNew, Math.max(width, sp || 0));
+      let theta = null; const cur = 0;
+      if (!span && okTheta(cur, 0)) theta = 0;
+      else { const pref = mod(sNew - H / 2), cands = [pref]; for (const [c, wd] of items) for (const e of [c - wd / 2, c + wd / 2]) cands.push(mod(e), mod(e - H), mod(e + 0.5), mod(e - H - 0.5)); for (let k = 1; k <= 24; k++) cands.push(mod(pref + k * H / 24), mod(pref - k * H / 24));
+        const sps = span ? [span, span * 0.6, span * 0.3, 0] : [0]; outer: for (const sp of sps) { let best = null, bd = Infinity; for (const th of cands) if (okTheta(th, sp)) { const d = cd(mod(th), pref); if (d < bd) { bd = d; best = th; } } if (best !== null) { theta = best; break outer; } } }
+      if (theta === null) return null;
+      if (theta > H) theta -= H; /* hai seam cách nhau H: dùng seam trong [0, H) */
+      if (Math.abs(theta) > 1e-6) { const items2 = []; for (const o of this.openings) { const ow = this.wall(o.wall); if (ow && (ow.id === w1.id || ow.id === w2.id)) items2.push({ ref: o, kind: 'o', s: mod(off(ow) + o.t - theta) }); }
+        for (const c of this.wcuts || []) { const cw = this.wall(c.wall); if (cw && (cw.id === w1.id || cw.id === w2.id)) { const a = Math.min(...c.pts.map((p) => p[0])); items2.push({ ref: c, kind: 'c', a, s: mod(off(cw) + a - theta) }); } }
+        this._chainRotate(ws, theta); const n1 = this.length(w1);
+        for (const it of items2) { if (it.kind === 'o') { if (it.s < n1) { it.ref.wall = w1.id; it.ref.t = it.s; } else { it.ref.wall = w2.id; it.ref.t = it.s - n1; } } else { const base = it.s < n1 ? it.s : it.s - n1; for (const p of it.ref.pts) p[0] = p[0] - it.a + base; it.ref.wall = it.s < n1 ? w1.id : w2.id; } }
+        const s2 = mod(sNew - theta); return s2 < n1 ? { wall: w1.id, t: s2 } : { wall: w2.id, t: s2 - n1 }; }
+      const s2 = sNew; return s2 < L1 ? { wall: w1.id, t: s2 } : { wall: w2.id, t: s2 - L1 };
+    },
+    /* dùng khi chọn tường để vẽ lỗ mở tự do: xoay vòng sao cho điểm p nằm giữa một nửa, seam cách xa; trả id tường chứa p */
+    focusChain(wallId, p) {
+      const w = this.wall(wallId); const ws = this._chainClosed(w); if (!ws) return wallId; const t = this.tOnWall(w, p), r = this._chainPlace(w, t, 0, null, this.length(ws[0]) * 0.9); return r ? r.wall : wallId;
+    },
     addOpening(kind, wallId, t, props) {
-      const w = this.wall(wallId); if (!w || !OPEN_DEF[kind]) return null; const d = OPEN_DEF[kind], L = this.length(w);
+      let w = this.wall(wallId); if (!w || !OPEN_DEF[kind]) return null; const d = OPEN_DEF[kind]; { const cw = (props && props.w) || d.w, r = this._chainPlace(w, t, cw); if (!r) return null; wallId = r.wall; t = r.t; w = this.wall(wallId); } const L = this.length(w);
       const o = Object.assign({ id: 0, kind, wall: wallId, t: 0, w: d.w, h: d.h, sill: d.sill, hand: 1, swing: 1, mark: '' }, props || {}); o.t = Math.max(o.w / 2, Math.min(L - o.w / 2, t)); { const n = this._nudgeT(o, o.t); if (n === null) return null; o.t = n; }
       if (!this._openFits(o, o.t, 0)) return null; o.id = ++this.eseq.open; this.openings.push(o); return o;
     },
-    moveOpening(id, wallId, t) { const o = this.opening(id), w = this.wall(wallId); if (!o || !w) return false; const L = this.length(w), keep = o.wall; o.wall = wallId; let tt = Math.max(o.w / 2, Math.min(L - o.w / 2, t)); const nz = this._nudgeT(o, tt); if (nz === null) { o.wall = keep; return false; } tt = nz; if (!this._openFits(o, tt, id)) { o.wall = keep; return false; } o.t = tt; return true; },
+    moveOpening(id, wallId, t) { const o = this.opening(id); let w = this.wall(wallId); if (!o || !w) return false; { const r = this._chainPlace(w, t, o.w, id); if (!r) return false; wallId = r.wall; t = r.t; w = this.wall(wallId); } const L = this.length(w), keep = o.wall; o.wall = wallId; let tt = Math.max(o.w / 2, Math.min(L - o.w / 2, t)); const nz = this._nudgeT(o, tt); if (nz === null) { o.wall = keep; return false; } tt = nz; if (!this._openFits(o, tt, id)) { o.wall = keep; return false; } o.t = tt; return true; },
     setOpening(id, p) {
       const o = this.opening(id); if (!o) return false; const n = Object.assign({}, o); for (const k of ['w', 'h', 'sill', 't']) if (p[k] !== undefined) { n[k] = +p[k]; if (!(n[k] >= 0) || ((k === 'w' || k === 'h') && !(n[k] > 0))) return false; }
       for (const k of ['hand', 'swing']) if (p[k] !== undefined) n[k] = +p[k] < 0 ? -1 : 1; if (p.mark !== undefined) n.mark = String(p.mark);
