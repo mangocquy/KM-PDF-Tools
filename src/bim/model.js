@@ -28,7 +28,7 @@
   const WALL_FN = { ext: 'Exterior', int: 'Furniture', found: 'Foundation', retain: 'Retaining wall', soffit: 'Eaves', core: 'Core - shaft' };
   const WALL_DEF = () => ({ base: 1, baseOff: 0, top: 'unc', topOff: 0, h: null, loc: 'center', room: true, struct: false, comments: '', mark: '', phase: 'new', phaseDem: 'none' });
   class BimDoc {
-    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }, { id: 2, name: 'Level 2', elev: 3600 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 0 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 50000, y1: 40000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.locks = []; this.families = {}; this.texts3d = []; this.shafts = []; this.wcuts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; this.addInnerScope(1, 3000, 'Views Inner'); }
+    constructor() { this.mng = defaultMng(); this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }, { id: 2, name: 'Level 2', elev: 3600 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 0 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 50000, y1: 40000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.locks = []; this.families = {}; this.texts3d = []; this.shafts = []; this.wcuts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; this.addInnerScope(1, 3000, 'Views Inner'); }
     level(id) { return this.levels.find((l) => l.id === id) || this.levels[0]; }
     /* cao độ chân/đỉnh thực của tường (mm): chân = mức + lệch chân; đỉnh = chiều cao tự do hoặc mức đỉnh + lệch đỉnh */
     wallZ(w) {
@@ -252,7 +252,7 @@
       }
       return refs;
     }
-    dimLabel(d, v, n) { if (d.txt && n <= 1) return d.txt; const b = d.kind === 'angular' ? v.toFixed(1) + '°' : d.kind === 'radial' ? 'R' + Math.round(v) : d.kind === 'diameter' ? 'Ø' + Math.round(v) : String(Math.round(v)); return (d.pre || '') + (d.eq && n >= 2 ? 'EQ' : b) + (d.suf || ''); }
+    dimLabel(d, v, n) { if (d.txt && n <= 1) return d.txt; const b = d.kind === 'angular' ? v.toFixed(1) + '°' : d.kind === 'radial' ? 'R' + Math.round(v) : d.kind === 'diameter' ? 'Ø' + Math.round(v) : this.fmtLen(v); return (d.pre || '') + (d.eq && n >= 2 ? 'EQ' : b) + (d.suf || ''); }
     _angGeom(d) {
       const L1 = this.refLine(d.refs[0]), L2 = this.refLine(d.refs[1]); if (!L1 || !L2) return null; const d1 = [L1.b[0] - L1.a[0], L1.b[1] - L1.a[1]], d2 = [L2.b[0] - L2.a[0], L2.b[1] - L2.a[1]], den = d1[0] * d2[1] - d1[1] * d2[0], l1 = Math.hypot(d1[0], d1[1]), l2 = Math.hypot(d2[0], d2[1]);
       if (l1 < 1 || l2 < 1 || Math.abs(den) / (l1 * l2) < 0.01) return null;
@@ -398,7 +398,7 @@
       }
       for (const o of out) o.poly = this.wallPolygon(w, o.ua, o.ub); return out;
     }
-    toJSON() { return { ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, locks: this.locks, families: this.families, texts3d: this.texts3d, shafts: this.shafts, wcuts: this.wcuts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
+    toJSON() { return { mng: this.mng, ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, locks: this.locks, families: this.families, texts3d: this.texts3d, shafts: this.shafts, wcuts: this.wcuts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
     static fromJSON(data) {
       const d = new BimDoc(); if (!data) return d;
       d.groups = (data.groups && data.groups.length ? data.groups : d.groups).map((g) => JSON.parse(JSON.stringify(g))); if (data.levels && data.levels.length) d.levels = data.levels.map((l) => Object.assign({}, l)); d.walls = (data.walls || []).map((w) => Object.assign(WALL_DEF(), w, { a: w.a.slice(), b: w.b.slice() }));
@@ -408,6 +408,7 @@
       d.dims = (data.dims || []).map((x) => JSON.parse(JSON.stringify(x))); d.dimSeq = data.dimSeq || d.dims.reduce((m, x) => Math.max(m, x.id), 0);
       if (data.types) { const dt = defaultTypes(); for (const c of Object.keys(dt)) d.types[c] = (data.types[c] && data.types[c].length ? data.types[c] : dt[c]).map((t) => ({ id: t.id, name: t.name, p: Object.assign({}, t.p) })); }
       d.stairs = JSON.parse(JSON.stringify(data.stairs || [])); d.railings = JSON.parse(JSON.stringify(data.railings || [])); for (const k of ['rooms', 'areas', 'seps', 'schedules', 'notes', 'comps', 'mlines', 'refs', 'texts3d', 'shafts', 'wcuts', 'curtains', 'unders', 'mgroups', 'joins', 'joinOff', 'locks']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.families = JSON.parse(JSON.stringify(data.families || {})); for (const u of d.unders) if (u.kind === 'cad') d.fitUnder(u); for (const k of ['openings', 'floors', 'columns', 'sections', 'sheets']) d[k] = JSON.parse(JSON.stringify(data[k] || [])); d.eseq = Object.assign({ open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0 }, data.eseq);
+      if (data.mng && typeof data.mng === 'object') d.mng = Object.assign(defaultMng(), JSON.parse(JSON.stringify(data.mng)));
       d.ifc = data.ifc && typeof data.ifc === 'object' ? JSON.parse(JSON.stringify(data.ifc)) : {}; if (data.uid) d.uid = String(data.uid);
       if (Array.isArray(data.materials) && data.materials.length) d.materials = data.materials.map((m) => normMat(m)).filter(Boolean);
       for (const w of d.walls) { if (!d.group(w.grp)) w.grp = d.groups[0].id; if (!d.levels.some((l) => l.id === w.base)) w.base = d.levels[0].id; }
@@ -905,7 +906,13 @@
     },
     _centroid(pts) { const n = pts.length; return [pts.reduce((s, p) => s + p[0], 0) / n, pts.reduce((s, p) => s + p[1], 0) / n]; },
     /* pf = bộ lọc giai đoạn của view; vph = giai đoạn của view: phần tử tạo ở giai đoạn sau view thì không hiện (view Existing ẩn phần New Construction) */
-    phaseOk(e, pf, vph) { if (vph === 'exist' && (e.phase || 'new') === 'new') return false; if (!pf || pf === 'all') return true; return (e.phase || 'new') === pf; } });
+    phaseOk(e, pf, vph) {
+      if (e.dopt && !this.doptVisible(e.dopt)) return false; const P = this.mng.phases.map((q) => q.id), custom = pf && !['all', 'new', 'exist'].includes(pf) || P.length > 2;
+      if (!custom) { if (vph === 'exist' && (e.phase || 'new') === 'new') return false; if (!pf || pf === 'all') return true; return (e.phase || 'new') === pf; }
+      const vi = vph && P.includes(vph) ? P.indexOf(vph) : P.length - 1, ei = Math.max(0, P.indexOf(e.phase || 'new')); if (ei > vi) return false;
+      const di = e.phaseDem && e.phaseDem !== 'none' && P.includes(e.phaseDem) ? P.indexOf(e.phaseDem) : -1; if (di >= 0 && di < vi) return false;
+      const st = di === vi ? (ei === vi ? 'temp' : 'dem') : ei === vi ? 'new' : 'exist'; const f = this.mng.phaseFilters.find((q) => q.id === (pf || 'all')) || this.mng.phaseFilters[0]; return (f.st[st] || 'show') !== 'none';
+    } });
   const SHEET_SIZES = { A0: [1189, 841], A1: [841, 594], A2: [594, 420], A3: [420, 297], A4: [297, 210] };
   Object.assign(BimDoc.prototype, {
     sheet(id) { return this.sheets.find((s) => s.id === id); },
@@ -1577,6 +1584,30 @@
   }
 
   /* ---- THƯ VIỆN VẬT LIỆU (như Material Browser của Revit): Identity / Graphics / Appearance ---- */
+  /* ====== tab Manage (kiểu Revit): thiết lập chuẩn dự án, vị trí, phương án thiết kế, bộ chọn... ====== */
+  const LINE_PATTERNS0 = [{ id: 'solid', name: 'Solid', segs: [], sys: true }, { id: 'dash', name: 'Dash', segs: [['d', 6], ['s', 3]], sys: true }, { id: 'dot', name: 'Dot', segs: [['d', 0.5], ['s', 3]], sys: true }, { id: 'dashdot', name: 'Dash dot', segs: [['d', 6], ['s', 3], ['d', 0.5], ['s', 3]], sys: true }, { id: 'center', name: 'Center', segs: [['d', 12], ['s', 3], ['d', 3], ['s', 3]], sys: true }, { id: 'hidden', name: 'Hidden', segs: [['d', 4], ['s', 2]], sys: true }];
+  const OBJ_CATS = { model: ['Walls', 'Doors', 'Windows', 'Floors', 'Roofs', 'Columns', 'Stairs', 'Railings', 'Curtain Walls', 'Rooms', 'Generic Models', 'Shaft Openings'], annot: ['Dimensions', 'Grids', 'Levels', 'Section Marks', 'Text Notes', 'Room Tags', 'Scope Boxes', 'Reference Planes'], imported: ['Imported PDF / Image', 'Imported CAD'] };
+  function defaultMng() {
+    const os = {}; for (const k of Object.keys(OBJ_CATS)) for (const c of OBJ_CATS[k]) os[c] = { grp: k, projW: 1, cutW: k === 'model' ? 3 : 1, color: '#000000', pat: 'solid', mat: '' };
+    os.Walls.cutW = 3; os.Doors.cutW = 2; os.Windows.cutW = 2; os.Grids.color = '#7a7a7a'; os.Levels.color = '#2a5ea3'; os['Scope Boxes'].color = '#003bbd'; os['Scope Boxes'].pat = 'dash';
+    const W16 = [0.1, 0.18, 0.25, 0.35, 0.5, 0.7, 1.0, 1.4, 2.0, 2.8, 4.0, 5.6, 8.0, 11.0, 16.0, 22.0];
+    return {
+      info: { issueDate: 'Issue Date', status: 'Project Status', client: 'Owner', address: 'Enter address here', name: 'Project Name', number: 'Project Number', author: 'Author', building: 'Building Name', org: '', orgDesc: '' },
+      params: [], shared: { file: '', groups: [] }, globals: [],
+      units: { length: { unit: 'mm', dec: 0, sym: 'none' }, area: { unit: 'm2', dec: 2 }, volume: { unit: 'm3', dec: 2 }, angle: { unit: 'deg', dec: 2 }, slope: { unit: 'deg', dec: 2 }, currency: { unit: 'VND', dec: 0 }, mass: { unit: 'kg', dec: 2 } },
+      snaps: { off: false, end: true, mid: true, near: true, grid: true, quad: true, inter: true, tan: true, perp: true, cen: true, dim: [], ang: 5 },
+      objStyles: os, linePatterns: LINE_PATTERNS0.map((x) => JSON.parse(JSON.stringify(x))), lineWeights: { model: W16.slice(), annot: W16.slice() }, fillPatterns: [], halftone: { brightness: 50, lineW: 1 }, tags: { callout: 'Callout Head', elev: 'Elevation Mark', section: 'Section Head' }, assemblyCode: '',
+      struct: { cover: { Walls: 25, Floors: 20, Columns: 40, Footings: 50 }, hookAngle: 90, loadCases: [{ name: 'Dead', nature: 'Dead' }, { name: 'Live', nature: 'Live' }, { name: 'Wind', nature: 'Wind' }], combos: [{ name: '1.4D', expr: '1.4*Dead' }, { name: '1.2D+1.6L', expr: '1.2*Dead+1.6*Live' }], analytical: { autoDetect: true, tol: 25 } },
+      mep: { duct: { calc: 'Friction', maxVel: 8 }, pipe: { calc: 'Hazen-Williams', fluid: 'Water', temp: 20 }, angles: { snapAngles: [15, 30, 45, 60, 90], useSpecific: true }, wire: { sizes: ['1.5', '2.5', '4', '6', '10', '16', '25'], material: 'Copper', insulation: 'PVC' }, voltages: [{ name: '220V 1P', min: 198, max: 242 }, { name: '380V 3P', min: 342, max: 418 }], loadClasses: [{ name: 'Lighting', demand: 100 }, { name: 'Power', demand: 80 }, { name: 'HVAC', demand: 100 }] },
+      panelTpls: [{ name: 'Default Branch Panel', kind: 'Branch Panel', cols: ['Circuit', 'Description', 'Poles', 'Phase', 'Load (VA)'], rows: 42, border: true }],
+      loc: { city: 'Ho Chi Minh City', lat: 10.8231, lon: 106.6297, tz: 7, by: 'city' }, coord: { survey: [0, 0, 0], base: [0, 0, 0], angle: 0, named: 'Internal' }, north: 0, trueNorth: 0,
+      dopts: { sets: [], assign: {}, active: {} }, links: [], decalTypes: [], decals: [], start: '', selSets: [],
+      phases: [{ id: 'exist', name: 'Existing' }, { id: 'new', name: 'New Construction' }],
+      phaseFilters: [{ id: 'all', name: 'Show All', sys: true, st: { new: 'show', exist: 'show', dem: 'show', temp: 'show' } }, { id: 'new', name: 'New construction only', sys: true, st: { new: 'show', exist: 'none', dem: 'none', temp: 'show' } }, { id: 'exist', name: 'Existing only', sys: true, st: { new: 'none', exist: 'show', dem: 'show', temp: 'none' } }],
+      phaseOv: { new: { color: '#000000', w: 1, pat: 'solid' }, exist: { color: '#7a7a7a', w: 1, pat: 'solid' }, dem: { color: '#d9534f', w: 1, pat: 'dash' }, temp: { color: '#e88a1a', w: 1, pat: 'dot' } },
+      lineStyles: [{ name: 'Thin Lines', w: 1, color: '#000000', pat: 'solid' }, { name: 'Medium Lines', w: 3, color: '#000000', pat: 'solid' }, { name: 'Wide Lines', w: 5, color: '#000000', pat: 'solid' }, { name: 'Hidden Lines', w: 1, color: '#000000', pat: 'hidden' }, { name: 'Overhead', w: 1, color: '#000000', pat: 'dash' }]
+    };
+  }
   const PATTERNS = { 'None': null, 'Solid fill': { solid: true }, 'Diagonal up': [[45, 70]], 'Diagonal down': [[-45, 70]], 'Diagonal crosshatch': [[45, 70], [-45, 70]], 'Dense diagonal': [[45, 35]], 'Wide diagonal': [[45, 150]], 'Horizontal': [[0, 60]], 'Vertical': [[90, 60]], 'Grid': [[0, 80], [90, 80]] };
   const MAT_CLASS = ['Generic', 'Concrete', 'Masonry', 'Metal', 'Wood', 'Glass', 'Plastic', 'Gypsum', 'Finish', 'Insulation', 'Stone', 'Tile', 'Paint', 'Air'];
   const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -2075,6 +2106,93 @@
     /* mọi element có thể xuất IFC: [{key, el}] */
     ifcElements() { const out = []; for (const k of Object.keys(IFC_KEYS)) for (const e of this[IFC_KEYS[k]] || []) out.push({ key: k + e.id, el: e }); return out; }
   });
+  /* ====== Manage: phương thức trên BimDoc ====== */
+  const KEY_ARR = [['walls', 'w'], ['openings', 'o'], ['floors', 'f'], ['columns', 'c'], ['comps', 'k'], ['stairs', 't'], ['railings', 'r'], ['curtains', 'v'], ['shafts', 'g'], ['wcuts', 'h'], ['mlines', 'l'], ['texts3d', 'x']];
+  const KEY_NAME = { w: 'Wall', o: 'Opening', f: 'Floor', c: 'Column', k: 'Component', t: 'Stairs', r: 'Railing', v: 'Curtain wall', g: 'Shaft', h: 'Wall opening', l: 'Model line', x: '3D text' };
+  const mid = () => Math.random().toString(36).slice(2, 8);
+  Object.assign(BimDoc.prototype, {
+    allKeys() { const out = []; for (const [c, k] of KEY_ARR) for (const e of this[c] || []) out.push(k + e.id); return out; },
+    keyName(key) { return (KEY_NAME[key[0]] || 'Element') + ' ' + key.slice(1); },
+    /* ----- Select by ID / IDs of Selection ----- */
+    parseIds(text) { const ok = [], bad = []; for (const t of String(text || '').split(/[\s,;]+/).filter(Boolean)) { const m = /^([a-z])?(\d+)$/i.exec(t); let key = null; if (m) key = m[1] ? m[1].toLowerCase() + m[2] : 'w' + m[2]; if (key && this.elemOf(key)) ok.push(key); else bad.push(t); } return { ok, bad }; },
+    /* ----- Selection sets (Save / Load / Edit) ----- */
+    selSave(name, keys) { name = String(name || '').trim(); if (!name || !keys.length) return false; const S = this.mng.selSets, i = S.findIndex((x) => x.name === name); const rec = { name, keys: keys.slice() }; if (i >= 0) S[i] = rec; else S.push(rec); return true; },
+    selLoad(name) { const x = this.mng.selSets.find((q) => q.name === name); return x ? x.keys.filter((k) => this.elemOf(k)) : []; },
+    selDelete(name) { const n = this.mng.selSets.length; this.mng.selSets = this.mng.selSets.filter((x) => x.name !== name); return n !== this.mng.selSets.length; },
+    selRename(a, b) { b = String(b || '').trim(); const x = this.mng.selSets.find((q) => q.name === a); if (!x || !b || this.mng.selSets.some((q) => q.name === b)) return false; x.name = b; return true; },
+    /* ----- Design Options ----- */
+    doptAddSet(name) { const D = this.mng.dopts, id = 's' + mid(), o = { id: 'o' + mid(), name: 'Option 1', primary: true }; D.sets.push({ id, name: name || 'Option Set ' + (D.sets.length + 1), options: [o] }); D.active[id] = o.id; return D.sets[D.sets.length - 1]; },
+    doptAddOption(setId, name) { const st = this.mng.dopts.sets.find((s) => s.id === setId); if (!st) return null; const o = { id: 'o' + mid(), name: name || 'Option ' + (st.options.length + 1), primary: false }; st.options.push(o); return o; },
+    doptSetPrimary(setId, optId) { const st = this.mng.dopts.sets.find((s) => s.id === setId); if (!st || !st.options.some((o) => o.id === optId)) return false; for (const o of st.options) o.primary = o.id === optId; return true; },
+    doptDeleteOption(setId, optId) { const st = this.mng.dopts.sets.find((s) => s.id === setId); if (!st || st.options.length < 2) return false; const o = st.options.find((q) => q.id === optId); if (!o || o.primary) return false; for (const k of this.doptKeys(optId)) this.removeKey(k); st.options = st.options.filter((q) => q.id !== optId); if (this.mng.dopts.active[setId] === optId) this.mng.dopts.active[setId] = st.options.find((q) => q.primary).id; return true; },
+    doptDeleteSet(setId) { const st = this.mng.dopts.sets.find((s) => s.id === setId); if (!st) return false; for (const o of st.options) for (const k of this.doptKeys(o.id)) this.removeKey(k); this.mng.dopts.sets = this.mng.dopts.sets.filter((s) => s.id !== setId); delete this.mng.dopts.active[setId]; return true; },
+    doptKeys(optId) { const out = []; for (const [c, k] of KEY_ARR) for (const e of this[c] || []) if (e.dopt === optId) out.push(k + e.id); return out; },
+    doptAssign(keys, optId) { let n = 0; for (const k of keys) { const e = this.elemOf(k); if (!e) continue; if (optId) e.dopt = optId; else delete e.dopt; n++; } return n; },
+    doptActive(setId) { const st = this.mng.dopts.sets.find((s) => s.id === setId); if (!st) return null; const a = this.mng.dopts.active[setId]; return st.options.some((o) => o.id === a) ? a : st.options.find((o) => o.primary).id; },
+    doptSetActive(setId, optId) { const st = this.mng.dopts.sets.find((s) => s.id === setId); if (!st || !st.options.some((o) => o.id === optId)) return false; this.mng.dopts.active[setId] = optId; return true; },
+    doptVisible(optId) { for (const st of this.mng.dopts.sets) if (st.options.some((o) => o.id === optId)) return this.doptActive(st.id) === optId; return true; },
+    /* Accept Primary: giữ phương án chính, xóa phần tử của các phương án còn lại, bỏ nhãn option */
+    doptAccept(setId) { const st = this.mng.dopts.sets.find((s) => s.id === setId); if (!st) return 0; const pri = st.options.find((o) => o.primary); let n = 0; for (const o of st.options) { if (o === pri) continue; for (const k of this.doptKeys(o.id)) { this.removeKey(k); n++; } } for (const k of this.doptKeys(pri.id)) this.doptAssign([k], null); this.mng.dopts.sets = this.mng.dopts.sets.filter((s) => s.id !== setId); delete this.mng.dopts.active[setId]; return n; },
+    /* ----- Purge Unused ----- */
+    purgeList() {
+      const out = []; const used = new Set();
+      for (const m of this.materials) if (this.matUsage(m.name) === 0 && this.materials.length > 1 && m.name !== 'Default') out.push({ cat: 'Materials', id: 'm:' + m.name, name: m.name });
+      for (const g of this.groups) if (!this.walls.some((w) => w.grp === g.id) && this.groups.length > 1) out.push({ cat: 'Wall types', id: 'g:' + g.id, name: g.name });
+      for (const c of Object.keys(this.types || {})) for (const t of this.types[c]) { const inst = (this.openings || []).some((o) => o.ftype === t.name || o.type === t.id) || (this.columns || []).some((q) => q.type === t.id || q.ftype === t.name) || (this.comps || []).some((q) => q.ftype === t.name || q.type === t.id); if (!inst && !t.sys) out.push({ cat: 'Types (' + c + ')', id: 't:' + c + ':' + t.id, name: t.name }); }
+      for (const f of Object.keys(this.families || {})) if (!(this.comps || []).some((q) => q.fam === f) && !(this.openings || []).some((o) => o.fam === f)) out.push({ cat: 'Families', id: 'f:' + f, name: f });
+      for (const p of this.mng.linePatterns) if (!p.sys && !Object.values(this.mng.objStyles).some((o) => o.pat === p.id)) out.push({ cat: 'Line patterns', id: 'p:' + p.id, name: p.name });
+      for (const d of this.mng.decalTypes) if (!this.mng.decals.some((x) => x.type === d.id)) out.push({ cat: 'Decal types', id: 'd:' + d.id, name: d.name });
+      for (const sc of this.scopes || []) if (!sc.par && !this.scopes.some((q) => q.par === sc.id) && this.scopes.length > 1 && !Object.values(this.viewProps || {}).some((v) => v && +v.scope === sc.id)) out.push({ cat: 'Scope boxes', id: 's:' + sc.id, name: sc.name });
+      return out;
+    },
+    purge(ids) { let n = 0; for (const id of ids) { const [k, a, b] = id.split(':'); if (k === 'm') n += this.matDelete(id.slice(2)) ? 1 : 0; else if (k === 'g') { const gid = +a; if (!this.walls.some((w) => w.grp === gid) && this.groups.length > 1) { this.groups = this.groups.filter((g) => g.id !== gid); n++; } } else if (k === 't') { const arr = this.types[a]; if (arr) { const i = arr.findIndex((t) => String(t.id) === b); if (i >= 0) { arr.splice(i, 1); n++; } } } else if (k === 'f') { const f = id.slice(2); if (this.families && this.families[f]) { delete this.families[f]; n++; } } else if (k === 'p') { const m = this.mng; const i = m.linePatterns.findIndex((p) => p.id === a); if (i >= 0 && !m.linePatterns[i].sys) { m.linePatterns.splice(i, 1); n++; } } else if (k === 'd') { this.mng.decalTypes = this.mng.decalTypes.filter((x) => x.id !== a); n++; } else if (k === 's') { this.scopes = this.scopes.filter((q) => q.id !== +a); n++; } } return n; },
+    /* ----- Warnings ----- */
+    warnings() {
+      const W = []; const add = (type, keys, text) => W.push({ type, keys, text });
+      const ws = this.walls; for (const w of ws) if (this.length(w) < 1) add('Wall length', ['w' + w.id], 'Wall has zero length.');
+      for (let i = 0; i < ws.length; i++) for (let j = i + 1; j < ws.length; j++) { const a = ws[i], b = ws[j]; if (a.bulge || b.bulge || a.grp === undefined) continue; const lv = (a.base || 1) === (b.base || 1); if (!lv) continue; const same = (MDist(a.a, b.a) < 1 && MDist(a.b, b.b) < 1) || (MDist(a.a, b.b) < 1 && MDist(a.b, b.a) < 1); if (same) add('Duplicate walls', ['w' + a.id, 'w' + b.id], 'Highlighted walls overlap. One of them may be ignored when Revit finds room boundaries. Delete one of them.'); else if (this.length(a) > 1 && this.length(b) > 1) { const ua = [(a.b[0] - a.a[0]), (a.b[1] - a.a[1])], ub = [(b.b[0] - b.a[0]), (b.b[1] - b.a[1])], cr = ua[0] * ub[1] - ua[1] * ub[0]; if (Math.abs(cr) < 1e-6 * this.length(a) * this.length(b) && DistPtLine(b.a, a.a, a.b) < 5 && OverlapLen(a, b) > 5) add('Overlapping walls', ['w' + a.id, 'w' + b.id], 'Highlighted walls overlap each other.'); } }
+      for (const o of this.openings || []) { const w = this.wall(o.wall); if (!w) { add('Orphan openings', ['o' + o.id], 'Opening has no host wall.'); continue; } const L = this.length(w); if (o.t - o.w / 2 < -0.5 || o.t + o.w / 2 > L + 0.5) add('Opening outside host', ['o' + o.id], 'Opening extends beyond the host wall.'); if (o.sill + o.h > this.wallZ(w).z1 - this.wallZ(w).z0 + 0.5) add('Opening outside host', ['o' + o.id], 'Opening is higher than the host wall.'); }
+      const Os = this.openings || []; for (let i = 0; i < Os.length; i++) for (let j = i + 1; j < Os.length; j++) { const a = Os[i], b = Os[j]; if (a.wall === b.wall && a.t + a.w / 2 > b.t - b.w / 2 + 0.5 && a.t - a.w / 2 < b.t + b.w / 2 - 0.5) add('Overlapping openings', ['o' + a.id, 'o' + b.id], 'Highlighted openings overlap.'); }
+      for (const f of this.floors || []) if (!f.pts || f.pts.length < 3) add('Invalid floor', ['f' + f.id], 'Floor boundary has fewer than 3 points.');
+      const cs = this.columns || []; for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) if (cs[i].base === cs[j].base && cs[i].p && cs[j].p && MDist(cs[i].p, cs[j].p) < 5) add('Duplicate columns', ['c' + cs[i].id, 'c' + cs[j].id], 'Highlighted columns are identical instances in the same place.');
+      const L = this.levels; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) if (Math.abs(L[i].elev - L[j].elev) < 0.5) add('Identical levels', [], 'Levels "' + L[i].name + '" and "' + L[j].name + '" have identical elevations.');
+      const G = this.grids || []; for (let i = 0; i < G.length; i++) for (let j = i + 1; j < G.length; j++) if (G[i].name && G[i].name === G[j].name) add('Duplicate grid names', [], 'Grids share the name "' + G[i].name + '".');
+      return W;
+    },
+    /* ----- Transfer Project Standards ----- */
+    transferList() { return [['materials', 'Materials'], ['wallTypes', 'Wall types'], ['objStyles', 'Object styles'], ['units', 'Project units'], ['snaps', 'Snaps'], ['linePatterns', 'Line patterns'], ['lineWeights', 'Line weights'], ['fillPatterns', 'Fill patterns'], ['params', 'Project parameters'], ['shared', 'Shared parameters'], ['globals', 'Global parameters'], ['info', 'Project information'], ['phases', 'Phases'], ['viewRanges', 'View ranges']]; },
+    transferFrom(src, cats, mode) {
+      let n = 0; const over = mode === 'overwrite', cp = (x) => JSON.parse(JSON.stringify(x)), sm = src.mng || {};
+      for (const c of cats) {
+        if (c === 'materials') for (const m of src.materials || []) { const i = this.materials.findIndex((q) => q.name === m.name); if (i < 0) { this.materials.push(cp(m)); n++; } else if (over) { this.materials[i] = cp(m); n++; } }
+        else if (c === 'wallTypes') for (const g of src.groups || []) { const i = this.groups.findIndex((q) => q.name === g.name); if (i < 0) { const ng = cp(g); ng.id = ++this.groupSeq; this.groups.push(ng); n++; } else if (over) { const id = this.groups[i].id; this.groups[i] = Object.assign(cp(g), { id }); n++; } }
+        else if (['objStyles', 'units', 'snaps', 'lineWeights', 'info', 'halftone'].includes(c) && sm[c]) { this.mng[c] = over ? cp(sm[c]) : Object.assign(cp(sm[c]), cp(this.mng[c])); n++; }
+        else if (['linePatterns', 'fillPatterns', 'phases'].includes(c) && sm[c]) { for (const p of sm[c]) { const i = this.mng[c].findIndex((q) => (q.id || q.name) === (p.id || p.name)); if (i < 0) { this.mng[c].push(cp(p)); n++; } else if (over) { this.mng[c][i] = cp(p); n++; } } }
+        else if (c === 'params' && sm.params) { for (const p of sm.params) { const i = this.mng.params.findIndex((q) => q.name === p.name); if (i < 0) { this.mng.params.push(cp(p)); n++; } else if (over) { this.mng.params[i] = cp(p); n++; } } }
+        else if (c === 'globals' && sm.globals) { for (const p of sm.globals) { const i = this.mng.globals.findIndex((q) => q.name === p.name); if (i < 0) { this.mng.globals.push(cp(p)); n++; } else if (over) { this.mng.globals[i] = cp(p); n++; } } }
+        else if (c === 'shared' && sm.shared) { this.mng.shared = over || !this.mng.shared.groups.length ? cp(sm.shared) : this.mng.shared; n++; }
+        else if (c === 'viewRanges' && src.viewRanges) { for (const k of Object.keys(src.viewRanges)) if (over || !this.viewRanges[k]) { this.viewRanges[k] = cp(src.viewRanges[k]); n++; } }
+      }
+      return n;
+    },
+    /* ----- Units ----- */
+    fmtLen(mm) { const u = this.mng.units.length, d = u.dec; let v = mm, s = ''; if (u.unit === 'cm') { v = mm / 10; s = u.sym === 'none' ? '' : ' cm'; } else if (u.unit === 'm') { v = mm / 1000; s = u.sym === 'none' ? '' : ' m'; } else if (u.unit === 'ft') { v = mm / 304.8; s = u.sym === 'none' ? '' : ' ft'; } else if (u.unit === 'in') { v = mm / 25.4; s = u.sym === 'none' ? '' : ' in'; } else if (u.unit === 'ftin') { const inch = Math.round(Math.abs(mm) / 25.4 * Math.pow(2, 6)) / Math.pow(2, 6), ft = Math.floor(inch / 12), r = inch - ft * 12; return (mm < 0 ? '-' : '') + ft + "' " + (Math.round(r * 100) / 100) + '"'; } else s = u.sym === 'none' ? '' : ' mm'; return (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d) + s; },
+    fmtArea(mm2) { const u = this.mng.units.area, d = u.dec; const v = u.unit === 'ft2' ? mm2 / 92903.04 : u.unit === 'mm2' ? mm2 : mm2 / 1e6; return v.toFixed(d) + (u.unit === 'ft2' ? ' ft²' : u.unit === 'mm2' ? ' mm²' : ' m²'); },
+    /* ----- Global parameters (có công thức) ----- */
+    globalEval() { const G = this.mng.globals, vals = {}; const num = (x) => (Number.isFinite(+x) ? +x : 0); for (let pass = 0; pass < 4; pass++) for (const g of G) { if (g.formula) { try { const names = G.map((q) => q.name); const f = new Function(...names.map((n) => n.replace(/\W/g, '_')), 'return (' + g.formula.replace(/\b([A-Za-z_]\w*)\b/g, (m, id) => id.replace(/\W/g, '_')) + ')'); vals[g.name] = f(...names.map((n) => (vals[n] !== undefined ? vals[n] : num((G.find((q) => q.name === n) || {}).value)))); } catch (e) { vals[g.name] = g.value; } } else vals[g.name] = g.type === 'text' || g.type === 'yesno' ? g.value : num(g.value); } return vals; },
+    /* ----- Shared parameters file (.txt chuẩn Revit) ----- */
+    sharedToText() {
+      const S = this.mng.shared, L = ['# This is a Revit shared parameter file.', '# Do not edit manually.', '*META\tVERSION\tMINVERSION', 'META\t2\t1', '*GROUP\tID\tNAME']; S.groups.forEach((g, i) => L.push('GROUP\t' + (i + 1) + '\t' + g.name)); L.push('*PARAM\tGUID\tNAME\tDATATYPE\tDATACATEGORY\tGROUP\tVISIBLE\tDESCRIPTION\tUSERMODIFIABLE\tHIDEWHENNOVALUE');
+      S.groups.forEach((g, i) => { for (const p of g.params) L.push(['PARAM', p.guid, p.name, p.type, '', i + 1, p.visible === false ? 0 : 1, p.desc || '', p.modifiable === false ? 0 : 1, 0].join('\t')); }); return L.join('\r\n') + '\r\n';
+    },
+    sharedFromText(txt) {
+      const gr = {}, order = []; const P = []; for (const ln of String(txt).split(/\r?\n/)) { const c = ln.split('\t'); if (c[0] === 'GROUP') { gr[c[1]] = { name: c[2], params: [] }; order.push(c[1]); } else if (c[0] === 'PARAM') P.push(c); }
+      for (const c of P) if (gr[c[5]]) gr[c[5]].params.push({ guid: c[1], name: c[2], type: c[3], visible: c[6] !== '0', desc: c[7] || '', modifiable: c[8] !== '0' }); if (!order.length) return false; this.mng.shared.groups = order.map((i) => gr[i]); return true;
+    }
+  });
+  function MDist(a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); }
+  function DistPtLine(p, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return Math.abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / L; }
+  function OverlapLen(a, b) { const dx = a.b[0] - a.a[0], dy = a.b[1] - a.a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, t = (p) => (p[0] - a.a[0]) * ux + (p[1] - a.a[1]) * uy, b0 = Math.min(t(b.a), t(b.b)), b1 = Math.max(t(b.a), t(b.b)); return Math.min(L, b1) - Math.max(0, b0); }
   BimDoc.flatFilterSegs = flatFilterSegs;
   BimDoc.outsideSegs3 = outsideSegs3; BimDoc.intersectSegs = intersectSegs;
   const SCHED_NAME = { rooms: 'Room schedule', areas: 'Area schedule', doors: 'Door schedule', windows: 'Window schedule', walls: 'Wall schedule', parts: 'Part schedule', floors: 'Floor/ceiling/roof schedule', columns: 'Column schedule', stairs: 'Stair schedule' };

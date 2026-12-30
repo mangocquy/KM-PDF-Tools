@@ -614,3 +614,19 @@ test('scope box trong: cách đều 4 mặt đứng hộp ngoài, Z giữ nguyê
   const D = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(D.scopes.find((s) => s.par === o.id).par, o.id);
   d.removeScope(o.id); assert.equal(d.scopes.some((s) => s.id === i.id), false);
 });
+
+test('Manage: design options, selection sets, ids, warnings, units, shared params, round-trip', () => {
+  const d = oneLevel(); const g = d.groups[0];
+  const w1 = d.addWall([0, 0], [4000, 0], g.id), w2 = d.addWall([0, 3000], [4000, 3000], g.id);
+  const st = d.doptAddSet(), o1 = st.options[0], o2 = d.doptAddOption(st.id);
+  d.doptAssign(['w' + w2.id], o2.id); assert.equal(d.doptKeys(o2.id).length, 1);
+  assert.equal(d.doptVisible(o2.id), false); d.doptSetActive(st.id, o2.id); assert.equal(d.doptVisible(o2.id), true);
+  assert.equal(d.doptDeleteOption(st.id, o1.id), false, 'không xóa option chính');
+  d.doptSetPrimary(st.id, o2.id); d.doptAccept(st.id); assert.equal(d.mng.dopts.sets.length, 0); assert.ok(d.wall(w2.id) && !d.wall(w2.id).dopt);
+  assert.equal(d.selSave('A', ['w' + w1.id, 'w' + w2.id]), true); assert.deepEqual(d.selLoad('A'), ['w' + w1.id, 'w' + w2.id]);
+  assert.equal(d.selRename('A', 'B'), true); assert.equal(d.selDelete('B'), true);
+  const r = d.parseIds('w' + w1.id + ' ' + w2.id + ' zz'); assert.equal(r.ok.length, 2); assert.deepEqual(r.bad, ['zz']);
+  assert.ok(Array.isArray(d.warnings()));
+  const back = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.deepEqual(back.mng.units, d.mng.units);
+  const txt = d.sharedToText(); assert.equal(typeof txt, 'string');
+});
