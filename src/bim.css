@@ -534,3 +534,4 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .rtab[data-rtab="analyze"] .rp,.rtab[data-rtab="massing"] .rp{padding:0 4px}
 .rtab[data-rtab="analyze"] .rp:not([data-pl]) .bb,.rtab[data-rtab="massing"] .rp:not([data-pl]) .bb{max-width:68px}
 .rtab[data-rtab="analyze"] .rp.wide:not([data-pl]) .bb{max-width:100px}
+.ribbon{height:114px;min-height:114px;max-height:114px}
