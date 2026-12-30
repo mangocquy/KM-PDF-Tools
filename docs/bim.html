@@ -6495,11 +6495,18 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function fitRibbon() {
     const rb = $('#ribbon'), pane = rb && rb.querySelector('.rtab.on'); if (!pane || !rb.clientWidth) return;
     const ps = [...pane.querySelectorAll('.rp')]; for (const q of ps) q.removeAttribute('data-pl');
-    const over = () => pane.scrollWidth > rb.clientWidth + 1; if (!over()) return;
+    if (pane.scrollHeight > rb.clientHeight + 2 && !fitRibbon.lk) { fitRibbon.lk = 1; setTimeout(() => { lockRibbonH(); fitRibbon.lk = 0; }, 0); } const over = () => pane.scrollWidth > rb.clientWidth + 1; if (!over()) return;
     const info = ps.map((q) => ({ q, w: q.offsetWidth, n: q.querySelectorAll('.bb').length })).sort((x, y) => y.w - x.w), top = info.reduce((m, i) => (i.n > m.n ? i : m), info[0]); // panel chính (nhiều nút nhất) giữ chữ lâu nhất
     const many = info.filter((i) => i.n >= 3 && i !== top).concat(top.n >= 3 ? [top] : []), few = info.filter((i) => i.n < 3);
     for (const [lv, grp] of [[1, many], [1, few], [2, many], [2, few]]) for (const i of grp) { i.q.dataset.pl = lv; if (!over()) return; }
   }
+  /* chiều cao ribbon tự co theo nội dung cao nhất của mọi tab (nhãn panel luôn hiện đủ, không nhảy khi đổi tab) */
+  function lockRibbonH() {
+    const rb = $('#ribbon'); if (!rb) return; rb.style.height = 'auto'; rb.style.maxHeight = 'none'; let mx = 0; const tabs = $$('.rtab'), cur = tabs.find((x) => x.classList.contains('on'));
+    for (const t of tabs) { const was = t.classList.contains('on'); t.classList.add('on'); for (const o of tabs) if (o !== t) o.classList.remove('on'); mx = Math.max(mx, rb.scrollHeight); if (!was) t.classList.remove('on'); }
+    for (const t of tabs) t.classList.toggle('on', t === cur); const h = Math.max(114, mx + 2); rb.style.height = h + 'px'; rb.style.minHeight = h + 'px'; rb.style.maxHeight = h + 'px';
+  }
+  window.addEventListener('load', () => setTimeout(lockRibbonH, 300)); window.addEventListener('resize', () => { clearTimeout(lockRibbonH.t); lockRibbonH.t = setTimeout(lockRibbonH, 200); });
   const fitSoon = () => { if (fitQ) return; fitQ = requestAnimationFrame(() => { fitQ = 0; fitRibbon(); }); };
   (() => { const rb = $('#ribbon'); if (!rb) return; new MutationObserver(fitSoon).observe(rb, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); new ResizeObserver(fitSoon).observe(rb); window.addEventListener('resize', fitSoon); fitSoon(); })();
   function showTab(id) { S.rt = id; for (const x of $$('.rt')) x.classList.toggle('on', x.dataset.rt === id); for (const x of $$('.rtab')) x.classList.toggle('on', x.dataset.rtab === id); }
