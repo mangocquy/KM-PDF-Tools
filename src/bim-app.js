@@ -178,7 +178,7 @@
   }
   function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
     if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
-    renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
+    silUpdate(); renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
   new ResizeObserver(resize).observe(vp);
 
   function bbox() {
@@ -1145,12 +1145,29 @@
     const keep = MD.flatFilterSegs(segs, fv.vols, fv.u), pos = []; for (const [a, b] of keep) pos.push(a[0] * MM, (a[2] - z0) * MM, -a[1] * MM, b[0] * MM, (b[2] - z0) * MM, -b[1] * MM);
     eg.dispose(); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g;
   }
+  /* nét bao nhìn thấy (silhouette) của mặt cong: đường đứng tại điểm mà mặt bắt đầu quay lưng khỏi camera; tính lại mỗi khung hình */
+  const silList = [], on0 = () => false;
+  function silAdd(poly, z0, z1, em, on) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(poly.length * 6), 3)); g.setDrawRange(0, 0); const ln = new T.LineSegments(g, em); ln.frustumCulled = false; ln.renderOrder = 1; wallsGroup.add(ln); silList.push({ poly, z0, z1, ln, on }); }
+  function silUpdate() {
+    if (S.view !== '3d') return; const cx = cam.position.x / MM, cy = -cam.position.z / MM, vis0 = edgesOn();
+    for (let k = silList.length - 1; k >= 0; k--) {
+      const e = silList[k]; if (e.ln.parent !== wallsGroup) { silList.splice(k, 1); continue; }
+      const P = e.poly, n = P.length, pos = e.ln.geometry.attributes.position; let ar = 0; for (let i = 0; i < n; i++) { const p = P[i], q = P[(i + 1) % n]; ar += p[0] * q[1] - q[0] * p[1]; } const sg = ar >= 0 ? 1 : -1; let m = 0;
+      const nrm = (p, q) => { const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / L * sg, -(q[0] - p[0]) / L * sg]; };
+      for (let i = 0; i < n && (vis0 || e.on); i++) {
+        const v = P[i], pv = P[(i + n - 1) % n], nx = P[(i + 1) % n], n1 = nrm(pv, v), n2 = nrm(v, nx), turn = n1[0] * n2[0] + n1[1] * n2[1]; if (turn < Math.cos(25 * Math.PI / 180)) continue; /* góc gấp đã có nét thường */
+        const f1 = n1[0] * (cx - v[0]) + n1[1] * (cy - v[1]), f2 = n2[0] * (cx - v[0]) + n2[1] * (cy - v[1]); if (f1 * f2 >= 0) continue;
+        pos.setXYZ(m++, v[0] * MM, e.z0 * MM + 0.003, -v[1] * MM); pos.setXYZ(m++, v[0] * MM, e.z1 * MM, -v[1] * MM);
+      }
+      pos.needsUpdate = true; e.ln.geometry.setDrawRange(0, m); e.ln.visible = m > 0;
+    }
+  }
   const SEL_BLUE = 0x7ea6ee;
   function addSolid(poly, z0, z1, color, mud, eud, on, rise, holes, fv, cuts) {
     const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); if (fv) { mm.transparent = false; mm.opacity = 1; } else { mm.transparent = true; mm.opacity = 0.82; } } /* chọn đối tượng → tô xanh kiểu Revit (hơi trong) cho mọi loại đối tượng */ wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
-    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); { const ww = doc.wall(eud.wid); if (ww && ww.attTop) eg1 = orthoEdges(eg1, ww, z0); } } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); return mesh;
+    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); { const ww = doc.wall(eud.wid); if (ww && ww.attTop) eg1 = orthoEdges(eg1, ww, z0); } } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); if (poly.length >= 8 && !on0(on)) silAdd(poly, z0, z1, em, on); return mesh;
   }
   /* tường gắn đỉnh vào mái dốc: vẽ đường giao giữa mặt tường và mặt dưới mái (cả hai mặt tường) */
   function roofContactLines(w, on) {
