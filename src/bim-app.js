@@ -647,7 +647,7 @@
     if (vis('shafts')) for (const s of doc.shafts) { const a = doc.level(s.base).elev, b = doc.level(s.top).elev, z = doc.level(S.planLevel).elev; if (z < Math.min(a, b) - 1 || z > Math.max(a, b) + 1) continue; const P = s.pts.map(sp2), q = P.map(fx).join('L'); h += '<g class="shf' + eCls('g' + s.id) + '"><path d="M' + q + 'Z' + P.map((p, i) => (i < 2 ? 'M' + fx(p) + 'L' + fx(P[(i + 2) % P.length]) : '')).join('') + '"/></g>'; }
     if (vis('curtains')) for (const t of doc.curtains.filter(on)) { const cb = doc.curtainBoxes(t), n = [-cb.u[1], cb.u[0]], pp = (s, d) => sp2([t.a[0] + cb.u[0] * s + n[0] * d, t.a[1] + cb.u[1] * s + n[1] * d]); let d = 'M' + fx(pp(0, -50)) + 'L' + fx(pp(cb.L, -50)) + 'M' + fx(pp(0, 50)) + 'L' + fx(pp(cb.L, 50)); if (t.mull) for (const b of cb.boxes) if (!b.glass && b.s1 - b.s0 < cb.L) { const s = (b.s0 + b.s1) / 2; d += 'M' + fx(pp(s, -50)) + 'L' + fx(pp(s, 50)); } h += '<g class="cur' + eCls('v' + t.id) + '"><path d="' + d + '"/></g>'; }
     if ((S.tool === 'face' || S.tool === 'dormer') && S.curP) { const hf = openHostAt(S.curRaw || S.curP); if (hf) h += '<g class="shf"><path d="M' + hf.pts.map(sp2).map(fx).join('L') + 'Z" style="stroke:#06b6d4;stroke-width:3;fill:none"/></g>'; }
-    if (S.tool === 'shaft' && S.shp && S.curP) { const a = S.shp, b = S.curP; h += '<g class="shf"><path d="M' + [a, [b[0], a[1]], b, [a[0], b[1]]].map(sp2).map(fx).join('L') + 'Z"/></g>'; }
+    if (S.tool === 'shaft' && S.shp && S.curP) { const a = S.shp, b = S.curP; let P = [a, [b[0], a[1]], b, [a[0], b[1]]]; if (S.shm === 'polygon' || S.shm === 'circle' || S.shm === 'ellipse') { const sp = S.shpts || [], need = S.shm === 'ellipse' ? 3 : 2, sh = shapePoints(S.shm, sp.slice(0, need - 1).concat(sp.length < need - 1 ? [b] : []), b); P = sh && sh.points.length > 1 ? sh.points : [a, b]; } h += '<g class="shf"><path d="M' + P.map(sp2).map(fx).join('L') + 'Z"/></g>'; }
     if (S.tool === 'curtain' && S.cup && S.curP) h += '<g class="cur"><path d="M' + fx(sp2(S.cup)) + 'L' + fx(sp2(S.curP)) + '"/></g>';
     if (vis('comps')) for (const c of doc.comps.filter(on)) h += '<g class="cmp' + eCls('k' + c.id) + '"><path class="pl" style="' + (isShd() ? 'fill:' + c.color + ';fill-opacity:.35' : 'fill:none') + '" d="M' + doc.compOutline(c).map(sp2).map(fx).join('L') + 'Z' + doc.compParts(c).map((q) => 'M' + q.poly.map(sp2).map(fx).join('L') + 'Z').join('') + '"/></g>';
     if (vis('mlines')) for (const m of doc.mlines.filter(on)) h += '<g class="mln' + eCls('l' + m.id) + '"><path d="M' + fx(sp2(m.a)) + 'L' + fx(sp2(m.b)) + '" style="stroke:' + mlStyleCss(m, eCls('l' + m.id)) + '"/></g>';
@@ -1991,6 +1991,11 @@
     }
     if (S.tool === 'shaft' || S.tool === 'curtain') {
       if (S.view !== 'plan') return toast('Draw in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), key = S.tool === 'shaft' ? 'shp' : 'cup';
+      if (S.tool === 'shaft' && (S.shm === 'polygon' || S.shm === 'circle' || S.shm === 'ellipse')) {
+        if (!S.shp) S.shpts = []; S.shpts = S.shpts || []; const need = S.shm === 'ellipse' ? 3 : 2; S.shpts.push(sn.p.slice()); S.shp = S.shpts[0]; if (S.shpts.length < need) { redraw(); return; }
+        const sh = shapePoints(S.shm, S.shpts.slice(0, need - 1), sn.p); S.shpts = []; S.shp = null; let ok2 = false;
+        if (sh && sh.points.length > 2) commit(() => { ok2 = !!doc.addShaft(sh.points, { base: S.planLevel, top: S.planLevel, name: S.shname }); }); if (!ok2) toast('Too small.', 'err'); redraw(); return;
+      }
       if (!S[key]) { S[key] = sn.p; redraw(); return; } const a0 = S[key]; S[key] = null; let ok = false;
       commit(() => { ok = S.tool === 'shaft' ? !!doc.addShaft([a0, [sn.p[0], a0[1]], sn.p, [a0[0], sn.p[1]]], { base: S.planLevel, top: S.planLevel, name: S.shname }) : !!doc.addCurtain(a0, sn.p, { base: S.planLevel }); }); if (!ok) toast('Too small.', 'err'); return;
     }
@@ -2571,7 +2576,7 @@
   function setTool(t) { if (t !== 'wallcut') S.wc = null; if (t !== 'face' && t !== 'dormer') S.fsHp = null; if (S.fsH && t !== 'face' && t !== 'dormer') clearFs(); S.ofam = null; if (S.rf && t !== 'rooffp') S.rf = null; if (t === 'grid' && S.view !== 'plan') { toast('Grids can only be drawn in Plan.', 'err'); return; } if (t === 'level' && (S.view === 'plan' || S.view === '3d')) { toast('Elevation can only be drawn in Elevation or Section.', 'err'); return; } disposeGroup(knifeGroup); if ((S.tool === 'door' || S.tool === 'window') && !(t === 'door' || t === 'window')) { S.og = null; disposeGroup(ghostGroup); } if (t !== 'select') { S.lastTool = t; S.recent = [t].concat((S.recent || []).filter((x) => x !== t)).slice(0, 8); } S.owallop = false; if (S.tool !== t) endDraft(); S.tool = t; S.emv = null; if (t !== 'select' && t !== 'move' && t !== 'copy' && t !== 'pickhost') S.esel = null; if (t !== 'floor') S.fp = null; if (t !== 'floor') S.fsub = null; if (t !== 'sep') S.sp = null; S.np = null; S.rg = null; S.mp = null; S.alr = null; S.alh = null; S.al3 = null; S.al3h = null; S.al3k = null; clearAl3(); disposeGroup(mvOv); S.emv = null; S.alTab = 0; S.mlp = null; S.rfp = null; S.rprev = null; if (t !== 'stair') S.stp = null; if (t !== 'railing') S.rp = null; S.og = null; S.cprev = null; if (t !== 'level') S.lghost = null; if (t !== 'wall' && t !== 'grid') { ghost(null); hideMarks(); S.snap = null; } if (S.tool !== 'paste' && t === 'paste') { S.curP = null; } if (t !== 'select' && t !== 'move' && t !== 'copy') { S.gsel = null; S.dsel = null; } if (t !== 'section') S.secp = null; if (t !== 'scope') S.scp = null; if ((t === 'section' || t === 'scope') && S.view !== 'plan') setView('plan'); canvas.style.cursor = t === 'move' ? 'move' : toolCursor(t) || (['rooffp', 'wall', 'grid', 'dim', 'move', 'copy', 'paste', 'door', 'window', 'column', 'floor', 'section', 'scope'].includes(t) ? 'crosshair' : 'default'); if (t === 'grid' || t === 'dim' || t === 'door' || t === 'window' || t === 'column') { S.sel = []; rebuild(); } if ((t === 'floor' || t === 'dim') && S.view !== 'plan') setView('plan'); syncTools(); renderAll(); }
 
   /* ===== Opening → Wall (Revit Wall Opening): chọn tường (hover sáng) → vẽ tự do trên mặt tường → Finish ===== */
-  const WCV = { rect: 'Rectangle', line: 'Line', circle: 'Circle' };
+  const WCV = { rect: 'Rectangle', line: 'Line', circle: 'Circle', polygon: 'Polygon', arc: 'Arc', ellipse: 'Ellipse: click the center, the end of one axis, then the other axis', pellipse: 'Partial Ellipse' };
   function wcStart() {
     if (S.view !== '3d' && S.view !== 'plan') setView('3d'); S.esel = null; S.sel = []; setTool('wallcut'); S.wc = { step: 'pick', wall: null, pts: [], loops: [], mode: 'rect', cur: null }; syncTools(); renderAll();
   }
@@ -2626,7 +2631,7 @@
     if (S.view === 'plan') { const t = wcPlanT(e); if (t === null) return; if (C.pa === null || C.pa === undefined) { C.pa = t; redraw(); return; } if (Math.abs(t - C.pa) < 20) return; const a = Math.min(C.pa, t), b = Math.max(C.pa, t), H = wcFrame(doc.wall(C.wall)).H; let cut = null; commit(() => { cut = doc.addWallCut(C.wall, [[a, 0], [b, 0], [b, Math.min(2000, H)], [a, Math.min(2000, H)]]); }); setTool('select'); if (cut) { setE('h' + cut.id); toast('Wall opening created (door-size, 2000 high). Open 3D and select it to edit the shape.', 'ok'); } return; }
     const q = wcPoint(e); if (!q) return; const f = wcFrame(doc.wall(C.wall));
     if (C.mode === 'line') { if (C.pts.length >= 3) { const a = wcScr(doc.wall(C.wall), f, C.pts[0]), b = wcScr(doc.wall(C.wall), f, q); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 9) { C.loops.push(C.pts); C.pts = []; redraw(); return; } } if (C.pts.length && C.pts[C.pts.length - 1][0] === q[0] && C.pts[C.pts.length - 1][1] === q[1]) return; C.pts.push(q); }
-    else if (C.mode === 'arc') { if (C.pts.length < 2) { if (!C.pts.length || Math.hypot(C.pts[0][0] - q[0], C.pts[0][1] - q[1]) > 5) C.pts.push(q); } else { const sh = shapePoints('arc', C.pts, q); if (sh && sh.points.length > 2 && Math.abs(shoelaceA(sh.points)) >= 1) C.loops.push(sh.points); C.pts = []; } }
+    else if (C.mode === 'arc' || C.mode === 'ellipse' || C.mode === 'pellipse') { if (C.pts.length < 2) { if (!C.pts.length || Math.hypot(C.pts[0][0] - q[0], C.pts[0][1] - q[1]) > 5) C.pts.push(q); } else { const sh = shapePoints(C.mode, C.pts, q); if (sh && sh.points.length > 2 && Math.abs(shoelaceA(sh.points)) >= 1) C.loops.push(sh.points); C.pts = []; } }
     else { if (!C.pts.length) C.pts = [q]; else { const lp = wcShape(C.pts[0], q); if (Math.abs(shoelaceA(lp)) < 1) return; C.loops.push(lp); C.pts = []; } }
     redraw();
   }
@@ -2642,8 +2647,8 @@
     for (const l of C.loops) h += '<path d="M' + l.map(F).join('L') + 'Z" fill="rgba(60,120,255,.18)" stroke="#e8317a" stroke-width="2"/>';
     let pts = C.pts.slice(); if (C.cur && pts.length) { if (C.mode === 'line') pts.push(C.cur); }
     if (C.mode === 'line' && pts.length > 1) { h += '<path d="M' + pts.map(F).join('L') + '" fill="none" stroke="#e8317a" stroke-width="2"/>'; for (let i = 0; i + 1 < pts.length; i++) h += lab(pts[i], pts[i + 1]); }
-    if (C.mode === 'arc' && C.pts.length && C.cur) { const sh = shapePoints('arc', C.pts, C.cur); h += '<path d="M' + sh.points.map(F).join('L') + (C.pts.length >= 2 ? 'Z' : '') + '" fill="rgba(60,120,255,.12)" stroke="#e8317a" stroke-width="2"/>'; }
-    if (C.mode !== 'line' && C.mode !== 'arc' && C.pts.length && C.cur) { const lp = wcShape(C.pts[0], C.cur); h += '<path d="M' + lp.map(F).join('L') + 'Z" fill="rgba(60,120,255,.12)" stroke="#e8317a" stroke-width="2"/>'; if (C.mode === 'rect') for (let i = 0; i < 4; i++) h += lab(lp[i], lp[(i + 1) % 4]); }
+    if ((C.mode === 'arc' || C.mode === 'ellipse' || C.mode === 'pellipse') && C.pts.length && C.cur) { const sh = shapePoints(C.mode, C.pts, C.cur); if (sh) h += '<path d="M' + sh.points.map(F).join('L') + (C.pts.length >= 2 ? 'Z' : '') + '" fill="rgba(60,120,255,.12)" stroke="#e8317a" stroke-width="2"/>'; }
+    if (C.mode !== 'line' && C.mode !== 'arc' && C.mode !== 'ellipse' && C.mode !== 'pellipse' && C.pts.length && C.cur) { const lp = wcShape(C.pts[0], C.cur); h += '<path d="M' + lp.map(F).join('L') + 'Z" fill="rgba(60,120,255,.12)" stroke="#e8317a" stroke-width="2"/>'; if (C.mode === 'rect') for (let i = 0; i < 4; i++) h += lab(lp[i], lp[(i + 1) % 4]); }
     for (const q of C.pts) { const a = P(q); h += '<circle cx="' + a[0].toFixed(1) + '" cy="' + a[1].toFixed(1) + '" r="3.5" fill="#e8317a"/>'; }
     return h;
   }
@@ -3316,7 +3321,8 @@
       { label: 'Work Plane', btns: [soon('Set', 'wpset', true, 'Set work plane: not available yet'), soon('Show', 'wpshow', true, 'Show work plane: not available yet'), Object.assign({}, I.ref, { label: 'Ref Plane', big: true }), soon('Viewer', 'wpviewer', true, 'Viewer: not available yet')] },
       { label: 'Tools', btns: [soon('Align Eaves', 'm_align', true, 'Align Eaves: not available yet'), { stack: [soon('Adjust Height', 'm_move', false), soon('Adjust Overhang', 'm_move', false)] }] }];
     CTX.fplace.panels = [CTX_SEL, galPanel(Object.assign(mk2((k) => ({ fshape: k === 'line' ? 'poly' : k })), { pick: { cmd: 'floorFromWalls', label: 'Pick Walls', title: 'Pick Walls: create a floor from the selected wall loop' } }))];
-    CTX.wcut.panels = [CTX.wcut.panels[0], galPanel(mk((k) => ({ cmd: 'wc' + k })))];
+    CTX.cplace = { label: 'Modify | Place', get panels() { return S.tool === 'shaft' ? [CTX_SEL, ...MODSTD(), galPanel(Object.fromEntries(['rect', 'polygon', 'circle', 'ellipse'].map((k) => [k, { cmd: 'shm' + k }])))] : [CTX_SEL, ...MODSTD()]; } };
+    CTX.wcut.panels = [CTX.wcut.panels[0], galPanel(Object.fromEntries(['line', 'rect', 'polygon', 'circle', 'arc', 'ellipse', 'pellipse'].map((k) => [k, { cmd: 'wc' + k }])))];
     CTX.ofp.panels = [CTX.ofp.panels[0], CTX.ofp.panels[1], galPanel(Object.assign(mk2((k) => ({ rfm: k })), { pick: { rfm: 'walls', label: 'Pick Walls', title: 'Pick Walls: click a wall edge' } }))];
     { const dr = CTX.rfp.panels.findIndex((q) => q.label === 'Draw'), arrB = CTX.rfp.panels[dr].btns[0].stack[1]; CTX.rfp.panels[dr] = galPanel(Object.assign(mk2((k) => ({ rfm: k })), { pick: { rfm: 'walls', label: 'Pick Walls', title: 'Pick Walls: click a wall edge' } }), { stack: [arrB] }); }
     CTX.gplace.panels = [CTX_SEL, galPanel({ line: { gshape: 'line', title: 'Line: click the start point, then the end point' }, arc: { gshape: 'arc', title: 'Arc: click the start point, end point, then a point on the arc' }, pick: { gshape: 'pick', title: 'Pick Lines: click a wall to create a grid along its centerline' } })];
@@ -3403,6 +3409,7 @@
     for (const b of $$('[data-dkshape]')) b.classList.toggle('on', b.dataset.dkshape === S.tool + ':' + dkOf(S.tool).shape);
     for (const b of $$('[data-fshape]')) b.classList.toggle('on', b.dataset.fshape === S.fshape);
     for (const b of $$('[data-rfm]')) b.classList.toggle('on', !!S.rf && b.dataset.rfm === S.rf.mode);
+    for (const b of $$('.rp.gal [data-cmd^=shm]')) b.classList.toggle('on', b.dataset.cmd === 'shm' + (S.shm || 'rect'));
     for (const b of $$('.rp.gal [data-cmd^=wc]')) b.classList.toggle('on', !!S.wc && b.dataset.cmd === 'wc' + S.wc.mode);
     $('#stHint').textContent = S.tool === 'wall' && S.shape !== 'line' ? (SHINT[S.shape] ? SHINT[S.shape][S.sp ? Math.min(S.sp.length, 2) : 0] + ' · Esc / right-click: cancel' : { rect: S.sp ? 'Click the opposite corner' : 'Click the first corner of the rectangle', polygon: S.sp ? 'Click a vertex (sets radius and direction)' : 'Click the polygon center (' + S.sides + ' sides)', circle: S.sp ? 'Click to choose the radius' : 'Click the circle center', arc: S.sp ? (S.sp.length === 1 ? 'Click the arc end point' : 'Click a point on the arc') : 'Click the arc start point' }[S.shape] + ' · Esc / right-click: cancel') : S.tool === 'wall' ? (S.draft ? 'Click the next point · type a number (mm) + Enter to set exact length · Enter / right-click / Esc to finish · Angle snaps every 1° · Shift: lock 0°/90°' : 'Click to set the wall start point · Alt: snapping off') : 'Click to select a wall · Ctrl/Shift: add to selection · Delete: delete · right-drag: orbit · middle-drag: pan';
     $('#hint').textContent = S.tool === 'move' ? 'MOVE' : S.tool === 'copy' ? 'COPY' : S.tool === 'paste' ? 'PASTE' : S.tool === 'dim' ? 'PLACE DIMENSION' : S.tool === 'wall' ? 'PLACE WALL' : S.tool === 'grid' ? 'PLACE GRID' : '';
@@ -3756,7 +3763,7 @@
     } else if (S.tool === 'cgrid' || S.tool === 'cmull') {
       h += etype('Curtain wall', 'curtain', S.tool === 'cgrid' ? 'Curtain grid' : 'Mullion') + '<p class="hintp">' + (S.tool === 'cgrid' ? 'Click on a curtain wall in Plan to add a mullion at that position.' : 'Click near a mullion to remove/restore it.') + ' Add horizontal grids in the curtain wall properties.</p>';
     } else if (S.tool === 'shaft') {
-      h += etype('Shaft', 'shaft', 'Drawing') + psec('Drawing', prow('Bottom level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">Click 2 opposite corners of the shaft rectangle; the shaft cuts the floor of the current level. Change the top level in properties to cut through several levels.</p>';
+      h += etype('Shaft', 'shaft', 'Drawing') + psec('Drawing', prow('Bottom level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">Click 2 opposite corners of the shaft rectangle (or pick Circle, Polygon or Ellipse in the Draw panel); the shaft cuts the floor of the current level. Change the top level in properties to cut through several levels.</p>';
     } else if (S.tool === 'curtain') {
       h += etype('Curtain wall', 'curtain', 'Drawing') + psec('Drawing', prow('Level', esc(doc.level(S.planLevel).name), 'ro')) + '<p class="hintp">Click 2 points to draw a curtain wall (3000 high, 1500×1000 grid; edit in properties).</p>';
     } else if (S.tool === 'comp') {
@@ -4612,7 +4619,8 @@
     if (t.id === 'optRfDef') { if (sl.length) sl.forEach((l) => { l.def = t.checked; }); else R.def = t.checked; } else if (t.id === 'optRfSlope' && num > 0 && num < 80) { if (sl.length) sl.forEach((l) => { l.slope = num; }); else rfDefSlope(num); }
     else if (t.id === 'optRfOv' && Number.isFinite(num)) R.ov = num; else if (t.id === 'optRfExt') R.ext = t.checked; syncRibbon(); renderProps(); redraw();
   });
-  CMD.wcfinish = wcFinish; CMD.wccancel = () => setTool('select'); for (const k of ['line', 'rect', 'polygon', 'circle', 'arc']) CMD['wc' + k] = () => { if (S.wc) { S.wc.mode = k; S.wc.pts = []; syncRibbon(); syncTools(); redraw(); } };
+  CMD.wcfinish = wcFinish; CMD.wccancel = () => setTool('select'); for (const k of ['rect', 'polygon', 'circle', 'ellipse']) CMD['shm' + k] = () => { S.shm = k; S.shpts = []; S.shp = null; syncRibbon(); syncTools(); redraw(); };
+  for (const k of ['line', 'rect', 'polygon', 'circle', 'arc', 'ellipse', 'pellipse']) CMD['wc' + k] = () => { if (S.wc) { S.wc.mode = k; S.wc.pts = []; syncRibbon(); syncTools(); redraw(); } };
   CMD.wjoinA = () => { S.wjoin = 'yes'; syncRibbon(); toast('Auto Join: Join Status = Allow'); };
   /* ===== Massing & Site: Show Mass, Place Mass, 3D Sketch, Model by Face, Label Contours, Graded Region ===== */
   CMD.showMass = () => { S.massOn = S.massOn === false; rebuild(); renderAll(); syncTools(); redraw(); toast(S.massOn ? 'Mass shown.' : 'Mass hidden.'); };
