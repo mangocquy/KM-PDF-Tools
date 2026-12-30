@@ -731,7 +731,7 @@
         const ivs = (t) => { const xs = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[0] <= t) !== (b[0] <= t)) xs.push(a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])); } xs.sort((x, y) => x - y); const r = []; for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > 0.5) r.push([xs[i], xs[i + 1]]); return r; };
         for (const q of cur) {
           const ta = q.fa * L, tb = q.fb * L; if (tb <= tmin + 0.01 || ta >= tmax - 0.01) { out.push(q); continue; }
-          const br = [ta, tb]; for (const p of P) if (p[0] > ta + 0.01 && p[0] < tb - 0.01) br.push(p[0]); const lo0 = Math.max(ta, tmin), hi0 = Math.min(tb, tmax); for (let t = lo0 + 100; t < hi0 - 1; t += 100) br.push(t); br.sort((x, y) => x - y);
+          const br = [ta, tb]; for (const p of P) if (p[0] > ta + 0.01 && p[0] < tb - 0.01) br.push(p[0]); const lo0 = Math.max(ta, tmin), hi0 = Math.min(tb, tmax); for (let t = lo0 + 100; t < hi0 - 1; t += 40) br.push(t); br.sort((x, y) => x - y);
           const strips = []; for (let i = 0; i + 1 < br.length; i++) { const a = br[i], b = br[i + 1]; if (b - a < 0.01) continue; const mid = (a + b) / 2, rem = []; let z = q.z0; const iv = mid > tmin && mid < tmax ? ivs(mid) : [];
             for (const [x0, x1] of iv) { if (x0 > z + 0.5) rem.push([z, Math.min(x0, q.z1)]); z = Math.max(z, x1); } if (q.z1 > z + 0.5) rem.push([z, q.z1]); const key = rem.map((r) => r[0].toFixed(0) + ':' + r[1].toFixed(0)).join('|');
             const last = strips[strips.length - 1]; if (last && last.key === key && Math.abs(last.b - a) < 0.02) last.b = b; else strips.push({ a, b, rem: rem.filter((r) => r[1] - r[0] > 0.5), key }); }

@@ -1618,7 +1618,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const ivs = (t) => { const xs = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[0] <= t) !== (b[0] <= t)) xs.push(a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])); } xs.sort((x, y) => x - y); const r = []; for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] > 0.5) r.push([xs[i], xs[i + 1]]); return r; };
         for (const q of cur) {
           const ta = q.fa * L, tb = q.fb * L; if (tb <= tmin + 0.01 || ta >= tmax - 0.01) { out.push(q); continue; }
-          const br = [ta, tb]; for (const p of P) if (p[0] > ta + 0.01 && p[0] < tb - 0.01) br.push(p[0]); const lo0 = Math.max(ta, tmin), hi0 = Math.min(tb, tmax); for (let t = lo0 + 100; t < hi0 - 1; t += 100) br.push(t); br.sort((x, y) => x - y);
+          const br = [ta, tb]; for (const p of P) if (p[0] > ta + 0.01 && p[0] < tb - 0.01) br.push(p[0]); const lo0 = Math.max(ta, tmin), hi0 = Math.min(tb, tmax); for (let t = lo0 + 100; t < hi0 - 1; t += 40) br.push(t); br.sort((x, y) => x - y);
           const strips = []; for (let i = 0; i + 1 < br.length; i++) { const a = br[i], b = br[i + 1]; if (b - a < 0.01) continue; const mid = (a + b) / 2, rem = []; let z = q.z0; const iv = mid > tmin && mid < tmax ? ivs(mid) : [];
             for (const [x0, x1] of iv) { if (x0 > z + 0.5) rem.push([z, Math.min(x0, q.z1)]); z = Math.max(z, x1); } if (q.z1 > z + 0.5) rem.push([z, q.z1]); const key = rem.map((r) => r[0].toFixed(0) + ':' + r[1].toFixed(0)).join('|');
             const last = strips[strips.length - 1]; if (last && last.key === key && Math.abs(last.b - a) < 0.02) last.b = b; else strips.push({ a, b, rem: rem.filter((r) => r[1] - r[0] > 0.5), key }); }
@@ -6235,6 +6235,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const wcXYZ = (w, f, q) => { const l = wcLoc(w, f, q[0], 0); return [l[0], l[1], f.z0 + q[1]]; };
   function wcHit(W, f) {
     const t = new T.Vector3(); if (!f.arc) { const pl = new T.Plane(new T.Vector3(-f.u[1], 0, -f.u[0]), 0); pl.constant = -pl.normal.dot(new T.Vector3(W.a[0] * MM, 0, -W.a[1] * MM)); return raycaster.ray.intersectPlane(pl, t) ? t : null; }
+    if (f.arc.ell) { /* tường elip: đi dọc tia trong mặt bằng, tìm chỗ tia cắt đường tim elip (đổi dấu hàm ẩn) rồi chia đôi */
+      const E = f.arc.ell, o = raycaster.ray.origin, d = raycaster.ray.direction, ox = o.x / MM, oy = -o.z / MM, dx = d.x, dy = -d.z, A = Math.hypot(dx, dy); if (A < 1e-9) return null;
+      const g = (s) => { const x = ox + dx * s - E.c[0], y = oy + dy * s - E.c[1], a = x * E.u[0] + y * E.u[1], b = x * E.v[0] + y * E.v[1]; return (a / E.ra) ** 2 + (b / E.rb) ** 2 - 1; };
+      const sMax = (Math.hypot(ox - E.c[0], oy - E.c[1]) + 2 * Math.max(E.ra, E.rb)) / A, N = 1200; let s0 = 0, g0 = g(0);
+      for (let i = 1; i <= N; i++) { const s1 = sMax * i / N, g1 = g(s1); if ((g0 < 0) !== (g1 < 0)) { let lo = s0, hi = s1; for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if ((g(lo) < 0) === (g(m) < 0)) lo = m; else hi = m; } const sv = (lo + hi) / 2, px = ox + dx * sv, py = oy + dy * sv, tt = doc.tOnWall(W, [px, py]), ll = wcLoc(W, f, tt, 0); if (Math.hypot(ll[0] - px, ll[1] - py) < 2000) { t.set(px * MM, (o.y / MM + d.y * sv) * MM, -py * MM); return t; } } s0 = s1; g0 = g1; }
+      return null;
+    }
     const o = raycaster.ray.origin, d = raycaster.ray.direction, C = f.arc.c, ox = o.x / MM - C[0], oy = -o.z / MM - C[1], dx = d.x, dy = -d.z, A = dx * dx + dy * dy; if (A < 1e-12) return null;
     const B = 2 * (ox * dx + oy * dy), D = B * B - 4 * A * (ox * ox + oy * oy - f.arc.r * f.arc.r); if (D < 0) return null; const sq = Math.sqrt(D), cand = [(-B - sq) / (2 * A), (-B + sq) / (2 * A)].filter((x) => x > 0).sort((x, y) => x - y);
     for (const sv of cand) { const px = o.x / MM + d.x * sv, py = -o.z / MM + dy * sv, tt = doc.tOnWall(W, [px, py]), ll = wcLoc(W, f, tt, 0); if (Math.hypot(ll[0] - px, ll[1] - py) < 2000) { t.set(px * MM, (o.y / MM + d.y * sv) * MM, -py * MM); return t; } } return null;
@@ -6276,7 +6283,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   function wcClick(e) {
     const C = S.wc; if (!C) return;
-    if (C.step === 'pick') { if (S.hoverW === null || !doc.wall(S.hoverW)) return toast('Hover a wall (drawn with the Wall tool) and click it.', 'err'); if (doc.wall(S.hoverW).sme) return toast('Wall Opening (free sketch) is not supported on ellipse walls yet. Use Door / Window, which place along the arc length.', 'err'); C.wall = S.hoverW; C.step = 'draw'; C.pa = null; S.sel = [C.wall]; S.hoverW = null; syncTools(); rebuild(); renderAll(); return; }
+    if (C.step === 'pick') { if (S.hoverW === null || !doc.wall(S.hoverW)) return toast('Hover a wall (drawn with the Wall tool) and click it.', 'err'); C.wall = S.hoverW; C.step = 'draw'; C.pa = null; S.sel = [C.wall]; S.hoverW = null; syncTools(); rebuild(); renderAll(); return; }
     if (S.view === 'plan') { const t = wcPlanT(e); if (t === null) return; if (C.pa === null || C.pa === undefined) { C.pa = t; redraw(); return; } if (Math.abs(t - C.pa) < 20) return; const a = Math.min(C.pa, t), b = Math.max(C.pa, t), H = wcFrame(doc.wall(C.wall)).H; let cut = null; commit(() => { cut = doc.addWallCut(C.wall, [[a, 0], [b, 0], [b, Math.min(2000, H)], [a, Math.min(2000, H)]]); }); setTool('select'); if (cut) { setE('h' + cut.id); toast('Wall opening created (door-size, 2000 high). Open 3D and select it to edit the shape.', 'ok'); } return; }
     const q = wcPoint(e); if (!q) return; const f = wcFrame(doc.wall(C.wall));
     if (C.mode === 'line') { if (C.pts.length >= 3) { const a = wcScr(doc.wall(C.wall), f, C.pts[0]), b = wcScr(doc.wall(C.wall), f, q); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 9) { C.loops.push(C.pts); C.pts = []; redraw(); return; } } if (C.pts.length && C.pts[C.pts.length - 1][0] === q[0] && C.pts[C.pts.length - 1][1] === q[1]) return; C.pts.push(q); }
