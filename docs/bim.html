@@ -309,9 +309,9 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
 #planSvg g.crp.lock .crb{stroke:#b58cff}
 #planSvg g.crp .acb{fill:none;stroke:#3fd06a;stroke-opacity:.6;stroke-width:1;stroke-dasharray:2 4}
 #planSvg g.crp .crg{fill:#e2e5ed;stroke:#3fd06a;stroke-width:1.5}
-#planSvg g.scp .scb{fill:none;stroke:#b58cff;stroke-width:1.2;stroke-dasharray:9 3 2 3}
+#planSvg g.scp .scb{fill:none;stroke:#003bbd;stroke-width:1.2;stroke-dasharray:10 8}
 #planSvg g.scp.ghost .scb{stroke-opacity:.65}
-#planSvg g.scp text{fill:#b58cff;stroke:none;font:11px Arial,sans-serif}
+#planSvg g.scp text{fill:#003bbd;stroke:none;font:11px Arial,sans-serif}
 .pbtn{width:100%;box-sizing:border-box;background:#ccd3e0;color:inherit;border:1px solid #a7b4ca;border-radius:3px;padding:2px 6px;font-size:12px;cursor:pointer;text-align:left}.pbtn:hover{border-color:#6aa6ff}
 .svt th,.svt td{border:1px solid #a7b4ca;padding:3px 6px;font-size:12px;text-align:left}.svt th{background:#ccd3e0}
 #scModal input,#svModal select{color:#eeeeee;background:#000000}
@@ -3654,7 +3654,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (const sb of doc.scopes) {
       if (!doc.scopeVisible(sb.id, '3d') && S.scsel !== sb.id) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, yb = (sb.z0 || 0) * MM, y1 = ((sb.z0 || 0) + sb.h) * MM, c = [[x0, yb, z0], [x1, yb, z0], [x1, yb, z1], [x0, yb, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
-      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.hoverS === sb.id ? 0x22c7ff : S.scsel === sb.id ? 0x4da3ff : 0x3fd06a, dashSize: 0.12, gapSize: 0.22, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
+      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.hoverS === sb.id ? 0x22c7ff : S.scsel === sb.id ? 0x4da3ff : 0x003bbd, dashSize: 0.12, gapSize: 0.22, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
     }
   }
   function rebuildGrids() {
