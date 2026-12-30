@@ -3558,7 +3558,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     S.tabs = S.tabs.filter((t) => seen.includes(t)); let i = S.tabs.findIndex((t) => tabKeyEq(t, S.view, S.planLevel));
     if (i < 0) { S.tabs.push({ view: S.view, lv: S.planLevel, cam: null, vv: null }); i = S.tabs.length - 1; } S.tab = i;
   }
-  function tabLabel(t) { const base = VIEWS[t.view] || t.view; if (t.view !== 'plan') return base; const l = doc.levels.find((q) => q.id === t.lv); return base + (l ? ' – ' + l.name : ''); }
+  function tabLabel(t) { const base = VIEWS[t.view] || t.view; if (t.view === '3d') { const n = doc.viewProp('3d').name; return n || base; } if (t.view !== 'plan') return base; const l = doc.levels.find((q) => q.id === t.lv); return l ? l.name : base; } /* tên tab = tên trong Project Browser */
   function pinPlanTab() { /* tab Mặt bằng luôn là tab đầu tiên và không đóng được */
     /* mỗi view có tab riêng (mỗi Level một tab mặt bằng); không ghim, chỉ đảm bảo luôn còn ít nhất một tab */
     if (!S.tabs.length) { S.tabs = [{ view: S.view || 'plan', lv: S.planLevel || doc.levels[0].id, cam: null, vv: null }]; S.tab = 0; }
@@ -6781,7 +6781,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const disc = (k, label, subs) => nd(k, label, subs.map((x) => grp(k + x[0], x[1], per(k + x[0] + '_', x[2]))), { dim: 1 });
       return [nd('vroot', 'Views (Discipline)', [
         nd('arch', 'Architectural', [nd('fp', 'Floor Plans (Architectural Plan)', plans, { open: 1 }), grp('fps', 'Floor Plans (Site Plan)', [empty('site', 'Site')]), grp('cp', 'Ceiling Plans (Architectural Ceiling Plan)', per('cp_', 'Architectural')), nd('el', 'Elevations (Building Elevation)', elev, { open: 1 })].concat(sections), { open: 1 }),
-        nd('coor', 'Coordination', [grp('fpw', 'Floor Plans (Working Plan)', per('fpw_', 'Working')), nd('v3', '3D Views', [nd('v3d', '{3D}', [], { leaf: 1, on: S.view === '3d', attr: 'data-v="3d"', txt: '3D' })], { open: 1 })], { open: 1 }),
+        nd('coor', 'Coordination', [grp('fpw', 'Floor Plans (Working Plan)', per('fpw_', 'Working')), nd('v3', '3D Views', [nd('v3d', esc(doc.viewProp('3d').name || '{3D}'), [], { leaf: 1, on: S.view === '3d', attr: 'data-v="3d"', txt: '3D' })], { open: 1 })], { open: 1 }),
         disc('ele', 'Electrical', [['a', 'Floor Plans (Lighting Plan)', 'Lighting'], ['b', 'Floor Plans (Power Plan)', 'Power'], ['c', 'Ceiling Plans (Electrical Ceiling Plan)', 'Lighting']]),
         disc('mec', 'Mechanical', [['a', 'Floor Plans (Mechanical Plan)', 'Mechanical'], ['b', 'Ceiling Plans (Mechanical Ceiling Plan)', 'Mechanical']]),
         disc('plu', 'Plumbing', [['a', 'Floor Plans (Plumbing Plan)', 'Plumbing']]),
@@ -6846,6 +6846,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const ft = e.target.closest('[data-ftype]'); if (ft) return famPlace(ft.dataset.ftype, ft.dataset.ftn);
     const fe = e.target.closest('[data-fedit]'); if (fe) return openFamilyEditor(fe.dataset.fedit);
   });
+  /* đổi tên view ngay trong Project Browser: bấm đúp (hoặc F2 khi đang chọn) */
+  function browserRename(el) {
+    const v = el.dataset.v; if (v !== 'plan' && v !== '3d') return; const lv = el.dataset.lv ? +el.dataset.lv : 0, cur = v === 'plan' ? (doc.levels.find((l) => l.id === lv) || {}).name : (doc.viewProp('3d').name || '{3D}'); if (cur === undefined) return;
+    const inp = document.createElement('input'); inp.type = 'text'; inp.value = cur; inp.style.cssText = 'width:140px;font:inherit;padding:0 3px;border:1px solid #3f6fb5'; el.textContent = ''; el.appendChild(inp); inp.focus(); inp.select(); let fin = false;
+    const end = (ok) => { if (fin) return; fin = true; const n = inp.value.trim(); if (ok && n && n !== cur) { if (v === 'plan') { if (!commit(() => doc.renameLevel(lv, n)) && doc.levels.some((l) => l.id !== lv && l.name === n)) toast('Duplicate view name.', 'err'); } else commit(() => doc.setViewProp('3d', { name: n })); } renderAll(); };
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); }); inp.addEventListener('blur', () => end(true)); inp.addEventListener('click', (e) => e.stopPropagation()); inp.addEventListener('dblclick', (e) => e.stopPropagation());
+  }
+  let bLast = { k: '', t: 0 }; /* nhận bấm đúp tự làm (DOM của browser được vẽ lại sau mỗi lần bấm nên sự kiện dblclick không đến) */
+  $('#browser').addEventListener('click', (e) => { const v = e.target.closest('[data-v]'); if (!v || e.target.tagName === 'INPUT') return; const k = v.dataset.v + ':' + (v.dataset.lv || ''), now = Date.now(); if (bLast.k === k && now - bLast.t < 450) { bLast = { k: '', t: 0 }; setTimeout(() => { const el = document.querySelector('#browser [data-v="' + v.dataset.v + '"]' + (v.dataset.lv ? '[data-lv="' + v.dataset.lv + '"]' : '')); if (el) browserRename(el); }, 0); } else bLast = { k, t: now }; });
+  document.addEventListener('keydown', (e) => { if (e.key === 'F2' && !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) { const el = document.querySelector('#browser [data-v].on, #browser [data-v].sel'); if (el) { e.preventDefault(); browserRename(el); } } });
   function applyGridProp(t) {
     const g = doc.grid(S.gsel); if (!g) return; const k = t.dataset.gp;
     if (k === 'name') { const v = t.value.trim(); if (!v || doc.gridNameTaken(g.id, v)) { toast(v ? 'Grid name "' + v + '" already exists.' : 'Name must not be empty.', 'err'); return renderProps(); } commit(() => { g.name = v; }); return; }
