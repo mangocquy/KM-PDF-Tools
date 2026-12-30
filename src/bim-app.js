@@ -3500,8 +3500,9 @@
   }
   let openMap = {};
   const openDef = (k) => !!openMap[k];
+  const bReal = (n) => (n.leaf ? !!n.attr : n.ch.some(bReal)); /* mục có thành phần thật thì chữ đen, chưa có gì thì xám (tự đổi khi có nội dung) */
   function bRender(n, d, q) {
-    openMap[n.k] = n.open;
+    openMap[n.k] = n.open; n.dim = !bReal(n);
     const txt = (n.txt || n.label).replace(/<[^>]+>/g, '').toLowerCase();
     let kids = n.ch.map((c) => bRender(c, d + 1, q)).join('');
     const hit = q && txt.includes(q);

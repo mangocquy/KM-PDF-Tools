@@ -508,3 +508,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 
 /* thanh Quick Access: icon to hơn 50% */
 .qb{width:39px;height:36px}.qb svg{width:27px;height:27px}.qsep{height:27px}.logo3d svg{width:45px;height:45px}.ttl b{font-size:18px}.ttl span{font-size:14px}
+
+#browser .bn.dim,#browser .bn.dim span{color:#a3abbb !important}#browser .bn.dim .tg{color:#a3abbb;border-color:#b9c0cf}
