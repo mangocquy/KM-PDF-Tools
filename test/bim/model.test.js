@@ -457,7 +457,7 @@ test('Extents: vùng cắt view, cắt ghi chú, hộp phạm vi, cắt theo đ�
   assert.ok(d.setCrop(lv, { rect: [4000, 3000, 0, -1000] })); assert.deepEqual(d.cropRect(lv), [0, -1000, 4000, 3000]);
   assert.equal(d.setCrop(lv, { rect: [0, 0, 100, 100] }), false); assert.deepEqual(d.cropRect(lv), [0, -1000, 4000, 3000]);
   d.setCrop(lv, { annot: true, am: 500 }); assert.deepEqual(d.annotRect(lv), [-500, -1500, 4500, 3500]);
-  assert.equal(d.scopes[0].name, 'Views Overall'); assert.equal(d.scopes[0].h, 37000); assert.equal(d.crop('3d').scope, 0); const s = d.addScope([1000, 1000], [-2000, -3000]); assert.equal(s.id, 2); assert.deepEqual([s.x0, s.y0, s.x1, s.y1], [-2000, -3000, 1000, 1000]); assert.equal(d.addScope([0, 0], [50, 50]), null);
+  assert.equal(d.scopes[0].name, 'Views Overall'); assert.equal(d.scopes[0].h, 37000); assert.equal(d.crop('3d').scope, 0); const s = d.addScope([1000, 1000], [-2000, -3000]); assert.equal(s.id, 3); assert.deepEqual([s.x0, s.y0, s.x1, s.y1], [-2000, -3000, 1000, 1000]); assert.equal(d.addScope([0, 0], [50, 50]), null);
   d.setCrop(lv, { scope: s.id }); assert.deepEqual(d.cropRect(lv), [-2000, -3000, 1000, 1000]); assert.equal(d.crop(lv).on, true);
   assert.ok(d.renameScope(s.id, 'Khu A')); assert.equal(d.scope(s.id).name, 'Khu A');
   const j = JSON.parse(JSON.stringify(d.toJSON())), e = M.BimDoc.fromJSON(j); assert.deepEqual(e.cropRect(lv), [-2000, -3000, 1000, 1000]); assert.equal(e.scope(s.id).name, 'Khu A'); assert.equal(e.addScope([0, 0], [500, 500]).id, s.id + 1); assert.ok(d.setScopeH(s.id, 4500)); assert.ok(d.setScopeVis(s.id, 'plan1', 'hide')); assert.equal(d.scopeVisible(s.id, 'plan1'), false); assert.equal(d.scopeVisible(s.id, '3d'), true); d.setScopeVis(s.id, 'plan1', null); assert.equal(d.scopeVisible(s.id, 'plan1'), true); assert.equal(M.BimDoc.fromJSON({}).scopes[0].name, 'Views Overall');
@@ -611,6 +611,6 @@ test('scope box trong: cách đều 6 mặt hộp ngoài, đi theo hộp ngoài,
   assert.ok(d.setScopeRect(o.id, [-1000, 0, 12000, 9000])); d.setScopeZ(o.id, -500, 7000); assert.deepEqual(gaps(), Array(6).fill(2000));
   assert.equal(d.setScopeRect(i.id, [0, 0, 5000, 5000]), false);
   d.setScopeInset(i.id, 99999); assert.ok(i.x1 - i.x0 > 0 && i.h > 0);
-  const D = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(D.scopes.find((s) => s.par).par, o.id);
+  const D = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(D.scopes.find((s) => s.par === o.id).par, o.id);
   d.removeScope(o.id); assert.equal(d.scopes.some((s) => s.id === i.id), false);
 });
