@@ -521,3 +521,4 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .mgli{padding:3px 6px;cursor:pointer}.mgli:hover{background:#e6eefb}.mgli.on{background:#cfe0fa}
 .mgh{background:var(--bg2,#eef0f4);font-weight:600;padding:3px 6px}
 .mgchk{display:block;margin:3px 0}.mut{color:#7a828f}
+.ribbon .bb.big,.ribbon .bb:not(.ic):not(.stkb){white-space:normal;text-align:center;line-height:1.15}.ribbon .rp:not([data-pl]) .bb{max-width:78px}
