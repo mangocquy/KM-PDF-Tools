@@ -831,7 +831,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const WALL_FN = { ext: 'Exterior', int: 'Furniture', found: 'Foundation', retain: 'Retaining wall', soffit: 'Eaves', core: 'Core - shaft' };
   const WALL_DEF = () => ({ base: 1, baseOff: 0, top: 'unc', topOff: 0, h: null, loc: 'center', room: true, struct: false, comments: '', mark: '', phase: 'new', phaseDem: 'none' });
   class BimDoc {
-    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }, { id: 2, name: 'Level 2', elev: 3600 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 0 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -30000, y0: -30000, x1: 90000, y1: 60000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.locks = []; this.families = {}; this.texts3d = []; this.shafts = []; this.wcuts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; this.addInnerScope(1, 5000, 'Views Inner'); }
+    constructor() { this.groups = []; this.walls = []; this.nextId = 1; this.groupSeq = 0; this.name = 'BIM Project'; this.levels = [{ id: 1, name: 'Level 1', elev: 0 }, { id: 2, name: 'Level 2', elev: 3600 }]; this.grids = []; this.gridSeq = 0; this.dims = []; this.dimSeq = 0; this.viewRanges = {}; this.viewProps = {}; this.crops = { '3d': { scope: 0 } }; this.scopes = [{ id: 1, name: 'Views Overall', x0: -8000, y0: -8000, x1: 20000, y1: 16000, z0: 0, h: 37000, vis: {} }]; this.scopeSeq = 1; this.openings = []; this.floors = []; this.columns = []; this.sections = []; this.sheets = []; this.types = defaultTypes(); this.materials = defaultMaterials(); this.ifc = {}; this.uid = newUid(); this.stairs = []; this.railings = []; this.rooms = []; this.areas = []; this.seps = []; this.schedules = []; this.notes = []; this.comps = []; this.mlines = []; this.refs = []; this.locks = []; this.families = {}; this.texts3d = []; this.shafts = []; this.wcuts = []; this.unders = []; this.mgroups = []; this.joins = []; this.joinOff = []; this.curtains = []; this.eseq = { open: 0, floor: 0, col: 0, sec: 0, sheet: 0, stair: 0, rail: 0, room: 0, area: 0, sep: 0, sched: 0, note: 0, comp: 0, mline: 0, ref: 0, t3d: 0, shaft: 0, curt: 0, und: 0, mgrp: 0 }; this.addGroup(); this.addPresets(); this.presetsV = PRESET_V; this.addInnerScope(1, 3000, 'Views Inner'); }
     level(id) { return this.levels.find((l) => l.id === id) || this.levels[0]; }
     /* cao độ chân/đỉnh thực của tường (mm): chân = mức + lệch chân; đỉnh = chiều cao tự do hoặc mức đỉnh + lệch đỉnh */
     wallZ(w) {
@@ -979,7 +979,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       for (const w of this.walls) { add(w.a); add(w.b); } for (const f of this.floors) for (const p of f.pts || []) add(p); if (!Number.isFinite(x0)) { x0 = 0; y0 = 0; x1 = 9000; y1 = 6000; }
       x0 -= 1500; y0 -= 1500; x1 += 1500; y1 += 1500; const W = Math.max(7000, x1 - x0), H = Math.max(5000, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; return [cx - W / 2, cy - H / 2, cx + W / 2, cy + H / 2].map(Math.round);
     }
+    /* Level/Grid bám vào hộp trong (scope box con): phạm vi X, Y của Level lấy theo hộp này */
+    levelBox() { return this.scopes.find((x) => x.par && !x.lv) || null; }
     levelScope(id, create) {
+      { const b = this.levelBox(); if (b) return this.levels.some((x) => x.id === id) ? b : null; }
       const l = this.levels.find((x) => x.id === id); if (!l) return null; let s = l.scope ? this.scope(l.scope) : null;
       if (!s && create) { const r = this.levelRectDefault(); s = this.addScope([r[0], r[1]], [r[2], r[3]], 'Level scope - ' + l.name); if (s) { s.lv = l.id; s.z0 = l.elev - 600; s.h = 1200; l.scope = s.id; } }
       return s || null;
@@ -3624,12 +3627,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return out;
   }
   /* hộp scope ôm khít công trình (nét chấm xanh lá, như Revit): các Level nằm gọn trong hộp này */
-  function scopeFit3d() {
-    if (!doc.levels.length) return ''; const lvs = doc.levels.slice().sort((a, b) => a.elev - b.elev), r = doc.levelRect(lvs[0].id); let zt = lvs[lvs.length - 1].elev;
-    for (const w of doc.walls) { const z = doc.wallZ(w); if (z.z1 > zt) zt = z.z1; } const z0 = lvs[0].elev, P = (x, y, z) => proj3(x, y, z), c = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]], f = (a) => a[0].toFixed(1) + ' ' + a[1].toFixed(1); let d = '';
-    for (const z of [z0, zt]) d += 'M' + c.map((q) => f(P(q[0], q[1], z))).join('L') + 'Z'; for (const q of c) d += 'M' + f(P(q[0], q[1], z0)) + 'L' + f(P(q[0], q[1], zt));
-    return '<path d="' + d + '" fill="none" style="fill:none;stroke:#4caf50;stroke-width:1.2px;stroke-dasharray:1.5 3" pointer-events="none"/>';
-  }
   function levelLines3d() {
     let h = ''; for (const l of doc.levels) {
       const on = lvOn(l.id); h += '<g class="lv lv3' + (on ? ' sel' : '') + '" data-lvl="' + l.id + '">';
@@ -4149,7 +4146,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         if (cr.on) { defs += clipEl('crpM', doc.cropRect(S.planLevel)); h = '<g clip-path="url(#crpM)">' + h + '</g>'; if (cr.annot) { defs += clipEl('crpA', doc.annotRect(S.planLevel)); hAnn = '<g clip-path="url(#crpA)">' + hAnn + '</g>'; } }
         h = (defs ? '<defs>' + defs + '</defs>' : '') + h + hAnn + cropSvg(S.planLevel); }
     } else if (S.view === '3d') {
-      if (vis('levels')) h += scopeFit3d() + levelLines3d();
+      if (vis('levels')) h += levelLines3d();
       if (S.tool === 'rooffp' && S.rf && S.rf.fs) h += rfSvg();
       h += wcOutlines(); if (S.wc) h += wcSvg();
     } else if (S.view !== '3d') {
