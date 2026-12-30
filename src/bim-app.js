@@ -3034,15 +3034,17 @@
       joinA: '<rect x="3" y="5" width="20" height="14" rx="2" fill="#4a78d6" stroke="#2b4f9e" stroke-width="1.5"/><rect x="9" y="13" width="20" height="14" rx="2" fill="#6f98e8" stroke="#2b4f9e" stroke-width="1.5"/>',
       joinAL: '<rect x="3" y="5" width="20" height="14" rx="2" fill="#4a78d6" stroke="#2b4f9e" stroke-width="1.5"/><rect x="9" y="13" width="20" height="14" rx="2" fill="#6f98e8" stroke="#2b4f9e" stroke-width="1.5"/><rect x="17" y="18" width="11" height="9" rx="1.5" fill="#f2b632" stroke="#8a5d00"/>'
     });
-    const gb = (label, ico, shape, title) => shape ? { label, ico, shape, title, ic: true } : { label, ico, soon: true, title: label + ': not available yet', ic: true };
-    const GAL = [
-      [gb('Line', 'line', 'line', 'Line: click each point; click the first point to close'), gb('Start-End-Radius Arc', 'arcSER', 'arc', 'Start-End-Radius Arc: click start, end, then a point on the arc'), gb('Spline', 'spline')],
-      [gb('Rectangle', 'rect', 'rect', 'Rectangle: click two opposite corners'), gb('Center-ends Arc', 'arcCE'), gb('Partial Ellipse', 'pellipse')],
-      [gb('Inscribed Polygon', 'polygon', 'polygon', 'Inscribed Polygon: click the center, then a vertex'), gb('Tangent End Arc', 'arcTan'), gb('Pick Lines', 'picklines')],
-      [gb('Circumscribed Polygon', 'cpolygon'), gb('Fillet Arc', 'arcFil'), gb('Pick Faces', 'pickfaces')],
-      [gb('Circle', 'circle', 'circle', 'Circle: click the center, then the radius'), gb('Ellipse', 'ellipse')]];
+    const GALDEF = [
+      [['Line', 'line', 'line', 'Line: click each point; click the first point to close'], ['Start-End-Radius Arc', 'arcSER', 'arc', 'Start-End-Radius Arc: click start, end, then a point on the arc'], ['Spline', 'spline', 'spline']],
+      [['Rectangle', 'rect', 'rect', 'Rectangle: click two opposite corners'], ['Center-ends Arc', 'arcCE', 'arcce'], ['Partial Ellipse', 'pellipse', 'pellipse']],
+      [['Inscribed Polygon', 'polygon', 'polygon', 'Inscribed Polygon: click the center, then a vertex'], ['Tangent End Arc', 'arcTan', 'arctan'], ['Pick Lines', 'picklines', 'pick']],
+      [['Circumscribed Polygon', 'cpolygon', 'cpolygon'], ['Fillet Arc', 'arcFil', 'arcfil'], ['Pick Faces', 'pickfaces', 'pickfaces']],
+      [['Circle', 'circle', 'circle', 'Circle: click the center, then the radius'], ['Ellipse', 'ellipse', 'ellipse']]];
+    /* Bảng Draw dùng chung cho MỌI lệnh vẽ: m[key] = thuộc tính nút (shape / fshape / rfm / cmd / gshape…); thiếu → nút xám */
+    const galPanel = (m, extra) => ({ label: 'Draw', cls: 'gal', btns: (extra ? [extra] : []).concat(GALDEF.map((col) => ({ stack: col.map(([label, ico, key, title]) => { const x = m[key]; return x ? Object.assign({ label, ico, title: title || label, ic: true }, x) : { label, ico, soon: true, title: label + ': not available yet', ic: true }; }) })), [{ html: '<div class="galar"><i>▲</i><i>▼</i><i>▾</i></div>' }]) });
+    const KS = ['line', 'rect', 'polygon', 'circle', 'arc'], mk = (f) => Object.fromEntries(KS.map((k) => [k, f(k)]));
     CTX.place.panels = [CTX_SEL, ...std,
-      { label: 'Draw', cls: 'gal', btns: GAL.map((col) => ({ stack: col })).concat([{ html: '<div class="galar"><i>▲</i><i>▼</i><i>▾</i></div>' }]) },
+      galPanel(mk((k) => ({ shape: k }))),
       { label: 'Placement', btns: [soon('Place By Room', 'room', true, 'Place walls by room boundary: not available yet'), soon('Place By Segment', 'wall', true, 'Place walls by segment: not available yet')] },
       { label: 'Join', cls: 'joinp', btns: [{ stack: [{ label: 'Auto Join', ico: 'joinA', cmd: 'wjoinA', title: 'Auto Join: walls join automatically where they meet (Join Status: Allow)' }, soon('Auto Join & Lock', 'joinAL', false, 'Auto Join & Lock: not available yet')] }] }];
     CTX.oplace = { label: 'Modify | Place Door', panels: [CTX_SEL, ...std, mode()] };
@@ -3056,6 +3058,11 @@
       { label: 'Draw', btns: [{ stack: [Object.assign({}, sh[0], { label: 'Boundary Line', ic: false, title: 'Boundary Line: draw the roof outline with the shape on the right' }), Object.assign({}, arr, { ico: 'rfarrow' })] }, { stack: sh.slice(0, 3) }, { stack: sh.slice(3).concat([Object.assign({}, pick, { ic: true })]) }] },
       { label: 'Work Plane', btns: [soon('Set', 'wpset', true, 'Set work plane: not available yet'), soon('Show', 'wpshow', true, 'Show work plane: not available yet'), Object.assign({}, I.ref, { label: 'Ref Plane', big: true }), soon('Viewer', 'wpviewer', true, 'Viewer: not available yet')] },
       { label: 'Tools', btns: [soon('Align Eaves', 'm_align', true, 'Align Eaves: not available yet'), { stack: [soon('Adjust Height', 'm_move', false), soon('Adjust Overhang', 'm_move', false)] }] }];
+    CTX.fplace.panels = [CTX_SEL, galPanel(Object.assign(mk((k) => ({ fshape: k === 'line' ? 'poly' : k })), { pick: { cmd: 'floorFromWalls', label: 'Pick Walls', title: 'Pick Walls: create a floor from the selected wall loop' } }))];
+    CTX.wcut.panels = [CTX.wcut.panels[0], galPanel(mk((k) => ({ cmd: 'wc' + k })))];
+    CTX.ofp.panels = [CTX.ofp.panels[0], CTX.ofp.panels[1], galPanel(Object.assign(mk((k) => ({ rfm: k })), { pick: { rfm: 'walls', label: 'Pick Walls', title: 'Pick Walls: click a wall edge' } }))];
+    { const dr = CTX.rfp.panels.findIndex((q) => q.label === 'Draw'), arrB = CTX.rfp.panels[dr].btns[0].stack[1]; CTX.rfp.panels[dr] = galPanel(Object.assign(mk((k) => ({ rfm: k })), { pick: { rfm: 'walls', label: 'Pick Walls', title: 'Pick Walls: click a wall edge' } }), { stack: [arrB] }); }
+    CTX.gplace.panels = [CTX_SEL, galPanel({ line: { gshape: 'line', title: 'Line: click the start point, then the end point' }, arc: { gshape: 'arc', title: 'Arc: click the start point, end point, then a point on the arc' }, pick: { gshape: 'pick', title: 'Pick Lines: click a wall to create a grid along its centerline' } })];
     void del; void drawOld;
   })();
   function syncRibbon() {
