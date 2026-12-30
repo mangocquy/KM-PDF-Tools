@@ -59,9 +59,6 @@
     layerGeom(w, single) {
       const g = this.group(w.grp), L = this.layersOf(g), T = g.thickMm, P = this.wallPolygon(w), lerp = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], fills = [], lines = [];
       if ((L.length < 2 && !single) || !(T > 0)) return { fills, lines };
-      if (w.sme) { const { eL } = this.edges(w), n = this.smK || 4, sgn = 1; let acc2 = 0; const ring = (d0, d1) => this.smPts(w, d0, n).concat(this.smPts(w, d1, n).reverse());
-        for (let i = 0; i < L.length; i++) { const d0 = eL - acc2, d1 = d0 - L[i].thick; acc2 += L[i].thick; if (L[i].thick > 0) fills.push({ poly: ring(d0, d1), color: this.matShade(L[i].mat), mat: L[i].mat, i }); if (i < L.length - 1) { const pts = this.smPts(w, d1, n); for (let k = 0; k < n; k++) lines.push([pts[k], pts[k + 1]]); } }
-        return { fills, lines }; }
       if (w.bulge) { const F = this.arcFaces(w); if (!F) return { fills, lines }; const n = this.arcSteps(F), sg = F.rl > F.rr ? -1 : 1; let acc2 = 0; const ring = (r0, r1) => { const A = [], B = []; for (let i = 0; i <= n; i++) { A.push(this.arcPt(F, r0, i / n)); B.push(this.arcPt(F, r1, i / n)); } return A.concat(B.reverse()); };
         for (let i = 0; i < L.length; i++) { const r0 = F.rl + sg * acc2, r1 = r0 + sg * L[i].thick; acc2 += L[i].thick; if (L[i].thick > 0) fills.push({ poly: ring(r0, r1), color: this.matShade(L[i].mat), mat: L[i].mat, i }); if (i < L.length - 1) { const pts = []; for (let k = 0; k <= n; k++) pts.push(this.arcPt(F, r1, k / n)); for (let k = 0; k < n; k++) lines.push([pts[k], pts[k + 1]]); } }
         return { fills, lines }; } const len = this.length(w), u = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len], ops = this.openingsOf(w.id).map((o) => [o.t - o.w / 2, o.t + o.w / 2]).sort((x, y) => x[0] - y[0]);
@@ -299,7 +296,40 @@
     }
     setWallsGroup(ids, grp) { if (!this.group(grp)) return; for (const w of this.walls) if (ids.includes(w.id)) w.grp = grp; }
     /* ---- tường cong: lưu a, b và bulge = tan(góc quét / 4) (dấu + : ngược chiều kim đồng hồ). Tâm / bán kính / góc quét suy ra từ đó nên dời, xoay, copy tường vẫn đúng cung ---- */
+    /* ---- ellipse (tường elip = nửa elip liên tục, tham số hóa): bảng chiều dài cung theo tham số, rồi mọi thứ (cửa, lỗ mở, kích thước) dùng chiều dài cung như tường cong ---- */
+    ellPt(E, t, d) { /* điểm trên đường lệch d (về bên trái hướng đi) tại tham số t, kèm tiếp tuyến đơn vị theo hướng đi */
+      const c = Math.cos(t), s = Math.sin(t), sd = E.dt >= 0 ? 1 : -1, tx = (-E.ra * s * E.u[0] + E.sg * E.rb * c * E.v[0]) * sd, ty = (-E.ra * s * E.u[1] + E.sg * E.rb * c * E.v[1]) * sd, l = Math.hypot(tx, ty) || 1, T = [tx / l, ty / l];
+      const p = [E.c[0] + E.u[0] * E.ra * c + E.v[0] * E.sg * E.rb * s, E.c[1] + E.u[1] * E.ra * c + E.v[1] * E.sg * E.rb * s]; return { p: d ? [p[0] - T[1] * d, p[1] + T[0] * d] : p, T };
+    }
+    ellInfo(w) {
+      const E = w.sme, key = [E.c[0], E.c[1], E.u[0], E.u[1], E.ra, E.rb, E.sg, E.t0, E.dt].join(','); this._ec = this._ec || new Map(); let A = this._ec.get(key);
+      if (!A) { const N = 720, tab = new Float64Array(N + 1); let prev = this.ellPt(E, E.t0, 0).p; for (let i = 1; i <= N; i++) { const q = this.ellPt(E, E.t0 + E.dt * i / N, 0).p; tab[i] = tab[i - 1] + Math.hypot(q[0] - prev[0], q[1] - prev[1]); prev = q; }
+        A = { ell: E, c: E.c, r: 0, a0: 0, sw: E.dt, L: tab[N], tab, N }; this._ec.set(key, A); if (this._ec.size > 64) this._ec.delete(this._ec.keys().next().value); }
+      return A;
+    }
+    ellParam(A, f) { /* phân số chiều dài cung f → tham số t */
+      const s = Math.max(0, Math.min(1, f)) * A.L, tab = A.tab; let lo = 0, hi = A.N; while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (tab[mid] <= s) lo = mid; else hi = mid; }
+      const seg = tab[hi] - tab[lo] || 1, k = (s - tab[lo]) / seg; return A.ell.t0 + A.ell.dt * (lo + k) / A.N;
+    }
+    ellNearest(A, p) { /* chiều dài cung (mm) của điểm gần p nhất trên đường elip */
+      let best = 0, bd = Infinity; const N = A.N, step = 6; for (let i = 0; i <= N; i += step) { const q = this.ellPt(A.ell, A.ell.t0 + A.ell.dt * i / N, 0).p, d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; if (d < bd) { bd = d; best = i; } }
+      let lo = Math.max(0, best - step), hi = Math.min(N, best + step); for (let i = lo; i <= hi; i++) { const q = this.ellPt(A.ell, A.ell.t0 + A.ell.dt * i / N, 0).p, d = (q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2; if (d < bd) { bd = d; best = i; } } return A.tab[best];
+    }
+    /* vị trí, tiếp tuyến theo hướng đi và pháp tuyến hướng RA NGOÀI tại phân số cung f — dùng chung cho tường tròn và elip */
+    arcAt(A, f) {
+      if (A.ell) { const t = this.ellParam(A, f), q = this.ellPt(A.ell, t, 0); let n = [-q.T[1], q.T[0]]; if (n[0] * (q.p[0] - A.c[0]) + n[1] * (q.p[1] - A.c[1]) < 0) n = [-n[0], -n[1]]; return { p: q.p, u: q.T, n }; }
+      const th = A.a0 + A.sw * f, sg = A.sw >= 0 ? 1 : -1; return { p: [A.c[0] + A.r * Math.cos(th), A.c[1] + A.r * Math.sin(th)], u: [-Math.sin(th) * sg, Math.cos(th) * sg], n: [Math.cos(th), Math.sin(th)] };
+    }
+    /* tường elip: 2 nửa elip liên tục (như Revit), tham số: tâm, hai bán trục, góc xoay trục 1, góc đầu/cuối; mỗi nửa là MỘT thực thể có chiều dài cung chính xác */
+    addEllipseWalls(c, ra, rb, rot, grp, startAngle, endAngle) {
+      if (!(ra > 0) || !(rb > 0) || !isFinite(ra + rb + rot)) return [];
+      const u = [Math.cos(rot), Math.sin(rot)], v = [-u[1], u[0]], TP = 2 * Math.PI, s0 = startAngle === undefined ? 0 : startAngle, sw = endAngle === undefined ? TP : endAngle - s0; if (!(Math.abs(sw) > 1e-6)) return [];
+      const full = Math.abs(Math.abs(sw) - TP) < 1e-9, nPart = full ? 2 : Math.max(1, Math.ceil(Math.abs(sw) / Math.PI - 1e-9)), dt = sw / nPart, out = [], sm = (this.eseq = this.eseq || {}, this.eseq.sm = (this.eseq.sm || 0) + 1);
+      for (let i = 0; i < nPart; i++) { const t0 = s0 + dt * i, E = { c: c.slice(), u, v, ra, rb, sg: 1, t0, dt }, a = this.ellPt(E, t0, 0).p, b = this.ellPt(E, t0 + dt, 0).p, w = this.addWall(a, b, grp); if (w) { w.bulge = 1; w.sme = E; w.sm = 700000 + sm; out.push(w); } }
+      return out;
+    }
     arcInfo(w) {
+      if (w.sme && w.bulge) return this.ellInfo(w);
       const bu = w.bulge; if (!bu || !isFinite(bu)) return null; const c = dist(w.a, w.b); if (c < 1) return null;
       const th = 4 * Math.atan(bu), r = c / (2 * Math.sin(Math.abs(th) / 2)), u = [(w.b[0] - w.a[0]) / c, (w.b[1] - w.a[1]) / c], h = (c / 2) / Math.tan(th / 2), C = [(w.a[0] + w.b[0]) / 2 - u[1] * h, (w.a[1] + w.b[1]) / 2 + u[0] * h];
       return { c: C, r, a0: Math.atan2(w.a[1] - C[1], w.a[0] - C[0]), sw: th };
@@ -326,8 +356,8 @@
       const F = this.arcFaces(w), E = { l0: 0, l1: 1, r0: 0, r1: 1 }; if (!F) return E; const fr = (q) => { let d = Math.atan2(q[1] - F.c[1], q[0] - F.c[0]) - F.a0; const sg = F.sw > 0 ? 1 : -1; d *= sg; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return sg * d / F.sw; };
       const ja = this._join(w, 'a'), jb = this._join(w, 'b'); if (ja) { E.l0 = fr(ja.left); E.r0 = fr(ja.right); } if (jb) { E.l1 = fr(jb.right); E.r1 = fr(jb.left); } return E;
     }
-    arcPt(A, r, f) { const t = A.a0 + A.sw * f; return [A.c[0] + r * Math.cos(t), A.c[1] + r * Math.sin(t)]; }
-    arcSteps(A) { return Math.max(2, Math.ceil(Math.abs(A.sw) / (Math.PI / 90))); }
+    arcPt(A, r, f) { if (A.ell) { const q = this.ellPt(A.ell, this.ellParam(A, f), A.sw >= 0 ? A.r - r : r - A.r); return q.p; } const t = A.a0 + A.sw * f; return [A.c[0] + r * Math.cos(t), A.c[1] + r * Math.sin(t)]; }
+    arcSteps(A) { const n = Math.max(2, Math.ceil(Math.abs(A.sw) / (Math.PI / 90))); return A.ell ? Math.round(n * (this.smK || 4) / 4) : n; }
     /* đầu tường cong có chung điểm với tường khác (để khỏi vẽ nét đầu tường, ví dụ chỗ nối hai nửa của hình tròn) */
     capJoined(w, end) { const P = w[end]; return this.walls.some((o) => o !== w && (same(o.a, P) || same(o.b, P))); }
     addArcWall(a, b, via, grp) { const bu = bulgeFrom(a, b, via); if (bu === null) return null; const w = this.addWall(a, b, grp); if (w) w.bulge = bu; return w; }
@@ -345,7 +375,7 @@
     }
     /* diện tích mặt (mm²) và thể tích (mm³) của tường sau khi trừ lỗ khoét */
     wallNet(w) { const g = this.group(w.grp), gross = this.effProf(w) ? this.profArea(w) : this.length(w) * this.wallH(w); let cut = 0; for (const c of this.wallCuts(w)) cut += c.area; cut = Math.min(cut, gross); const area = gross - cut; return { gross, cut, area, vol: area * g.thickMm }; }
-    length(w) { const A = w.bulge ? this.arcInfo(w) : null; return A ? A.r * Math.abs(A.sw) : dist(w.a, w.b); }
+    length(w) { const A = w.bulge ? this.arcInfo(w) : null; return A ? (A.ell ? A.L : A.r * Math.abs(A.sw)) : dist(w.a, w.b); }
     /* thống kê */
     stats(ids) {
       const set = ids ? new Set(ids) : null; let len = 0, area = 0, vol = 0, n = 0;
@@ -354,16 +384,7 @@
       return { count: n, lengthMm: len, areaM2: area, volM3: vol };
     }
     /* ---- hình bao mặt bằng của tường: 4 góc [aL, bL, bR, aR]; chỗ hai tường gặp nhau ở đầu mút thì cắt vát (mitre) cho kín góc ---- */
-    /* tường ellipse trơn: điểm trên đường lệch d (d>0 về bên trái hướng đi) ở K+1 mốc tham số; hình học giải tích nên chia càng mịn càng giống đường cong thật */
-    smPts(w, d, K) {
-      const e = w.sme, out = [], sd = e.dt >= 0 ? 1 : -1;
-      for (let k = 0; k <= K; k++) { const t = e.t0 + e.dt * k / K, c = Math.cos(t), s = Math.sin(t), x = e.ra * c, y = e.sg * e.rb * s, tx = (-e.ra * s * e.u[0] + e.sg * e.rb * c * e.v[0]) * sd, ty = (-e.ra * s * e.u[1] + e.sg * e.rb * c * e.v[1]) * sd, l = Math.hypot(tx, ty) || 1;
-        out.push([e.c[0] + e.u[0] * x + e.v[0] * y - ty / l * d, e.c[1] + e.u[1] * x + e.v[1] * y + tx / l * d]); }
-      return out;
-    }
-    smPoly(w, K) { const { eL, eR } = this.edges(w), k = K || this.smK || 4; return this.smPts(w, eL, k).concat(this.smPts(w, eR, k).reverse()); }
     wallPolygon(w, useA, useB) {
-      if (w.sme) { const { eL, eR } = this.edges(w), L = this.smPts(w, eL, 1), R = this.smPts(w, eR, 1); return [L[0], L[1], R[1], R[0]]; }
       if (w.bulge) { const F = this.arcFaces(w); if (F) { const E = this.arcEnds(w), l0 = useA === false ? 0 : E.l0, r0 = useA === false ? 0 : E.r0, l1 = useB === false ? 1 : E.l1, r1 = useB === false ? 1 : E.r1, n = this.arcSteps(F), P = [], Q = []; for (let i = 0; i <= n; i++) { const k = i / n; P.push(this.arcPt(F, F.rl, l0 + (l1 - l0) * k)); Q.push(this.arcPt(F, F.rr, r0 + (r1 - r0) * k)); } return P.concat(Q.reverse()); } }
       const { eL, eR } = this.edges(w), L = this.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
       const aL = [w.a[0] + n[0] * eL, w.a[1] + n[1] * eL], aR = [w.a[0] + n[0] * eR, w.a[1] + n[1] * eR], bL = [w.b[0] + n[0] * eL, w.b[1] + n[1] * eL], bR = [w.b[0] + n[0] * eR, w.b[1] + n[1] * eR];
@@ -429,7 +450,7 @@
         if (last && last.ua === ua && last.ub === ub) { last.z1 = hi; continue; }
         out.push({ z0: lo, z1: hi, ua, ub });
       }
-      for (const o of out) o.poly = w.sme ? this.smPoly(w) : this.wallPolygon(w, o.ua, o.ub); return out;
+      for (const o of out) o.poly = this.wallPolygon(w, o.ua, o.ub); return out;
     }
     toJSON() { return { mng: this.mng, ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, locks: this.locks, families: this.families, texts3d: this.texts3d, shafts: this.shafts, wcuts: this.wcuts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
     static fromJSON(data) {
@@ -557,7 +578,7 @@
     openingsOf(wid) { return this.openings.filter((o) => o.wall === wid).sort((a, b) => a.t - b.t); },
     opening(id) { return this.openings.find((o) => o.id === id); },
     /* vị trí t (mm tính từ đầu a của tường) của điểm p chiếu lên tường */
-    tOnWall(w, p) { const L = this.length(w); if (w.bulge) { const A = this.arcInfo(w); if (A) { let d = Math.atan2(p[1] - A.c[1], p[0] - A.c[0]) - A.a0; const sg = A.sw >= 0 ? 1 : -1; d *= sg; d = ((d % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); const sw = Math.abs(A.sw); if (d > sw) d = d - sw < 2 * Math.PI - d ? sw : 0; return d * A.r; } } return ((p[0] - w.a[0]) * (w.b[0] - w.a[0]) + (p[1] - w.a[1]) * (w.b[1] - w.a[1])) / L; },
+    tOnWall(w, p) { const L = this.length(w); if (w.bulge) { const A = this.arcInfo(w); if (A && A.ell) return this.ellNearest(A, p); if (A) { let d = Math.atan2(p[1] - A.c[1], p[0] - A.c[0]) - A.a0; const sg = A.sw >= 0 ? 1 : -1; d *= sg; d = ((d % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI); const sw = Math.abs(A.sw); if (d > sw) d = d - sw < 2 * Math.PI - d ? sw : 0; return d * A.r; } } return ((p[0] - w.a[0]) * (w.b[0] - w.a[0]) + (p[1] - w.a[1]) * (w.b[1] - w.a[1])) / L; },
     /* các đoạn của tường bị chiếm bởi chỗ giao với tường khác (cửa không được nằm đè lên): [[t0, t1], ...] tính từ đầu a, mm */
     openZones(wallId) {
       const w = this.wall(wallId); if (!w) return []; const L = this.length(w); if (L < 1) return [];
@@ -743,8 +764,8 @@
     openingGeom(o) {
       const w = this.wall(o.wall); if (!w) return null;
       if (w.bulge) { /* tường cong: tâm cửa trên cung (theo chiều dài cung t), hướng u = tiếp tuyến tại đó; khung cửa là hộp thẳng tiếp tuyến với cung */
-        const F = this.arcFaces(w); if (!F) return null; const L = this.length(w), f = o.t / L, th = F.a0 + F.sw * f, sg = F.sw >= 0 ? 1 : -1, u = [-Math.sin(th) * sg, Math.cos(th) * sg], n = [-u[1], u[0]], { eL, eR } = this.edges(w), c = this.arcPt(F, F.r, f), z0 = this.wallZ(w).z0 + o.sill;
-        return { c, u, n, eL, eR, p0: [c[0] - u[0] * o.w / 2, c[1] - u[1] * o.w / 2], p1: [c[0] + u[0] * o.w / 2, c[1] + u[1] * o.w / 2], z0, z1: z0 + o.h, arc: F, f0: (o.t - o.w / 2) / L, f1: (o.t + o.w / 2) / L, sag: F.r - Math.sqrt(Math.max(0, F.r * F.r - o.w * o.w / 4)) + Math.abs(eL - eR) * 0 };
+        const F = this.arcFaces(w); if (!F) return null; const L = this.length(w), f = o.t / L, AT = this.arcAt(F, f), u = AT.u, n = [-u[1], u[0]], { eL, eR } = this.edges(w), c = AT.p, z0 = this.wallZ(w).z0 + o.sill;
+        return { c, u, n, eL, eR, p0: [c[0] - u[0] * o.w / 2, c[1] - u[1] * o.w / 2], p1: [c[0] + u[0] * o.w / 2, c[1] + u[1] * o.w / 2], z0, z1: z0 + o.h, arc: F, f0: (o.t - o.w / 2) / L, f1: (o.t + o.w / 2) / L, sag: F.ell ? 0 : F.r - Math.sqrt(Math.max(0, F.r * F.r - o.w * o.w / 4)) };
       }
       const L = this.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], { eL, eR } = this.edges(w), c = [w.a[0] + u[0] * o.t, w.a[1] + u[1] * o.t], z0 = this.wallZ(w).z0 + o.sill;
       return { c, u, n, eL, eR, p0: [c[0] - u[0] * o.w / 2, c[1] - u[1] * o.w / 2], p1: [c[0] + u[0] * o.w / 2, c[1] + u[1] * o.w / 2], z0, z1: z0 + o.h };

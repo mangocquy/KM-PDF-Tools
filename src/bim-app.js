@@ -677,6 +677,11 @@
     const p0 = at(F.rl, 0), pm = at(F.rl, 0.5), p1 = at(F.rl, 1), cr = (pm[0] - p0[0]) * (p1[1] - pm[1]) - (pm[1] - p0[1]) * (p1[0] - pm[0]), sw = cr > 0 ? 1 : 0;
     const R = (r) => Math.hypot(at(r, 0)[0] - C[0], at(r, 0)[1] - C[1]), n = Math.max(1, Math.ceil(Math.abs(F.sw) / (Math.PI / 3)) /* mỗi lệnh A ≤ 60°: nửa vòng tròn đi một lệnh A rất nhạy với sai số làm tròn, tâm cung bị lệch vài px */);
     /* cung từ f=0→1 (hoặc 1→0 khi rev) ở bán kính r; không có lệnh M đầu */
+    if (F.ell) { /* elip: đường liền dạng polyline mịn theo mức zoom (số mốc tự tăng khi phóng to) */
+      const N = doc.arcSteps(F), pl = (r, rev) => { let d = ''; for (let i = 1; i <= N; i++) d += 'L' + f(at(r, rev ? 1 - i / N : i / N)); return d; }, e0 = at(F.rl, 0), e1 = at(F.rl, 1), g0 = at(F.rr, 0), g1 = at(F.rr, 1);
+      let ln = 'M' + f(e0) + pl(F.rl, false) + 'M' + f(g0) + pl(F.rr, false); if (!doc.capJoined(w, 'a')) ln += 'M' + f(e0) + 'L' + f(g0); if (!doc.capJoined(w, 'b')) ln += 'M' + f(e1) + 'L' + f(g1);
+      return { fill: 'M' + f(e0) + pl(F.rl, false) + 'L' + f(g1) + pl(F.rr, true) + 'Z', line: ln, mark: '' };
+    }
     const run = (r, rev) => { const Rr = R(r).toFixed(3); let d = ''; for (let i = 1; i <= n; i++) { const t = rev ? 1 - i / n : i / n; d += 'A' + Rr + ' ' + Rr + ' 0 0 ' + (rev ? 1 - sw : sw) + ' ' + f(at(r, t)); } return d; };
     const q0 = at(F.rr, 0), q1 = at(F.rr, 1);
     const fill = 'M' + f(p0) + run(F.rl, false) + 'L' + f(q1) + run(F.rr, true) + 'Z';
@@ -832,7 +837,7 @@
       items.sort((a, b) => rank[a[0]] - rank[b[0]]);
       const cm = new Map(items.map(([c0, w0]) => [w0.id, c0]));
       for (const [c, w] of items) {
-        const arcW = w.bulge ? arcPlanPath(w) : w.sme ? smPlanPath(w) : null, P = doc.wallPolygon(w).map(sp2), f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), cls = 'pw ' + c + (doc.demolished(w) ? ' dem' : '') + (S.sel.includes(w.id) ? ' sel' : '') + (S.hoverW === w.id ? ' hv' : '');
+        const arcW = w.bulge ? arcPlanPath(w) : null, P = doc.wallPolygon(w).map(sp2), f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), cls = 'pw ' + c + (doc.demolished(w) ? ' dem' : '') + (S.sel.includes(w.id) ? ' sel' : '') + (S.hoverW === w.id ? ' hv' : '');
         const raw = doc.wallPolygon(w); let sg = [[raw[0], raw[1]], [raw[3], raw[2]]]; if (!doc.isJoined(w, 'b')) sg.push([raw[1], raw[2]]); if (!doc.isJoined(w, 'a')) sg.push([raw[0], raw[3]]); // hai mặt tường + đầu tường (chỉ khi không nối góc)
         let P2 = null, sillD = ''; const gp = c === 'cut' && !arcW ? wcPlanGaps(w, z.cut) : null;
         if (gp && gp.gaps.length) { /* khoét khe lỗ mở tại mặt phẳng cắt */
@@ -1344,7 +1349,7 @@
   /* kéo cửa đi / cửa sổ dọc theo tường (và sang tường khác) trong mặt bằng */
   /* điểm gần nhất trên tim tường (thẳng hoặc cung) và phía của p so với hướng trái a→b */
   function wallNear(w, p) {
-    if (w.bulge) { const A = doc.arcInfo(w); if (A) { const L = doc.length(w), t = Math.max(0, Math.min(L, doc.tOnWall(w, p))), q = doc.arcPt(A, A.r, t / L), inside = MD.dist(p, A.c) < A.r; return { q, t, side: (A.sw >= 0 ? inside : !inside) ? 1 : -1 }; } }
+    if (w.bulge) { const A = doc.arcInfo(w); if (A) { const L = doc.length(w), t = Math.max(0, Math.min(L, doc.tOnWall(w, p))), q = doc.arcPt(A, A.r, t / L); if (A.ell) { const u = doc.arcAt(A, t / L).u; return { q, t, side: ((p[0] - q[0]) * -u[1] + (p[1] - q[1]) * u[0]) >= 0 ? 1 : -1 }; } const inside = MD.dist(p, A.c) < A.r; return { q, t, side: (A.sw >= 0 ? inside : !inside) ? 1 : -1 }; } }
     const q = MD.nearestOnSeg(p, w.a, w.b), L = doc.length(w), n = [-(w.b[1] - w.a[1]) / L, (w.b[0] - w.a[0]) / L]; return { q, t: doc.tOnWall(w, p), side: ((p[0] - w.a[0]) * n[0] + (p[1] - w.a[1]) * n[1]) >= 0 ? 1 : -1 };
   }
   function wallAtPoint(raw) {
@@ -1372,13 +1377,13 @@
     for (const z of doc.openZones(w.id)) { if (z[1] <= tl + 0.5 && z[1] >= lb) { lb = z[1]; lr = zref(z, z[1]); } if (z[0] >= tr - 0.5 && z[0] <= rb) { rb = z[0]; rr = zref(z, z[0]); } }
     for (const x of doc.openingsOf(w.id)) { if (x.id === o.id) continue; if (x.t + x.w / 2 <= tl + 0.5 && x.t + x.w / 2 >= lb) { lb = x.t + x.w / 2; lr = { t: 'o', id: x.id, e: 2 }; } if (x.t - x.w / 2 >= tr - 0.5 && x.t - x.w / 2 <= rb) { rb = x.t - x.w / 2; rr = { t: 'o', id: x.id, e: 1 }; } }
     S.opSegs = { l: lr && { refs: [lr, { t: 'o', id: o.id, e: 1 }], t0: lb, t1: tl }, r: rr && { refs: [{ t: 'o', id: o.id, e: 2 }, rr], t0: tr, t1: rb }, w: w.id, n: g.n, h: doc.group(w.grp).thickMm / 2, u };
-    const Fa = g.arc, wp = (t) => Fa ? doc.arcPt(Fa, Fa.r, t / L) : [w.a[0] + u[0] * t, w.a[1] + u[1] * t], wn = (t) => { if (!Fa) return g.n; const th = Fa.a0 + Fa.sw * t / L; return [Math.cos(th), Math.sin(th)]; }; /* kích thước tạm của cửa trên tường cong: đo bằng ĐỘ, đường dim là cung đồng tâm nằm phía ngoài, gióng hướng tâm (như Revit) */ /* tường cong: điểm và pháp tuyến (trái) theo chiều dài cung */
+    const Fa = g.arc, wp = (t) => Fa ? doc.arcPt(Fa, Fa.r, t / L) : [w.a[0] + u[0] * t, w.a[1] + u[1] * t], wn = (t) => { if (!Fa) return g.n; return doc.arcAt(Fa, t / L).n; }; /* kích thước tạm của cửa trên tường cong: đo bằng ĐỘ, đường dim là cung đồng tâm nằm phía ngoài, gióng hướng tâm (như Revit) */ /* tường cong: điểm và pháp tuyến (trái) theo chiều dài cung */
     placeCamera(); const P = (t) => toScreen(wp(t)), c0 = P(o.t), cn = toScreen([wp(o.t)[0] + g.n[0] * 100, wp(o.t)[1] + g.n[1] * 100]);
     let nx = cn[0] - c0[0], ny = cn[1] - c0[1]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl; const off = 40, f = (v) => v.toFixed(1);
     let svg = '', btn = ''; const NS = (t) => { const q = wp(t), m = wn(t), c = toScreen(q), d = toScreen([q[0] + m[0] * 100, q[1] + m[1] * 100]); let x = d[0] - c[0], y = d[1] - c[1]; const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }; const seg = (t0, t1, key) => { if (t1 - t0 < 1) return; const A = P(t0), B = P(t1), nA = NS(t0), nB = NS(t1), A2 = [A[0] + nA[0] * off, A[1] + nA[1] * off], B2 = [B[0] + nB[0] * off, B[1] + nB[1] * off], ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>';
       svg += ln(A, [A[0] + nA[0] * (off + 6), A[1] + nA[1] * (off + 6)], 'ext') + ln(B, [B[0] + nB[0] * (off + 6), B[1] + nB[1] * (off + 6)], 'ext'); let m = [(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2];
       if (Fa) { const k = Math.max(2, Math.ceil(Math.abs(Fa.sw) * (t1 - t0) / L / (Math.PI / 36))), pts = []; for (let i = 0; i <= k; i++) { const t = t0 + (t1 - t0) * i / k, c = P(t), q = NS(t); pts.push([c[0] + q[0] * off, c[1] + q[1] * off]); } svg += '<polyline points="' + pts.map((q) => f(q[0]) + ',' + f(q[1])).join(' ') + '" class="dl" fill="none"/>'; m = pts[Math.floor(k / 2)]; } else svg += ln(A2, B2, 'dl');
-      svg += dot(A2) + dot(B2); btn += tdLab(m, Fa ? ((t1 - t0) / Fa.r * 180 / Math.PI).toFixed(2) + '°' : t1 - t0, '', '', A, B, 'ro') + ((key === 'l' ? lr : rr) ? tdPerm(m, A, B, 'o' + key, t1 - t0) : ''); };
+      svg += dot(A2) + dot(B2); btn += tdLab(m, Fa && !Fa.ell ? ((t1 - t0) / Fa.r * 180 / Math.PI).toFixed(2) + '°' : Math.round(t1 - t0), '', '', A, B, 'ro') + ((key === 'l' ? lr : rr) ? tdPerm(m, A, B, 'o' + key, t1 - t0) : ''); };
     seg(lb, tl, 'l'); seg(tr, rb, 'r');
     /* nút lật cửa như Revit: ⇆ đổi bản lề (hand), ⇅ đổi chiều mở (facing); đặt ở phía ngoài tường, đối diện đường dim */
     if (o.kind === 'door') { const pxmm = nl / 100, half = doc.group(w.grp).thickMm / 2, p1 = P(o.t + 100), ul = Math.hypot(p1[0] - c0[0], p1[1] - c0[1]) || 1, ux = (p1[0] - c0[0]) / ul, uy = (p1[1] - c0[1]) / ul, d = half * pxmm + 26, bx = c0[0] - nx * d, by = c0[1] - ny * d;
@@ -1696,8 +1701,7 @@
       const fin = applyWallOpts;
       if (sh.circle) for (const w of doc.addCircleWalls(sh.circle.c, sh.circle.r, sh.circle.a0, S.cur)) fin(w);
       else if (sh.arc) fin(doc.addArcWall(sh.arc.a, sh.arc.b, sh.arc.via, S.cur));
-      else if (sh.smooth) { const sm = Date.now() % 1e9 + Math.floor(Math.random() * 1000); const E = sh.ell, tOf = (p) => { const x = (p[0] - E.c[0]) * E.u[0] + (p[1] - E.c[1]) * E.u[1], y = ((p[0] - E.c[0]) * E.v[0] + (p[1] - E.c[1]) * E.v[1]) / E.sg; return Math.atan2(y / E.rb, x / E.ra); };
-        for (const [a, b] of shapeSegs(sh)) { const w = newWall(a, b); if (w) { w.sm = sm; if (E && !S.woff) { const tA = tOf(a); let dt = tOf(b) - tA; while (dt > Math.PI) dt -= 2 * Math.PI; while (dt < -Math.PI) dt += 2 * Math.PI; w.sme = { c: E.c, u: E.u, v: E.v, ra: E.ra, rb: E.rb, sg: E.sg, t0: tA, dt }; } } } }
+      else if (sh.smooth && sh.ell) { const E = sh.ell, rot = Math.atan2(E.u[1], E.u[0]); for (const w of doc.addEllipseWalls(E.c, E.ra, E.rb, rot, S.cur, sh.closed ? undefined : 0, sh.closed ? undefined : E.sg * Math.PI)) fin(w); } /* elip = thực thể tham số liên tục (không băm đoạn thẳng) */
       else for (const [a, b] of shapeSegs(sh)) newWall(a, b);
       S.sel = [];
     });
@@ -2357,8 +2361,8 @@
   }
   /* tường ellipse trơn: số mốc chia mỗi đoạn theo mức zoom (mỗi mảnh ≲ 5 px) → luôn nhìn như đường cong thật */
   function smTune() {
-    let mx = 0; for (const w of doc.walls) if (w.sme) { const c = MD.dist(w.a, w.b); if (c > mx) mx = c; } if (!mx) return;
-    const h = size()[1], half = S.view === '3d' ? V.dist * Math.tan((persp.fov * Math.PI / 180) / 2) : V.half, pxm = h / (2 * Math.max(1e-6, half)), k = Math.ceil(mx / 1000 * pxm / 5);
+    let mx = 0; for (const w of doc.walls) if (w.sme && w.bulge) mx = Math.max(mx, w.sme.ra, w.sme.rb); if (!mx) return;
+    const h = size()[1], half = S.view === '3d' ? V.dist * Math.tan((persp.fov * Math.PI / 180) / 2) : V.half, pxm = h / (2 * Math.max(1e-6, half)), k = Math.ceil(4 * (Math.PI * mx / 1000 * pxm / 5) / 90);
     let K = 4; while (K < k && K < 64) K *= 2; if (K !== (doc.smK || 4)) { doc.smK = K; rebuild(); renderAll(); }
   }
   canvas.addEventListener('wheel', (e) => {
@@ -2608,7 +2612,7 @@
   }
   function wcClick(e) {
     const C = S.wc; if (!C) return;
-    if (C.step === 'pick') { if (S.hoverW === null || !doc.wall(S.hoverW)) return toast('Hover a wall (drawn with the Wall tool) and click it.', 'err'); C.wall = S.hoverW; C.step = 'draw'; C.pa = null; S.sel = [C.wall]; S.hoverW = null; syncTools(); rebuild(); renderAll(); return; }
+    if (C.step === 'pick') { if (S.hoverW === null || !doc.wall(S.hoverW)) return toast('Hover a wall (drawn with the Wall tool) and click it.', 'err'); if (doc.wall(S.hoverW).sme) return toast('Wall Opening (free sketch) is not supported on ellipse walls yet. Use Door / Window, which place along the arc length.', 'err'); C.wall = S.hoverW; C.step = 'draw'; C.pa = null; S.sel = [C.wall]; S.hoverW = null; syncTools(); rebuild(); renderAll(); return; }
     if (S.view === 'plan') { const t = wcPlanT(e); if (t === null) return; if (C.pa === null || C.pa === undefined) { C.pa = t; redraw(); return; } if (Math.abs(t - C.pa) < 20) return; const a = Math.min(C.pa, t), b = Math.max(C.pa, t), H = wcFrame(doc.wall(C.wall)).H; let cut = null; commit(() => { cut = doc.addWallCut(C.wall, [[a, 0], [b, 0], [b, Math.min(2000, H)], [a, Math.min(2000, H)]]); }); setTool('select'); if (cut) { setE('h' + cut.id); toast('Wall opening created (door-size, 2000 high). Open 3D and select it to edit the shape.', 'ok'); } return; }
     const q = wcPoint(e); if (!q) return; const f = wcFrame(doc.wall(C.wall));
     if (C.mode === 'line') { if (C.pts.length >= 3) { const a = wcScr(doc.wall(C.wall), f, C.pts[0]), b = wcScr(doc.wall(C.wall), f, q); if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 9) { C.loops.push(C.pts); C.pts = []; redraw(); return; } } if (C.pts.length && C.pts[C.pts.length - 1][0] === q[0] && C.pts[C.pts.length - 1][1] === q[1]) return; C.pts.push(q); }
