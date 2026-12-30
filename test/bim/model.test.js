@@ -603,12 +603,12 @@ test('Wall cut (free sketch on wall face) removes the profile from the wall', ()
   assert.ok(Math.abs((area0 - vol) - cut) < cut * 0.01, 'removed ' + (area0 - vol) + ' vs ' + cut);
 });
 
-test('scope box trong: cách đều 6 mặt hộp ngoài, đi theo hộp ngoài, xóa theo', () => {
+test('scope box trong: cách đều 4 mặt đứng hộp ngoài, Z giữ nguyên, đi theo hộp ngoài, xóa theo', () => {
   const d = new M.BimDoc(); const o = d.addScope([0, 0], [10000, 8000], 'Outer'); d.setScopeZ(o.id, 0, 6000);
-  const i = d.addInnerScope(o.id, 1500); const gaps = () => [i.x0 - o.x0, i.y0 - o.y0, o.x1 - i.x1, o.y1 - i.y1, i.z0 - o.z0, o.z0 + o.h - (i.z0 + i.h)];
-  assert.deepEqual(gaps(), [1500, 1500, 1500, 1500, 1500, 1500]);
-  assert.ok(d.setScopeInset(i.id, 2000)); assert.deepEqual(gaps(), Array(6).fill(2000));
-  assert.ok(d.setScopeRect(o.id, [-1000, 0, 12000, 9000])); d.setScopeZ(o.id, -500, 7000); assert.deepEqual(gaps(), Array(6).fill(2000));
+  const i = d.addInnerScope(o.id, 1500); const gaps = () => [i.x0 - o.x0, i.y0 - o.y0, o.x1 - i.x1, o.y1 - i.y1, i.z0 - o.z0, o.z0 + o.h - (i.z0 + i.h)].map((v, k) => (k < 4 ? v : v === 0 ? 'same' : v));
+  assert.deepEqual(gaps(), [1500, 1500, 1500, 1500, 'same', 'same']);
+  assert.ok(d.setScopeInset(i.id, 2000)); assert.deepEqual(gaps(), [2000, 2000, 2000, 2000, 'same', 'same']);
+  assert.ok(d.setScopeRect(o.id, [-1000, 0, 12000, 9000])); d.setScopeZ(o.id, -500, 7000); assert.deepEqual(gaps(), [2000, 2000, 2000, 2000, 'same', 'same']);
   assert.equal(d.setScopeRect(i.id, [0, 0, 5000, 5000]), false);
   d.setScopeInset(i.id, 99999); assert.ok(i.x1 - i.x0 > 0 && i.h > 0);
   const D = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.equal(D.scopes.find((s) => s.par === o.id).par, o.id);

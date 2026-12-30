@@ -157,9 +157,9 @@
       const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]); if (x1 - x0 < 200 || y1 - y0 < 200) return null;
       const id = ++this.scopeSeq, s = { id, name: name || 'Scope Box ' + id, x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1), z0: 0, h: 3000, vis: {} }; this.scopes.push(s); return s;
     }
-    /* hộp trong (scope box con): luôn cách đều 6 mặt của hộp ngoài (par) một khoảng inset (mm) */
-    _scopeInsetMax(p) { return Math.max(100, Math.floor(Math.min(p.x1 - p.x0, p.y1 - p.y0, p.h) / 2) - 100); }
-    _syncScope(s) { const p = s.par ? this.scope(s.par) : null; if (!p) return; s.inset = Math.round(Math.max(100, Math.min(this._scopeInsetMax(p), +s.inset || 100))); const d = s.inset; s.x0 = p.x0 + d; s.y0 = p.y0 + d; s.x1 = p.x1 - d; s.y1 = p.y1 - d; s.z0 = (p.z0 || 0) + d; s.h = p.h - 2 * d; }
+    /* hộp trong (scope box con): cách đều 4 mặt đứng (X, Y) của hộp ngoài (par) một khoảng inset (mm); trục Z giữ nguyên như hộp ngoài */
+    _scopeInsetMax(p) { return Math.max(100, Math.floor(Math.min(p.x1 - p.x0, p.y1 - p.y0) / 2) - 100); }
+    _syncScope(s) { const p = s.par ? this.scope(s.par) : null; if (!p) return; s.inset = Math.round(Math.max(100, Math.min(this._scopeInsetMax(p), +s.inset || 100))); const d = s.inset; s.x0 = p.x0 + d; s.y0 = p.y0 + d; s.x1 = p.x1 - d; s.y1 = p.y1 - d; s.z0 = p.z0 || 0; s.h = p.h; /* trục Z: không thụt, cùng cao độ với hộp ngoài */ }
     _syncKids(id) { for (const s of this.scopes) if (s.par === id) { this._syncScope(s); this._syncKids(s.id); } }
     addInnerScope(parentId, inset, name) { const p = this.scope(parentId); if (!p || p.lv) return null; const id = ++this.scopeSeq, s = { id, name: name || 'Scope Box ' + id, x0: 0, y0: 0, x1: 0, y1: 0, z0: 0, h: 3000, vis: {}, par: parentId, inset: +inset || 1500 }; this.scopes.push(s); this._syncScope(s); return s; }
     setScopeInset(id, d) { const s = this.scope(id); d = +d; if (!s || !s.par || !Number.isFinite(d)) return false; s.inset = d; this._syncScope(s); this._syncKids(id); return true; }
