@@ -316,6 +316,13 @@
       const upd = grp.map((o) => { const a0 = pts(o, 'a'), a1 = pts(o, 'b'); return [o, [A.c[0] + R * Math.cos(a0), A.c[1] + R * Math.sin(a0)], [A.c[0] + R * Math.cos(a1), A.c[1] + R * Math.sin(a1)]]; });
       for (const [o, a, b] of upd) { o.a = a; o.b = b; } return true;
     }
+    /* tiếp tuyến đơn vị của tường tại đầu end, hướng VÀO trong tường (đi ra khỏi điểm nối); tường thẳng → null */
+    _tanOut(w, end) { if (!w.bulge) return null; const A = this.arcInfo(w); if (!A) return null; const sg = A.sw > 0 ? 1 : -1, th = A.a0 + (end === 'a' ? 0 : A.sw), t = [-Math.sin(th) * sg, Math.cos(th) * sg]; return end === 'a' ? t : [-t[0], -t[1]]; }
+    /* phân số góc (0 = đầu a, 1 = đầu b) của bốn góc tường cong sau khi vát nối: {l0,l1,r0,r1}; mặc định 0/1 (cắt hướng tâm) */
+    arcEnds(w) {
+      const F = this.arcFaces(w), E = { l0: 0, l1: 1, r0: 0, r1: 1 }; if (!F) return E; const fr = (q) => { let d = Math.atan2(q[1] - F.c[1], q[0] - F.c[0]) - F.a0; const sg = F.sw > 0 ? 1 : -1; d *= sg; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return sg * d / F.sw; };
+      const ja = this._join(w, 'a'), jb = this._join(w, 'b'); if (ja) { E.l0 = fr(ja.left); E.r0 = fr(ja.right); } if (jb) { E.l1 = fr(jb.right); E.r1 = fr(jb.left); } return E;
+    }
     arcPt(A, r, f) { const t = A.a0 + A.sw * f; return [A.c[0] + r * Math.cos(t), A.c[1] + r * Math.sin(t)]; }
     arcSteps(A) { return Math.max(2, Math.ceil(Math.abs(A.sw) / (Math.PI / 90))); }
     /* đầu tường cong có chung điểm với tường khác (để khỏi vẽ nét đầu tường, ví dụ chỗ nối hai nửa của hình tròn) */
@@ -345,7 +352,7 @@
     }
     /* ---- hình bao mặt bằng của tường: 4 góc [aL, bL, bR, aR]; chỗ hai tường gặp nhau ở đầu mút thì cắt vát (mitre) cho kín góc ---- */
     wallPolygon(w, useA, useB) {
-      if (w.bulge) { const F = this.arcFaces(w); if (F) { const n = this.arcSteps(F), P = [], Q = []; for (let i = 0; i <= n; i++) { P.push(this.arcPt(F, F.rl, i / n)); Q.push(this.arcPt(F, F.rr, i / n)); } return P.concat(Q.reverse()); } }
+      if (w.bulge) { const F = this.arcFaces(w); if (F) { const E = this.arcEnds(w), l0 = useA === false ? 0 : E.l0, r0 = useA === false ? 0 : E.r0, l1 = useB === false ? 1 : E.l1, r1 = useB === false ? 1 : E.r1, n = this.arcSteps(F), P = [], Q = []; for (let i = 0; i <= n; i++) { const k = i / n; P.push(this.arcPt(F, F.rl, l0 + (l1 - l0) * k)); Q.push(this.arcPt(F, F.rr, r0 + (r1 - r0) * k)); } return P.concat(Q.reverse()); } }
       const { eL, eR } = this.edges(w), L = this.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
       const aL = [w.a[0] + n[0] * eL, w.a[1] + n[1] * eL], aR = [w.a[0] + n[0] * eR, w.a[1] + n[1] * eR], bL = [w.b[0] + n[0] * eL, w.b[1] + n[1] * eL], bR = [w.b[0] + n[0] * eR, w.b[1] + n[1] * eR];
       const P = { aL, aR, bL, bR }, ja = useA === false ? null : this._join(w, 'a'), jb = useB === false ? null : this._join(w, 'b');
@@ -355,11 +362,12 @@
     }
     /* đầu mút end ('a'|'b') của w gặp đúng một tường khác ở đầu mút của nó → hai góc cắt vát; ngược lại null (cụt) */
     _join(w, end) {
-      if (w.bulge) return null; const P = w[end], others = [];
-      for (const o of this.walls) { if (o === w || o.bulge) continue; if (same(o.a, P)) others.push({ o, dir: 'a' }); else if (same(o.b, P)) others.push({ o, dir: 'b' }); }
+      const P = w[end], others = [];
+      for (const o of this.walls) { if (o === w) continue; if (same(o.a, P)) others.push({ o, dir: 'a' }); else if (same(o.b, P)) others.push({ o, dir: 'b' }); }
       if (others.length !== 1) return null;
       const o = others[0].o, oe = others[0].dir, far = oe === 'a' ? o.b : o.a, farW = end === 'a' ? w.b : w.a;
-      const dA = norm([farW[0] - P[0], farW[1] - P[1]]), dB = norm([far[0] - P[0], far[1] - P[1]]);
+      const tgA = this._tanOut(w, end), tgB = this._tanOut(o, oe), anyArc = !!(w.bulge || o.bulge);
+      const dA = tgA || norm([farW[0] - P[0], farW[1] - P[1]]), dB = tgB || norm([far[0] - P[0], far[1] - P[1]]);
       const hA = this.group(w.grp).thickMm / 2, hB = this.group(o.grp).thickMm / 2, eA = this.edges(w), eB = this.edges(o);
       const nA = [-dA[1], dA[0]], nB = [-dB[1], dB[0]];
       const loA = end === 'a' ? eA.eL : -eA.eR, roA = end === 'a' ? eA.eR : -eA.eL, loB = oe === 'a' ? eB.eL : -eB.eR, roB = oe === 'a' ? eB.eR : -eB.eL; // mép trái/phải tính theo hướng đi ra khỏi điểm nối
@@ -371,6 +379,19 @@
       }
       const comp = { butt: 'thru', thru: 'butt', square: 'square', mitre: 'mitre' }; if (tw === 'mitre' && to !== 'mitre') tw = comp[to]; else if (to === 'mitre' && tw !== 'mitre') to = comp[tw];
       let left, right;
+      if (anyArc) { /* tường cong: chỉ nối vát góc; đường vát đi qua điểm nối theo phân giác của hai hướng tiếp tuyến, cắt hai mặt (đường thẳng hoặc đường tròn) */
+        if (tw !== 'mitre') return null;
+        const sm = [dA[0] + dB[0], dA[1] + dB[1]], m = Math.hypot(sm[0], sm[1]) < 0.02 ? nA : norm(sm);
+        const cut = (q, off, e) => { /* điểm trên mặt của tường q (offset off tính từ tim) cắt đường vát */
+          if (!q.bulge) { const d = q === w ? dA : dB, nn = [-d[1], d[0]]; return lineHit(add(P, mul(nn, off)), d, P, m); }
+          const F = this.arcFaces(q), r = off, rad = this.arcPt(F, r, e === 'a' ? 0 : 1), dx = P[0] - F.c[0], dy = P[1] - F.c[1], b = dx * m[0] + dy * m[1], cc = dx * dx + dy * dy - r * r, disc = b * b - cc; if (disc < 0) return null;
+          const sq = Math.sqrt(disc), c1 = [P[0] + m[0] * (-b + sq), P[1] + m[1] * (-b + sq)], c2 = [P[0] + m[0] * (-b - sq), P[1] + m[1] * (-b - sq)]; return dist(c1, rad) <= dist(c2, rad) ? c1 : c2;
+        };
+        const faceOff = (q, e, side) => { /* side 'l'|'r' theo hướng đi ra khỏi điểm nối */ if (!q.bulge) { const E = this.edges(q); return side === 'l' ? (e === 'a' ? E.eL : -E.eR) : (e === 'a' ? E.eR : -E.eL); } const F = this.arcFaces(q); return side === 'l' ? (e === 'a' ? F.rl : F.rr) : (e === 'a' ? F.rr : F.rl); };
+        left = cut(w, faceOff(w, end, 'l'), end); right = cut(w, faceOff(w, end, 'r'), end);
+        if (!left || !right) return null; const lim2 = 4 * Math.max(hA, hB) + 1; if (dist(left, P) > lim2 * 1.5 || dist(right, P) > lim2 * 1.5) return null;
+        return { left, right, other: o };
+      }
       if (tw === 'mitre') { left = lineHit(add(P, mul(nA, loA)), dA, add(P, mul(nB, roB)), dB); right = lineHit(add(P, mul(nA, roA)), dA, add(P, mul(nB, loB)), dB); }
       else {
         const dn = dA[0] * nB[0] + dA[1] * nB[1], offs = [loB, roB], off = tw === 'butt' ? (dn >= 0 ? Math.max(...offs) : Math.min(...offs)) : (dn * offs[0] <= dn * offs[1] ? offs[0] : offs[1]);   // butt: mặt gần của tường kia; thru/square: mép ngoài
@@ -655,7 +676,7 @@
     /* mảnh tường cong sau khi khoét cửa: cắt theo góc (đường cắt hướng tâm), mỗi mảnh = cung trái + cung phải đảo chiều */
     _arcPieces(w, slabs, ops) {
       const F = this.arcFaces(w), L = this.length(w), out = [], zw = this.wallZ(w); if (!F) return slabs.map((s) => ({ poly: s.poly, z0: s.z0, z1: s.z1 }));
-      const sub = (f0, f1) => this._arcSub(F, f0, f1);
+      const AE = this.arcEnds(w), sub = (f0, f1) => this._arcSub(F, f0, f1, AE, slabs.ua, slabs.ub);
       for (const sl of slabs) {
         const br = [0, 1]; for (const o of ops) br.push(Math.max(0, Math.min(1, (o.t - o.w / 2) / L)), Math.max(0, Math.min(1, (o.t + o.w / 2) / L))); br.sort((a, b) => a - b);
         for (let i = 0; i + 1 < br.length; i++) {
@@ -668,7 +689,7 @@
       }
       return out;
     },
-    _arcSub(F, f0, f1) { const n = Math.max(1, Math.ceil(Math.abs(F.sw) * (f1 - f0) / (Math.PI / 90))), P = [], Q = []; for (let i = 0; i <= n; i++) { const f = f0 + (f1 - f0) * i / n; P.push(this.arcPt(F, F.rl, f)); Q.push(this.arcPt(F, F.rr, f)); } return P.concat(Q.reverse()); },
+    _arcSub(F, f0, f1, E, ua, ub) { const eA = E && ua !== false && f0 <= 1e-9, eB = E && ub !== false && f1 >= 1 - 1e-9, lf0 = eA ? E.l0 : f0, rf0 = eA ? E.r0 : f0, lf1 = eB ? E.l1 : f1, rf1 = eB ? E.r1 : f1, n = Math.max(1, Math.ceil(Math.abs(F.sw) * (f1 - f0) / (Math.PI / 90))), P = [], Q = []; for (let i = 0; i <= n; i++) { const k = i / n; P.push(this.arcPt(F, F.rl, lf0 + (lf1 - lf0) * k)); Q.push(this.arcPt(F, F.rr, rf0 + (rf1 - rf0) * k)); } return P.concat(Q.reverse()); },
     /* lỗ vẽ tự do trên tường cong: cắt theo dải góc hẹp, mỗi dải trừ khoảng z của lỗ (mặt cắt đứng của đa giác); dải liền kề cùng kết quả được gộp lại. Mặt cắt xiên → bậc thang (~100 mm) */
     _cutArcCuts(w, pieces, cuts) {
       const F = this.arcFaces(w), L = this.length(w), zw = this.wallZ(w); if (!F || L < 1) return pieces; let cur = pieces.map((q) => Object.assign({ fa: 0, fb: 1 }, q));

@@ -1109,6 +1109,12 @@
       for (let i = 0; i + 1 < A.count; i += 2) { const a = [A.getX(i) / MM, -A.getZ(i) / MM], b = [A.getX(i + 1) / MM, -A.getZ(i + 1) / MM]; if (caps.some(([p, q]) => (nr(a, p) || nr(a, q)) && (nr(b, p) || nr(b, q)))) { cut++; continue; } pos.push(A.getX(i), A.getY(i), A.getZ(i), A.getX(i + 1), A.getY(i + 1), A.getZ(i + 1)); }
       if (!cut) return eg; eg.dispose(); const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g2;
     }
+    if (w && w.sm && !w.bulge) { /* chuỗi tường trơn (ellipse): bỏ nét đứng và nét ngang ở mối nối với tường cùng chuỗi */
+      const P0 = doc.wallPolygon(w), cs = []; for (const [end, i1, i2] of [['a', 0, 3], ['b', 1, 2]]) { const j = doc._join(w, end); if (j && j.other && j.other.sm === w.sm) cs.push([P0[i1], P0[i2]]); }
+      if (cs.length) { const nr = (p, q) => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1, A0 = eg.attributes.position, pos0 = []; let cut0 = 0;
+        for (let i = 0; i + 1 < A0.count; i += 2) { const a = [A0.getX(i) / MM, -A0.getZ(i) / MM], b = [A0.getX(i + 1) / MM, -A0.getZ(i + 1) / MM]; if (cs.some(([p, q]) => (nr(a, p) || nr(a, q)) && (nr(b, p) || nr(b, q)))) { cut0++; continue; } pos0.push(A0.getX(i), A0.getY(i), A0.getZ(i), A0.getX(i + 1), A0.getY(i + 1), A0.getZ(i + 1)); }
+        if (cut0) { eg.dispose(); eg = new T.BufferGeometry(); eg.setAttribute('position', new T.Float32BufferAttribute(pos0, 3)); } }
+    }
     if (!w || !(doc.isJoined(w, 'a') || doc.isJoined(w, 'b'))) return eg;
     const P = doc.wallPolygon(w), ends = [], mit = (e) => { const j = doc._join(w, e); return !!j && (!j.kind || !!w.attTop); }; /* tường gắn mái: mọi đầu đã nối đều bỏ nét chéo/ngang ở mặt đầu, chỉ còn nét đứng ở góc */ /* chỉ bỏ nét ở đầu vát góc; đầu đi xuyên / dừng ở mặt tường kia vẫn còn mặt đầu lộ ra nên giữ nét */ if (mit('a')) ends.push([P[3], P[0]]); if (mit('b')) ends.push([P[1], P[2]]); if (!ends.length) return eg;
     const near = (p, q) => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1, onCap = (r, p, q) => { const dx = q[0] - p[0], dy = q[1] - p[1], L2 = dx * dx + dy * dy || 1, t = ((r[0] - p[0]) * dx + (r[1] - p[1]) * dy) / L2; return t > -0.001 && t < 1.001 && Math.hypot(r[0] - p[0] - dx * t, r[1] - p[1] - dy * t) < 1; }, A = eg.attributes.position, pos = []; let cut = 0;
@@ -1149,6 +1155,13 @@
   /* nét bao nhìn thấy (silhouette) của mặt cong: đường đứng tại điểm mà mặt bắt đầu quay lưng khỏi camera; tính lại mỗi khung hình */
   const silList = [], on0 = () => false;
   function silAdd(poly, z0, z1, em, on) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(poly.length * 6), 3)); g.setDrawRange(0, 0); const ln = new T.LineSegments(g, em); ln.frustumCulled = false; ln.renderOrder = 1; wallsGroup.add(ln); silList.push({ poly, z0, z1, ln, on }); }
+  /* chuỗi tường trơn (ellipse): một nét bao cho cả chuỗi, tính trên vòng ngoài */
+  function smoothSil(wid, z0, z1, em, on) {
+    const w = doc.wall(wid); if (!w || !w.sm || w.bulge) return; const key = w.sm + '|' + z0 + '|' + z1; if (silList.some((e) => e.key === key && e.ln.parent === wallsGroup)) return;
+    const ch = doc.walls.filter((o) => o.sm === w.sm && !o.bulge).sort((p, q) => p.id - q.id), R1 = [], R2 = []; for (const o of ch) { const P = doc.wallPolygon(o); R1.push(P[0]); R2.push(P[3]); }
+    const ar = (R) => { let a = 0; for (let i = 0; i < R.length; i++) { const p = R[i], q = R[(i + 1) % R.length]; a += p[0] * q[1] - q[0] * p[1]; } return Math.abs(a); };
+    if (ch.length < 8) return; silAdd(ar(R1) >= ar(R2) ? R1 : R2, z0, z1, em, on); silList[silList.length - 1].key = key;
+  }
   function silUpdate() {
     if (S.view !== '3d') return; const cx = cam.position.x / MM, cy = -cam.position.z / MM, vis0 = edgesOn(), orth = !!cam.isOrthographicCamera, wd = cam.getWorldDirection(new T.Vector3()), dx = -wd.x, dy = wd.z; /* hướng nhìn (ngang) → camera trực giao: đường bao song song, không phụ thuộc vị trí camera */
     for (let k = silList.length - 1; k >= 0; k--) {
@@ -1168,7 +1181,7 @@
     const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); if (fv) { mm.transparent = false; mm.opacity = 1; } else { mm.transparent = true; mm.opacity = 0.82; } } /* chọn đối tượng → tô xanh kiểu Revit (hơi trong) cho mọi loại đối tượng */ wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
-    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); { const ww = doc.wall(eud.wid); if (ww && ww.attTop) eg1 = orthoEdges(eg1, ww, z0); } } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); if (poly.length >= 8 && !on0(on)) silAdd(poly, z0, z1, em, on); return mesh;
+    let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); { const ww = doc.wall(eud.wid); if (ww && ww.attTop) eg1 = orthoEdges(eg1, ww, z0); } } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); if (poly.length >= 8 && !on0(on)) silAdd(poly, z0, z1, em, on); else if (eud && eud.wid && !on0(on)) smoothSil(eud.wid, z0, z1, em, on); return mesh;
   }
   /* tường gắn đỉnh vào mái dốc: vẽ đường giao giữa mặt tường và mặt dưới mái (cả hai mặt tường) */
   function roofContactLines(w, on) {
@@ -1616,7 +1629,7 @@
       if (ra < 1) return null; const v = [-u[1], u[0]], rel = [cur[0] - c[0], cur[1] - c[1]]; h = rel[0] * v[0] + rel[1] * v[1]; const rb = Math.abs(h); if (rb < 1) return { points: [a, p1], closed: false };
       const sg = h < 0 ? -1 : 1, full = shape === 'ellipse', n = 64, out = [];
       for (let i = 0; i < (full ? n : n + 1); i++) { const t = full ? 2 * Math.PI * i / n : Math.PI * i / n, x = ra * Math.cos(t), y = (full ? 1 : sg) * rb * Math.sin(t); out.push([c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y]); }
-      if (!full) out.reverse(); return { points: out, closed: full };
+      if (!full) out.reverse(); return { points: out, closed: full, smooth: true };
     }
     return null;
   }
@@ -1683,6 +1696,7 @@
       const fin = applyWallOpts;
       if (sh.circle) for (const w of doc.addCircleWalls(sh.circle.c, sh.circle.r, sh.circle.a0, S.cur)) fin(w);
       else if (sh.arc) fin(doc.addArcWall(sh.arc.a, sh.arc.b, sh.arc.via, S.cur));
+      else if (sh.smooth) { const sm = Date.now() % 1e9 + Math.floor(Math.random() * 1000); for (const [a, b] of shapeSegs(sh)) { const w = newWall(a, b); if (w) w.sm = sm; } }
       else for (const [a, b] of shapeSegs(sh)) newWall(a, b);
       S.sel = [];
     });
