@@ -559,3 +559,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .ribbon .rp .stk>.bb{max-width:150px;white-space:nowrap;text-align:left}
 .ribbon .rp.joinp .stk>.bb{max-width:none}
 .ribbon .rp.joinp .stk>.bb svg,.ribbon .rp.joinp .stk>.bb svg.cic{width:30px;height:30px}
+.ribbon .rp .stk>.bb.ic{padding:0 3px;min-width:0;justify-content:center}.ribbon .rp .stk>.bb.ic:has(.ar){min-width:0}
+.ribbon .rp .stk>.bb.ic .ar{margin-left:1px;font-size:9px}
