@@ -675,7 +675,9 @@
     return { fill, line, mark };
   }
   function planUnderlay() {
-    const up = doc.viewProp('plan' + S.planLevel), b = +up.ulBase; if (!b || b === S.planLevel || !doc.level(b) || !vis('walls')) return '';
+    const up = doc.viewProp('plan' + S.planLevel); let b = +up.ulBase;
+    if (!b && S.rf && S.tool === 'rooffp') { /* Revit: đang vẽ mái ở tầng trên → tạm hiện tầng dưới làm underlay để bắt điểm vào tường tầng dưới */ const cur = doc.level(S.planLevel), lo = cur ? doc.levels.filter((l) => l.elev < cur.elev).sort((x, y) => y.elev - x.elev)[0] : null; if (lo) b = lo.id; }
+    if (!b || b === S.planLevel || !doc.level(b) || !vis('walls')) return '';
     let d = ''; for (const w of doc.walls) { if (w.base !== b || !ph(w)) continue; d += 'M' + doc.wallPolygon(w).map(sp2).map(fx).join('L') + 'Z'; }
     return d ? '<g class="ulw' + (up.ulDir === 'up' ? ' up' : '') + '"><path d="' + d + '"/></g>' : '';
   }
