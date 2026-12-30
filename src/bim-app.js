@@ -3216,11 +3216,11 @@
     };
     Object.assign(window.KMIcons, dws);
     const GALDEF = [
-      [['Line', 'dw_line', 'line', 'Line: click each point; click the first point to close'], ['Start-End-Radius Arc', 'dw_arc', 'arc', 'Start-End-Radius Arc: click start, end, then a point on the arc'], ['Spline', 'dw_spline', 'spline']],
+      [['Line', 'dw_line', 'line', 'Line: click each point; click the first point to close'], ['Start-End-Radius Arc', 'dw_arc', 'arc', 'Start-End-Radius Arc: click start, end, then a point on the arc'], ['Ellipse', 'dw_ellipse', 'ellipse']],
       [['Rectangle', 'dw_rect', 'rect', 'Rectangle: click two opposite corners'], ['Center-ends Arc', 'dw_arcce', 'arcce'], ['Partial Ellipse', 'dw_pellipse', 'pellipse']],
       [['Inscribed Polygon', 'dw_polygon', 'polygon', 'Inscribed Polygon: click the center, then a vertex'], ['Tangent End Arc', 'dw_arctan', 'arctan'], ['Pick Lines', 'dw_pick', 'pick']],
       [['Circumscribed Polygon', 'dw_cpolygon', 'cpolygon'], ['Fillet Arc', 'dw_fillet', 'arcfil'], ['Pick Faces', 'dw_pickfaces', 'pickfaces']],
-      [['Circle', 'dw_circle', 'circle', 'Circle: click the center, then the radius'], ['Ellipse', 'dw_ellipse', 'ellipse']]];
+      [['Circle', 'dw_circle', 'circle', 'Circle: click the center, then the radius'], ['Spline', 'dw_spline', 'spline']]];
     /* Bảng Draw dùng chung cho MỌI lệnh vẽ: m[key] = thuộc tính nút (shape / fshape / rfm / cmd / gshape…); thiếu → nút xám */
     const galPanel = (m, extra) => ({ label: 'Draw', cls: 'gal', btns: (extra ? [extra] : []).concat(GALDEF.map((col) => ({ stack: col.map(([label, ico, key, title]) => { const x = m[key]; return x ? Object.assign({ label, ico, title: title || label, ic: true }, x) : { label, ico, soon: true, title: label + ': not available yet', ic: true }; }) })), [{ html: '<div class="galar"><i>▲</i><i>▼</i><i>▾</i></div>' }]) });
     const KS = ['line', 'rect', 'polygon', 'circle', 'arc'], KS2 = KS.concat(['cpolygon', 'arcce', 'arctan', 'ellipse', 'pellipse']), mk = (f) => Object.fromEntries(KS.map((k) => [k, f(k)])), mk2 = (f) => Object.fromEntries(KS2.map((k) => [k, f(k)]));

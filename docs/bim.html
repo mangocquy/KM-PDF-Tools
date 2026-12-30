@@ -536,7 +536,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .ribbon .bb.big,.ribbon .bb:not(.ic):not(.stkb){white-space:normal;text-align:center;line-height:1.15}.ribbon .rp:not([data-pl]) .bb{max-width:78px}
 /* Draw gallery + Join (Revit Place Wall) */
 .rp.gal .rb{gap:0;align-items:flex-start}
-.rp.gal .stk{padding-top:3px;gap:0}.rp.gal .stk .bb{padding:2px;font-size:0;gap:0;min-width:0}.rp.gal .stk .bb svg{width:20px;height:20px}
+.rp.gal .stk{padding-top:3px;gap:0;width:26px;flex:0 0 26px;justify-content:flex-start}.rp.gal .stk .bb{padding:0;font-size:0;gap:0;min-width:0;width:26px;height:22px;flex:0 0 22px;display:flex;align-items:center;justify-content:center}.rp.gal .stk .bb svg{width:20px;height:20px}
 .rp.gal .galar{display:flex;flex-direction:column;justify-content:space-between;height:66px;margin:3px 0 0 2px;font-size:8px;color:#6b7788;line-height:1}.rp.gal .galar i{font-style:normal}
 .rp.joinp .stk{padding-top:6px;gap:6px}.rp.joinp .stk .bb{font-size:12px;gap:8px;padding:2px 6px}.rp.joinp .stk .bb svg{width:32px;height:32px}
 .ribbon .rp.joinp .bb{white-space:nowrap;max-width:none;text-align:left}
@@ -590,6 +590,10 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #tdim .tdflip{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);background:#fff;border:1px solid #6aa6ff;padding:1px;cursor:pointer;line-height:0;border-radius:2px}
 #tdim .tdflip:hover{background:#e6efff}
 #tdim .tdflip svg{position:static;inset:auto;width:16px;height:16px}
+/* Bảng Draw: lưới 5 cột × 3 hàng, ô cố định 26×22, thẳng cột thẳng hàng */
+.rp.gal .stk{height:auto!important;justify-content:flex-start!important;gap:1px!important}
+.rp.gal .stk .bb{flex:0 0 22px!important;height:22px!important;width:26px!important;padding:0!important;display:flex!important;align-items:center;justify-content:center}
+.rp.gal .stk .bb svg,.rp.gal .stk .bb svg.cic{width:20px!important;height:20px!important}
 
 </style>
 </head>
@@ -6766,11 +6770,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     };
     Object.assign(window.KMIcons, dws);
     const GALDEF = [
-      [['Line', 'dw_line', 'line', 'Line: click each point; click the first point to close'], ['Start-End-Radius Arc', 'dw_arc', 'arc', 'Start-End-Radius Arc: click start, end, then a point on the arc'], ['Spline', 'dw_spline', 'spline']],
+      [['Line', 'dw_line', 'line', 'Line: click each point; click the first point to close'], ['Start-End-Radius Arc', 'dw_arc', 'arc', 'Start-End-Radius Arc: click start, end, then a point on the arc'], ['Ellipse', 'dw_ellipse', 'ellipse']],
       [['Rectangle', 'dw_rect', 'rect', 'Rectangle: click two opposite corners'], ['Center-ends Arc', 'dw_arcce', 'arcce'], ['Partial Ellipse', 'dw_pellipse', 'pellipse']],
       [['Inscribed Polygon', 'dw_polygon', 'polygon', 'Inscribed Polygon: click the center, then a vertex'], ['Tangent End Arc', 'dw_arctan', 'arctan'], ['Pick Lines', 'dw_pick', 'pick']],
       [['Circumscribed Polygon', 'dw_cpolygon', 'cpolygon'], ['Fillet Arc', 'dw_fillet', 'arcfil'], ['Pick Faces', 'dw_pickfaces', 'pickfaces']],
-      [['Circle', 'dw_circle', 'circle', 'Circle: click the center, then the radius'], ['Ellipse', 'dw_ellipse', 'ellipse']]];
+      [['Circle', 'dw_circle', 'circle', 'Circle: click the center, then the radius'], ['Spline', 'dw_spline', 'spline']]];
     /* Bảng Draw dùng chung cho MỌI lệnh vẽ: m[key] = thuộc tính nút (shape / fshape / rfm / cmd / gshape…); thiếu → nút xám */
     const galPanel = (m, extra) => ({ label: 'Draw', cls: 'gal', btns: (extra ? [extra] : []).concat(GALDEF.map((col) => ({ stack: col.map(([label, ico, key, title]) => { const x = m[key]; return x ? Object.assign({ label, ico, title: title || label, ic: true }, x) : { label, ico, soon: true, title: label + ': not available yet', ic: true }; }) })), [{ html: '<div class="galar"><i>▲</i><i>▼</i><i>▾</i></div>' }]) });
     const KS = ['line', 'rect', 'polygon', 'circle', 'arc'], KS2 = KS.concat(['cpolygon', 'arcce', 'arctan', 'ellipse', 'pellipse']), mk = (f) => Object.fromEntries(KS.map((k) => [k, f(k)])), mk2 = (f) => Object.fromEntries(KS2.map((k) => [k, f(k)]));
