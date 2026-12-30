@@ -5978,7 +5978,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (ek && add && ek[0] !== 'P') { const base = S.esel && S.es.includes(S.esel) ? S.es : (S.esel ? [S.esel] : []); S.es = base.includes(ek) ? base.filter((x) => x !== ek) : base.concat(ek); S.esel = S.es.length ? S.es[S.es.length - 1] : null; S.mgs = null; S.lsel = null; S.gsel = null; S.dsel = null; rebuild(); renderAll(); return; }
     if (ek) { setE(ek); return; }
     if (!hit) { const gid = hitGrid(e); if (gid) { selectGrid(gid); return; } { const lv3 = pickLevelLine3d(e); if (lv3 && add) { const base = lvMulti() || (S.lsel ? [S.lsel] : []); S.lsx = base.includes(lv3) ? base.filter((x) => x !== lv3) : base.concat(lv3); S.lsel = S.lsx.length ? S.lsx[S.lsx.length - 1] : null; S.scsel = null; S.esel = null; S.sel = []; rebuild(); renderAll(); return; } if (lv3) { S.lsx = []; selectLevel3d(lv3); return; } } if (!add) setSel([]); return; }
-    const id = hit.object.userData.id; setSel(add ? (S.sel.includes(id) ? S.sel.filter((x) => x !== id) : S.sel.concat(id)) : [id]);
+    const id = hit.object.userData.id; { const ch = chainIds(id); setSel(add ? (S.sel.includes(id) ? S.sel.filter((x) => !ch.includes(x)) : S.sel.concat(ch)) : ch); }
   }
   const JNAME = { w: 'Wall', c: 'Column', f: 'Floor/Ceiling/Roof' };
   const jname = (k) => (JNAME[k[0]] || k[0]) + ' ' + k.slice(1);
@@ -6111,7 +6111,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function esOn(k) { return S.esel === k || (!!S.esel && S.es.includes(S.esel) && S.es.includes(k)); }
   const esMulti = () => (S.esel && S.es.includes(S.esel) && S.es.length > 1 ? S.es.slice() : null);
   function setE(k) { S.es = []; S.mgs = null; S.esel = k; S.lsel = null; S.sel = []; S.gsel = null; S.dsel = null; rebuild(); renderAll(); }
-  function setSel(ids) { S.es = []; S.scsel = null; S.mgs = null; S.esel = null; S.lsel = null; S.sel = ids; S.gsel = null; S.dsel = null; rebuild(); renderAll(); }
+  /* chuỗi tường trơn (ellipse) là MỘT đối tượng: chọn một đoạn thì chọn cả chuỗi */
+  const chainIds = (id) => { const w = doc.wall(id); return w && w.sm ? doc.walls.filter((o) => o.sm === w.sm).map((o) => o.id) : [id]; };
+  function setSel(ids) { ids = [...new Set(ids.flatMap(chainIds))]; S.es = []; S.scsel = null; S.mgs = null; S.esel = null; S.lsel = null; S.sel = ids; S.gsel = null; S.dsel = null; rebuild(); renderAll(); }
   document.addEventListener('keydown', (e) => {
     const tg = e.target && e.target.tagName; if (tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA') return;
     const k = e.key, ctrl = e.ctrlKey || e.metaKey;
