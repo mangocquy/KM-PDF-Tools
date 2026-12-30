@@ -1608,7 +1608,7 @@
   /* bộ công cụ vẽ phác CHUNG (Line, Rectangle, Polygon, Circle, Arc) cho mọi lệnh phác: tường, sàn, mái, lỗ mở, lỗ mở tường */
   const DKS = {}, DKCFG = {}; /* trạng thái và cấu hình của bộ Draw chuẩn (xem dkReg) */
   const SK = [['Line', 'line', 'Line: click each point; click the first point to close'], ['Rectangle', 'rect', 'Rectangle: click two opposite corners'], ['Polygon', 'polygon', 'Polygon: click the center, then a vertex (number of sides in the options bar)'], ['Circle', 'circle', 'Circle: click the center, then the radius'], ['Arc', 'arc', 'Arc: click the start, the end, then a point on the arc']];
-  const skBtns = (f) => SK.map(([label, k, title]) => Object.assign({ label, ico: k, title }, f(k)));
+  const skBtns = (f) => SK.map(([label, k, title]) => Object.assign({ label, ico: 'dw_' + k, title }, f(k)));
   function skPoints(mode, sp, cur) { const sh = shapePoints(mode, sp, cur); if (!sh) return null; if (mode === 'circle') sh.points = ringPts(sp[0], MD.dist(sp[0], cur), 0, 48); return sh; }
   const sidesLab = () => '<label>Number of sides <input id="optSides" type="number" min="3" max="64" step="1" value="' + S.sides + '"></label>';
   /* tùy chọn đặt tường (bảng Properties khi chọn công cụ Wall, giống Revit): Base Constraint, Top Constraint, Offset, Room Bounding... */
@@ -3195,12 +3195,32 @@
       joinA: '<rect x="3" y="5" width="20" height="14" rx="2" fill="#4a78d6" stroke="#2b4f9e" stroke-width="1.5"/><rect x="9" y="13" width="20" height="14" rx="2" fill="#6f98e8" stroke="#2b4f9e" stroke-width="1.5"/>',
       joinAL: '<rect x="3" y="5" width="20" height="14" rx="2" fill="#4a78d6" stroke="#2b4f9e" stroke-width="1.5"/><rect x="9" y="13" width="20" height="14" rx="2" fill="#6f98e8" stroke="#2b4f9e" stroke-width="1.5"/><rect x="17" y="18" width="11" height="9" rx="1.5" fill="#f2b632" stroke="#8a5d00"/>'
     });
+
+    /* Bộ icon Draw chuẩn (nét xanh đen, điểm điều khiển xanh dương, nét phụ xám) — dùng chung cho mọi bảng Draw */
+    const DW = (b) => '<g fill="none" stroke="#1f2a44" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + b + '</g>', GD = (b) => '<g fill="none" stroke="#9aa7bd" stroke-width="1.1" stroke-dasharray="2.5 2" stroke-linecap="round">' + b + '</g>', DT = (x, y, r) => '<circle cx="' + x + '" cy="' + y + '" r="' + (r || 2.3) + '" fill="#3f7be0" stroke="#2b55b0" stroke-width="1"/>', FL = '#eef1f6';
+    const dws = {
+      dw_line: DW('<path d="M6 26L26 6"/>') + DT(6, 26) + DT(26, 6),
+      dw_rect: DW('<rect x="6" y="8" width="20" height="16" fill="' + FL + '"/>') + DT(6, 8) + DT(26, 8) + DT(6, 24) + DT(26, 24),
+      dw_polygon: GD('<circle cx="16" cy="17" r="11.5"/>') + DW('<path d="M16 6.5L26 14.1L22.1 26.4H9.9L6 14.1z" fill="' + FL + '"/>') + DT(16, 17) + DT(16, 6.5, 2) + DT(26, 14.1, 2) + DT(22.1, 26.4, 2) + DT(9.9, 26.4, 2) + DT(6, 14.1, 2),
+      dw_cpolygon: DW('<path d="M16 6L26.5 13.6L22.5 26H9.5L5.5 13.6z" fill="' + FL + '"/>') + DT(16, 17) + DT(24.5, 19.8, 1.8) + DT(22.5, 26, 2.1),
+      dw_circle: DW('<circle cx="16" cy="16" r="10.5" fill="' + FL + '"/>') + DT(16, 16) + DT(23.4, 23.4),
+      dw_arc: DW('<path d="M6 27A22 22 0 0 1 26 6"/>') + DT(6, 27) + DT(26, 6) + DT(10.4, 15.4),
+      dw_arcce: DW('<path d="M7 27A19 19 0 0 1 26 8"/>') + '<g fill="none" stroke="#9aa7bd" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"><path d="M24 27H11M13.5 24.8L11 27L13.5 29.2M24 25L15 15M15 18.2V15H18.2"/></g>' + DT(7, 27) + DT(26, 8) + DT(26, 27),
+      dw_arctan: GD('<path d="M7 6.5H27M7 6.5V19"/>') + DW('<path d="M7 27V19C7 11 11 6.5 16 6.5C20 6.5 23 8.5 25 12"/>') + DT(7, 19) + DT(16, 6.5) + DT(25, 12),
+      dw_fillet: GD('<path d="M7 7H17V18H7z"/>') + DW('<path d="M7 27V18Q7 7 17 7H27"/>') + DT(7, 18) + DT(17, 7),
+      dw_spline: '<path d="M6 26L7.5 9.5M26 8L24.5 24.5" stroke="#3f7be0" stroke-width="1.4" fill="none"/>' + DW('<path d="M6 26C6 8 13 6 16 14C19 22 25 24 26 8"/>') + DT(6, 26, 2) + DT(26, 8, 2) + DT(7.5, 9.5, 2) + DT(24.5, 24.5, 2),
+      dw_ellipse: DW('<ellipse cx="16" cy="16" rx="12" ry="8" fill="' + FL + '"/>') + '<g stroke="#9aa7bd" stroke-width="1"><path d="M4 16H28M16 8V24"/></g>' + DT(16, 16) + DT(4, 16, 2) + DT(28, 16, 2) + DT(16, 8, 2) + DT(16, 24, 2),
+      dw_pellipse: DW('<path d="M10 6C22 6 26 11 26 16C26 21 22 26 10 26"/>') + DT(10, 6) + DT(26, 16) + DT(10, 26),
+      dw_pick: '<path d="M7 26L25 7" stroke="#1fa971" stroke-width="2" stroke-linecap="round"/><circle cx="7" cy="26" r="2.3" fill="#1fa971"/><circle cx="25" cy="7" r="2.3" fill="#1fa971"/><path d="M15 16V28L18.2 25.2L20.6 30L23 28.8L20.7 24.2H25.5z" fill="#f2811d" stroke="#1f2a44" stroke-width="1.2" stroke-linejoin="round"/>',
+      dw_pickfaces: '<path d="M5 11L15 6V23L5 28z" fill="#d5dbe6" stroke="#8a96ab" stroke-width="1.4" stroke-linejoin="round"/><path d="M5 28L15 23L27 28L17 33" fill="none"/><path d="M15 23L27 26" stroke="#8a96ab" stroke-width="1.4" fill="none"/><path d="M19 12V24L21.8 21.6L24 26L26 25L24 21H28z" fill="#fff" stroke="#1f2a44" stroke-width="1.2" stroke-linejoin="round"/>'
+    };
+    Object.assign(window.KMIcons, dws);
     const GALDEF = [
-      [['Line', 'line', 'line', 'Line: click each point; click the first point to close'], ['Start-End-Radius Arc', 'arcSER', 'arc', 'Start-End-Radius Arc: click start, end, then a point on the arc'], ['Spline', 'spline', 'spline']],
-      [['Rectangle', 'rect', 'rect', 'Rectangle: click two opposite corners'], ['Center-ends Arc', 'arcCE', 'arcce'], ['Partial Ellipse', 'pellipse', 'pellipse']],
-      [['Inscribed Polygon', 'polygon', 'polygon', 'Inscribed Polygon: click the center, then a vertex'], ['Tangent End Arc', 'arcTan', 'arctan'], ['Pick Lines', 'picklines', 'pick']],
-      [['Circumscribed Polygon', 'cpolygon', 'cpolygon'], ['Fillet Arc', 'arcFil', 'arcfil'], ['Pick Faces', 'pickfaces', 'pickfaces']],
-      [['Circle', 'circle', 'circle', 'Circle: click the center, then the radius'], ['Ellipse', 'ellipse', 'ellipse']]];
+      [['Line', 'dw_line', 'line', 'Line: click each point; click the first point to close'], ['Start-End-Radius Arc', 'dw_arc', 'arc', 'Start-End-Radius Arc: click start, end, then a point on the arc'], ['Spline', 'dw_spline', 'spline']],
+      [['Rectangle', 'dw_rect', 'rect', 'Rectangle: click two opposite corners'], ['Center-ends Arc', 'dw_arcce', 'arcce'], ['Partial Ellipse', 'dw_pellipse', 'pellipse']],
+      [['Inscribed Polygon', 'dw_polygon', 'polygon', 'Inscribed Polygon: click the center, then a vertex'], ['Tangent End Arc', 'dw_arctan', 'arctan'], ['Pick Lines', 'dw_pick', 'pick']],
+      [['Circumscribed Polygon', 'dw_cpolygon', 'cpolygon'], ['Fillet Arc', 'dw_fillet', 'arcfil'], ['Pick Faces', 'dw_pickfaces', 'pickfaces']],
+      [['Circle', 'dw_circle', 'circle', 'Circle: click the center, then the radius'], ['Ellipse', 'dw_ellipse', 'ellipse']]];
     /* Bảng Draw dùng chung cho MỌI lệnh vẽ: m[key] = thuộc tính nút (shape / fshape / rfm / cmd / gshape…); thiếu → nút xám */
     const galPanel = (m, extra) => ({ label: 'Draw', cls: 'gal', btns: (extra ? [extra] : []).concat(GALDEF.map((col) => ({ stack: col.map(([label, ico, key, title]) => { const x = m[key]; return x ? Object.assign({ label, ico, title: title || label, ic: true }, x) : { label, ico, soon: true, title: label + ': not available yet', ic: true }; }) })), [{ html: '<div class="galar"><i>▲</i><i>▼</i><i>▾</i></div>' }]) });
     const KS = ['line', 'rect', 'polygon', 'circle', 'arc'], KS2 = KS.concat(['cpolygon', 'arcce', 'arctan', 'ellipse', 'pellipse']), mk = (f) => Object.fromEntries(KS.map((k) => [k, f(k)])), mk2 = (f) => Object.fromEntries(KS2.map((k) => [k, f(k)]));
@@ -4729,7 +4749,7 @@
   const dkRef = (id) => (DKS[id] && DKS[id].last) || null;
   function dkReset(id) { for (const k of id ? [id] : Object.keys(DKS)) { const q = DKS[k]; if (q) { q.pts = null; q.last = null; q.first = null; q.lastId = null; q.num = ''; q.tan = null; q.f1 = null; q.f2 = null; } } }
   const dkShapes = (id) => (DKCFG[id].shapes || DKSH.map((x) => x[1]));
-  const dkDrawBtns = (id) => { const all = DKSH.filter((x) => dkShapes(id).includes(x[1])), cols = []; all.forEach(([label, k, title], i) => { (cols[i % 5] = cols[i % 5] || { stack: [] }).stack.push({ label, ico: k === 'fillet' ? 'dkfillet' : k, title, dkshape: id + ':' + k, ic: true }); }); return cols.concat([{ html: '<div class="galar"><i>▲</i><i>▼</i><i>▾</i></div>' }]); };
+  const dkDrawBtns = (id) => { const all = DKSH.filter((x) => dkShapes(id).includes(x[1])), cols = []; all.forEach(([label, k, title], i) => { (cols[i % 5] = cols[i % 5] || { stack: [] }).stack.push({ label, ico: 'dw_' + k, title, dkshape: id + ':' + k, ic: true }); }); return cols.concat([{ html: '<div class="galar"><i>▲</i><i>▼</i><i>▾</i></div>' }]); };
   const dkPanel = (id) => ({ label: 'Draw', cls: 'gal', btns: dkDrawBtns(id) });
   Object.assign(ICONS, { dkfillet: '<path d="M4 4v10a6 6 0 0 0 6 6h10"/><path d="M4 4h0M20 20h0" stroke-linecap="round"/>' });
   function dkOptionsHtml(id) {
