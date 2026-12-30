@@ -3554,6 +3554,25 @@
   let bLast = { k: '', t: 0 }; /* nhận bấm đúp tự làm (DOM của browser được vẽ lại sau mỗi lần bấm nên sự kiện dblclick không đến) */
   $('#browser').addEventListener('click', (e) => { const v = e.target.closest('[data-v]'); if (!v || e.target.tagName === 'INPUT') return; const k = v.dataset.v + ':' + (v.dataset.lv || ''), now = Date.now(); if (bLast.k === k && now - bLast.t < 450) { bLast = { k: '', t: 0 }; setTimeout(() => { const el = document.querySelector('#browser [data-v="' + v.dataset.v + '"]' + (v.dataset.lv ? '[data-lv="' + v.dataset.lv + '"]' : '')); if (el) browserRename(el); }, 0); } else bLast = { k, t: now }; });
   document.addEventListener('keydown', (e) => { if (e.key === 'F2' && !/INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) { const el = document.querySelector('#browser [data-v].on, #browser [data-v].sel'); if (el) { e.preventDefault(); browserRename(el); } } });
+  /* chuột phải trong Project Browser (menu như Revit) */
+  $('#browser').addEventListener('contextmenu', (e) => {
+    e.preventDefault(); const v = e.target.closest('[data-v]'); const x = e.clientX, y = e.clientY, soon = (label, extra) => Object.assign({ label, off: true }, extra || {});
+    const expand = (on) => { for (const k of Object.keys(openMap)) S.bOpen[k] = on; renderBrowser(); };
+    const tail = [{ label: 'Properties', hint: S.noProps ? '' : '✓', fn: () => { S.noProps = !S.noProps; $('#props').style.display = S.noProps ? 'none' : ''; const sp = $('#splL'); if (sp) sp.style.display = S.noProps ? 'none' : ''; window.dispatchEvent(new Event('resize')); } }, soon('Save to New File...'), '-', { label: 'Expand All', fn: () => expand(true) }, { label: 'Collapse All', fn: () => expand(false) }, '-', soon('Show View Placement on Sheet Status Icons')];
+    if (!v) return showCtx(x, y, tail);
+    const dv = v.dataset.v, lv = v.dataset.lv ? +v.dataset.lv : 0, isPlan = dv === 'plan', vs = isPlan ? 'plan:' + lv : dv, ren = isPlan || dv === '3d', onSheets = doc.sheets.filter((sh) => sh.views.some((q) => q.view === vs)), real = !/^sheet:/.test(dv);
+    const open = () => setView(dv, false, lv), tabI = S.tabs.findIndex((t) => (isPlan ? t.view === 'plan' && t.lv === lv : t.view === dv));
+    showCtx(x, y, [
+      { label: 'Open', fn: open },
+      onSheets.length ? { label: 'Open Sheet', sub: onSheets.map((sh) => ({ label: sh.number + ' – ' + sh.name, fn: () => setView('sheet:' + sh.id) })) } : soon('Open Sheet'),
+      { label: 'Close', off: tabI < 0 || S.tabs.length <= 1, fn: () => closeTab(tabI) },
+      soon('Find Referring Views...'), '-',
+      soon('Apply Template Properties...'), soon('Create View Template From View...'), '-',
+      soon('Move Aligned to Sheet...'), soon('Remove From Sheet'), '-',
+      Object.assign(soon('Duplicate View'), { sub: undefined }), soon('Convert to independent view'), soon('Apply Dependent Views...'),
+      { label: 'Save to Project as Image...', off: !real, fn: () => { open(); setTimeout(() => { try { renderAll(); canvas.toBlob((b) => b && download((isPlan ? (doc.levels.find((l) => l.id === lv) || {}).name : dv) + '.png', b)); } catch (x2) { toast('Cannot export image.', 'err'); } }, 150); } },
+      soon('Delete'), soon('Copy to Clipboard'), { label: 'Rename...', off: !ren, hint: 'F2', fn: () => { open(); setTimeout(() => { const el = document.querySelector('#browser [data-v="' + dv + '"]' + (lv ? '[data-lv="' + lv + '"]' : '')); if (el) browserRename(el); }, 60); } }, soon('Select All Instances'), '-'].concat(tail));
+  });
   function applyGridProp(t) {
     const g = doc.grid(S.gsel); if (!g) return; const k = t.dataset.gp;
     if (k === 'name') { const v = t.value.trim(); if (!v || doc.gridNameTaken(g.id, v)) { toast(v ? 'Grid name "' + v + '" already exists.' : 'Name must not be empty.', 'err'); return renderProps(); } commit(() => { g.name = v; }); return; }
