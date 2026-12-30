@@ -59,6 +59,9 @@
     layerGeom(w, single) {
       const g = this.group(w.grp), L = this.layersOf(g), T = g.thickMm, P = this.wallPolygon(w), lerp = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], fills = [], lines = [];
       if ((L.length < 2 && !single) || !(T > 0)) return { fills, lines };
+      if (w.sme) { const { eL } = this.edges(w), n = this.smK || 4, sgn = 1; let acc2 = 0; const ring = (d0, d1) => this.smPts(w, d0, n).concat(this.smPts(w, d1, n).reverse());
+        for (let i = 0; i < L.length; i++) { const d0 = eL - acc2, d1 = d0 - L[i].thick; acc2 += L[i].thick; if (L[i].thick > 0) fills.push({ poly: ring(d0, d1), color: this.matShade(L[i].mat), mat: L[i].mat, i }); if (i < L.length - 1) { const pts = this.smPts(w, d1, n); for (let k = 0; k < n; k++) lines.push([pts[k], pts[k + 1]]); } }
+        return { fills, lines }; }
       if (w.bulge) { const F = this.arcFaces(w); if (!F) return { fills, lines }; const n = this.arcSteps(F), sg = F.rl > F.rr ? -1 : 1; let acc2 = 0; const ring = (r0, r1) => { const A = [], B = []; for (let i = 0; i <= n; i++) { A.push(this.arcPt(F, r0, i / n)); B.push(this.arcPt(F, r1, i / n)); } return A.concat(B.reverse()); };
         for (let i = 0; i < L.length; i++) { const r0 = F.rl + sg * acc2, r1 = r0 + sg * L[i].thick; acc2 += L[i].thick; if (L[i].thick > 0) fills.push({ poly: ring(r0, r1), color: this.matShade(L[i].mat), mat: L[i].mat, i }); if (i < L.length - 1) { const pts = []; for (let k = 0; k <= n; k++) pts.push(this.arcPt(F, r1, k / n)); for (let k = 0; k < n; k++) lines.push([pts[k], pts[k + 1]]); } }
         return { fills, lines }; } const len = this.length(w), u = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len], ops = this.openingsOf(w.id).map((o) => [o.t - o.w / 2, o.t + o.w / 2]).sort((x, y) => x[0] - y[0]);
@@ -351,7 +354,16 @@
       return { count: n, lengthMm: len, areaM2: area, volM3: vol };
     }
     /* ---- hình bao mặt bằng của tường: 4 góc [aL, bL, bR, aR]; chỗ hai tường gặp nhau ở đầu mút thì cắt vát (mitre) cho kín góc ---- */
+    /* tường ellipse trơn: điểm trên đường lệch d (d>0 về bên trái hướng đi) ở K+1 mốc tham số; hình học giải tích nên chia càng mịn càng giống đường cong thật */
+    smPts(w, d, K) {
+      const e = w.sme, out = [], sd = e.dt >= 0 ? 1 : -1;
+      for (let k = 0; k <= K; k++) { const t = e.t0 + e.dt * k / K, c = Math.cos(t), s = Math.sin(t), x = e.ra * c, y = e.sg * e.rb * s, tx = (-e.ra * s * e.u[0] + e.sg * e.rb * c * e.v[0]) * sd, ty = (-e.ra * s * e.u[1] + e.sg * e.rb * c * e.v[1]) * sd, l = Math.hypot(tx, ty) || 1;
+        out.push([e.c[0] + e.u[0] * x + e.v[0] * y - ty / l * d, e.c[1] + e.u[1] * x + e.v[1] * y + tx / l * d]); }
+      return out;
+    }
+    smPoly(w, K) { const { eL, eR } = this.edges(w), k = K || this.smK || 4; return this.smPts(w, eL, k).concat(this.smPts(w, eR, k).reverse()); }
     wallPolygon(w, useA, useB) {
+      if (w.sme) { const { eL, eR } = this.edges(w), L = this.smPts(w, eL, 1), R = this.smPts(w, eR, 1); return [L[0], L[1], R[1], R[0]]; }
       if (w.bulge) { const F = this.arcFaces(w); if (F) { const E = this.arcEnds(w), l0 = useA === false ? 0 : E.l0, r0 = useA === false ? 0 : E.r0, l1 = useB === false ? 1 : E.l1, r1 = useB === false ? 1 : E.r1, n = this.arcSteps(F), P = [], Q = []; for (let i = 0; i <= n; i++) { const k = i / n; P.push(this.arcPt(F, F.rl, l0 + (l1 - l0) * k)); Q.push(this.arcPt(F, F.rr, r0 + (r1 - r0) * k)); } return P.concat(Q.reverse()); } }
       const { eL, eR } = this.edges(w), L = this.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]];
       const aL = [w.a[0] + n[0] * eL, w.a[1] + n[1] * eL], aR = [w.a[0] + n[0] * eR, w.a[1] + n[1] * eR], bL = [w.b[0] + n[0] * eL, w.b[1] + n[1] * eL], bR = [w.b[0] + n[0] * eR, w.b[1] + n[1] * eR];
@@ -362,10 +374,10 @@
     }
     /* đầu mút end ('a'|'b') của w gặp đúng một tường khác ở đầu mút của nó → hai góc cắt vát; ngược lại null (cụt) */
     _join(w, end) {
-      const P = w[end], others = [];
+      if (w.sme) return null; const P = w[end], others = [];
       for (const o of this.walls) { if (o === w) continue; if (same(o.a, P)) others.push({ o, dir: 'a' }); else if (same(o.b, P)) others.push({ o, dir: 'b' }); }
       if (others.length !== 1) return null;
-      const o = others[0].o, oe = others[0].dir, far = oe === 'a' ? o.b : o.a, farW = end === 'a' ? w.b : w.a;
+      if (others[0].o.sme) return null; const o = others[0].o, oe = others[0].dir, far = oe === 'a' ? o.b : o.a, farW = end === 'a' ? w.b : w.a;
       const tgA = this._tanOut(w, end), tgB = this._tanOut(o, oe), anyArc = !!(w.bulge || o.bulge);
       const dA = tgA || norm([farW[0] - P[0], farW[1] - P[1]]), dB = tgB || norm([far[0] - P[0], far[1] - P[1]]);
       const hA = this.group(w.grp).thickMm / 2, hB = this.group(o.grp).thickMm / 2, eA = this.edges(w), eB = this.edges(o);
@@ -417,7 +429,7 @@
         if (last && last.ua === ua && last.ub === ub) { last.z1 = hi; continue; }
         out.push({ z0: lo, z1: hi, ua, ub });
       }
-      for (const o of out) o.poly = this.wallPolygon(w, o.ua, o.ub); return out;
+      for (const o of out) o.poly = w.sme ? this.smPoly(w) : this.wallPolygon(w, o.ua, o.ub); return out;
     }
     toJSON() { return { mng: this.mng, ifc: this.ifc, uid: this.uid, materials: this.materials, crops: this.crops, scopes: this.scopes, scopeSeq: this.scopeSeq, types: this.types, openings: this.openings, floors: this.floors, stairs: this.stairs, railings: this.railings, rooms: this.rooms, areas: this.areas, seps: this.seps, schedules: this.schedules, notes: this.notes, comps: this.comps, mlines: this.mlines, refs: this.refs, locks: this.locks, families: this.families, texts3d: this.texts3d, shafts: this.shafts, wcuts: this.wcuts, unders: this.unders, mgroups: this.mgroups, joins: this.joins, joinOff: this.joinOff, curtains: this.curtains, columns: this.columns, sections: this.sections, sheets: this.sheets, eseq: this.eseq, viewProps: this.viewProps, viewRanges: this.viewRanges, dims: this.dims, dimSeq: this.dimSeq, grids: this.grids, gridSeq: this.gridSeq, version: VERSION, name: this.name, nextId: this.nextId, groupSeq: this.groupSeq, presetsV: this.presetsV, groups: this.groups, walls: this.walls, levels: this.levels }; }
     static fromJSON(data) {

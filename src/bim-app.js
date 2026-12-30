@@ -176,7 +176,7 @@
     const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); };
     canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
-  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
+  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
     if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
     silUpdate(); renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
   new ResizeObserver(resize).observe(vp);
@@ -832,7 +832,7 @@
       items.sort((a, b) => rank[a[0]] - rank[b[0]]);
       const cm = new Map(items.map(([c0, w0]) => [w0.id, c0]));
       for (const [c, w] of items) {
-        const arcW = w.bulge ? arcPlanPath(w) : null, P = doc.wallPolygon(w).map(sp2), f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), cls = 'pw ' + c + (doc.demolished(w) ? ' dem' : '') + (S.sel.includes(w.id) ? ' sel' : '') + (S.hoverW === w.id ? ' hv' : '');
+        const arcW = w.bulge ? arcPlanPath(w) : w.sme ? smPlanPath(w) : null, P = doc.wallPolygon(w).map(sp2), f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), cls = 'pw ' + c + (doc.demolished(w) ? ' dem' : '') + (S.sel.includes(w.id) ? ' sel' : '') + (S.hoverW === w.id ? ' hv' : '');
         const raw = doc.wallPolygon(w); let sg = [[raw[0], raw[1]], [raw[3], raw[2]]]; if (!doc.isJoined(w, 'b')) sg.push([raw[1], raw[2]]); if (!doc.isJoined(w, 'a')) sg.push([raw[0], raw[3]]); // hai mặt tường + đầu tường (chỉ khi không nối góc)
         let P2 = null, sillD = ''; const gp = c === 'cut' && !arcW ? wcPlanGaps(w, z.cut) : null;
         if (gp && gp.gaps.length) { /* khoét khe lỗ mở tại mặt phẳng cắt */
@@ -1110,7 +1110,7 @@
       if (!cut) return eg; eg.dispose(); const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); return g2;
     }
     if (w && w.sm && !w.bulge) { /* chuỗi tường trơn (ellipse): bỏ nét đứng và nét ngang ở mối nối với tường cùng chuỗi */
-      const P0 = doc.wallPolygon(w), cs = []; for (const [end, i1, i2] of [['a', 0, 3], ['b', 1, 2]]) { const j = doc._join(w, end); if (j && j.other && j.other.sm === w.sm) cs.push([P0[i1], P0[i2]]); }
+      const P0 = doc.wallPolygon(w), cs = []; for (const [end, i1, i2] of [['a', 0, 3], ['b', 1, 2]]) { const Pe = w[end]; if (doc.walls.some((o) => o !== w && o.sm === w.sm && (MD.same ? MD.same(o.a, Pe) || MD.same(o.b, Pe) : (Math.hypot(o.a[0] - Pe[0], o.a[1] - Pe[1]) < 0.5 || Math.hypot(o.b[0] - Pe[0], o.b[1] - Pe[1]) < 0.5)))) cs.push([P0[i1], P0[i2]]); }
       if (cs.length) { const nr = (p, q) => Math.abs(p[0] - q[0]) < 1 && Math.abs(p[1] - q[1]) < 1, A0 = eg.attributes.position, pos0 = []; let cut0 = 0;
         for (let i = 0; i + 1 < A0.count; i += 2) { const a = [A0.getX(i) / MM, -A0.getZ(i) / MM], b = [A0.getX(i + 1) / MM, -A0.getZ(i + 1) / MM]; if (cs.some(([p, q]) => (nr(a, p) || nr(a, q)) && (nr(b, p) || nr(b, q)))) { cut0++; continue; } pos0.push(A0.getX(i), A0.getY(i), A0.getZ(i), A0.getX(i + 1), A0.getY(i + 1), A0.getZ(i + 1)); }
         if (cut0) { eg.dispose(); eg = new T.BufferGeometry(); eg.setAttribute('position', new T.Float32BufferAttribute(pos0, 3)); } }
@@ -1629,7 +1629,7 @@
       if (ra < 1) return null; const v = [-u[1], u[0]], rel = [cur[0] - c[0], cur[1] - c[1]]; h = rel[0] * v[0] + rel[1] * v[1]; const rb = Math.abs(h); if (rb < 1) return { points: [a, p1], closed: false };
       const sg = h < 0 ? -1 : 1, full = shape === 'ellipse', n = 64, out = [];
       for (let i = 0; i < (full ? n : n + 1); i++) { const t = full ? 2 * Math.PI * i / n : Math.PI * i / n, x = ra * Math.cos(t), y = (full ? 1 : sg) * rb * Math.sin(t); out.push([c[0] + u[0] * x + v[0] * y, c[1] + u[1] * x + v[1] * y]); }
-      if (!full) out.reverse(); return { points: out, closed: full, smooth: true };
+      if (!full) out.reverse(); return { points: out, closed: full, smooth: true, ell: { c: c.slice(), u, v, ra, rb, sg: full ? 1 : sg } };
     }
     return null;
   }
@@ -1696,7 +1696,8 @@
       const fin = applyWallOpts;
       if (sh.circle) for (const w of doc.addCircleWalls(sh.circle.c, sh.circle.r, sh.circle.a0, S.cur)) fin(w);
       else if (sh.arc) fin(doc.addArcWall(sh.arc.a, sh.arc.b, sh.arc.via, S.cur));
-      else if (sh.smooth) { const sm = Date.now() % 1e9 + Math.floor(Math.random() * 1000); for (const [a, b] of shapeSegs(sh)) { const w = newWall(a, b); if (w) w.sm = sm; } }
+      else if (sh.smooth) { const sm = Date.now() % 1e9 + Math.floor(Math.random() * 1000); const E = sh.ell, tOf = (p) => { const x = (p[0] - E.c[0]) * E.u[0] + (p[1] - E.c[1]) * E.u[1], y = ((p[0] - E.c[0]) * E.v[0] + (p[1] - E.c[1]) * E.v[1]) / E.sg; return Math.atan2(y / E.rb, x / E.ra); };
+        for (const [a, b] of shapeSegs(sh)) { const w = newWall(a, b); if (w) { w.sm = sm; if (E && !S.woff) { const tA = tOf(a); let dt = tOf(b) - tA; while (dt > Math.PI) dt -= 2 * Math.PI; while (dt < -Math.PI) dt += 2 * Math.PI; w.sme = { c: E.c, u: E.u, v: E.v, ra: E.ra, rb: E.rb, sg: E.sg, t0: tA, dt }; } } } }
       else for (const [a, b] of shapeSegs(sh)) newWall(a, b);
       S.sel = [];
     });
@@ -2349,11 +2350,22 @@
   });
   canvas.addEventListener('pointerup', (e) => { if (S.od) { endOd(e); return; } if (mv && mv.mode === 'drag') { try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } finishMove(true); return; } if (selBox) { boxEnd(e); return; } if (!nav) return; const n = nav; nav = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } if (n.btn === 2 && !n.moved) { openCtx(e); return; } if (n.btn === 2 && !n.moved && (S.draft || S.sp || S.gp || S.dr || mv)) endDraft(); });
   canvas.addEventListener('dblclick', () => { if (S.draft) endDraft(); if (S.tool === 'select' && S.esel && S.esel[0] === 's') setView('sec:' + S.esel.slice(1)); });
+  function smPlanPath(w) {
+    const { eL, eR } = doc.edges(w), K = doc.smK || 4, f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), Lp = doc.smPts(w, eL, K).map(sp2), Rp = doc.smPts(w, eR, K).map(sp2), nb = (end) => doc.walls.some((o) => o !== w && o.sm === w.sm && (Math.hypot(o.a[0] - w[end][0], o.a[1] - w[end][1]) < 0.5 || Math.hypot(o.b[0] - w[end][0], o.b[1] - w[end][1]) < 0.5));
+    const pl = (A) => 'M' + A.map(f).join('L'); let line = pl(Lp) + pl(Rp); if (!nb('a')) line += 'M' + f(Lp[0]) + 'L' + f(Rp[0]); if (!nb('b')) line += 'M' + f(Lp[K]) + 'L' + f(Rp[K]);
+    return { fill: 'M' + Lp.concat(Rp.slice().reverse()).map(f).join('L') + 'Z', line, mark: '' };
+  }
+  /* tường ellipse trơn: số mốc chia mỗi đoạn theo mức zoom (mỗi mảnh ≲ 5 px) → luôn nhìn như đường cong thật */
+  function smTune() {
+    let mx = 0; for (const w of doc.walls) if (w.sme) { const c = MD.dist(w.a, w.b); if (c > mx) mx = c; } if (!mx) return;
+    const h = size()[1], half = S.view === '3d' ? V.dist * Math.tan((persp.fov * Math.PI / 180) / 2) : V.half, pxm = h / (2 * Math.max(1e-6, half)), k = Math.ceil(mx / 1000 * pxm / 5);
+    let K = 4; while (K < k && K < 64) K *= 2; if (K !== (doc.smK || 4)) { doc.smK = K; rebuild(); renderAll(); }
+  }
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault(); const f = Math.exp(Math.max(-300, Math.min(300, e.deltaY)) * 0.0015); placeCamera();
     if (S.view === '3d') { const g = groundAt(e); V.dist = Math.max(0.5, Math.min(900, V.dist * f)); if (g) { V.tx += (g[0] * MM - V.tx) * (1 - f); V.tz += (-g[1] * MM - V.tz) * (1 - f); } }
     else { setNdc(e); const [w, h] = size(), b = camBasis(), ox = ndc.x * V.half * (w / h), oy = ndc.y * V.half; V.tx += (b.r.x * ox + b.u.x * oy) * (1 - f); V.ty += (b.r.y * ox + b.u.y * oy) * (1 - f); V.tz += (b.r.z * ox + b.u.z * oy) * (1 - f); if (S.view === 'plan') V.ty = 0; V.half = Math.max(0.2, Math.min(600, V.half * f)); }
-    redraw();
+    redraw(); smTune();
   }, { passive: false });
   function pickWall(e) {
     if (cropOut(e)) return; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], add = e.ctrlKey || e.metaKey || e.shiftKey;
