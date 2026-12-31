@@ -201,7 +201,7 @@
     if (S.view === '3d') {
       V.dist = Math.max(ex, ey, hh) * 1.9 + 4;
       /* vừa khít khung làm việc: thu/phóng dist sao cho cả 8 góc khối bao nằm gọn trong màn hình (lề 4%) */
-      let zlo = 0; for (const sb of doc.scopes) if (doc.scopeVisible(sb.id, '3d')) zlo = Math.min(zlo, sb.z0 || 0); V.ty = (zlo * MM + hh) / 2;
+      let zlo = 0; for (const sb of doc.scopes) if (doc.scopeVisible(sb.id, '3d')) zlo = Math.min(zlo, sb.z0 || 0); V.ty = 0; /* Target Elevation mặc định = 0 */
       {
         const X = [b.x0 * MM, b.x1 * MM], Z = [-b.y1 * MM, -b.y0 * MM], Y = [zlo * MM, hh], mx = w * 0.04, my = h * 0.04;
         const fits = (d) => { V.dist = d; placeCamera(); for (const x of X) for (const y of Y) for (const z of Z) { const q = new T.Vector3(x, y, z).project(cam), px = (q.x + 1) / 2 * w, py = (1 - q.y) / 2 * h; if (!(px >= mx && px <= w - mx && py >= my && py <= h - my)) return false; } return true; };
@@ -874,20 +874,22 @@
       const cm = new Map(items.map(([c0, w0]) => [w0.id, c0]));
       for (const [c, w] of items) {
         const arcW = w.bulge ? arcPlanPath(w) : null, P = doc.wallPolygon(w).map(sp2), f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), cls = 'pw ' + c + (doc.demolished(w) ? ' dem' : '') + (S.sel.includes(w.id) ? ' sel' : '') + (S.hoverW === w.id ? ' hv' : '');
-        const raw = doc.wallPolygon(w); let sg = [[raw[0], raw[1]], [raw[3], raw[2]]]; if (!doc.isJoined(w, 'b')) sg.push([raw[1], raw[2]]); if (!doc.isJoined(w, 'a')) sg.push([raw[0], raw[3]]); // hai mặt tường + đầu tường (chỉ khi không nối góc)
+        const raw = doc.wallPolygon(w); let sg = [[raw[0], raw[1]], [raw[3], raw[2]]]; if (c === 'cut' || !doc.isJoined(w, 'b')) sg.push([raw[1], raw[2]]); if (c === 'cut' || !doc.isJoined(w, 'a')) sg.push([raw[0], raw[3]]); // hai mặt tường + đầu tường (chỉ khi không nối góc)
         let P2 = null, sillD = ''; const gp = c === 'cut' && !arcW ? wcPlanGaps(w, z.cut) : null;
         if (gp && gp.gaps.length) { /* khoét khe lỗ mở tại mặt phẳng cắt */
           const Lw = doc.length(w) || 1, ux = (w.b[0] - w.a[0]) / Lw, uy = (w.b[1] - w.a[1]) / Lw, tp = (q) => (q[0] - w.a[0]) * ux + (q[1] - w.a[1]) * uy, lerp = (a, b, t) => { const ta = tp(a), tb = tp(b), k = Math.abs(tb - ta) < 1e-6 ? 0 : (t - ta) / (tb - ta); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; };
           const t0 = Math.min(tp(raw[0]), tp(raw[3])), t1 = Math.max(tp(raw[1]), tp(raw[2])); let cur = t0; const rng = []; for (const [ga, gb] of gp.gaps) { if (ga > cur + 1) rng.push([cur, Math.min(ga, t1)]); cur = Math.max(cur, gb); } if (cur < t1 - 1) rng.push([cur, t1]);
           const F1 = (t) => lerp(raw[0], raw[1], t), F2 = (t) => lerp(raw[3], raw[2], t), segs = [], polys = [];
           for (const [ra, rb] of rng) { polys.push([F1(ra), F1(rb), F2(rb), F2(ra)]); segs.push([F1(ra), F1(rb)], [F2(ra), F2(rb)]); if (ra > t0 + 1) segs.push([F1(ra), F2(ra)]); if (rb < t1 - 1) segs.push([F1(rb), F2(rb)]); }
-          if (!doc.isJoined(w, 'a') && rng.length && rng[0][0] <= t0 + 1) segs.push([raw[0], raw[3]]); if (!doc.isJoined(w, 'b') && rng.length && rng[rng.length - 1][1] >= t1 - 1) segs.push([raw[1], raw[2]]);
+          if ((c === 'cut' || !doc.isJoined(w, 'a')) && rng.length && rng[0][0] <= t0 + 1) segs.push([raw[0], raw[3]]); if ((c === 'cut' || !doc.isJoined(w, 'b')) && rng.length && rng[rng.length - 1][1] >= t1 - 1) segs.push([raw[1], raw[2]]);
           sg = segs; P2 = polys.map((q) => q.map(sp2));
           for (const [ga, gb] of gp.sill) sillD += 'M' + f(sp2(F1(ga))) + 'L' + f(sp2(F1(gb))) + 'M' + f(sp2(F2(ga))) + 'L' + f(sp2(F2(gb)));
         }
         const pv = doc.joinsOf('w' + w.id).filter((o) => o.key[0] === 'w' && cm.get(+o.key.slice(1)) === c).map((o) => ({ poly: doc.wallPolygon(doc.wall(+o.key.slice(1))), z0: -1e9, z1: 1e9 }));
         const kept = pv.length ? MD.outsideSegs3(sg.map(([u, v]) => [[u[0], u[1], 0], [v[0], v[1], 0]]), pv).map(([u, v]) => [u, v]) : sg; // tường giao/chồng nhau: bỏ nét nằm trong tường kia
-        const d = arcW ? arcW.line : kept.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('');
+        let kept2 = kept; if (c === 'cut' && !arcW && !w.bulge) { /* mặt cắt = khối đặc hợp nhất: bỏ mọi nét trong lòng khối / cạnh chung giữa các tường (kể cả tường khác chiều cao) */
+          const oth = []; for (const [c2, w2] of items) if (c2 === 'cut' && w2 !== w && !w2.bulge) oth.push({ id: w2.id, poly: doc.wallPolygon(w2) }); if (oth.length) kept2 = MD.unionBoundarySegs(kept, raw, w.id, oth); }
+        const d = arcW ? arcW.line : kept2.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('');
         let lay = ''; const dl = doc.viewProp(vkey()).detail || 'coarse', pvm = w.parts ? (doc.viewProp('plan').partsVis || 'orig') : 'orig'; if (c === 'cut' && (dl !== 'coarse' || pvm !== 'orig')) { // các lớp của tường (lớp hoàn thiện, lõi...) theo đúng độ dày; Mịn: thêm mẫu gạch vật liệu
           const lg = doc.layerGeom(w, dl === 'fine'); if (lg.lines.length || lg.fills.length) {
             if (isShd() || pvm !== 'orig') for (const q of lg.fills) lay += '<path style="fill:' + q.color + ';fill-opacity:1;stroke:none" d="M' + q.poly.map(sp2).map(f).join('L') + 'Z"/>';

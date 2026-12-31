@@ -1684,6 +1684,35 @@
     }
     return out;
   }
+  /* Mặt bằng = mặt cắt ngang qua khối đặc: các tường nối/chạm nhau hợp thành MỘT khối, chỉ giữ nét BIÊN NGOÀI của hợp.
+     segs: các đoạn 2D [[x,y],[x,y]] của tường A (đa giác selfPoly, mã selfId); others: [{id, poly}] các tường cùng lớp cắt.
+     Bỏ: phần nằm trong tường khác; phần trùng cạnh tường khác mà hai khối nằm hai phía (cạnh trong của khối hợp);
+     phần trùng cạnh cùng phía (chồng nhau) chỉ giữ ở tường có mã nhỏ hơn. */
+  function unionBoundarySegs(segs, selfPoly, selfId, others) {
+    const out = [], inP = (m, P) => ptInPoly(m, P);
+    for (const [A, B] of segs) {
+      const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy); if (L < 1e-6) continue; const ux = dx / L, uy = dy / L, nx = -uy, ny = ux, ts = [0, 1];
+      const mnx = Math.min(A[0], B[0]) - 1, mxx = Math.max(A[0], B[0]) + 1, mny = Math.min(A[1], B[1]) - 1, mxy = Math.max(A[1], B[1]) + 1, rel = [];
+      for (const o of others) { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of o.poly) { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); } if (x1 < mnx || x0 > mxx || y1 < mny || y0 > mxy) continue; rel.push(o);
+        for (let i = 0; i < o.poly.length; i++) { const t = segT(A, B, o.poly[i], o.poly[(i + 1) % o.poly.length]); if (t !== null) ts.push(t); const q = o.poly[i], tq = ((q[0] - A[0]) * ux + (q[1] - A[1]) * uy) / L, dd = Math.abs((q[0] - A[0]) * nx + (q[1] - A[1]) * ny); if (dd < 0.6 && tq > 0 && tq < 1) ts.push(tq); } }
+      if (!rel.length) { out.push([A, B]); continue; }
+      ts.sort((a, b) => a - b); let cur = null;
+      for (let i = 0; i + 1 < ts.length; i++) {
+        const t0 = ts[i], t1 = ts[i + 1]; if (t1 - t0 < 1e-7) continue; const m = [A[0] + dx * (t0 + t1) / 2, A[1] + dy * (t0 + t1) / 2]; let drop = false;
+        const sA = inP([m[0] + nx * 3, m[1] + ny * 3], selfPoly) ? 1 : -1;
+        for (const o of rel) {
+          const d = distPoly(m, o.poly);
+          if (d > 0.6) { if (inP(m, o.poly)) { drop = true; break; } continue; }
+          const same = inP([m[0] + nx * 3 * sA, m[1] + ny * 3 * sA], o.poly), opp = inP([m[0] - nx * 3 * sA, m[1] - ny * 3 * sA], o.poly);
+          if (opp && !same) { drop = true; break; } if (same && !opp && o.id < selfId) { drop = true; break; } if (same && opp) { drop = true; break; }
+        }
+        if (drop) { cur = null; continue; } const P0 = [A[0] + dx * t0, A[1] + dy * t0], P1 = [A[0] + dx * t1, A[1] + dy * t1];
+        if (cur && Math.abs(cur.t1 - t0) < 1e-9) { cur.t1 = t1; cur.seg[1] = P1; } else { cur = { t1, seg: [P0, P1] }; out.push(cur.seg); }
+      }
+    }
+    return out;
+  }
+  BimDoc.unionBoundarySegs = unionBoundarySegs;
   Object.assign(BimDoc.prototype, {
     /* khối của phần tử để nối: w tường, c cột, f sàn/trần/mái */
     keyVolumes(key) {
@@ -2355,6 +2384,6 @@
   BimDoc.flatFilterSegs = flatFilterSegs;
   BimDoc.outsideSegs3 = outsideSegs3; BimDoc.intersectSegs = intersectSegs;
   const SCHED_NAME = { rooms: 'Room schedule', areas: 'Area schedule', doors: 'Door schedule', windows: 'Window schedule', walls: 'Wall schedule', parts: 'Part schedule', floors: 'Floor/ceiling/roof schedule', columns: 'Column schedule', stairs: 'Stair schedule' };
-  const api = { IFC_CLASSES, IFC_NODES, ifcResolve, IFC_GUID_RE, guidFrom, PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, CEIL_TYPES, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
+  const api = { IFC_CLASSES, IFC_NODES, ifcResolve, IFC_GUID_RE, guidFrom, PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, unionBoundarySegs, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, CEIL_TYPES, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).model = api;
 })(typeof self !== 'undefined' ? self : globalThis);
