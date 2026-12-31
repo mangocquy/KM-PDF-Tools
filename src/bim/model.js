@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const FAM = (root.KMBim && root.KMBim.family) || (typeof require !== 'undefined' ? require('./family.js') : null);
+  const HOST = (root.KMBim && root.KMBim.hosted) || (typeof require !== 'undefined' ? require('./hosted.js') : null);
   const VERSION = 1, JOIN_TOL = 2;
   const PALETTE = ['#c9a27e', '#7fb3a6', '#a58fd1', '#d98c6a', '#6f9bd1'];
   const dist = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -1483,6 +1484,8 @@
       else { const mn = Math.min(...xs.map((x) => x[0])); if (s > mn) return { p: [p[0] - u[0] * (s - mn), p[1] - u[1] * (s - mn)], clamped: true }; }
       return { p, clamped: false };
     },
+    /* Host–Hosted: vị trí/góc thế giới của vật gắn tường suy diễn từ tường chủ (không lưu x,y tĩnh) */
+    hostedTransform(item) { const w = this.wall(item.wall !== undefined ? item.wall : item.hostWallId); return w ? HOST.getHostedWorldTransform(w, item, this) : null; },
     flipWall(id) {
       const w = this.wall(id); if (!w) return false; const L = this.length(w); [w.a, w.b] = [w.b, w.a]; if (w.bulge) w.bulge = -w.bulge; const ja = w.jA, jb = w.jB; delete w.jA; delete w.jB; if (jb) w.jA = jb; if (ja) w.jB = ja;
       for (const o of this.openingsOf(id)) { o.t = L - o.t; o.hand = -(o.hand || 1); o.swing = -(o.swing || 1); } for (const c of this.wcuts || []) if (c.wall === id) for (const pt of c.pts) pt[0] = L - pt[0]; return true;

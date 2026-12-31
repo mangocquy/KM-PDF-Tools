@@ -43,3 +43,32 @@ test('tường cong: cửa theo chiều dài cung khi flip', () => {
   d.addOpening('door', w.id, L * 0.25, { width: 900 }); d.flipWall(w.id);
   assert.ok(Math.abs(d.openings[0].t - L * 0.75) < 1);
 });
+
+const H = require('../../src/bim/hosted.js');
+test('getHostedWorldTransform: tường thẳng, di chuyển, xoay, đổi độ dày', () => {
+  const d = new M.BimDoc(), w = d.addWall([0, 0], [8000, 0], 1), o = d.addOpening('door', w.id, 2000, { width: 900 });
+  let t = d.hostedTransform(o); assert.ok(Math.abs(t.x - 2000) < 1e-6 && Math.abs(t.y) < 1e-6 && Math.abs(t.angle) < 1e-9);
+  d.shiftWall(w.id, [500, 300]); t = d.hostedTransform(o); assert.ok(Math.abs(t.x - 2500) < 1e-6 && Math.abs(t.y - 300) < 1e-6);
+  d.rotateWalls([w.id], 90); const c = d.wallsCenter([w.id]); t = d.hostedTransform(o); assert.ok(Math.abs(Math.abs(t.angle) - Math.PI / 2) < 1e-6);
+  const T = d.group(w.grp).thickMm, it = { kind: 'fixture', wall: w.id, t: 1000, w: 100, faceSide: 'interior', offsetN: 50 }, p0 = d.hostedTransform(it), n = it.faceSide;
+  const g = d.group(w.grp); g.thickMm = T + 100; const p1 = d.hostedTransform(it);
+  assert.ok(Math.abs(Math.hypot(p1.x - p0.x, p1.y - p0.y) - 50) < 1e-6, 'surface bám mặt: dịch ±Δ/2');
+  const th = d.hostedTransform(o); assert.ok(Math.abs(th.x - t.x) < 1e-6, 'through giữ nguyên u');
+});
+test('getHostedWorldTransform: tường cong, u = chiều dài cung', () => {
+  const d = new M.BimDoc(), w = d.addArcWall([0, 0], [6000, 0], [3000, 1500]), L = d.length(w), o = d.addOpening('door', w.id, L / 2, { width: 900 }), t = d.hostedTransform(o);
+  assert.ok(Math.abs(t.x - 3000) < 1 && Math.abs(t.y - 1500) < 1 && Math.abs(Math.cos(t.angle)) < 0.01 || Math.abs(t.angle) < 0.01);
+});
+test('biên u: không âm / vượt L, tường ngắn hơn thân → null', () => {
+  const it = { kind: 'door', t: 100, w: 900 };
+  assert.equal(H.clampU(it, 5000), 450); assert.equal(H.clampU({ kind: 'door', t: 4900, w: 900 }, 5000), 4550); assert.equal(H.clampU(it, 800), null);
+  assert.equal(H.normalize({ kind: 'door', wall: 3, t: 5 }).hostMode, 'through'); assert.equal(H.normalize({ kind: 'fixture', wall: 3, t: 5 }).hostMode, 'surface');
+});
+test('xoay seam vòng elip/tròn kín: cửa và wcut đổi host và u, không mất vị trí thế giới', () => {
+  const d = new M.BimDoc(), ws = d.addCircleWalls([0, 0], 3000, 0, 1), L = d.length(ws[0]);
+  const o1 = d.addOpening('door', ws[0].id, L - 100, { width: 900 }); assert.ok(o1);
+  const pos = (o) => { const t = d.hostedTransform(o); return [t.x, t.y]; }, before = pos(o1);
+  const o2 = d.addOpening('window', ws[1].id, 200, { width: 1200 }); assert.ok(o2);
+  const after = pos(o1); assert.ok(Math.hypot(after[0] - before[0], after[1] - before[1]) < 1, 'cửa giữ vị trí thật sau khi seam xoay');
+  assert.ok(d.openings.every((o) => o.t - o.w / 2 >= -0.5 && o.t + o.w / 2 <= d.length(d.wall(o.wall)) + 0.5), 'u trong [w/2, L-w/2]');
+});

@@ -885,10 +885,82 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).family = api;
 })(typeof self !== 'undefined' ? self : globalThis);
 </script>
+<script>/* Hệ điểm nguyên thủy & hệ tọa độ BIM (thuần JS, không phụ thuộc DOM/Three.js).
+   Internal Origin (0,0,0) cố định; Project Base Point (PBP) và Survey Point chỉ là phép tịnh tiến + xoay áp lên tọa độ nội bộ, nên không bao giờ dời mô hình (giữ độ chính xác số học). */
+(function (root) {
+  'use strict';
+  const rot = (x, y, a) => { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; };
+  const P3 = (p) => ({ x: p.x !== undefined ? p.x : p[0], y: p.y !== undefined ? p.y : p[1], z: (p.z !== undefined ? p.z : p[2]) || 0 });
+  const KINDS = {
+    datum: ['InternalOrigin', 'ProjectBasePoint', 'SurveyPoint', 'Level', 'GridIntersectionPoint', 'ReferencePoint'],
+    geometry: ['Vertex', 'Corner', 'Endpoint', 'Midpoint', 'Center', 'ControlPoint', 'Normal', 'Apex'],
+    interaction: ['SnapPoint', 'GripPoint', 'InsertionPoint', 'PivotPoint', 'HostAnchorPoint', 'RoomCalcPoint', 'ClashPoint', 'SamplePoint'],
+  };
+  const ALL = new Set([].concat(KINDS.datum, KINDS.geometry, KINDS.interaction));
+  const SNAP = ['endpoint', 'midpoint', 'center', 'intersection', 'perpendicular', 'nearest'];
+  const GRIP = ['a', 'b', 'radius', 'zgrip'];
+  /* điểm có kiểu: { kind, x, y, z, ...extra } (mm) */
+  function makePoint(kind, p, extra) {
+    if (!ALL.has(kind)) throw new Error('Unknown point kind: ' + kind); const q = P3(p || [0, 0, 0]);
+    if (kind === 'SnapPoint' && extra && extra.snap && !SNAP.includes(extra.snap)) throw new Error('Unknown snap: ' + extra.snap);
+    if (kind === 'GripPoint' && extra && extra.grip && !GRIP.includes(extra.grip)) throw new Error('Unknown grip: ' + extra.grip);
+    return Object.assign({ kind, x: q.x, y: q.y, z: q.z }, extra || {});
+  }
+  const internalOrigin = () => makePoint('InternalOrigin', [0, 0, 0]);
+  class CoordSystem {
+    /* pbp: {x,y,z}: vị trí PBP trong tọa độ nội bộ. angleToTrueNorth (rad): góc trục Y dự án lệch so với hướng Bắc.
+       survey: {east,north,elevation, px,py,pz}: Survey Point nằm tại tọa độ DỰ ÁN (px,py,pz) và có tọa độ trắc địa east/north/elevation. clipped: Survey Point bị "clip" (không dời theo khi dời PBP). */
+    constructor(o) { o = o || {}; this.pbp = Object.assign({ x: 0, y: 0, z: 0, angleToTrueNorth: 0 }, o.pbp); this.survey = Object.assign({ east: 0, north: 0, elevation: 0, px: 0, py: 0, pz: 0, clipped: false }, o.survey); }
+    internalToProject(p) { const q = P3(p), b = this.pbp; return { x: q.x - b.x, y: q.y - b.y, z: q.z - b.z }; }
+    projectToInternal(p) { const q = P3(p), b = this.pbp; return { x: q.x + b.x, y: q.y + b.y, z: q.z + b.z }; }
+    projectToSurvey(p) { const q = P3(p), s = this.survey, r = rot(q.x - s.px, q.y - s.py, this.pbp.angleToTrueNorth); return { x: s.east + r[0], y: s.north + r[1], z: s.elevation + (q.z - s.pz) }; }
+    surveyToProject(p) { const q = P3(p), s = this.survey, r = rot(q.x - s.east, q.y - s.north, -this.pbp.angleToTrueNorth); return { x: s.px + r[0], y: s.py + r[1], z: s.pz + (q.z - s.elevation) }; }
+    internalToSurvey(p) { return this.projectToSurvey(this.internalToProject(p)); }
+    surveyToInternal(p) { return this.projectToInternal(this.surveyToProject(p)); }
+  }
+  const api = { CoordSystem, makePoint, internalOrigin, KINDS, SNAP, GRIP };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).coords = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>/* Quan hệ Host–Hosted: tường là host, mọi vật gắn tường (cửa, cửa sổ, lỗ mở, wcut, fixture, finish, mep) chỉ lưu tham chiếu cục bộ (u = o.t, w, h, sill, offsetN...).
+   Mọi vị trí/góc thế giới được suy diễn từ tường chủ — không lưu (x,y) tĩnh. Thuần JS, chạy được trong Node. */
+(function (root) {
+  'use strict';
+  const THROUGH = new Set(['door', 'window', 'opening', 'wcut']);
+  const DEF = { hostMode: 'through', faceSide: 'center', offsetN: 0, flipFacing: false, flipHand: false, constrain: { minEndMargin: 0, onExceed: 'clamp' } };
+  /* chuẩn hóa vật gắn tường về schema HostedItem (không sửa object gốc): u = t (alias), hostWallId = wall */
+  function normalize(item) {
+    const hostMode = item.hostMode || (THROUGH.has(item.kind) ? 'through' : 'surface');
+    return Object.assign({}, DEF, item, { hostMode, hostWallId: item.hostWallId !== undefined ? item.hostWallId : item.wall, u: item.u !== undefined ? item.u : item.t, w: item.w || 0, sill: item.sill || 0, constrain: Object.assign({}, DEF.constrain, item.constrain) });
+  }
+  /* khung cục bộ của tường tại chiều dài cung s: điểm trên trục tim, tiếp tuyến T, pháp tuyến trái N */
+  function frameAt(doc, wall, s) {
+    const L = doc.length(wall); s = Math.max(0, Math.min(L, s));
+    if (wall.bulge) { const A = doc.arcInfo(wall); if (A && A.ell) { const t = doc.ellParam(A, s / (A.L || 1)), r = doc.ellPt(A.ell, t, 0); return { p: r.p, T: r.T, N: [-r.T[1], r.T[0]] }; }
+      if (A) { const sg = A.sw >= 0 ? 1 : -1, th = A.a0 + sg * s / A.r, p = [A.c[0] + A.r * Math.cos(th), A.c[1] + A.r * Math.sin(th)], T = [-Math.sin(th) * sg, Math.cos(th) * sg]; return { p, T, N: [-T[1], T[0]] }; } }
+    const T = [(wall.b[0] - wall.a[0]) / L, (wall.b[1] - wall.a[1]) / L]; return { p: [wall.a[0] + T[0] * s, wall.a[1] + T[1] * s], T, N: [-T[1], T[0]] };
+  }
+  /* độ lệch pháp tuyến (về phía N trái) của mặt neo so với trục tim: interior = +T/2, exterior = -T/2 (ext = bên phải a→b) */
+  function faceShift(doc, wall, faceSide) { const T = doc.group(wall.grp).thickMm; return faceSide === 'interior' ? T / 2 : faceSide === 'exterior' ? -T / 2 : 0; }
+  /* getHostedWorldTransform(wall, item, doc): {x, y, z, angle, T, N}; z = cao độ đáy so với chân tường (sill) */
+  function getHostedWorldTransform(wall, item, doc) {
+    const it = normalize(item), f = frameAt(doc, wall, it.u), d = faceShift(doc, wall, it.faceSide) + it.offsetN, fl = it.flipFacing ? -1 : 1;
+    const base = doc.wallZ ? (doc.wallZ(wall).z0 || 0) : 0;
+    return { x: f.p[0] + f.N[0] * d, y: f.p[1] + f.N[1] * d, z: base + it.sill, angle: Math.atan2(f.T[1], f.T[0]), T: f.T, N: [f.N[0] * fl, f.N[1] * fl], hostMode: it.hostMode };
+  }
+  /* biên hợp lệ của u: [w/2 + margin, L - w/2 - margin]; null nếu tường ngắn hơn thân đối tượng */
+  function uRange(item, L) { const it = normalize(item), h = it.w / 2 + (it.constrain.minEndMargin || 0); return L >= 2 * h ? [h, L - h] : null; }
+  function clampU(item, L) { const r = uRange(item, L); if (!r) return null; const it = normalize(item); return Math.max(r[0], Math.min(r[1], it.u)); }
+  /* đổi độ dày: through giữ nguyên u (khung/lỗ mở lấy độ dày tường hiện tại khi dựng); surface neo theo mặt → faceShift tính theo độ dày hiện tại nên mặt neo tự dịch ±Δthickness/2 và vật bám sát mặt tường mới, offsetN (khoảng cách từ mặt) giữ nguyên */
+  const api = { normalize, frameAt, faceShift, getHostedWorldTransform, uRange, clampU, THROUGH };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).hosted = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
 <script>/* BIM tool 3D - mô hình dữ liệu (đơn vị mm, mặt bằng x/y; không phụ thuộc giao diện nên chạy được trong node để test) */
 (function (root) {
   'use strict';
   const FAM = (root.KMBim && root.KMBim.family) || (typeof require !== 'undefined' ? require('./family.js') : null);
+  const HOST = (root.KMBim && root.KMBim.hosted) || (typeof require !== 'undefined' ? require('./hosted.js') : null);
   const VERSION = 1, JOIN_TOL = 2;
   const PALETTE = ['#c9a27e', '#7fb3a6', '#a58fd1', '#d98c6a', '#6f9bd1'];
   const dist = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
@@ -2370,6 +2442,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       else { const mn = Math.min(...xs.map((x) => x[0])); if (s > mn) return { p: [p[0] - u[0] * (s - mn), p[1] - u[1] * (s - mn)], clamped: true }; }
       return { p, clamped: false };
     },
+    /* Host–Hosted: vị trí/góc thế giới của vật gắn tường suy diễn từ tường chủ (không lưu x,y tĩnh) */
+    hostedTransform(item) { const w = this.wall(item.wall !== undefined ? item.wall : item.hostWallId); return w ? HOST.getHostedWorldTransform(w, item, this) : null; },
     flipWall(id) {
       const w = this.wall(id); if (!w) return false; const L = this.length(w); [w.a, w.b] = [w.b, w.a]; if (w.bulge) w.bulge = -w.bulge; const ja = w.jA, jb = w.jB; delete w.jA; delete w.jB; if (jb) w.jA = jb; if (ja) w.jB = ja;
       for (const o of this.openingsOf(id)) { o.t = L - o.t; o.hand = -(o.hand || 1); o.swing = -(o.swing || 1); } for (const c of this.wcuts || []) if (c.wall === id) for (const pt of c.pts) pt[0] = L - pt[0]; return true;
