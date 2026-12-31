@@ -4242,7 +4242,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
 
   /* ---------------- mặt đứng / mặt cắt ---------------- */
-  function renderSide(doc, view, vis, ph) {
+  function renderSide(doc, view, vis, ph, detail) {
     const items = [], sol = solids(doc, vis, ph);
     let f, r, a, L = Infinity, depthMax = Infinity, cutMode = false;
     if (view.kind === 'section') {
@@ -4277,6 +4277,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       for (const [A, B] of OSG(R.map((q, i) => [[q[0], q[1], 0], [R[(i + 1) % 4][0], R[(i + 1) % 4][1], 0]]), partners.map((o) => ({ poly: rectOf(o), z0: -1e9, z1: 1e9 })))) items.push({ k: 'line', a: [A[0], A[1]], b: [B[0], B[1]], lw: 'cut' });
     }
     for (const c of caps) if (!c.rise && !c.merged) items.push({ k: 'poly', pts: [[c.u1, c.z0], [c.u2, c.z0], [c.u2, c.z1], [c.u1, c.z1]], fill: c.cls === 'window' || c.cls === 'door' ? '#cfe6f5' : 'hatch', lw: 'cut', src: c.key });
+    /* Medium / Fine: nét ranh giới các lớp của tường bị cắt (mặt cắt vuông góc hoặc xiên đều tính theo giao điểm với mặt phẳng cắt) */
+    if (cutMode && detail && detail !== 'coarse') for (const c of caps) {
+      if (c.rise || c.cls !== 'wall' || !c.key || c.key[0] !== 'w') continue; const w = doc.wall(+c.key.slice(1)); if (!w) continue; const lg = doc.layerGeom(w); if (!lg || !lg.lines) continue;
+      for (const ln of lg.lines) { const p = ln[0], q = ln[1], dp = D(p), dq = D(q); if (dp * dq > 0 || Math.abs(dp - dq) < 1e-9) continue; const t = dp / (dp - dq), x = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], u = U(x); if (u <= c.u1 + 0.5 || u >= c.u2 - 0.5) continue; items.push({ k: 'line', a: [u, c.z0], b: [u, c.z1], lw: 'thin', src: c.key }); }
+    }
     // bounds + đường cao độ
     let b = bounds(items); if (!b) b = { minU: 0, maxU: 1000, minV: 0, maxV: 1000 };
     if (vis('levels')) {
@@ -4315,13 +4320,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* view: {kind:'plan', level} | {kind:'elev', name:'front|back|left|right'} | {kind:'section', section, flip?} */
   function render(doc, view, opts) {
     opts = opts || {}; const vp = (opts.viewProp || {}).vis || {}, vis = opts.vis || ((c) => vp[c] !== false);
-    const pf = (opts.viewProp || {}).phaseFilter, vph = (opts.viewProp || {}).phase, ph = (e) => doc.phaseOk(e, pf, vph), items = view.kind === 'plan' ? renderPlan(doc, view.level || 1, vis, opts.scale || 100, ph, (opts.viewProp || {}).detail) : renderSide(doc, view, vis, ph);
+    const pf = (opts.viewProp || {}).phaseFilter, vph = (opts.viewProp || {}).phase, ph = (e) => doc.phaseOk(e, pf, vph), items = view.kind === 'plan' ? renderPlan(doc, view.level || 1, vis, opts.scale || 100, ph, (opts.viewProp || {}).detail) : renderSide(doc, view, vis, ph, (opts.viewProp || {}).detail);
     let b = bounds(items) || { minU: 0, maxU: 1000, minV: 0, maxV: 1000 };
     if (view.kind === 'plan' && vis('grids')) { b = { minU: b.minU - 1500, maxU: b.maxU + 1500, minV: b.minV - 1500, maxV: b.maxV + 1500 }; }
     for (const it of items) if (it.k === 'text') { b.maxU = Math.max(b.maxU, it.p[0] + 5500); }
     if (view.kind === 'section' && view.section && view.section.dims && view.section.dims.length) { secDims(items, view.section.dims, opts.scale || 100); b = bounds(items) || b; for (const it of items) if (it.k === 'text') b.maxU = Math.max(b.maxU, it.p[0] + 5500); }
+    const tips = {}; if (view.kind !== 'plan') { const tip = (k) => { try { const id = +k.slice(1), c = k[0]; if (c === 'w') { const w = doc.wall(id); return w ? 'Basic Wall: ' + ((doc.group(w.grp) || {}).name || 'Wall') : ''; } if (c === 'f') { const f = doc.floor(id); return f ? (f.sub === 'roof' ? 'Roof' : f.sub === 'ceiling' ? 'Ceiling' : 'Floor') + ' ' + id : ''; } if (c === 'o') { const o = doc.opening(id); return o ? (o.kind === 'door' ? 'Door' : 'Window') + ' ' + id : ''; } return { c: 'Column', v: 'Curtain wall', t: 'Stair', r: 'Railing', k: 'Component' }[c] + ' ' + id; } catch (e) { return ''; } }; for (const it of items) if (it.src && !tips[it.src]) tips[it.src] = tip(it.src); }
     let crop = false; if (view.kind === 'section' && opts.viewProp && opts.viewProp.cropOn !== false) { const ci = opts.viewProp.cropIns; if (ci) { b = { minU: b.minU + (ci.l || 0), maxU: b.maxU - (ci.r || 0), minV: b.minV + (ci.b || 0), maxV: b.maxV - (ci.t || 0) }; crop = true; } }
-    return { kind: view.kind, items, bounds: b, crop };
+    return { kind: view.kind, items, bounds: b, crop, tips };
   }
 
   /* ---------------- SVG ---------------- */
@@ -4337,8 +4343,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (const it of scene.items) {
       if (it.k === 'poly') {
         const lw = it.lw ? LW[it.lw] * (it.mul || 1) : 0, d = 'M' + it.pts.map(P).join('L') + (it.open ? '' : 'Z');
-        g += '<path' + (it.src ? ' data-src="' + it.src + '"' : '') + ' d="' + d + '" fill="' + fillOf(it.fill) + '"' + (lw ? ' stroke="#000" stroke-width="' + f2(lw) + '" stroke-linejoin="miter"' : ' stroke="none"') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
-      } else if (it.k === 'line') g += '<line x1="' + f2(X(it.a[0])) + '" y1="' + f2(Y(it.a[1])) + '" x2="' + f2(X(it.b[0])) + '" y2="' + f2(Y(it.b[1])) + '" stroke="#000" stroke-width="' + LW[it.lw] + '"' + (it.sd ? ' data-sdim="' + it.sd + '" style="cursor:pointer"' : '') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
+        g += '<path' + (it.src ? ' data-src="' + it.src + '"' : '') + ' d="' + d + '" fill="' + fillOf(it.fill) + '"' + (lw ? ' stroke="#000" stroke-width="' + f2(lw) + '" stroke-linejoin="miter"' : ' stroke="none"') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + (it.src && scene.tips && scene.tips[it.src] ? '><title>' + esc(scene.tips[it.src]) + '</title></path>' : '/>');
+      } else if (it.k === 'line') g += '<line x1="' + f2(X(it.a[0])) + '" y1="' + f2(Y(it.a[1])) + '" x2="' + f2(X(it.b[0])) + '" y2="' + f2(Y(it.b[1])) + '" stroke="#000" stroke-width="' + LW[it.lw] + '"' + (it.src ? ' data-src="' + it.src + '"' : '') + (it.sd ? ' data-sdim="' + it.sd + '" style="cursor:pointer"' : '') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
       else if (it.k === 'text' && it.dimTxt) { const x = X(it.p[0]), y = Y(it.p[1]), v = it.dimTxt === 'v', tx = v ? x - DIM_TG * 2.5 : x, ty = v ? y : y - DIM_TG * 2.5; g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + ' transform="translate(' + f2(tx) + ' ' + f2(ty) + ') rotate(' + (v ? -90 : 0) + ') scale(0.8 1)" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="middle">' + esc(it.s) + '</text>'; }
       else if (it.k === 'text') g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + (it.rot ? ' transform="rotate(' + f2(it.rot) + ' ' + f2(X(it.p[0])) + ' ' + f2(Y(it.p[1])) + ')"' : '') + ' x="' + f2(X(it.p[0])) + '" y="' + f2(Y(it.p[1]) + 1) + '" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="' + (it.anchor || 'start') + '">' + esc(it.s) + '</text>';
       else if (it.k === 'bubble') {
@@ -4845,6 +4851,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     else { if (!elemOf(key)) return; setE(key); }
     vecRender(false);
   }
+  document.addEventListener('keydown', (e) => { /* Tab: chọn lần lượt các đối tượng chồng nhau tại vị trí con trỏ trong section (như Revit) */
+    if (e.key !== 'Tab' || !isSec() || S.tool !== 'select' || e.target.closest('input,textarea,select') || !S.vecPt) return; e.preventDefault();
+    const els = document.elementsFromPoint(S.vecPt[0], S.vecPt[1]).filter((q) => q.dataset && q.dataset.src), keys = []; for (const q of els) if (!keys.includes(q.dataset.src)) keys.push(q.dataset.src); if (!keys.length) return;
+    const cur = secSelKeys(), i = keys.findIndex((k) => cur.has(k)), nx = keys[(i + (e.shiftKey ? keys.length - 1 : 1) + (i < 0 ? 0 : 0)) % keys.length]; secPickEl(i < 0 ? keys[0] : nx, false); toast('Selected ' + (i < 0 ? keys[0] : nx) + (keys.length > 1 ? ' (Tab: next of ' + keys.length + ')' : ''), 'ok');
+  });
   (function vecEvents() {
     const box = $('#vec'); let pan = null;
     const svg = () => box.querySelector('svg'), vb = () => S.vv, apply = () => { const s = svg(); if (s && S.vv) s.setAttribute('viewBox', S.vv.x + ' ' + S.vv.y + ' ' + S.vv.w + ' ' + S.vv.h); };
@@ -4857,7 +4868,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (!S.vv || e.button !== 0 && e.button !== 1) return;
       if (isSec() && S.secMap && e.button === 0) {
         const ch = e.target.closest('[data-crop]'); if (ch) { const k = ch.dataset.crop, vp0 = doc.viewProp(vkey()), ci = Object.assign({ l: 0, r: 0, t: 0, b: 0 }, vp0.cropIns), p0 = toDoc(e), N = vp0.scale || 100; let pushed = false; box.setPointerCapture(e.pointerId); e.preventDefault();
-          const mv = (ev) => { const p = toDoc(ev), dx = p.x - p0.x, dy = p.y - p0.y, n = Object.assign({}, ci); if (k === 'l') n.l = ci.l + dx * N; else if (k === 'r') n.r = ci.r - dx * N; else if (k === 't') n.t = ci.t + dy * N; else n.b = ci.b - dy * N; const bb = S.secMap; if (!pushed) { if (Math.hypot(dx, dy) < 0.2) return; pushed = true; S.undo.push(snapshot()); S.redo = []; } doc.setViewProp(vkey(), { cropIns: n, cropOn: true }); const w0 = S.vv.x, h0 = S.vv.y; vecRender(false); if (k === 'l') S.vv.x = w0 + (n.l - (S.cropLast ? S.cropLast.l : ci.l)) / N; if (k === 't') S.vv.y = h0 + (n.t - (S.cropLast ? S.cropLast.t : ci.t)) / N; S.cropLast = n; apply(); void bb; };
+          const mv = (ev) => { const p = toDoc(ev), dx = p.x - p0.x, dy = p.y - p0.y, n = Object.assign({}, ci); if (k === 'l') n.l = ci.l + dx * N; else if (k === 'r') n.r = ci.r - dx * N; else if (k === 't') n.t = ci.t + dy * N; else n.b = ci.b - dy * N; const bb = S.secMap; if (!pushed) { if (Math.hypot(dx, dy) < 0.2) return; pushed = true; S.undo.push(snapshot()); S.redo = []; } doc.setViewProp(vkey(), { cropIns: n, cropOn: true }); const w0 = S.vv.x, h0 = S.vv.y; vecRender(false); if (k === 'l') S.vv.x = w0 - (n.l - (S.cropLast ? S.cropLast.l : ci.l)) / N; if (k === 't') S.vv.y = h0 - (n.t - (S.cropLast ? S.cropLast.t : ci.t)) / N; S.cropLast = n; apply(); void bb; };
           const up = () => { box.removeEventListener('pointermove', mv); box.removeEventListener('pointerup', up); S.cropLast = null; if (pushed) { changed(); renderProps(); } }; S.cropLast = null; box.addEventListener('pointermove', mv); box.addEventListener('pointerup', up); return; }
         if (S.tool === 'select') { const el = e.target.closest('[data-src]'); if (el && !e.target.closest('[data-sdim]')) { secPickEl(el.dataset.src, e.shiftKey || e.ctrlKey); return; } if (!e.target.closest('[data-sdim]') && (S.sel.length || S.esel || (S.es || []).length || S.sdsel)) { S.sel = []; S.esel = null; S.es = []; S.sdsel = null; renderAll(); vecRender(false); } }
         const sd = e.target.closest('[data-sdim]'); if (sd && S.tool !== 'dim') { S.sdsel = +sd.dataset.sdim; const dd = (curSec().dims || []).find((q) => q.id === S.sdsel); if (dd) { sdrag = { id: dd.id, p0: dd.p, moved: false }; box.setPointerCapture(e.pointerId); } vecRender(false); return; }
@@ -4872,7 +4883,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         if (el) { const vp = curSheet().views.find((v) => v.id === id), p = toDoc(e); drag = { id, ox: vp.x, oy: vp.y, sx: p.x, sy: p.y, nx: vp.x, ny: vp.y, moved: false }; box.setPointerCapture(e.pointerId); return; }
       }
       pan = { x: e.clientX, y: e.clientY, v: Object.assign({}, S.vv), k: toDoc(e).k }; box.classList.add('pan'); box.setPointerCapture(e.pointerId); });
-    box.addEventListener('pointermove', (e) => { if (isSec() && S.secMap && S.tool === 'dim' && !pan) { const q = secUZ(e), M = S.secMap, r = S.sdr && S.sdr.sid === S.view ? S.sdr : null, n = r ? r.pts.length : 0; if (n < 2) { const h = edgePick(M.ed, q, 9 / toDoc(e).k * M.N, n ? r.pts[0].o : undefined); S.sdHov = h ? h.g : null; S.sdPrev = n === 1 && h && h.val !== r.pts[0].val ? Object.assign({ id: 0 }, edgeDim(r.pts[0], h, q)) : null; if (S.sdPrev) S.sdPrev.p = S.sdPrev.k === 'v' ? Math.min(S.sdPrev.a[0], S.sdPrev.b[0]) - 600 : Math.min(S.sdPrev.a[1], S.sdPrev.b[1]) - 600; } else { S.sdHov = null; S.sdPrev = Object.assign({ id: 0 }, edgeDim(r.pts[0], r.pts[1], q)); } vecRender(false); return; } if (sdrag && isSec() && S.secMap) { const sc2 = curSec(), dd = (sc2.dims || []).find((q) => q.id === sdrag.id), pp = toDoc(e), M = S.secMap; if (dd) { dd.p = dd.k === 'v' ? M.minU + pp.x * M.N : M.maxV - pp.y * M.N; sdrag.moved = true; vecRender(false); } return; } if (drag) { const p = toDoc(e); drag.nx = Math.round((drag.ox + p.x - drag.sx) * 2) / 2; drag.ny = Math.round((drag.oy + p.y - drag.sy) * 2) / 2; drag.moved = true; const g = box.querySelector('[data-vp="' + drag.id + '"]'); if (g) g.setAttribute('transform', 'translate(' + drag.nx + ',' + drag.ny + ')'); return; } if (!pan) return; S.vv.x = pan.v.x - (e.clientX - pan.x) / pan.k; S.vv.y = pan.v.y - (e.clientY - pan.y) / pan.k; apply(); });
+    box.addEventListener('pointermove', (e) => { S.vecPt = [e.clientX, e.clientY]; if (isSec() && S.secMap && S.tool === 'dim' && !pan) { const q = secUZ(e), M = S.secMap, r = S.sdr && S.sdr.sid === S.view ? S.sdr : null, n = r ? r.pts.length : 0; if (n < 2) { const h = edgePick(M.ed, q, 9 / toDoc(e).k * M.N, n ? r.pts[0].o : undefined); S.sdHov = h ? h.g : null; S.sdPrev = n === 1 && h && h.val !== r.pts[0].val ? Object.assign({ id: 0 }, edgeDim(r.pts[0], h, q)) : null; if (S.sdPrev) S.sdPrev.p = S.sdPrev.k === 'v' ? Math.min(S.sdPrev.a[0], S.sdPrev.b[0]) - 600 : Math.min(S.sdPrev.a[1], S.sdPrev.b[1]) - 600; } else { S.sdHov = null; S.sdPrev = Object.assign({ id: 0 }, edgeDim(r.pts[0], r.pts[1], q)); } vecRender(false); return; } if (sdrag && isSec() && S.secMap) { const sc2 = curSec(), dd = (sc2.dims || []).find((q) => q.id === sdrag.id), pp = toDoc(e), M = S.secMap; if (dd) { dd.p = dd.k === 'v' ? M.minU + pp.x * M.N : M.maxV - pp.y * M.N; sdrag.moved = true; vecRender(false); } return; } if (drag) { const p = toDoc(e); drag.nx = Math.round((drag.ox + p.x - drag.sx) * 2) / 2; drag.ny = Math.round((drag.oy + p.y - drag.sy) * 2) / 2; drag.moved = true; const g = box.querySelector('[data-vp="' + drag.id + '"]'); if (g) g.setAttribute('transform', 'translate(' + drag.nx + ',' + drag.ny + ')'); return; } if (!pan) return; S.vv.x = pan.v.x - (e.clientX - pan.x) / pan.k; S.vv.y = pan.v.y - (e.clientY - pan.y) / pan.k; apply(); });
     box.addEventListener('pointerup', () => { if (sdrag) { const g = sdrag; sdrag = null; const sc2 = curSec(), dd = sc2 && (sc2.dims || []).find((q) => q.id === g.id); if (dd && g.moved) { const np = dd.p; dd.p = g.p0; commit(() => doc.setViewDim('sec', sc2.id, g.id, { p: np })); } vecRender(false); return; } if (drag) { const d = drag; drag = null; if (d.moved) commit(() => doc.setViewport(curSheet().id, d.id, { x: d.nx, y: d.ny })); return; } pan = null; box.classList.remove('pan'); });
   })();
   /* ---------- tab view (kiểu Revit): mỗi view mở là một tab, nhớ camera ---------- */

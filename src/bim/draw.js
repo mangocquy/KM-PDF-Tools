@@ -111,7 +111,7 @@
   }
 
   /* ---------------- mặt đứng / mặt cắt ---------------- */
-  function renderSide(doc, view, vis, ph) {
+  function renderSide(doc, view, vis, ph, detail) {
     const items = [], sol = solids(doc, vis, ph);
     let f, r, a, L = Infinity, depthMax = Infinity, cutMode = false;
     if (view.kind === 'section') {
@@ -146,6 +146,11 @@
       for (const [A, B] of OSG(R.map((q, i) => [[q[0], q[1], 0], [R[(i + 1) % 4][0], R[(i + 1) % 4][1], 0]]), partners.map((o) => ({ poly: rectOf(o), z0: -1e9, z1: 1e9 })))) items.push({ k: 'line', a: [A[0], A[1]], b: [B[0], B[1]], lw: 'cut' });
     }
     for (const c of caps) if (!c.rise && !c.merged) items.push({ k: 'poly', pts: [[c.u1, c.z0], [c.u2, c.z0], [c.u2, c.z1], [c.u1, c.z1]], fill: c.cls === 'window' || c.cls === 'door' ? '#cfe6f5' : 'hatch', lw: 'cut', src: c.key });
+    /* Medium / Fine: nét ranh giới các lớp của tường bị cắt (mặt cắt vuông góc hoặc xiên đều tính theo giao điểm với mặt phẳng cắt) */
+    if (cutMode && detail && detail !== 'coarse') for (const c of caps) {
+      if (c.rise || c.cls !== 'wall' || !c.key || c.key[0] !== 'w') continue; const w = doc.wall(+c.key.slice(1)); if (!w) continue; const lg = doc.layerGeom(w); if (!lg || !lg.lines) continue;
+      for (const ln of lg.lines) { const p = ln[0], q = ln[1], dp = D(p), dq = D(q); if (dp * dq > 0 || Math.abs(dp - dq) < 1e-9) continue; const t = dp / (dp - dq), x = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t], u = U(x); if (u <= c.u1 + 0.5 || u >= c.u2 - 0.5) continue; items.push({ k: 'line', a: [u, c.z0], b: [u, c.z1], lw: 'thin', src: c.key }); }
+    }
     // bounds + đường cao độ
     let b = bounds(items); if (!b) b = { minU: 0, maxU: 1000, minV: 0, maxV: 1000 };
     if (vis('levels')) {
@@ -184,13 +189,14 @@
   /* view: {kind:'plan', level} | {kind:'elev', name:'front|back|left|right'} | {kind:'section', section, flip?} */
   function render(doc, view, opts) {
     opts = opts || {}; const vp = (opts.viewProp || {}).vis || {}, vis = opts.vis || ((c) => vp[c] !== false);
-    const pf = (opts.viewProp || {}).phaseFilter, vph = (opts.viewProp || {}).phase, ph = (e) => doc.phaseOk(e, pf, vph), items = view.kind === 'plan' ? renderPlan(doc, view.level || 1, vis, opts.scale || 100, ph, (opts.viewProp || {}).detail) : renderSide(doc, view, vis, ph);
+    const pf = (opts.viewProp || {}).phaseFilter, vph = (opts.viewProp || {}).phase, ph = (e) => doc.phaseOk(e, pf, vph), items = view.kind === 'plan' ? renderPlan(doc, view.level || 1, vis, opts.scale || 100, ph, (opts.viewProp || {}).detail) : renderSide(doc, view, vis, ph, (opts.viewProp || {}).detail);
     let b = bounds(items) || { minU: 0, maxU: 1000, minV: 0, maxV: 1000 };
     if (view.kind === 'plan' && vis('grids')) { b = { minU: b.minU - 1500, maxU: b.maxU + 1500, minV: b.minV - 1500, maxV: b.maxV + 1500 }; }
     for (const it of items) if (it.k === 'text') { b.maxU = Math.max(b.maxU, it.p[0] + 5500); }
     if (view.kind === 'section' && view.section && view.section.dims && view.section.dims.length) { secDims(items, view.section.dims, opts.scale || 100); b = bounds(items) || b; for (const it of items) if (it.k === 'text') b.maxU = Math.max(b.maxU, it.p[0] + 5500); }
+    const tips = {}; if (view.kind !== 'plan') { const tip = (k) => { try { const id = +k.slice(1), c = k[0]; if (c === 'w') { const w = doc.wall(id); return w ? 'Basic Wall: ' + ((doc.group(w.grp) || {}).name || 'Wall') : ''; } if (c === 'f') { const f = doc.floor(id); return f ? (f.sub === 'roof' ? 'Roof' : f.sub === 'ceiling' ? 'Ceiling' : 'Floor') + ' ' + id : ''; } if (c === 'o') { const o = doc.opening(id); return o ? (o.kind === 'door' ? 'Door' : 'Window') + ' ' + id : ''; } return { c: 'Column', v: 'Curtain wall', t: 'Stair', r: 'Railing', k: 'Component' }[c] + ' ' + id; } catch (e) { return ''; } }; for (const it of items) if (it.src && !tips[it.src]) tips[it.src] = tip(it.src); }
     let crop = false; if (view.kind === 'section' && opts.viewProp && opts.viewProp.cropOn !== false) { const ci = opts.viewProp.cropIns; if (ci) { b = { minU: b.minU + (ci.l || 0), maxU: b.maxU - (ci.r || 0), minV: b.minV + (ci.b || 0), maxV: b.maxV - (ci.t || 0) }; crop = true; } }
-    return { kind: view.kind, items, bounds: b, crop };
+    return { kind: view.kind, items, bounds: b, crop, tips };
   }
 
   /* ---------------- SVG ---------------- */
@@ -206,8 +212,8 @@
     for (const it of scene.items) {
       if (it.k === 'poly') {
         const lw = it.lw ? LW[it.lw] * (it.mul || 1) : 0, d = 'M' + it.pts.map(P).join('L') + (it.open ? '' : 'Z');
-        g += '<path' + (it.src ? ' data-src="' + it.src + '"' : '') + ' d="' + d + '" fill="' + fillOf(it.fill) + '"' + (lw ? ' stroke="#000" stroke-width="' + f2(lw) + '" stroke-linejoin="miter"' : ' stroke="none"') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
-      } else if (it.k === 'line') g += '<line x1="' + f2(X(it.a[0])) + '" y1="' + f2(Y(it.a[1])) + '" x2="' + f2(X(it.b[0])) + '" y2="' + f2(Y(it.b[1])) + '" stroke="#000" stroke-width="' + LW[it.lw] + '"' + (it.sd ? ' data-sdim="' + it.sd + '" style="cursor:pointer"' : '') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
+        g += '<path' + (it.src ? ' data-src="' + it.src + '"' : '') + ' d="' + d + '" fill="' + fillOf(it.fill) + '"' + (lw ? ' stroke="#000" stroke-width="' + f2(lw) + '" stroke-linejoin="miter"' : ' stroke="none"') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + (it.src && scene.tips && scene.tips[it.src] ? '><title>' + esc(scene.tips[it.src]) + '</title></path>' : '/>');
+      } else if (it.k === 'line') g += '<line x1="' + f2(X(it.a[0])) + '" y1="' + f2(Y(it.a[1])) + '" x2="' + f2(X(it.b[0])) + '" y2="' + f2(Y(it.b[1])) + '" stroke="#000" stroke-width="' + LW[it.lw] + '"' + (it.src ? ' data-src="' + it.src + '"' : '') + (it.sd ? ' data-sdim="' + it.sd + '" style="cursor:pointer"' : '') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
       else if (it.k === 'text' && it.dimTxt) { const x = X(it.p[0]), y = Y(it.p[1]), v = it.dimTxt === 'v', tx = v ? x - DIM_TG * 2.5 : x, ty = v ? y : y - DIM_TG * 2.5; g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + ' transform="translate(' + f2(tx) + ' ' + f2(ty) + ') rotate(' + (v ? -90 : 0) + ') scale(0.8 1)" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="middle">' + esc(it.s) + '</text>'; }
       else if (it.k === 'text') g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + (it.rot ? ' transform="rotate(' + f2(it.rot) + ' ' + f2(X(it.p[0])) + ' ' + f2(Y(it.p[1])) + ')"' : '') + ' x="' + f2(X(it.p[0])) + '" y="' + f2(Y(it.p[1]) + 1) + '" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="' + (it.anchor || 'start') + '">' + esc(it.s) + '</text>';
       else if (it.k === 'bubble') {
