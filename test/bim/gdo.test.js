@@ -90,3 +90,7 @@ test('Realistic group chỉnh được ở mọi style 3D nhưng chỉ có tác 
   assert.equal(G.availability('shaded', true).realisticEdit, true); assert.equal(G.availability('shaded', true).realistic, false); assert.equal(G.availability('shaded', false).realisticEdit, false);
   assert.equal(G.derive(G.normalize({ expMode: 'manual', expVal: 5 }), ctx()).exposure, 1);
 });
+test('Shadow colour / opacity: mặc định 0,28 × thanh Shadows; kẹp 0–0,9', () => {
+  const d = G.derive(G.normalize({}), ctx()); near(d.shadowOpacity, 0.28); assert.equal(d.shadowColor, '#1a2230');
+  near(G.derive(G.normalize({ shPct: 100 }), ctx()).shadowOpacity, 0.56); near(G.derive(G.normalize({ shOpacity: 90, shPct: 100 }), ctx()).shadowOpacity, 0.9); assert.equal(G.normalize({ shColor: 'zz' }).shColor, '#1a2230');
+});

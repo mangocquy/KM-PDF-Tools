@@ -25,7 +25,7 @@
 
   const DEFAULTS = {
     smooth: false, transp: 0, sil: 'none',
-    shadows: 'auto', ambShadow: false,
+    shadows: 'auto', ambShadow: false, shColor: '#1a2230', shOpacity: 28,
     sketchy: false, sketchJit: 4, sketchExt: 4,
     dcShow: false, dcStart: 0, dcEnd: 100, dcLimit: 0,
     scheme: 'ext-sun', sunName: 'In-session, Lighting', sunAz: 135, sunAlt: 50, sunRel: false, sunPct: 50, ambPct: 25, shPct: 50,
@@ -46,7 +46,7 @@
     o.transp = clamp(vp.transp, 0, 100, D.transp);
     o.sil = oneOf(vp.sil, SILHOUETTES, D.sil);
     o.shadows = oneOf(vp.shadows, ['auto', '1', '0'], D.shadows);
-    o.ambShadow = bool(vp.ambShadow, D.ambShadow);
+    o.ambShadow = bool(vp.ambShadow, D.ambShadow); o.shColor = color(vp.shColor, D.shColor); o.shOpacity = clamp(vp.shOpacity, 0, 90, D.shOpacity);
     o.sketchy = bool(vp.sketchy, D.sketchy);
     o.sketchJit = clamp(vp.sketchJit !== undefined ? vp.sketchJit : (vp.sketchAmt !== undefined ? vp.sketchAmt * 2 : D.sketchJit), 0, 10, D.sketchJit);
     o.sketchExt = clamp(vp.sketchExt, 0, 10, D.sketchExt);
@@ -107,6 +107,7 @@
     out.sunF = av.lighting ? g.sunPct / 50 : 1;
     out.ambF = av.lighting ? (0.15 + 0.85 * (g.ambPct / 25)) * (sch.interior ? 0.6 : 1) : 1;
     out.shadowF = av.lighting ? g.shPct / 50 : 1;
+    out.shadowColor = g.shColor; out.shadowOpacity = Math.max(0, Math.min(0.9, g.shOpacity / 100 * out.shadowF)); /* độ đậm bóng trên mặt hứng bóng = Shadow opacity × thanh Shadows (50 = giữ nguyên) */
     out.sunAz = g.sunAz + (g.sunRel ? (ctx.camYaw || 0) : 0); out.sunAlt = g.sunAlt;
     out.manualExposure = av.realistic && g.expMode === 'manual';
     out.exposure = out.manualExposure ? Math.max(0.2, Math.min(8, Math.pow(2, (14 - g.expVal) / 5))) : 1;

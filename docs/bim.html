@@ -1241,7 +1241,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 
   const DEFAULTS = {
     smooth: false, transp: 0, sil: 'none',
-    shadows: 'auto', ambShadow: false,
+    shadows: 'auto', ambShadow: false, shColor: '#1a2230', shOpacity: 28,
     sketchy: false, sketchJit: 4, sketchExt: 4,
     dcShow: false, dcStart: 0, dcEnd: 100, dcLimit: 0,
     scheme: 'ext-sun', sunName: 'In-session, Lighting', sunAz: 135, sunAlt: 50, sunRel: false, sunPct: 50, ambPct: 25, shPct: 50,
@@ -1262,7 +1262,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     o.transp = clamp(vp.transp, 0, 100, D.transp);
     o.sil = oneOf(vp.sil, SILHOUETTES, D.sil);
     o.shadows = oneOf(vp.shadows, ['auto', '1', '0'], D.shadows);
-    o.ambShadow = bool(vp.ambShadow, D.ambShadow);
+    o.ambShadow = bool(vp.ambShadow, D.ambShadow); o.shColor = color(vp.shColor, D.shColor); o.shOpacity = clamp(vp.shOpacity, 0, 90, D.shOpacity);
     o.sketchy = bool(vp.sketchy, D.sketchy);
     o.sketchJit = clamp(vp.sketchJit !== undefined ? vp.sketchJit : (vp.sketchAmt !== undefined ? vp.sketchAmt * 2 : D.sketchJit), 0, 10, D.sketchJit);
     o.sketchExt = clamp(vp.sketchExt, 0, 10, D.sketchExt);
@@ -1323,6 +1323,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     out.sunF = av.lighting ? g.sunPct / 50 : 1;
     out.ambF = av.lighting ? (0.15 + 0.85 * (g.ambPct / 25)) * (sch.interior ? 0.6 : 1) : 1;
     out.shadowF = av.lighting ? g.shPct / 50 : 1;
+    out.shadowColor = g.shColor; out.shadowOpacity = Math.max(0, Math.min(0.9, g.shOpacity / 100 * out.shadowF)); /* độ đậm bóng trên mặt hứng bóng = Shadow opacity × thanh Shadows (50 = giữ nguyên) */
     out.sunAz = g.sunAz + (g.sunRel ? (ctx.camYaw || 0) : 0); out.sunAlt = g.sunAlt;
     out.manualExposure = av.realistic && g.expMode === 'manual';
     out.exposure = out.manualExposure ? Math.max(0.2, Math.min(8, Math.pow(2, (14 - g.expVal) / 5))) : 1;
@@ -5411,7 +5412,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const matOfColor = (c) => { const k = new T.Color(c).getHexString(); const m = doc.materials.find((q) => new T.Color(doc.matShade(q.name)).getHexString() === k); return m ? m.name : null; };
   let skyTx = null;
   function skyTex() { if (skyTx) return skyTx; const cv = document.createElement('canvas'); cv.width = 2; cv.height = 256; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#6f9ee0'); gr.addColorStop(0.55, '#b9d4f2'); gr.addColorStop(1, '#eef3f8'); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); skyTx = new T.CanvasTexture(cv); if (T.SRGBColorSpace) skyTx.colorSpace = T.SRGBColorSpace; return skyTx; }
-  const groundSh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.3 })); groundSh.rotation.x = -Math.PI / 2; groundSh.visible = false; groundSh.renderOrder = -1; scene.add(groundSh); scene.add(sun.target); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  const groundSh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.3 })); groundSh.rotation.x = -Math.PI / 2; groundSh.receiveShadow = true; groundSh.raycast = () => {}; groundSh.userData.noPick = 1; groundSh.visible = false; groundSh.renderOrder = -1; scene.add(groundSh); scene.add(sun.target); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
   /* ----- Background: None / Sky / Gradient / Solid Color / Image ----- */
   const bgTexCache = new Map(); let bgImgSrc = '', bgImgTex = null;
   const hexMix = (a, b, t) => { const A = new T.Color(a), B = new T.Color(b); return '#' + A.lerp(B, t).getHexString(); };
@@ -5453,7 +5454,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     scene.background = bgOf(d.bg);
     const shadows = d.castShadows, amb = d.ambientShadows, anyS = shadows || amb;
     hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : 0.85) * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : 0.85) * d.sunF : 0;
-    placeSun(); sun.castShadow = shadows; const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.25; sc.right = sc.top = r * 1.25; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
+    placeSun(); sun.castShadow = shadows; const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.6; sc.right = sc.top = r * 1.6; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
     ambientLights(amb && is3, c, r);
     if (renderer) {
       renderer.shadowMap.enabled = anyS; renderer.shadowMap.type = T.PCFSoftShadowMap; if (sun.shadow.intensity !== undefined) sun.shadow.intensity = Math.max(0, Math.min(1, d.shadowF));
@@ -5461,7 +5462,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (renderer.getPixelRatio() !== d.pixelRatio) { renderer.setPixelRatio(d.pixelRatio); const [w, h] = size(); renderer.setSize(w, h, false); }
     }
     canvas.style.filter = d.cssFilter;
-    groundSh.material.opacity = Math.max(0, Math.min(0.9, 0.3 * d.shadowF)); groundSh.visible = anyS; groundSh.position.set(c.x, -0.006, c.z); groundSh.scale.set(r * 8 + 40, r * 8 + 40, 1);
+    /* mặt phẳng hứng bóng dự phòng (chỉ hứng bóng, không chọn / bắt điểm được): đặt ở Level thấp nhất, rộng đủ phủ mô hình + vùng bóng đổ dài theo độ cao Mặt Trời */
+    { const lv = (doc.levels || []).map((l) => l.elev * MM), y0 = (lv.length ? Math.min(...lv) : 0) - 0.003, el = Math.max(8, g.sunAlt) * Math.PI / 180, bh = ok ? Math.max(0.5, bb.max.y - y0) : 3, reach = Math.min(400, bh / Math.tan(el)), ext = Math.max(ok ? bb.max.x - bb.min.x : 10, ok ? bb.max.z - bb.min.z : 10) + 2 * reach + 20;
+      groundSh.material.opacity = d.shadowOpacity; groundSh.material.color.set(d.shadowColor); groundSh.visible = anyS; groundSh.position.set(c.x, y0, c.z); groundSh.scale.set(ext, ext, 1); }
     wallsGroup.traverse((o) => { if (o.isMesh && !o.userData.sil) { o.castShadow = anyS; o.receiveShadow = anyS; } });
   }
   const styleOf = () => (S.wire ? 'wire' : (doc.viewProp(vkey()).style || (S.view === '3d' ? 'shaded' : 'hidden')));
@@ -7968,7 +7971,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const col = (k, label, fors) => '<div class="gdrow" data-bgfor="' + fors + '"><label>' + label + '</label><input type="color" data-g="' + k + '"></div>';
     const html = '<div class="dlg gdo"><div class="dh">Graphic Display Options<button class="x" data-gx="cancel">✕</button></div><div class="db gdob">'
       + sec('md', 'Model Display', '<div class="gdrow"><label>Style:</label>' + sel('style', VSTYLES) + '</div>' + ck('edges', 'Show Edges') + ck('smooth', 'Smooth lines with anti-aliasing') + sl('transp', 'Transparency:', 0, 100) + '<div class="gdrow"><label>Silhouettes:</label>' + sel('sil', GD.SILHOUETTES) + '</div><div class="gdrow"><label>Color mode (KM):</label><select data-g="bw"><option value="1">Black &amp; white</option><option value="0">Color</option></select></div>')
-      + sec('sh', 'Shadows', ck('cast', 'Cast Shadows') + ck('ambShadow', 'Show Ambient Shadows'))
+      + sec('sh', 'Shadows', ck('cast', 'Cast Shadows') + ck('ambShadow', 'Show Ambient Shadows') + '<div class="gdrow"><label>Shadow color:</label><input type="color" data-g="shColor"></div>' + sl('shOpacity', 'Shadow opacity (%):', 0, 90))
       + sec('sk', 'Sketchy Lines', ck('sketchy', 'Enable Sketchy Lines') + sl('sketchJit', 'Jitter:', 0, 10) + sl('sketchExt', 'Extension:', 0, 10))
       + sec('dc', 'Depth Cueing', ck('dcShow', 'Show Depth') + '<div class="gcap">Fade Start/End Location:</div><div class="gdual"><input type="number" class="gnum" data-g="dcStart" min="0" max="100"><div class="gdr"><div class="gdt"></div><input type="range" data-g="dcStart" min="0" max="100"><input type="range" data-g="dcEnd" min="0" max="100"></div><input type="number" class="gnum" data-g="dcEnd" min="0" max="100"></div><div class="gnf"><span>Near</span><span>Far</span></div>' + sl('dcLimit', 'Fade Limit (%):', 0, 100) + '<div class="gnf"><span>Light</span><span>Dark</span></div>')
       + sec('lt', 'Lighting', '<div class="gdrow"><label>Scheme:</label>' + sel('scheme', GD.SCHEMES) + '</div><div class="gdrow"><label>Sun Setting:</label><button class="btn gbtn" data-gb="sun"></button></div><div class="gdrow"><label>Artificial Lights:</label><button class="btn gbtn" data-gb="art">Artificial Lights...</button></div>' + sl('sunPct', 'Sun:', 0, 100) + sl('ambPct', 'Ambient Light:', 0, 100) + sl('shPct', 'Shadows:', 0, 100))
@@ -7978,7 +7981,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const m = document.createElement('div'); m.id = 'gdoModal'; m.className = 'modal'; m.innerHTML = html; document.body.appendChild(m);
     const why = { wire: 'Not available in the Wireframe visual style', none3: 'Only available in 3D views', depth: 'Depth Cueing is available for Wireframe and Hidden Line styles in 3D views', light: 'Lighting is available for Shaded, Consistent Colors, Textures and Realistic styles in 3D views', real: 'Only available in the Realistic visual style', edges: 'Edges are always shown in Wireframe and Hidden Line styles' };
     const sync = (active) => {
-      const av = GD.availability(f.style, is3, false), dis = { edges: !av.showEdges, smooth: !av.smooth, transp: !av.transp, sil: !av.sil, cast: !av.cast, ambShadow: !av.ambient, sketchy: !av.sketchy, sketchJit: !(av.sketchy && f.sketchy), sketchExt: !(av.sketchy && f.sketchy), dcShow: !av.depthShow, dcStart: !(av.depthShow && f.dcShow), dcEnd: !(av.depthShow && f.dcShow), dcLimit: !(av.depthShow && f.dcShow), scheme: !av.lighting, sunPct: !av.lighting, ambPct: !av.lighting, shPct: !av.lighting, expMode: !av.realisticEdit, expVal: !(av.realisticEdit && f.expMode === 'manual'), rpc: !av.realisticEdit, bgType: !av.background, bgTop: !av.background, bgHor: !av.background, bgGnd: !av.background, bgSolid: !av.background, bgFit: !av.background },
+      const av = GD.availability(f.style, is3, false), dis = { edges: !av.showEdges, smooth: !av.smooth, transp: !av.transp, sil: !av.sil, cast: !av.cast, ambShadow: !av.ambient, shColor: !(av.cast || av.ambient), shOpacity: !(av.cast || av.ambient), sketchy: !av.sketchy, sketchJit: !(av.sketchy && f.sketchy), sketchExt: !(av.sketchy && f.sketchy), dcShow: !av.depthShow, dcStart: !(av.depthShow && f.dcShow), dcEnd: !(av.depthShow && f.dcShow), dcLimit: !(av.depthShow && f.dcShow), scheme: !av.lighting, sunPct: !av.lighting, ambPct: !av.lighting, shPct: !av.lighting, expMode: !av.realisticEdit, expVal: !(av.realisticEdit && f.expMode === 'manual'), rpc: !av.realisticEdit, bgType: !av.background, bgTop: !av.background, bgHor: !av.background, bgGnd: !av.background, bgSolid: !av.background, bgFit: !av.background },
         reason = { edges: why.edges, transp: why.wire, sil: why.wire, cast: is3 ? why.wire : why.none3, ambShadow: is3 ? why.wire : why.none3, dcShow: why.depth, dcStart: why.depth, dcEnd: why.depth, dcLimit: why.depth, scheme: why.light, sunPct: why.light, ambPct: why.light, shPct: why.light, expMode: why.none3, expVal: why.none3, rpc: why.none3, bgType: why.none3 };
       for (const el of m.querySelectorAll('[data-g]')) {
         const k = el.dataset.g; if (el === active) { /* đang gõ: giữ nguyên giá trị */ } else if (el.type === 'checkbox') el.checked = !!f[k]; else if (el.type === 'radio') el.checked = f[k] === el.value; else if (k === 'bw') el.value = f.bw ? '1' : '0'; else el.value = f[k];
@@ -9535,7 +9538,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   dkReg('mline', { cls: 'mln', radius: true, add: (a, b) => doc.addMLine(a, b, mlProps()), find: (id) => doc.mline(id), list: () => doc.mlines.filter(ph) });
   dkReg('sep', { cls: 'sepl', radius: true, add: (a, b) => doc.addSep(a, b, S.planLevel), find: (id) => doc.seps.find((x) => x.id === id), list: () => doc.seps.filter(ph) });
   dkReg('ref', { cls: 'refl', shapes: ['line', 'pick'], chain: false, add: (a, b) => doc.addRef(a, b) });
-  window.__bimCtx = { gdoDbg: () => ({ d: gdoLast && { fog: gdoLast.fog, sil: gdoLast.silPx, sk: gdoLast.sketch }, fog: scene.fog && { n: scene.fog.near, f: scene.fog.far }, dist: V.dist, R: sceneR, ortho: !!cam.isOrthographicCamera, camd: cam.position.distanceTo(new T.Vector3(V.tx, V.ty, V.tz)) }), doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
+  window.__bimCtx = { gdoDbg: () => ({ gs: { v: groundSh.visible, p: groundSh.position.toArray(), sc: groundSh.scale.toArray(), op: groundSh.material.opacity, sm: renderer.shadowMap.enabled, sunc: sun.castShadow, sunI: sun.intensity, sunP: sun.position.toArray() }, d: gdoLast && { fog: gdoLast.fog, sil: gdoLast.silPx, sk: gdoLast.sketch }, fog: scene.fog && { n: scene.fog.near, f: scene.fog.far }, dist: V.dist, R: sceneR, ortho: !!cam.isOrthographicCamera, camd: cam.position.distanceTo(new T.Vector3(V.tx, V.ty, V.tz)) }), doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
   window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam, V };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
