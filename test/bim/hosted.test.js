@@ -72,3 +72,14 @@ test('xoay seam vòng elip/tròn kín: cửa và wcut đổi host và u, không 
   const after = pos(o1); assert.ok(Math.hypot(after[0] - before[0], after[1] - before[1]) < 1, 'cửa giữ vị trí thật sau khi seam xoay');
   assert.ok(d.openings.every((o) => o.t - o.w / 2 >= -0.5 && o.t + o.w / 2 <= d.length(d.wall(o.wall)) + 0.5), 'u trong [w/2, L-w/2]');
 });
+
+test('seam elip kín: cửa vắt qua seam → seam xoay thật, mọi vật giữ vị trí thế giới (cả wcut)', () => {
+  const d = new M.BimDoc(), ws = d.addEllipseWalls([0, 0], 4000, 2500, 0, 1), a0 = ws[0].a.slice();
+  const wc = (c) => { const w = d.wall(c.wall), x = c.pts.map((p) => p[0]), f = H.frameAt(d, w, (Math.min(...x) + Math.max(...x)) / 2); return f.p; };
+  const c = d.addWallCut(ws[1].id, [[1000, 500], [1800, 500], [1800, 1500], [1000, 1500]]), cw0 = wc(c);
+  const o = d.addOpening('door', ws[0].id, d.length(ws[0]), { width: 900 }); assert.ok(o);
+  assert.ok(Math.hypot(ws[0].a[0] - a0[0], ws[0].a[1] - a0[1]) > 1, 'seam đã xoay');
+  const t = d.hostedTransform(o); assert.ok(Math.abs(t.x + 4000) < 2 && Math.abs(t.y) < 2, 'cửa đúng chỗ đặt (đầu trái elip)');
+  const cw1 = wc(c); assert.ok(Math.hypot(cw1[0] - cw0[0], cw1[1] - cw0[1]) < 2, 'wcut giữ vị trí thật');
+  for (const x of d.openings) { const L = d.length(d.wall(x.wall)); assert.ok(x.t - x.w / 2 >= -0.6 && x.t + x.w / 2 <= L + 0.6); }
+});
