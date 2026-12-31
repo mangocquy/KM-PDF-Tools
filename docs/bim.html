@@ -4932,7 +4932,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (const c of dimCands()) { if (S.dpick === 'wall' && c.ref.t !== 'w') continue; const a = proj3(c.a[0], c.a[1], 0), b = proj3(c.b[0], c.b[1], 0), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); let d = Math.hypot(x - (a[0] + dx * u), y - (a[1] + dy * u)); const pref = S.dprefer === 'center' ? (c.ref.t === 'w' && c.ref.e === 4) : (c.ref.t === 'w' && (c.ref.e === 0 || c.ref.e === 2)); if (pref) d -= 3; if (c.ref.t === 'o' && c.ref.e !== 0) d += 2; if (d < bd) { bd = d; best = c.ref; } }
     if (!sameRef(best, S.dhover) || (best === null) !== (S.dhover === null)) { S.dhover = best; redraw(); }
   }
-  const fsZ = (q) => { const F = S.rf && S.rf.fs; return F ? (F.c - F.n[0] * q[0] - F.n[1] * q[1]) / F.n[2] : 0; };
+  /* mặt phẳng làm việc (work plane) = level đang vẽ (+ offset của mái) — nét footprint/phác thảo trong 3D nằm đúng mặt phẳng này */
+  const workZ = () => { if (S.view !== '3d') return 0; const R = S.rf, lv = doc.level(R && !R.fs ? R.base : S.planLevel); return lv ? lv.elev + (R && !R.fs ? +R.off || 0 : 0) : 0; };
+  const fsZ = (q) => { const F = S.rf && S.rf.fs; return F ? (F.c - F.n[0] * q[0] - F.n[1] * q[1]) / F.n[2] : workZ(); };
   const sp2 = (q) => proj3(q[0], q[1], fsZ(q));
   /* Tỷ lệ view kiểu Revit: chữ và nét ghi chú có kích thước cố định trên giấy (mm), nên khi tỷ lệ đổi (1:50 → 1:200) hay thu phóng thì chữ / nét đổi theo */
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -6303,7 +6305,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* ---------- chọn điểm trên mặt phẳng ---------- */
   const raycaster = new T.Raycaster(), ndc = new T.Vector2(), PLANE = new T.Plane(new T.Vector3(0, 1, 0), 0);
   function setNdc(ev) { const r = canvas.getBoundingClientRect(); ndc.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1); }
-  function groundAt(ev) { placeCamera(); setNdc(ev); raycaster.setFromCamera(ndc, cam); const t = new T.Vector3(); if (!raycaster.ray.intersectPlane(PLANE, t)) return null; return [t.x / MM, -t.z / MM]; }
+  function groundAt(ev) { placeCamera(); setNdc(ev); raycaster.setFromCamera(ndc, cam); PLANE.constant = -workZ() * MM; const t = new T.Vector3(); if (!raycaster.ray.intersectPlane(PLANE, t)) return null; return [t.x / MM, -t.z / MM]; }
   /* điểm dưới con trỏ: Mặt bằng = giao mặt phẳng nền; 3D = điểm trúng vật thể (nếu có), không thì mặt phẳng nền */
   /* Move/Copy trong 3D: điểm gốc lấy ở chỗ trúng vật thể (độ cao h); điểm đích là giao tia với mặt phẳng NGANG cao h → độ dời ngang đúng như trong mặt bằng */
   function planeAt(ev, yMm) { placeCamera(); setNdc(ev); raycaster.setFromCamera(ndc, cam); const t = new T.Vector3(); return raycaster.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -yMm * MM), t) ? [t.x / MM, -t.z / MM] : null; }
