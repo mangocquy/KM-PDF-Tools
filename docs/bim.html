@@ -1364,6 +1364,57 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   return { STYLES, SILHOUETTES, SCHEMES, BACKGROUNDS, RPC, SUN_PRESETS, DEFAULTS, KEYS, normalize, availability, castOn, canShowShadows, patchFrom, derive };
 });
 </script>
+<script>/* Mặt tường dạng B-rep (kiểu Revit) — logic thuần, không đụng three.js.
+   Một mặt tường là MỘT đa giác (vòng biên ngoài + các vòng biên trong cho cửa/lỗ mở), không chia thành mảnh.
+   loops(pieces): pieces = các hình thang trong mặt phẳng (t, z) = [{ ta, tb, zb:[b0,b1], zt:[t0,t1], roof }].
+   Hợp các hình thang → bỏ các cạnh chung (hai chiều ngược nhau triệt tiêu) → nối cạnh còn lại thành vòng khép kín.
+   Trả về [{ outer:[{t,z,roof}], holes:[[{t,z,roof}], ...] }] (outer ngược chiều kim đồng hồ, holes cùng chiều kim đồng hồ). */
+(function (root, factory) {
+  const api = factory();
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else { root.KMBim = root.KMBim || {}; root.KMBim.wallface = api; }
+})(typeof self !== 'undefined' ? self : this, function () {
+  const R = (v) => Math.round(v * 100) / 100, key = (t, z) => R(t) + ',' + R(z);
+  const area = (L) => { let a = 0; for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length]; a += p.t * q.z - q.t * p.z; } return a / 2; };
+  function inside(L, t, z) { let c = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) { const a = L[i], b = L[j]; if ((a.z > z) !== (b.z > z) && t < (b.t - a.t) * (z - a.z) / (b.z - a.z) + a.t) c = !c; } return c; }
+  function loops(pcs) {
+    const ts = [...new Set(pcs.flatMap((p) => [R(p.ta), R(p.tb)]))].sort((a, b) => a - b), roofV = new Set(), E = [];
+    for (const p of pcs) {
+      const q = [[p.ta, p.zb[0]], [p.tb, p.zb[1]], [p.tb, p.zt[1]], [p.ta, p.zt[0]]];
+      for (let k = 0; k < 4; k++) {
+        const a = q[k], b = q[(k + 1) % 4], top = k === 2 && p.roof, pts = [a];
+        if (Math.abs(a[0] - b[0]) > 1e-6) { const lo = Math.min(a[0], b[0]), hi = Math.max(a[0], b[0]), mid = ts.filter((t) => t > lo + 0.005 && t < hi - 0.005); if (b[0] < a[0]) mid.reverse(); for (const t of mid) pts.push([t, a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])]); }
+        pts.push(b); if (top) for (const v of pts) roofV.add(key(v[0], v[1]));
+        for (let i = 0; i + 1 < pts.length; i++) E.push([pts[i], pts[i + 1]]);
+      }
+    }
+    /* cạnh đứng: tách tại mọi z của các đỉnh cùng t */
+    const zAt = new Map(); for (const [a, b] of E) for (const v of [a, b]) { const k = R(v[0]); if (!zAt.has(k)) zAt.set(k, new Set()); zAt.get(k).add(R(v[1])); }
+    const E2 = []; for (const [a, b] of E) {
+      if (Math.abs(R(a[0]) - R(b[0])) > 0) { E2.push([a, b]); continue; }
+      const zs = [...zAt.get(R(a[0]))].filter((z) => z > Math.min(a[1], b[1]) + 0.005 && z < Math.max(a[1], b[1]) - 0.005).sort((x, y) => x - y); if (b[1] < a[1]) zs.reverse();
+      const pts = [a, ...zs.map((z) => [a[0], z]), b]; for (let i = 0; i + 1 < pts.length; i++) E2.push([pts[i], pts[i + 1]]);
+    }
+    /* triệt tiêu các cặp cạnh ngược chiều */
+    const live = []; const cnt = new Map();
+    for (const e of E2) { const ka = key(e[0][0], e[0][1]), kb = key(e[1][0], e[1][1]); if (ka === kb) continue; const rk = kb + '>' + ka, arr = cnt.get(rk); if (arr && arr.length) { arr.pop(); continue; } const fk = ka + '>' + kb; if (!cnt.has(fk)) cnt.set(fk, []); const rec = { a: e[0], b: e[1], ka, kb, fk, dead: false }; cnt.get(fk).push(rec); live.push(rec); }
+    const rem = live.filter((r) => { const arr = cnt.get(r.fk); return arr && arr.includes(r); });
+    const out = new Map(); for (const r of rem) { if (!out.has(r.ka)) out.set(r.ka, []); out.get(r.ka).push(r); }
+    const L = [];
+    for (const r0 of rem) {
+      if (r0.dead) continue; const loop = []; let r = r0, guard = 0;
+      while (r && !r.dead && guard++ < 100000) { r.dead = true; loop.push({ t: r.a[0], z: r.a[1], roof: roofV.has(r.ka) }); if (r.kb === r0.ka) break; const nx = (out.get(r.kb) || []).filter((x) => !x.dead); if (!nx.length) { r = null; break; } let best = nx[0]; if (nx.length > 1) { const d0 = [r.b[0] - r.a[0], r.b[1] - r.a[1]]; let bs = -1e9; for (const x of nx) { const d1 = [x.b[0] - x.a[0], x.b[1] - x.a[1]], s = Math.atan2(d0[0] * d1[1] - d0[1] * d1[0], d0[0] * d1[0] + d0[1] * d1[1]); if (s > bs) { bs = s; best = x; } } } r = best; }
+      if (r && loop.length >= 3) L.push(loop);
+    }
+    /* bỏ đỉnh thẳng hàng (trừ đỉnh mái dốc — hình 3D có thể gãy ở đó) */
+    for (const lp of L) { let ch = true; while (ch && lp.length > 3) { ch = false; for (let i = 0; i < lp.length; i++) { const p = lp[(i + lp.length - 1) % lp.length], c = lp[i], n = lp[(i + 1) % lp.length]; if (c.roof) continue; const cr = (c.t - p.t) * (n.z - c.z) - (c.z - p.z) * (n.t - c.t), dt = (c.t - p.t) * (n.t - c.t) + (c.z - p.z) * (n.z - c.z); if (Math.abs(cr) < 1e-6 * (Math.hypot(c.t - p.t, c.z - p.z) + 1) && dt > 0) { lp.splice(i, 1); ch = true; break; } } } }
+    const outers = L.filter((l) => area(l) > 0).map((l) => ({ outer: l, holes: [] })), holes = L.filter((l) => area(l) < 0);
+    for (const h of holes) { const o = outers.find((x) => inside(x.outer, h[0].t, h[0].z)) || outers.find((x) => inside(x.outer, (h[0].t + h[1].t) / 2, (h[0].z + h[1].z) / 2)); if (o) o.holes.push(h); }
+    return outers;
+  }
+  return { loops, area };
+});
+</script>
 <script>/* Bảng độ dày nét kiểu Revit (Manage > Additional Settings > Line Weights). Logic thuần.
    Model Line Weights: 16 số nét x từng tỉ lệ view (mm giấy); Perspective và Annotation không phụ thuộc tỉ lệ.
    px màn hình = mm giấy * (px / mm giấy) nên zoom vào thì nét dày ra đúng như bản in. */
@@ -5982,6 +6033,48 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
     let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = arcPieceSeams(eg1, eud.wid, z0, z1); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); { const ww = doc.wall(eud.wid); if (ww && ww.attTop) eg1 = orthoEdges(eg1, ww, z0); } } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); if (poly.length >= 8 && !on0(on)) silAdd(poly, z0, z1, em, on); else if (eud && eud.wid && !on0(on)) smoothSil(eud.wid, z0, z1, em, on); return mesh;
   }
+  /* Tường dạng B-rep (kiểu Revit): mỗi mặt tường là MỘT đa giác (vòng ngoài + vòng trong cho cửa/lỗ), tam giác hoá một lần với đỉnh dùng chung;
+     nét vẽ lấy từ cạnh của vòng biên, không từ lưới tam giác → không có đường nối mảnh, không có khe hở T-junction. Trả về null nếu tường không hợp (tường cong, nối góc đổi theo cao độ…) → dùng cách chia mảnh cũ. */
+  function addWallFaces(w, pcs, color, on) {
+    const WF = window.KMBim.wallface; if (!WF || w.bulge || w.sm || pcs.length < 2) return null; const slabs = doc.wallSlabs(w); if (slabs.length !== 1) return null;
+    const P = slabs[0].poly, L = doc.length(w) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, pr = (p) => (p[0] - w.a[0]) * ux + (p[1] - w.a[1]) * uy, zw = doc.wallZ(w), rf = doc.wallRoofFn(w), z0 = zw.z0;
+    const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); t = Math.max(Math.min(t0, t1), Math.min(Math.max(t0, t1), t)); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
+    const FA = (t) => at(P[0], P[1], t), FB = (t) => at(P[3], P[2], t), dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), items = [];
+    for (const q of pcs) {
+      const ta = q.ta !== undefined ? q.ta : Math.min(pr(q.poly[0]), pr(q.poly[3])), tb = q.tb !== undefined ? q.tb : Math.max(pr(q.poly[1]), pr(q.poly[2]));
+      if (dd(FA(ta), q.poly[0]) > 1 || dd(FA(tb), q.poly[1]) > 1 || dd(FB(tb), q.poly[2]) > 1 || dd(FB(ta), q.poly[3]) > 1) return null;
+      items.push({ ta, tb, zb: q.zb ? q.zb.slice() : [q.z0, q.z0], zt: q.zt ? q.zt.slice() : [q.z1, q.z1], roof: !!(q.zt && rf) });
+    }
+    const comps = WF.loops(items); if (!comps.length) return null;
+    const e0 = [P[1][0] - P[0][0], P[1][1] - P[0][1]], el = Math.hypot(e0[0], e0[1]) || 1; let nA = [e0[1] / el, -e0[0] / el]; if (nA[0] * (P[0][0] - P[3][0]) + nA[1] * (P[0][1] - P[3][1]) < 0) nA = [-nA[0], -nA[1]]; const nF = [nA[0], 0, -nA[1]];
+    const pos = [], nor = [], uvs = [];
+    const V3 = (p, z) => [p[0] * MM, (z - z0) * MM, -p[1] * MM], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const tri = (a, b, c, ex, ua, ub, uc) => { let n = crs(sub(b, a), sub(c, a)); const l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-12) return; if (n[0] * ex[0] + n[1] * ex[1] + n[2] * ex[2] < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; n = [-n[0], -n[1], -n[2]]; } n = [n[0] / l, n[1] / l, n[2] / l]; for (const [v, u] of [[a, ua], [b, ub], [c, uc]]) { pos.push(v[0], v[1], v[2]); nor.push(n[0], n[1], n[2]); uvs.push(u[0], u[1]); } };
+    const lines = [], seg = (a, b) => { if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 1e-9) lines.push(a[0], a[1], a[2], b[0], b[1], b[2]); };
+    for (const c of comps) {
+      const loopsAll = [c.outer, ...c.holes], FF = [], BB = [];
+      for (const lp of loopsAll) { FF.push([]); BB.push([]); const k = FF.length - 1; for (const v of lp) { const fp = FA(v.t), bp = FB(v.t); let zf = v.z, zb = v.z; if (v.roof && rf) { const a = z0 + rf(fp[0], fp[1]), b = z0 + rf(bp[0], bp[1]); if (isFinite(a)) zf = a; if (isFinite(b)) zb = b; } FF[k].push(V3(fp, zf)); BB[k].push(V3(bp, zb)); } }
+      const all = loopsAll.flat(), tris = T.ShapeUtils.triangulateShape(c.outer.map((v) => new T.Vector2(v.t, v.z)), c.holes.map((h) => h.map((v) => new T.Vector2(v.t, v.z)))), Ff = FF.flat(), Bf = BB.flat();
+      const uvF = (v) => [v.t * MM, v.z * MM];
+      for (const [i, j, k] of tris) { tri(Ff[i], Ff[j], Ff[k], nF, uvF(all[i]), uvF(all[j]), uvF(all[k])); tri(Bf[i], Bf[j], Bf[k], [-nF[0], 0, -nF[2]], uvF(all[i]), uvF(all[j]), uvF(all[k])); }
+      loopsAll.forEach((lp, k) => {
+        const n = lp.length; for (let i = 0; i < n; i++) {
+          const j = (i + 1) % n, a = lp[i], b = lp[j], dt = b.t - a.t, dz = b.z - a.z, ex = [ux * dz, -dt, -uy * dz], fi = FF[k][i], fj = FF[k][j], bi = BB[k][i], bj = BB[k][j], len = Math.hypot(dt, dz) * MM;
+          tri(fi, fj, bj, ex, [0, 0], [len, 0], [len, 1]); tri(fi, bj, bi, ex, [0, 0], [len, 1], [0, 1]); seg(fi, fj); seg(bi, bj);
+          const h = (A) => { const p = A[(i + n - 1) % n], c0 = A[i], q = A[j], d1 = sub(c0, p), d2 = sub(q, c0), l1 = Math.hypot(...d1), l2 = Math.hypot(...d2); if (l1 < 1e-9 || l2 < 1e-9) return false; return (d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2]) / (l1 * l2) < Math.cos(3 * Math.PI / 180); };
+          /* nét xuyên bề dày chỉ ở đỉnh thật sự gấp góc (đỉnh nằm giữa cạnh thẳng không có nét) */
+          if (h(FF[k]) || h(BB[k])) seg(FF[k][i], BB[k][i]);
+        }
+      });
+    }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
+    const mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, { id: w.id }, { on });
+    if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } wallsGroup.add(mesh);
+    const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
+    let eg0 = new T.BufferGeometry(); eg0.setAttribute('position', new T.Float32BufferAttribute(lines, 3)); const zt1 = Math.max(...pcs.map((q) => q.z1)); eg0 = joinEdges(eg0, 'w' + w.id, z0, { poly: P, z0, z1: zt1 });
+    const ed = new T.LineSegments(eg0, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, { wid: w.id }); ed.position.y = z0 * MM + 0.003; wallsGroup.add(ed);
+    return mesh;
+  }
   /* tường gắn đỉnh vào mái dốc: vẽ đường giao giữa mặt tường và mặt dưới mái (cả hai mặt tường) */
   function roofContactLines(w, on) {
     const rf = doc.wallRoofFn(w), rt = rf && doc.wallRoofTop(w); if (!rt) return; const L = doc.length(w), u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], P = doc.wallPolygon(w), zw0 = doc.wallZ(w).z0, pr = (q) => (q[0] - w.a[0]) * u[0] + (q[1] - w.a[1]) * u[1];
@@ -6001,7 +6094,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (pm !== 'orig') for (const pt of doc.wallParts(w)) { const pk = pt.key, pcol = doc.matShade(pt.mat); curMat = pt.mat; for (const q of doc.partPolys(pt)) addSolid(q.poly, q.z0, q.z1, pcol, { key: pk }, { ekey: pk }, esOn(pk)); } /* Parts Visibility: Show Parts / Show Both */
       if (pm === 'parts') continue; /* Show Parts: ẩn phần tử gốc */
       const pcs = doc.wallPieces(w), L0 = doc.length(w) || 1, fv = pcs.length > 1 ? { vols: pcs, u: [(w.b[0] - w.a[0]) / L0, (w.b[1] - w.a[1]) / L0] } : null;
-      const wmn = doc.groupMat(g), wtr = doc.matTransp(wmn), wgl = doc.matGloss(wmn); curMat = wmn; for (const sl of pcs) { const wm = addSolid(sl.poly, sl.z0, sl.z1, doc.wallColor3(g), { id: w.id }, { wid: w.id }, on, sl.zt ? pieceRise(sl, w) : undefined, undefined, fv, fv && !w.bulge ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); if (wm && wm.material && pm === 'both') { wm.material.polygonOffsetFactor = 3; wm.material.polygonOffsetUnits = 3; } /* Show Both: phần tử gốc lùi ra sau để khỏi chớp hình với Part */ if (wm && wm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { wm.material.transparent = true; wm.material.opacity = 1 - wtr * 0.85; wm.material.depthWrite = false; } if ('roughness' in wm.material) wm.material.roughness = 1 - 0.7 * wgl; } } roofContactLines(w, on); // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
+      const wmn = doc.groupMat(g), wtr = doc.matTransp(wmn), wgl = doc.matGloss(wmn); curMat = wmn; const bwm = !window.__bimNoBrep && pcs.length > 1 ? addWallFaces(w, pcs, doc.wallColor3(g), on) : null; if (bwm) { if (bwm.material && pm === 'both') { bwm.material.polygonOffsetFactor = 3; bwm.material.polygonOffsetUnits = 3; } if (bwm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { bwm.material.transparent = true; bwm.material.opacity = 1 - wtr * 0.85; bwm.material.depthWrite = false; } if ('roughness' in bwm.material) bwm.material.roughness = 1 - 0.7 * wgl; } } else for (const sl of pcs) { const wm = addSolid(sl.poly, sl.z0, sl.z1, doc.wallColor3(g), { id: w.id }, { wid: w.id }, on, sl.zt ? pieceRise(sl, w) : undefined, undefined, fv, fv && !w.bulge ? [...new Set(pcs.flatMap((q) => [q.z0, q.z1]).filter((z) => z > sl.z0 + 0.5 && z < sl.z1 - 0.5))].sort((a, b) => a - b).map((z) => z - sl.z0) : null); if (wm && wm.material && pm === 'both') { wm.material.polygonOffsetFactor = 3; wm.material.polygonOffsetUnits = 3; } /* Show Both: phần tử gốc lùi ra sau để khỏi chớp hình với Part */ if (wm && wm.material && !S.bw && styleOf() !== 'hidden' && styleOf() !== 'wire') { if (wtr > 0) { wm.material.transparent = true; wm.material.opacity = 1 - wtr * 0.85; wm.material.depthWrite = false; } if ('roughness' in wm.material) wm.material.roughness = 1 - 0.7 * wgl; } } roofContactLines(w, on); // chỗ giao tường vát góc, phần nhô ngoài chỗ giao cắt vuông góc, có khoét cửa
     }
     curMat = null; if (vis('floors')) for (const f of doc.floors.filter(ph)) { curMat = f.mat || null; const z = doc.floorZ(f), k = 'f' + f.id; if (f.form === 'fp' && roofFpMesh(f, k)) continue; if (f.sub === 'topo' && doc.topoShaped(f) && topoMesh3D(f, z, k)) continue; addSolid(f.pts, z.z0, z.z1, f.color, { key: k }, { ekey: k }, esOn(k), doc.roofRise(f), doc.holesFor(f)); if (f.sub === 'ceiling' && f.cty) { const gl = doc.ceilGridLines(f), gp = []; for (const [a, b] of gl) gp.push(a[0] * MM, (z.z0 - 1) * MM, -a[1] * MM, b[0] * MM, (z.z0 - 1) * MM, -b[1] * MM); if (gp.length) { const gg = new T.BufferGeometry(); gg.setAttribute('position', new T.Float32BufferAttribute(gp, 3)); const gs = new T.LineSegments(gg, new T.LineBasicMaterial({ color: 0x8a867a })); gs.raycast = () => {}; wallsGroup.add(gs); } } }
     curMat = null; if (vis('railings')) for (const r of doc.railings.filter(ph)) { const z = doc.railZ(r), k = 'r' + r.id; addSolid(doc.railPoly(r), z.z0, z.z1, r.color, { key: k }, { ekey: k }, esOn(k)); }
