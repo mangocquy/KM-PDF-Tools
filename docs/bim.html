@@ -1110,6 +1110,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const init = (loops, z) => ({ pts: loops.flatMap((l) => l.map((p) => [p[0], p[1], z, 1])), splits: [] });
   function addPoint(tin, loops, x, y, z, opts) { if (!inLoops(x, y, loops)) return -1; const m = build(loops, tin, opts); if (z === null || z === undefined) { z = elevationAt(m, x, y); if (z === null) return -1; } for (let i = 0; i < tin.pts.length; i++) if (Math.hypot(tin.pts[i][0] - x, tin.pts[i][1] - y) < 1) { tin.pts[i][2] = z; return i; } tin.pts.push([x, y, z, 0]); return tin.pts.length - 1; }
   function addSplit(tin, i, j) { if (i === j || !tin.pts[i] || !tin.pts[j]) return false; if (tin.splits.some((s) => (s[0] === i && s[1] === j) || (s[0] === j && s[1] === i))) return false; tin.splits.push([i, j]); return true; }
+  /* xóa một điểm trong (không xóa điểm biên); các đường gãy dùng điểm đó bị bỏ, chỉ số các điểm sau tự dồn lại */
+  function removePoint(tin, i) { const p = tin.pts[i]; if (!p || p[3] === 1) return false; tin.pts.splice(i, 1); tin.splits = tin.splits.filter((q) => q[0] !== i && q[1] !== i).map((q) => [q[0] > i ? q[0] - 1 : q[0], q[1] > i ? q[1] - 1 : q[1]]); return true; }
   function reset(tin, loops, z) { const n = init(loops, z); tin.pts = n.pts; tin.splits = []; }
   /* giảm điểm: giữ `pct`% số đỉnh trong (không biên, không đầu mút đường gãy) bằng cách bỏ dần điểm có sai số đứng nhỏ nhất */
   function simplify(tin, loops, pct, opts) {
@@ -1134,7 +1136,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function fromPoints(P) { const H = hull(P), zOf = (h) => { let b = null, bd = Infinity; for (const p of P) { const d = Math.hypot(p[0] - h[0], p[1] - h[1]); if (d < bd) { bd = d; b = p; } } return b[2]; }, loops = [H], pts = H.map((h) => [h[0], h[1], zOf(h), 1]); for (const p of P) if (!pts.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1)) pts.push([p[0], p[1], p[2], 0]); return { loops, tin: { pts, splits: [] } }; }
   const metrics = (loops, tin, thick, opts) => { const m = build(loops, tin, opts), [lo, hi] = zRange(m), per = loops.reduce((s, l) => s + l.reduce((a, p, i) => a + Math.hypot(l[(i + 1) % l.length][0] - p[0], l[(i + 1) % l.length][1] - p[1]), 0), 0);
     return { perimeter: per, area: planArea(m) / 1e6, surfaceArea: surfaceArea(m) / 1e6, volume: volume(m, thick), top: hi - lo < 1 ? lo : null, topMin: lo, topMax: hi, bottom: lo - thick, thickness: thick, mesh: m }; };
-  const api = { delaunay, build, elevationAt, surfaceArea, planArea, volume, contours, excavation, init, addPoint, addSplit, reset, simplify, parseCSV, parseDXF, hull, fromPoints, metrics, polyArea, inPoly, inLoops, clone };
+  const api = { delaunay, build, elevationAt, surfaceArea, planArea, volume, contours, excavation, init, addPoint, addSplit, removePoint, reset, simplify, parseCSV, parseDXF, hull, fromPoints, metrics, polyArea, inPoly, inLoops, clone };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).topo = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -5112,7 +5114,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       for (const c of C) { const d = c.segs.map(([a, b]) => 'M' + fx(sp2(a)) + 'L' + fx(sp2(b))).join(''); if (d) h += '<path style="fill:none;stroke:' + (c.primary ? '#7a5a2e' : '#a98d5e') + ';stroke-width:' + (c.primary ? 1.1 : 0.5) + '" d="' + d + '"/>'; }
       for (const sd of f.subs || []) h += '<path style="fill:' + sd.color + ';fill-opacity:.45;stroke:#8a6b2e;stroke-width:1.2" d="M' + sd.pts.map(sp2).map(fx).join('L') + 'Z"/>';
       if (S.tool === 'topoSubdiv' && S.topoSd && S.topoSd.length) h += '<path style="fill:none;stroke:#3f66c8;stroke-width:1.5;stroke-dasharray:5 3" d="M' + S.topoSd.map(sp2).map(fx).join('L') + (S.curP ? 'L' + fx(sp2(S.curP)) : '') + '"/>';
-      if (sel || S.tool === 'topoPt' || S.tool === 'topoSplit' || S.tool === 'topoSub') {
+      if (sel || S.tool === 'topoPt' || S.tool === 'topoSplit' || S.tool === 'topoSub' || S.tool === 'topoDel') {
         for (const [i, j] of t.splits) { const a = t.pts[i], b = t.pts[j]; if (a && b) h += '<path style="fill:none;stroke:#c0392b;stroke-width:1.4;stroke-dasharray:6 3" d="M' + fx(sp2([a[0], a[1], a[2]])) + 'L' + fx(sp2([b[0], b[1], b[2]])) + '"/>'; }
         t.pts.forEach((p, i) => { const q = sp2([p[0], p[1]]); h += '<g class="topo-pt" data-ti="' + i + '"><circle cx="' + q[0].toFixed(1) + '" cy="' + q[1].toFixed(1) + '" r="' + (p[3] === 1 ? 4 : 5) + '" style="fill:' + (p[3] === 1 ? '#fff' : '#3f66c8') + ';stroke:#1b2d63;stroke-width:1"/></g>'; });
       }
@@ -7841,7 +7843,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     CTX.esel = elCtx('Component'); CTX.colsel = elCtx('Columns'); CTX.stairsel = elCtx('Stairs'); CTX.railsel = elCtx('Railings'); CTX.roomsel = elCtx('Rooms'); CTX.areasel = elCtx('Areas');
     CTX.ceilsel = elCtx('Ceilings'); CTX.toposel = elCtx('Toposolid', () => [
       { label: 'Mode', btns: [{ label: 'Edit Sketch', ico: 'select', cmd: 'topoSketch', big: true, title: 'Edit the toposolid boundary sketch' }] },
-      { label: 'Shape Editing', btns: [{ label: 'Modify Sub Elements', ico: 'select', cmd: 'topoSubEl', big: true, title: 'Click a point and change its elevation' }, { label: 'Add Point', ico: 'ms_topo', cmd: 'topoAddPt', title: 'Add a point on the surface (elevation along the surface)' }, { label: 'Add Point (Absolute)', ico: 'ms_topo', cmd: 'topoAddPtAbs', title: 'Add points at an absolute elevation' }, { label: 'Add Split Line', ico: 'wall', cmd: 'topoAddSplit', title: 'Add a split line between two points' }, { label: 'Pick Supports', ico: 'wall', cmd: 'topoPick', title: 'Use a wall as a support: its ends take the wall top elevation' }, { label: 'Reset Shape', ico: 'undo', cmd: 'topoReset', title: 'Reset the surface to flat' }] },
+      { label: 'Shape Editing', btns: [{ label: 'Modify Sub Elements', ico: 'select', cmd: 'topoSubEl', big: true, title: 'Click a point and change its elevation' }, { label: 'Add Point', ico: 'ms_topo', cmd: 'topoAddPt', title: 'Add a point on the surface (elevation along the surface)' }, { label: 'Add Point (Absolute)', ico: 'ms_topo', cmd: 'topoAddPtAbs', title: 'Add points at an absolute elevation' }, { label: 'Add Split Line', ico: 'wall', cmd: 'topoAddSplit', title: 'Add a split line between two points' }, { label: 'Delete Point', ico: 'select', cmd: 'topoDelPt', title: 'Click a point to delete it (boundary points cannot be deleted)' }, { label: 'Pick Supports', ico: 'wall', cmd: 'topoPick', title: 'Use a wall as a support: its ends take the wall top elevation' }, { label: 'Reset Shape', ico: 'undo', cmd: 'topoReset', title: 'Reset the surface to flat' }] },
       { label: 'Toposolid Shaping', btns: [{ label: 'Sub-divide', ico: 'ms_topo', cmd: 'topoSubdiv', title: 'Create a sub-division region' }, { label: 'Simplify Toposolid', ico: 'ms_topo', cmd: 'topoSimplify', title: 'Reduce the number of points' }, { label: 'Excavate', ico: 'ms_topo', cmd: 'topoExc', title: 'Excavate with a floor / mass' }, { label: 'Unexcavate', ico: 'ms_topo', cmd: 'topoUnexc', title: 'Remove an excavation' }] }
     ]); CTX.masssel = elCtx('Mass');
     CTX.flrsel = elCtx('Floors', () => [{ label: 'Create', btns: [{ label: 'Railing', ico: 'railing', cmd: 'railFloor', big: true, title: 'Floor railing: create a railing around the edge of the selected floor' }] }]);
@@ -10079,11 +10081,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   /* ---- công cụ chuột ---- */
   function onDown(e) {
-    const t = S.tool; if (e.button !== 0 || !['topoPt', 'topoSub', 'topoSplit', 'topoSupp', 'topoSubdiv', 'topoExc'].includes(t)) return;
+    const t = S.tool; if (e.button !== 0 || !['topoPt', 'topoSub', 'topoSplit', 'topoSupp', 'topoSubdiv', 'topoExc', 'topoDel'].includes(t)) return;
     e.stopImmediatePropagation(); e.preventDefault(); const g = X.groundAt(e); if (!g) return; const f = t === 'topoSubdiv' || t === 'topoExc' || t === 'topoSupp' || true ? (cur() || D().floor(S.topoEdit)) : null;
     if (t === 'topoExc') { return excPick(f, g); }
     if (!f) { toast('Select a toposolid first.', 'err'); X.setTool('select'); return; } S.topoEdit = f.id;
     if (t === 'topoPt') { const z = S.topoAbs === null || S.topoAbs === undefined ? null : S.topoAbs; addPt(f, g[0], g[1], z); S.esel = 'f' + f.id; X.renderAll(); return; }
+    if (t === 'topoDel') { const i = pickPt(f, g, e); if (i < 0) return toast('Click a point to delete.', 'err'); if (D().topoTin(f).pts[i][3] === 1) return toast('Boundary points cannot be deleted.', 'err'); X.commit(() => { TP.removePoint(D().topoTin(f), i); D()._tm && D()._tm.delete(f.id); }); S.topoA = null; X.renderAll(); toast('Point deleted.', 'ok'); return; }
     if (t === 'topoSub') { const i = pickPt(f, g, e); if (i < 0) return; const p = D().topoTin(f).pts[i]; const v = ask('Elevation of this point (mm, absolute). Start with + or − for a change relative to the current elevation:', Math.round(p[2])); if (v === null) return; const s = String(v).trim(), n = num(s); if (n === null) return toast('Invalid value.', 'err'); const z = /^[+−-]/.test(s) && s.length > 1 && String(Math.round(p[2])) !== s ? p[2] + n : n; X.commit(() => { D().topoTin(f).pts[i][2] = z; }); X.renderAll(); return; }
     if (t === 'topoSplit') { const tin = D().topoTin(f); let i = pickPt(f, g, e); if (i < 0) { i = addPt(f, g[0], g[1], null); if (i < 0) return; } if (S.topoA === undefined || S.topoA === null) { S.topoA = i; toast('Pick the end point of the split line.', 'ok'); X.renderAll(); return; } const a = S.topoA; S.topoA = null; if (a === i) return; X.commit(() => { TP.addSplit(D().topoTin(f), a, i); D()._tm && D()._tm.delete(f.id); }); X.renderAll(); return; }
     if (t === 'topoSupp') { const w = S.hoverW !== null ? D().wall(S.hoverW) : null; if (!w) return toast('Click a wall to use it as a support.', 'err'); const z = D().wallZ(w).z1; let a, b; X.commit(() => { a = TP.addPoint(D().topoTin(f), topLoop(f), w.a[0], w.a[1], z, { base: D().floorZ(f).z1 }); b = TP.addPoint(D().topoTin(f), topLoop(f), w.b[0], w.b[1], z, { base: D().floorZ(f).z1 }); if (a >= 0 && b >= 0) TP.addSplit(D().topoTin(f), a, b); }); if (a < 0 || b < 0) toast('The wall is not fully inside the toposolid.', 'err'); X.renderAll(); return; }
@@ -10108,6 +10111,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   CMD.topoAddPt = () => { S.topoAbs = null; start('topoPt'); };
   CMD.topoAddPtAbs = () => { const v = ask('Absolute elevation of the new points (mm):', '0'); if (v === null) return; const n = num(v); if (n === null) return toast('Invalid value.', 'err'); S.topoAbs = n; start('topoPt'); };
   CMD.topoAddSplit = () => start('topoSplit');
+  CMD.topoDelPt = () => start('topoDel');
   CMD.topoPick = () => start('topoSupp');
   CMD.topoSubdiv = () => start('topoSubdiv');
   CMD.topoExc = () => start('topoExc');

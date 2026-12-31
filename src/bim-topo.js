@@ -26,11 +26,12 @@
   }
   /* ---- công cụ chuột ---- */
   function onDown(e) {
-    const t = S.tool; if (e.button !== 0 || !['topoPt', 'topoSub', 'topoSplit', 'topoSupp', 'topoSubdiv', 'topoExc'].includes(t)) return;
+    const t = S.tool; if (e.button !== 0 || !['topoPt', 'topoSub', 'topoSplit', 'topoSupp', 'topoSubdiv', 'topoExc', 'topoDel'].includes(t)) return;
     e.stopImmediatePropagation(); e.preventDefault(); const g = X.groundAt(e); if (!g) return; const f = t === 'topoSubdiv' || t === 'topoExc' || t === 'topoSupp' || true ? (cur() || D().floor(S.topoEdit)) : null;
     if (t === 'topoExc') { return excPick(f, g); }
     if (!f) { toast('Select a toposolid first.', 'err'); X.setTool('select'); return; } S.topoEdit = f.id;
     if (t === 'topoPt') { const z = S.topoAbs === null || S.topoAbs === undefined ? null : S.topoAbs; addPt(f, g[0], g[1], z); S.esel = 'f' + f.id; X.renderAll(); return; }
+    if (t === 'topoDel') { const i = pickPt(f, g, e); if (i < 0) return toast('Click a point to delete.', 'err'); if (D().topoTin(f).pts[i][3] === 1) return toast('Boundary points cannot be deleted.', 'err'); X.commit(() => { TP.removePoint(D().topoTin(f), i); D()._tm && D()._tm.delete(f.id); }); S.topoA = null; X.renderAll(); toast('Point deleted.', 'ok'); return; }
     if (t === 'topoSub') { const i = pickPt(f, g, e); if (i < 0) return; const p = D().topoTin(f).pts[i]; const v = ask('Elevation of this point (mm, absolute). Start with + or − for a change relative to the current elevation:', Math.round(p[2])); if (v === null) return; const s = String(v).trim(), n = num(s); if (n === null) return toast('Invalid value.', 'err'); const z = /^[+−-]/.test(s) && s.length > 1 && String(Math.round(p[2])) !== s ? p[2] + n : n; X.commit(() => { D().topoTin(f).pts[i][2] = z; }); X.renderAll(); return; }
     if (t === 'topoSplit') { const tin = D().topoTin(f); let i = pickPt(f, g, e); if (i < 0) { i = addPt(f, g[0], g[1], null); if (i < 0) return; } if (S.topoA === undefined || S.topoA === null) { S.topoA = i; toast('Pick the end point of the split line.', 'ok'); X.renderAll(); return; } const a = S.topoA; S.topoA = null; if (a === i) return; X.commit(() => { TP.addSplit(D().topoTin(f), a, i); D()._tm && D()._tm.delete(f.id); }); X.renderAll(); return; }
     if (t === 'topoSupp') { const w = S.hoverW !== null ? D().wall(S.hoverW) : null; if (!w) return toast('Click a wall to use it as a support.', 'err'); const z = D().wallZ(w).z1; let a, b; X.commit(() => { a = TP.addPoint(D().topoTin(f), topLoop(f), w.a[0], w.a[1], z, { base: D().floorZ(f).z1 }); b = TP.addPoint(D().topoTin(f), topLoop(f), w.b[0], w.b[1], z, { base: D().floorZ(f).z1 }); if (a >= 0 && b >= 0) TP.addSplit(D().topoTin(f), a, b); }); if (a < 0 || b < 0) toast('The wall is not fully inside the toposolid.', 'err'); X.renderAll(); return; }
@@ -55,6 +56,7 @@
   CMD.topoAddPt = () => { S.topoAbs = null; start('topoPt'); };
   CMD.topoAddPtAbs = () => { const v = ask('Absolute elevation of the new points (mm):', '0'); if (v === null) return; const n = num(v); if (n === null) return toast('Invalid value.', 'err'); S.topoAbs = n; start('topoPt'); };
   CMD.topoAddSplit = () => start('topoSplit');
+  CMD.topoDelPt = () => start('topoDel');
   CMD.topoPick = () => start('topoSupp');
   CMD.topoSubdiv = () => start('topoSubdiv');
   CMD.topoExc = () => start('topoExc');

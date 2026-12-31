@@ -63,6 +63,8 @@
   const init = (loops, z) => ({ pts: loops.flatMap((l) => l.map((p) => [p[0], p[1], z, 1])), splits: [] });
   function addPoint(tin, loops, x, y, z, opts) { if (!inLoops(x, y, loops)) return -1; const m = build(loops, tin, opts); if (z === null || z === undefined) { z = elevationAt(m, x, y); if (z === null) return -1; } for (let i = 0; i < tin.pts.length; i++) if (Math.hypot(tin.pts[i][0] - x, tin.pts[i][1] - y) < 1) { tin.pts[i][2] = z; return i; } tin.pts.push([x, y, z, 0]); return tin.pts.length - 1; }
   function addSplit(tin, i, j) { if (i === j || !tin.pts[i] || !tin.pts[j]) return false; if (tin.splits.some((s) => (s[0] === i && s[1] === j) || (s[0] === j && s[1] === i))) return false; tin.splits.push([i, j]); return true; }
+  /* xóa một điểm trong (không xóa điểm biên); các đường gãy dùng điểm đó bị bỏ, chỉ số các điểm sau tự dồn lại */
+  function removePoint(tin, i) { const p = tin.pts[i]; if (!p || p[3] === 1) return false; tin.pts.splice(i, 1); tin.splits = tin.splits.filter((q) => q[0] !== i && q[1] !== i).map((q) => [q[0] > i ? q[0] - 1 : q[0], q[1] > i ? q[1] - 1 : q[1]]); return true; }
   function reset(tin, loops, z) { const n = init(loops, z); tin.pts = n.pts; tin.splits = []; }
   /* giảm điểm: giữ `pct`% số đỉnh trong (không biên, không đầu mút đường gãy) bằng cách bỏ dần điểm có sai số đứng nhỏ nhất */
   function simplify(tin, loops, pct, opts) {
@@ -87,6 +89,6 @@
   function fromPoints(P) { const H = hull(P), zOf = (h) => { let b = null, bd = Infinity; for (const p of P) { const d = Math.hypot(p[0] - h[0], p[1] - h[1]); if (d < bd) { bd = d; b = p; } } return b[2]; }, loops = [H], pts = H.map((h) => [h[0], h[1], zOf(h), 1]); for (const p of P) if (!pts.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 1)) pts.push([p[0], p[1], p[2], 0]); return { loops, tin: { pts, splits: [] } }; }
   const metrics = (loops, tin, thick, opts) => { const m = build(loops, tin, opts), [lo, hi] = zRange(m), per = loops.reduce((s, l) => s + l.reduce((a, p, i) => a + Math.hypot(l[(i + 1) % l.length][0] - p[0], l[(i + 1) % l.length][1] - p[1]), 0), 0);
     return { perimeter: per, area: planArea(m) / 1e6, surfaceArea: surfaceArea(m) / 1e6, volume: volume(m, thick), top: hi - lo < 1 ? lo : null, topMin: lo, topMax: hi, bottom: lo - thick, thickness: thick, mesh: m }; };
-  const api = { delaunay, build, elevationAt, surfaceArea, planArea, volume, contours, excavation, init, addPoint, addSplit, reset, simplify, parseCSV, parseDXF, hull, fromPoints, metrics, polyArea, inPoly, inLoops, clone };
+  const api = { delaunay, build, elevationAt, surfaceArea, planArea, volume, contours, excavation, init, addPoint, addSplit, removePoint, reset, simplify, parseCSV, parseDXF, hull, fromPoints, metrics, polyArea, inPoly, inLoops, clone };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).topo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

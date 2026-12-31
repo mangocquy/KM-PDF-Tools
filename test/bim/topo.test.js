@@ -52,3 +52,10 @@ test('Sub-divide: vùng phụ nằm trong biên, tính diện tích', () => { co
     const g = d.addFloor([[6000, 6000], [9000, 6000], [9000, 9000], [6000, 9000]], { base: d.levels[0].id, off: -2000, thick: 300 }); f.excav = ['f' + g.id]; M = d.topoMetrics(f); assert.ok(M.excavation > 0);
   });
 }
+
+test('removePoint: xóa điểm trong, bỏ đường gãy liên quan, dồn chỉ số; điểm biên không xóa được', () => {
+  const TP = require('../../src/bim/topo.js'), assert = require('node:assert/strict'), tin = TP.init([[[0, 0], [10000, 0], [10000, 10000], [0, 10000]]], 0);
+  const a = TP.addPoint(tin, [[[0, 0], [10000, 0], [10000, 10000], [0, 10000]]], 3000, 3000, 500), b = TP.addPoint(tin, [[[0, 0], [10000, 0], [10000, 10000], [0, 10000]]], 6000, 6000, 800), c = TP.addPoint(tin, [[[0, 0], [10000, 0], [10000, 10000], [0, 10000]]], 7000, 2000, 300);
+  TP.addSplit(tin, a, b); TP.addSplit(tin, b, c); assert.equal(TP.removePoint(tin, 0), false, 'điểm biên giữ lại'); assert.equal(TP.removePoint(tin, a), true);
+  assert.equal(tin.pts.length, 6); assert.deepEqual(tin.splits, [[a, a + 1]], 'đường gãy của điểm xóa bị bỏ, chỉ số dồn lại');
+});
