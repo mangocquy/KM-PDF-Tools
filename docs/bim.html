@@ -2622,7 +2622,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   Object.assign(BimDoc.prototype, {
     note(id) { return this.notes.find((n) => n.id === id); },
     addNote(kind, props) { const id = (this.eseq.note = (this.eseq.note || 0) + 1), n = Object.assign({ id, kind, base: this.levels[0].id, p: [0, 0], pts: [], text: kind === 'text' ? 'Notes' : '', target: '' }, props || {}); n.id = id; this.notes.push(n); return n; },
-    setNote(id, p) { const n = this.note(id); if (!n) return false; if (p.text !== undefined) n.text = String(p.text); if (p.base !== undefined) n.base = this.level(+p.base).id; if (p.ls !== undefined) n.ls = p.ls || undefined; return true; },
+    setNote(id, p) { const n = this.note(id); if (!n) return false; if (p.text !== undefined) n.text = String(p.text); if (p.base !== undefined) n.base = this.level(+p.base).id; if (p.ls !== undefined) n.ls = p.ls || undefined; if (p.rev !== undefined) n.rev = +p.rev; return true; },
     removeNote(id) { const c = this.notes.length; this.notes = this.notes.filter((n) => n.id !== id); return c !== this.notes.length; },
     spotZ(p, base) { const lv = this.level(base); let z = lv.elev; for (const f of this.floors) if (f.base === base && !f.sub && pip(p, f.pts)) z = Math.max(z, lv.elev + (f.off || 0)); return z; },
     spotSlope(p, base) {
@@ -5162,7 +5162,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     else if (n.kind === 'cloud') {
       if (n.pts.length < 3) return ''; const P = n.pts.map(Pq), sg = MD.shoelace(n.pts) > 0 ? 1 : -1, ar = 16 * K; let d = 'M' + fx(P[0]);
       for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], Ln = Math.hypot(B[0] - A[0], B[1] - A[1]); if (Ln < 1) continue; const m = Math.max(1, Math.round(Ln / ar)), u = [(B[0] - A[0]) / Ln, (B[1] - A[1]) / Ln], nn = [u[1] * sg, -u[0] * sg], bl = Ln / m * 0.5; for (let k = 0; k < m; k++) { const s0 = Ln * k / m, s1 = Ln * (k + 1) / m, mid = (s0 + s1) / 2; d += 'Q' + fx([A[0] + u[0] * mid + nn[0] * bl * 1.3, A[1] + u[1] * mid + nn[1] * bl * 1.3]) + ' ' + fx([A[0] + u[0] * s1, A[1] + u[1] * s1]); } }
-      h = '<path class="nl ncl" d="' + d + 'Z"/>';
+      const rv = n.rev && window.__bimRevInfo ? window.__bimRevInfo(n.rev) : null, sh = rv ? rv.show : 'Cloud and Tag';
+      h = (sh === 'None' || sh === 'Tag' ? '' : '<path class="nl ncl" d="' + d + 'Z"/>') + (rv && sh !== 'None' && sh !== 'Cloud' ? txt([P[0][0], P[0][1] - 4], '△ ' + rv.label, 0, 0) : '');
     }
     else if (n.kind === 'dcomp') {
       const q = n.p, w = n.w || 50, hh = n.h || 100, c = [[q[0] - w / 2, q[1] - hh / 2], [q[0] + w / 2, q[1] - hh / 2], [q[0] + w / 2, q[1] + hh / 2], [q[0] - w / 2, q[1] + hh / 2]].map(Pq), body = 'M' + c.map(fx).join('L') + 'Z';
@@ -6394,7 +6395,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (const w of walls) { pts.push(w.a, w.b); lvs.push(lvIdx(w.base)); } for (const g of grids) pts.push(g.a, g.b);
     for (const k of keys) { const q = keyPt(k); if (q) pts.push(q); const b = elemOf(k).base; if (typeof b === 'number') lvs.push(lvIdx(b)); }
     if (!pts.length) return toast('Nothing to copy.', 'err'); const xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1]), lv = lvs.filter((x) => x >= 0).length ? Math.min(...lvs.filter((x) => x >= 0)) : lvIdx(S.planLevel);
-    S.clip = { walls, grids, keys, ref: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], cut: cut === true, lv };
+    const dimsC = S.view === 'plan' ? dimMulti().map((id) => doc.dim(id)).filter(Boolean).map((x) => JSON.parse(JSON.stringify(x))) : []; S.clip = { dims: dimsC, walls, grids, keys, ref: [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2], cut: cut === true, lv };
     const n = walls.length + grids.length + keys.length; toast((cut === true ? 'Cut ' : 'Copied ') + n + ' objects. ' + (cut === true ? 'Paste to move them (the originals are removed on paste).' : 'Ctrl+V or the Paste menu to paste.'), 'ok');
   }
   function startPaste() { if (!S.clip) return toast('Clipboard is empty. Select objects, then Ctrl+C.', 'err'); setTool('paste'); }
@@ -6406,6 +6407,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     pushUndo(); let n = 0; const newKeys = [], newWalls = [];
     for (const [d, lk] of targets) {
       const r = cloneObjects(c.walls, c.grids, d); for (const id of r.nw) { const w = doc.wall(id); if (w) { shiftLevels(w, lk); newWalls.push(id); n++; } } n += r.ng.length;
+      for (const dm of c.dims || []) { const nd = JSON.parse(JSON.stringify(dm)); delete nd.id; let okd = true; nd.refs = nd.refs.map((rf) => { if (rf.t === 'pt') return Object.assign({}, rf, { p: [rf.p[0] + d[0], rf.p[1] + d[1]] }); const wi = c.walls.findIndex((w) => w.id === rf.id); if (wi < 0 || r.nw.length !== c.walls.length) { okd = false; return rf; } return Object.assign({}, rf, { id: r.nw[wi] }); }); if (!okd) continue; if (nd.p) nd.p = [nd.p[0] + d[0], nd.p[1] + d[1]]; delete nd.lock; delete nd.aln; if (doc.addDim(nd)) n++; }
       for (const k of c.keys) { if (!elemOf(k)) continue; const o = elemMoveRun(k, d, true)(); if (o) { n++; if (typeof o === 'object') { shiftLevels(o, lk); if (o.id !== undefined) newKeys.push(k[0] + o.id); } } }
     }
     if (c.cut) { const ids = c.walls.map((w) => w.id).filter((id) => doc.wall(id) && !newWalls.includes(id)); if (ids.length) doc.removeWalls(ids); for (const g of c.grids) if (doc.grid(g.id)) doc.removeGrid(g.id); for (const k of c.keys) removeElemKey(k); S.clip = null; }
@@ -6843,7 +6845,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
     if (POLY_N[S.tool]) {
       if (S.view !== 'plan') return toast('Place annotations in Plan.', 'err'); const raw = groundAt(e); if (!raw) return; const sn = snapPlan(e, raw), kd = POLY_N[S.tool];
-      if (S.rg && S.rg.length >= 3) { const s0 = toScreen(S.rg[0]), s1 = toScreen(sn.p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { const pts = S.rg; S.rg = null; commit(() => { doc.addNote(kd, { base: S.planLevel, pts, p: pts[0] }); }); return; } }
+      if (S.rg && S.rg.length >= 3) { const s0 = toScreen(S.rg[0]), s1 = toScreen(sn.p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { const pts = S.rg; S.rg = null; commit(() => { doc.addNote(kd, Object.assign({ base: S.planLevel, pts, p: pts[0] }, kd === 'cloud' && window.__bimCurRev ? { rev: window.__bimCurRev() } : {})); }); return; } }
       S.rg = (S.rg || []).concat([sn.p]); redraw(); return;
     }
     if (S.tool === 'ceilplace') {
@@ -7364,7 +7366,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (ctrl) return;
     if (DKCFG[S.tool] && dkKey(e)) { e.preventDefault(); return; }
     if (S.tool === 'mgroup' && k === 'Enter') { e.preventDefault(); CMD.mgmake(); return; }
-    if (POLY_N[S.tool] && S.rg && k === 'Enter') { e.preventDefault(); if (S.rg.length >= 3) { const pts = S.rg; S.rg = null; commit(() => { doc.addNote(POLY_N[S.tool], { base: S.planLevel, pts, p: pts[0] }); }); } return; }
+    if (POLY_N[S.tool] && S.rg && k === 'Enter') { e.preventDefault(); if (S.rg.length >= 3) { const pts = S.rg; S.rg = null; commit(() => { doc.addNote(POLY_N[S.tool], Object.assign({ base: S.planLevel, pts, p: pts[0] }, POLY_N[S.tool] === 'cloud' && window.__bimCurRev ? { rev: window.__bimCurRev() } : {})); }); } return; }
     if (S.tool === 'floor' && S.fp && S.fshape === 'poly' && k === 'Enter') { e.preventDefault(); if (S.fp.length >= 3) { const pts = S.fp; S.fp = null; S.gripRef = null; finishFloor(pts); } return; }
     if (S.tool === 'align' && k === 'Tab') { e.preventDefault(); S.alTab = (S.alTab || 0) + 1; const l = S.alh ? [S.alh] : []; S.alK = null; redraw(); toast('Tab: hover again to select the next line.'); return; }
     if ((S.tool === 'door' || S.tool === 'window') && k === ' ') { e.preventDefault(); S.ohand = -(S.ohand || 1); redraw(); return; }
@@ -8760,7 +8762,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         h += etype('3D Text', 'text3d', E.text) + psec('Content', prow('Text', pt('text', E.text)) + prow('Text height (mm)', pn('size', E.size, 50)) + prow('Thickness (mm)', pn('thick', E.thick, 10)) + prow('Color', pc('color', E.color))) + psec('Position', prow('Level', ps('base', lvl, E.base)) + prow('Height offset (mm)', pn('baseOff', E.baseOff)) + prow('Rotate (degrees)', pn('rot', E.rot, 15)) + prow('X (mm)', pn('px', E.p[0], 1)) + prow('Y (mm)', pn('py', E.p[1], 1)));
       } else if (k === 'n') {
         const NAMES = { text: 'Text', tag: 'Tag', elev: 'Point elevation', coord: 'Point coordinates', slope: 'Spot slope', rad: 'Radius', dia: 'Diameter', ang: 'Angle', arc: 'Arc length', dline: 'Detail line', insul: 'Insulation', region: 'Filled region', cloud: 'Revision cloud', dcomp: 'Detail component', symbol: 'Symbol', vref: 'View reference', keynote: 'Keynote', spath: 'Stair path', tread: 'Tread numbers', legend: 'Color fill legend' };
-        h += etype(NAMES[E.kind], E.kind === 'text' ? 'textn' : E.kind === 'tag' ? 'tag' : 'dim', NAMES[E.kind] + ' ' + E.id) + psec('Content', (['text', 'keynote', 'vref', 'legend'].includes(E.kind) ? prow('Text', '<input type="text" data-ep="text" value="' + esc(E.text) + '">') : E.kind === 'tag' ? prow('Attach to', E.target, 'ro') + prow('Custom text', '<input type="text" data-ep="text" placeholder="(automatic)" value="' + esc(E.text) + '">') : prow('Value (calculated)', esc(doc.noteText(E)), 'ro')) + prow('Level', ps('base', lvl, E.base))) + (E.kind === 'dline' ? psec('Graphics', prow('Line Style', '<select data-ep="ls"><option value="">&lt;default&gt;</option>' + ((doc.mng && doc.mng.lineStyles) || []).map((q) => '<option' + (q.name === E.ls ? ' selected' : '') + '>' + esc(q.name) + '</option>').join('') + '</select>')) : '');
+        h += etype(NAMES[E.kind], E.kind === 'text' ? 'textn' : E.kind === 'tag' ? 'tag' : 'dim', NAMES[E.kind] + ' ' + E.id) + psec('Content', (['text', 'keynote', 'vref', 'legend'].includes(E.kind) ? prow('Text', '<input type="text" data-ep="text" value="' + esc(E.text) + '">') : E.kind === 'tag' ? prow('Attach to', E.target, 'ro') + prow('Custom text', '<input type="text" data-ep="text" placeholder="(automatic)" value="' + esc(E.text) + '">') : prow('Value (calculated)', esc(doc.noteText(E)), 'ro')) + prow('Level', ps('base', lvl, E.base))) + (E.kind === 'cloud' && window.__bimRevList ? psec('Identity Data', prow('Revision', '<select data-ep="rev">' + window.__bimRevList().map((r) => '<option value="' + r.id + '"' + (r.id === E.rev ? ' selected' : '') + '>' + esc(r.label + ' - ' + r.desc) + '</option>').join('') + '</select>')) : '') + (E.kind === 'dline' ? psec('Graphics', prow('Line Style', '<select data-ep="ls"><option value="">&lt;default&gt;</option>' + ((doc.mng && doc.mng.lineStyles) || []).map((q) => '<option' + (q.name === E.ls ? ' selected' : '') + '>' + esc(q.name) + '</option>').join('') + '</select>')) : '');
       } else if (k === 'q') {
         h += etype('Room separation line', 'mline', 'Split ' + E.id) + psec('Information', prow('Level', esc(doc.level(E.base).name), 'ro') + prow('Length (mm)', f2(MD.dist(E.a, E.b)), 'ro')) + '<p class="hintp">This line divides space when rooms are detected automatically. Press Delete to remove.</p>';
       } else if (k === 'm') {
@@ -8809,15 +8811,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     } else if (S.sel.length) {
       const ws = S.sel.map((id) => doc.wall(id)), st = doc.stats(S.sel), gs = Array.from(new Set(ws.map((w) => w.grp))), one = ws.length === 1 ? ws[0] : null, g = gs.length === 1 ? doc.group(gs[0]) : null;
       const cm = (f) => { const v = ws.map(f); return v.every((x) => x === v[0]) ? v[0] : undefined; }; // giá trị chung, nhiều giá trị khác nhau → undefined
-      const sel = (k, opts, val) => '<select data-p="' + k + '">' + (val === undefined ? '<option value="" selected>— multiple values —</option>' : '') + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
-      const num = (k, val, dis, step) => '<input type="number" data-p="' + k + '" step="' + (step || 10) + '"' + (dis ? ' disabled' : '') + (val === undefined ? ' placeholder="multiple values"' : ' value="' + (Math.round(val * 100) / 100) + '"') + '>';
-      const txt = (k, val) => '<input type="text" data-p="' + k + '"' + (val === undefined ? ' placeholder="multiple values"' : ' value="' + esc(val) + '"') + '>';
+      const sel = (k, opts, val) => '<select data-p="' + k + '">' + (val === undefined ? '<option value="" selected>*' + mvT() + '*</option>' : '') + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
+      const num = (k, val, dis, step) => '<input type="number" data-p="' + k + '" step="' + (step || 10) + '"' + (dis ? ' disabled' : '') + (val === undefined ? ' placeholder="*' + mvT() + '*"' : ' value="' + (Math.round(val * 100) / 100) + '"') + '>';
+      const txt = (k, val) => '<input type="text" data-p="' + k + '"' + (val === undefined ? ' placeholder="*' + mvT() + '*"' : ' value="' + esc(val) + '"') + '>';
       const chk = (k, val) => '<input type="checkbox" data-p="' + k + '"' + (val ? ' checked' : '') + '>';
       const lv = doc.levels.map((l) => [l.id, l.name + ' (' + l.elev + ' mm)']), top = cm((w) => w.top), anyUnc = ws.some((w) => w.top === 'unc'), anyLvl = ws.some((w) => w.top !== 'unc');
       const hOf = (w) => (w.h > 0 ? w.h : doc.group(w.grp).heightMm);
       const dimr = (l, v) => '<tr class="dimr"><td class="pl">' + l + '</td><td class="pv ro">' + v + '</td></tr>', dchk = (on) => '<input type="checkbox" disabled' + (on ? ' checked' : '') + '>';
       const gOpts = doc.groups.map((x) => '<option value="' + x.id + '"' + (g && x.id === g.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
-      h += '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.wall + '</svg></div><div class="psel"><div class="pk">Basic Wall</div><select id="selGrp">' + (g ? '' : '<option value="" selected>— multiple types, choose to merge —</option>') + gOpts + '</select></div></div>'
+      h += '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.wall + '</svg></div><div class="psel"><div class="pk">Basic Wall</div><select id="selGrp">' + (g ? '' : '<option value="" selected>*' + mvT() + '* (choose to merge)</option>') + gOpts + '</select></div></div>'
         + '<div class="pnew"><span>Walls (' + S.sel.length + ')</span>' + (g ? '<button class="btn" id="editType" data-gid="' + g.id + '" title="Edit wall type: layers, materials, thickness">Edit Type</button>' : '') + '</div>';
       const aT = cm((w) => !!w.attTop), aB = cm((w) => !!w.attBase);
       h += psec('Constraints', prow('Location Line', sel('loc', Object.keys(MD.LOC).map((k) => [k, MD.LOC[k]]), cm((w) => w.loc)))
@@ -8829,7 +8831,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         + dimr('Top is Attached', dchk(aT)) + dimr('Top Extension Distance', '0.0')
         + prow('Room Bounding', chk('room', cm((w) => w.room))) + dimr('Related to Mass', dchk(false)));
       h += psec('Cross-Section Definition', prow('Cross-Section', 'Vertical'));
-      h += psec('Structural', prow('Structural', chk('struct', cm((w) => w.struct))) + dimr('Structural Usage', ws.every((w) => w.struct) ? 'Bearing' : ws.some((w) => w.struct) ? 'multiple values' : 'Non-bearing'));
+      h += psec('Structural', prow('Structural', chk('struct', cm((w) => w.struct))) + dimr('Structural Usage', ws.every((w) => w.struct) ? 'Bearing' : ws.some((w) => w.struct) ? '*' + mvT() + '*' : 'Non-bearing'));
       h += psec('Dimensions', dimr('Length', f2(st.lengthMm)) + dimr('Area', f2(st.areaM2) + ' m²') + dimr('Volume', f2(st.volM3) + ' m³'));
       h += psec('Identity Data', prow('Image', '') + prow('Comments', txt('comments', cm((w) => w.comments))) + prow('Mark', txt('mark', cm((w) => w.mark))));
       h += psec('Phasing', prow('Phase Created', sel('phase', doc.mng.phases.map((q) => [q.id, q.name]).reverse(), cm((w) => w.phase))) + prow('Phase Demolished', sel('phaseDem', [['none', 'None']].concat(doc.mng.phases.map((q) => [q.id, q.name]).reverse()), cm((w) => w.phaseDem))));
@@ -10382,6 +10384,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const revData = () => { const m = M(); if (!m.revisions) m.revisions = { rows: [{ id: 1, num: 'Numeric', date: 'Date 1', desc: 'Revision 1', issued: false, to: '', by: '', show: 'Cloud and Tag' }], per: 'project', arc: 20, nums: [{ name: 'Numeric', type: 'num', prefix: '', suffix: '', start: 1 }, { name: 'Alphanumeric', type: 'alpha', prefix: '', suffix: '', start: 1 }] }; return m.revisions; };
   const revNumber = (R, i) => { const r = R.rows[i], n = R.nums.find((q) => q.name === r.num) || R.nums[0]; let k = 0; for (let j = 0; j < i; j++) if (R.rows[j].num === n.name) k++; const v = n.type === 'alpha' ? String.fromCharCode(65 + ((n.start - 1 + k) % 26)) : String((+n.start || 1) + k); return n.prefix + v + n.suffix; };
   window.__bimRevNumber = (i) => revNumber(revData(), i);
+  window.__bimRevList = () => { const R = revData(); return R.rows.map((r, i) => ({ id: r.id, label: revNumber(R, i), desc: r.desc, show: r.show })); };
+  window.__bimRevInfo = (id) => { const l = window.__bimRevList().find((r) => r.id === id); return l || null; };
+  window.__bimCurRev = () => { const R = revData(); let r = null; for (const q of R.rows) if (!q.issued) r = q; return (r || R.rows[R.rows.length - 1]).id; };
   CMD.mgRevisions = () => {
     const R = clone(revData()); let ci = 0;
     const draw = (a) => { const r = R.rows[ci], lock = r && r.issued; a.set('<div class="mgrow"><div style="flex:1;min-width:0;max-height:360px;overflow:auto;border:1px solid #888;background:#fff"><table class="mgt" style="width:100%"><tr><th>Sequence</th><th>Revision Number</th><th>Numbering</th><th>Date</th><th>Description</th><th>Issued</th><th>Issued to</th><th>Issued by</th><th>Show</th></tr>' + R.rows.map((x, i) => { const dis = x.issued ? ' disabled' : ''; return '<tr data-i="' + i + '"' + (i === ci ? ' style="background:#cfe0ff"' : '') + ' data-mga="r:' + i + '"><td>' + (i + 1) + '</td><td>' + esc(revNumber(R, i)) + '</td><td>' + sel(null, R.nums.map((n) => n.name), x.num, 'data-f="num"' + dis) + '</td><td><input data-f="date" style="width:80px" value="' + esc(x.date) + '"' + dis + '></td><td><input data-f="desc" style="width:130px" value="' + esc(x.desc) + '"' + dis + '></td><td><input type="checkbox" data-f="issued"' + (x.issued ? ' checked' : '') + '></td><td><input data-f="to" style="width:80px" value="' + esc(x.to) + '"></td><td><input data-f="by" style="width:80px" value="' + esc(x.by) + '"></td><td>' + sel(null, ['Cloud and Tag', 'Tag', 'None'], x.show, 'data-f="show"' + dis) + '</td></tr>'; }).join('') + '</table></div><div class="mgcol" style="flex:none;width:200px;gap:6px"><button class="btn" data-mga="add">Add</button><button class="btn ghost" data-mga="del"' + (!r || R.rows.length < 2 || lock ? ' disabled' : '') + '>Delete</button><fieldset><legend>Numbering</legend><label><input type="radio" name="per" data-k="per" value="project"' + (R.per === 'project' ? ' checked' : '') + '> Per Project</label><br><label><input type="radio" name="per" data-k="per" value="sheet"' + (R.per === 'sheet' ? ' checked' : '') + '> Per Sheet</label></fieldset><fieldset><legend>Row</legend><button class="btn ghost" data-mga="up">Move Up</button><button class="btn ghost" data-mga="dn">Move Down</button><button class="btn ghost" data-mga="mu">Merge Up</button><button class="btn ghost" data-mga="md">Merge Down</button></fieldset><fieldset><legend>Customize Numbering</legend><button class="btn ghost" data-mga="numb">Numbering...</button></fieldset><fieldset><legend>Arc length</legend><input type="number" data-k="arc" value="' + R.arc + '" min="1" style="width:100%;box-sizing:border-box"></fieldset></div></div>'); };
