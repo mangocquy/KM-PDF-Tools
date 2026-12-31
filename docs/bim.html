@@ -4284,10 +4284,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     { const g = {}, rest = []; for (const c of caps) { if (c.rise || !c.key || c.cls !== 'floor') { rest.push(c); continue; } (g[c.key + '|' + c.z0 + '|' + c.z1] = g[c.key + '|' + c.z0 + '|' + c.z1] || []).push(c); }
       caps.length = 0; for (const c of rest) caps.push(c); for (const k in g) { const A = g[k].sort((x, y) => x.u1 - y.u1); let cur = null; for (const c of A) { if (cur && c.u1 <= cur.u2 + 0.5) cur.u2 = Math.max(cur.u2, c.u2); else { cur = Object.assign({}, c); caps.push(cur); } } } }
     /* tường bị chia thành nhiều mảnh (wallPiecesFine): gộp các mặt chữ nhật liền kề cùng độ sâu/cao độ để không có vạch dọc giả */
-    { const rest = [], g = {}; for (const q of faces) { if (!q.rc) { rest.push(q); continue; } (g[q.key] = g[q.key] || []).push(q); }
-      faces.length = 0; for (const q of rest) faces.push(q); for (const k in g) { const dp = g[k].reduce((t, q) => t + q.depth, 0) / g[k].length; for (const u of unionRects(g[k].map((q) => q.rc))) faces.push({ pts: u.pts, depth: dp, cls: 'wall', key: k }); } }
-    { const rest = [], g = {}; for (const c of caps) { if (c.rise || !c.key || c.cls !== 'wall') { rest.push(c); continue; } (g[c.key] = g[c.key] || []).push(c); }
-      caps.length = 0; for (const c of rest) caps.push(c); for (const k in g) for (const u of unionRects(g[k].map((c) => ({ a: c.u1, b: c.u2, z0: c.z0, z1: c.z1 })))) caps.push({ u1: u.a, u2: u.b, z0: u.z0, z1: u.z1, cls: 'wall', key: k, pts: u.pts }); }
+    { const rest = [], g = {}; for (const q of faces) { if (!q.rc) { rest.push(q); continue; } (g[q.key + '|' + Math.round(q.rc.z0)] = g[q.key + '|' + Math.round(q.rc.z0)] || []).push(q); }
+      faces.length = 0; for (const q of rest) faces.push(q); for (const k in g) { const dp = g[k].reduce((t, q) => t + q.depth, 0) / g[k].length; for (const u of unionRects(g[k].map((q) => q.rc))) faces.push({ pts: u.pts, depth: dp, cls: 'wall', key: g[k][0].key }); } }
+    { const rest = [], g = {}; for (const c of caps) { if (c.rise || !c.key || c.cls !== 'wall') { rest.push(c); continue; } const kk = c.key + '|' + Math.round(c.z0); (g[kk] = g[kk] || []).push(c); }
+      caps.length = 0; for (const c of rest) caps.push(c); for (const k in g) for (const u of unionRects(g[k].map((c) => ({ a: c.u1, b: c.u2, z0: c.z0, z1: c.z1 })))) caps.push({ u1: u.a, u2: u.b, z0: u.z0, z1: u.z1, cls: 'wall', key: g[k][0].key, pts: u.pts }); }
     faces.sort((x, y) => y.depth - x.depth);
     const fillOf = (c) => (c === 'window' ? '#cfe6f5' : 'white');
     for (const q of faces) items.push({ k: 'poly', pts: q.pts, fill: fillOf(q.cls), lw: q.cls === 'window' || q.cls === 'door' ? 'thin' : 'proj', src: q.key });
