@@ -57,6 +57,13 @@
     return out;
   }
 
+  /* hợp các hình chữ nhật cùng đáy z0 (tường ép theo mái bị chia thành nhiều dải bậc thang) thành đa giác viền trên bậc thang, mỗi đoạn liền kề một đa giác */
+  function unionRects(R) {
+    const xs = [...new Set(R.flatMap((q) => [q.a, q.b]))].sort((x, y) => x - y), seg = [];
+    for (let i = 0; i + 1 < xs.length; i++) { const m = (xs[i] + xs[i + 1]) / 2; let top = null, z0 = null; for (const q of R) if (q.a <= m && q.b >= m) { top = top === null ? q.z1 : Math.max(top, q.z1); z0 = z0 === null ? q.z0 : Math.min(z0, q.z0); } if (top !== null && xs[i + 1] - xs[i] > 1e-6) seg.push({ a: xs[i], b: xs[i + 1], z0, z1: top }); }
+    const runs = []; let cur = null; for (const g of seg) { if (cur && g.a <= cur[cur.length - 1].b + 0.5) { const l = cur[cur.length - 1]; if (Math.abs(l.z1 - g.z1) < 0.5 && Math.abs(l.z0 - g.z0) < 0.5) l.b = g.b; else cur.push(Object.assign({}, g)); } else { cur = [Object.assign({}, g)]; runs.push(cur); } }
+    return runs.map((run) => { const bot = [], top = []; for (const g of run) { bot.push([g.a, g.z0], [g.b, g.z0]); top.push([g.a, g.z1], [g.b, g.z1]); } const pts = bot.concat(top.reverse()); return { pts, a: run[0].a, b: run[run.length - 1].b, z0: Math.min(...run.map((g) => g.z0)), z1: Math.max(...run.map((g) => g.z1)) }; });
+  }
   /* mặt cắt qua mái nhiều mặt phẳng: lấy mẫu dày rồi thay đoạn chứa điểm gãy bằng giao điểm hai đường kề → góc nhọn đúng, không bị vát */
   function sharpen(P) {
     if (P.length < 5) return P; const out = [P[0]], sl = (a, b) => (b[1] - a[1]) / ((b[0] - a[0]) || 1e-9);
@@ -139,23 +146,28 @@
         if (n[0] * f[0] + n[1] * f[1] >= -1e-4) continue; // mặt quay lưng
         if (Math.abs(u2 - u1) < 0.5) continue;
         if (s.rise) { const N = 8, top = [], bot = []; for (let k = 0; k <= N; k++) { const t = k / N, x = p[0] + dx * t, y = p[1] + dy * t, rr = s.rise(x, y) || 0, uu = u1 + (u2 - u1) * t; top.push([uu, s.z1 + rr]); bot.push([uu, s.z0 + rr]); } faces.push({ pts: bot.concat(top.reverse()), depth: (d1 + d2) / 2, cls: s.cls }); }
-        else faces.push({ pts: [[u1, s.z0], [u2, s.z0], [u2, s.z1], [u1, s.z1]], depth: (d1 + d2) / 2, cls: s.cls, key: s.key });
+        else faces.push({ pts: [[u1, s.z0], [u2, s.z0], [u2, s.z1], [u1, s.z1]], depth: (d1 + d2) / 2, cls: s.cls, key: s.key, rc: s.cls === 'wall' ? { a: Math.min(u1, u2), b: Math.max(u1, u2), z0: s.z0, z1: s.z1 } : null });
       }
     }
     /* gộp các mặt cắt liền kề cùng vật thể (do chia mảnh quanh lỗ) để không có vạch dọc giả */
     { const g = {}, rest = []; for (const c of caps) { if (c.rise || !c.key || c.cls !== 'floor') { rest.push(c); continue; } (g[c.key + '|' + c.z0 + '|' + c.z1] = g[c.key + '|' + c.z0 + '|' + c.z1] || []).push(c); }
       caps.length = 0; for (const c of rest) caps.push(c); for (const k in g) { const A = g[k].sort((x, y) => x.u1 - y.u1); let cur = null; for (const c of A) { if (cur && c.u1 <= cur.u2 + 0.5) cur.u2 = Math.max(cur.u2, c.u2); else { cur = Object.assign({}, c); caps.push(cur); } } } }
+    /* tường bị chia thành nhiều mảnh (wallPiecesFine): gộp các mặt chữ nhật liền kề cùng độ sâu/cao độ để không có vạch dọc giả */
+    { const rest = [], g = {}; for (const q of faces) { if (!q.rc) { rest.push(q); continue; } (g[q.key] = g[q.key] || []).push(q); }
+      faces.length = 0; for (const q of rest) faces.push(q); for (const k in g) { const dp = g[k].reduce((t, q) => t + q.depth, 0) / g[k].length; for (const u of unionRects(g[k].map((q) => q.rc))) faces.push({ pts: u.pts, depth: dp, cls: 'wall', key: k }); } }
+    { const rest = [], g = {}; for (const c of caps) { if (c.rise || !c.key || c.cls !== 'wall') { rest.push(c); continue; } (g[c.key] = g[c.key] || []).push(c); }
+      caps.length = 0; for (const c of rest) caps.push(c); for (const k in g) for (const u of unionRects(g[k].map((c) => ({ a: c.u1, b: c.u2, z0: c.z0, z1: c.z1 })))) caps.push({ u1: u.a, u2: u.b, z0: u.z0, z1: u.z1, cls: 'wall', key: k, pts: u.pts }); }
     faces.sort((x, y) => y.depth - x.depth);
     const fillOf = (c) => (c === 'window' ? '#cfe6f5' : 'white');
     for (const q of faces) items.push({ k: 'poly', pts: q.pts, fill: fillOf(q.cls), lw: q.cls === 'window' || q.cls === 'door' ? 'thin' : 'proj', src: q.key });
     for (const c of caps) if (c.rise) { const N = 64, top = [], bot = []; for (let k = 0; k <= N; k++) { const uu = c.u1 + (c.u2 - c.u1) * k / N, x = a[0] + r[0] * uu, y = a[1] + r[1] * uu, rr = c.rise(x, y) || 0; top.push([uu, c.z1 + rr]); bot.push([uu, c.z0 + rr]); } items.push({ k: 'poly', pts: sharpen(bot).concat(sharpen(top).reverse()), fill: 'hatch', lw: 'cut', src: c.key }); }
-    const OSG = doc.constructor && doc.constructor.outsideSegs3, rectOf = (c) => [[c.u1, c.z0], [c.u2, c.z0], [c.u2, c.z1], [c.u1, c.z1]];
+    const OSG = doc.constructor && doc.constructor.outsideSegs3, rectOf = (c) => c.pts || [[c.u1, c.z0], [c.u2, c.z0], [c.u2, c.z1], [c.u1, c.z1]];
     for (const c of caps) if (!c.rise && OSG && c.key && doc.joins && doc.joins.length) {
       const partners = caps.filter((o) => o !== c && o.key && !o.rise && o.key !== c.key && doc.joinOf(c.key, o.key)); if (!partners.length) continue; c.merged = true;
       const R = rectOf(c); items.push({ k: 'poly', pts: R, fill: 'hatch', lw: null, src: c.key });
-      for (const [A, B] of OSG(R.map((q, i) => [[q[0], q[1], 0], [R[(i + 1) % 4][0], R[(i + 1) % 4][1], 0]]), partners.map((o) => ({ poly: rectOf(o), z0: -1e9, z1: 1e9 })))) items.push({ k: 'line', a: [A[0], A[1]], b: [B[0], B[1]], lw: 'cut' });
+      for (const [A, B] of OSG(R.map((q, i) => [[q[0], q[1], 0], [R[(i + 1) % R.length][0], R[(i + 1) % R.length][1], 0]]), partners.map((o) => ({ poly: rectOf(o), z0: -1e9, z1: 1e9 })))) items.push({ k: 'line', a: [A[0], A[1]], b: [B[0], B[1]], lw: 'cut' });
     }
-    for (const c of caps) if (!c.rise && !c.merged) items.push({ k: 'poly', pts: [[c.u1, c.z0], [c.u2, c.z0], [c.u2, c.z1], [c.u1, c.z1]], fill: c.cls === 'window' || c.cls === 'door' ? '#cfe6f5' : 'hatch', lw: 'cut', src: c.key });
+    for (const c of caps) if (!c.rise && !c.merged) items.push({ k: 'poly', pts: rectOf(c), fill: c.cls === 'window' || c.cls === 'door' ? '#cfe6f5' : 'hatch', lw: 'cut', src: c.key });
     /* Medium / Fine: nét ranh giới các lớp của tường bị cắt (mặt cắt vuông góc hoặc xiên đều tính theo giao điểm với mặt phẳng cắt) */
     if (cutMode && detail && detail !== 'coarse') for (const c of caps) {
       if (c.rise || c.cls !== 'wall' || !c.key || c.key[0] !== 'w') continue; const w = doc.wall(+c.key.slice(1)); if (!w) continue; const lg = doc.layerGeom(w); if (!lg || !lg.lines) continue;
