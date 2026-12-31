@@ -83,6 +83,9 @@
   /* Có đổ bóng Mặt Trời không (Automatic cũ: chỉ Realistic) */
   const castOn = (g, style) => g.shadows === '1' || (g.shadows === 'auto' && style === 'realistic');
 
+  /* Bóng đổ có được vẽ không: Wireframe / view 2D không bao giờ; các style khác theo công tắc (Cast Shadows hoặc Ambient Shadows). Cờ vẫn được giữ trong view khi đổi style */
+  const canShowShadows = (g, style, is3d) => style !== 'wire' && is3d !== false && (castOn(g, style) || g.ambShadow);
+
   /* Hộp thoại → patch lưu vào view; chỉ khoá của GDO, đã kẹp giá trị */
   function patchFrom(f) {
     const n = normalize(f), p = {};
@@ -118,5 +121,5 @@
     return out;
   }
 
-  return { STYLES, SILHOUETTES, SCHEMES, BACKGROUNDS, RPC, SUN_PRESETS, DEFAULTS, KEYS, normalize, availability, castOn, patchFrom, derive };
+  return { STYLES, SILHOUETTES, SCHEMES, BACKGROUNDS, RPC, SUN_PRESETS, DEFAULTS, KEYS, normalize, availability, castOn, canShowShadows, patchFrom, derive };
 });

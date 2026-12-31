@@ -1198,6 +1198,8 @@
     else { sun.target.position.set(0, 0, 0); sun.position.set(6, 12, 8); }
     sun.target.updateMatrixWorld();
   }
+  /* Consistent Colors: đèn chính đi theo camera (màu đồng nhất), nên bóng do một Mặt Trời riêng cường độ 0 tạo ra — chỉ hiện trên mặt hứng bóng, không đổi sắc độ các mặt */
+  let shSunL = null; function shadowSun() { if (!shSunL) { shSunL = new T.DirectionalLight(0xffffff, 0); shSunL.shadow.mapSize.set(2048, 2048); shSunL.shadow.bias = -0.0005; shSunL.shadow.normalBias = 0.03; scene.add(shSunL, shSunL.target); } return shSunL; }
   function ambientLights(on, c, r) {
     if (on && !ambSh) { ambSh = []; for (const [az, al, it] of [[0, 88, 0.16], [0, 55, 0.07], [90, 55, 0.07], [180, 55, 0.07], [270, 55, 0.07]]) { const l = new T.DirectionalLight(0xffffff, it); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; l.userData.def = [az, al]; scene.add(l, l.target); ambSh.push(l); } }
     if (!ambSh) return; const k = r * 3 + 10;
@@ -1210,7 +1212,7 @@
     scene.background = bgOf(d.bg);
     const shadows = d.castShadows, amb = d.ambientShadows, anyS = shadows || amb;
     hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : 0.85) * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : 0.85) * d.sunF : 0;
-    placeSun(); sun.castShadow = shadows; const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.6; sc.right = sc.top = r * 1.6; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
+    placeSun(); sun.castShadow = shadows && !headlight; { const l = shadowSun(); l.visible = headlight && shadows; l.castShadow = headlight && shadows; if (l.visible) { const al = g.sunAlt * Math.PI / 180, az = (g.sunAz + (g.sunRel ? camAz() : 0)) * Math.PI / 180, k = r * 3 + 10; l.target.position.copy(c); l.target.updateMatrixWorld(); l.position.set(c.x + Math.cos(al) * Math.sin(az) * k, c.y + Math.sin(al) * k, c.z - Math.cos(al) * Math.cos(az) * k); const q = l.shadow.camera; q.left = q.bottom = -r * 1.6; q.right = q.top = r * 1.6; q.near = 0.1; q.far = r * 8 + 30; q.updateProjectionMatrix(); } } const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.6; sc.right = sc.top = r * 1.6; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
     ambientLights(amb && is3, c, r);
     if (renderer) {
       renderer.shadowMap.enabled = anyS; renderer.shadowMap.type = T.PCFSoftShadowMap; if (sun.shadow.intensity !== undefined) sun.shadow.intensity = Math.max(0, Math.min(1, d.shadowF));

@@ -94,3 +94,9 @@ test('Shadow colour / opacity: mặc định 0,28 × thanh Shadows; kẹp 0–0,
   const d = G.derive(G.normalize({}), ctx()); near(d.shadowOpacity, 0.28); assert.equal(d.shadowColor, '#1a2230');
   near(G.derive(G.normalize({ shPct: 100 }), ctx()).shadowOpacity, 0.56); near(G.derive(G.normalize({ shOpacity: 90, shPct: 100 }), ctx()).shadowOpacity, 0.9); assert.equal(G.normalize({ shColor: 'zz' }).shColor, '#1a2230');
 });
+test('canShowShadows (app): Wireframe luôn tắt dù cờ bật; style khác theo công tắc; cờ không mất khi đổi style', () => {
+  const on = G.normalize({ shadows: '1' }), off = G.normalize({ shadows: '0' });
+  assert.equal(G.canShowShadows(on, 'wire', true), false);
+  for (const s of ['hidden', 'shaded', 'consistent', 'textures', 'realistic']) { assert.equal(G.canShowShadows(on, s, true), true, s); assert.equal(G.canShowShadows(off, s, true), false, s); assert.equal(G.derive(on, ctx({ style: s })).castShadows, true, s + ' derive'); }
+  assert.equal(G.derive(on, ctx({ style: 'wire' })).castShadows, false); assert.equal(G.derive(on, ctx({ style: 'shaded' })).castShadows, true, 'quay lại style cũ: bóng hiện lại'); assert.equal(G.canShowShadows(on, 'shaded', false), false, 'view 2D: chưa có bóng');
+});

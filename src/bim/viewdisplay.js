@@ -14,13 +14,15 @@
       cropEnabled: !!d.cropEnabled, cropRegionVisible: !!d.cropRegionVisible, annotationCrop: !!d.annotationCrop, cropBox: d.cropBox || null,
       revealHidden: !!d.revealHidden, hiddenElementIds: (d.hiddenElementIds || []).slice(), hiddenCategories: (d.hiddenCategories || []).slice(),
       tempHideIsolate: { active: !!t.active && MODES.includes(t.mode), mode: MODES.includes(t.mode) ? t.mode : null, elementIds: (t.elementIds || []).slice(), categories: (t.categories || []).slice() },
-      graphicDisplay: { castShadows: !!g.castShadows, ambientShadows: !!g.ambientShadows, sketchyLines: !!g.sketchyLines, depthCueing: !!g.depthCueing, sun: Object.assign({ azimuth: 135, elevation: 45, intensity: 1 }, g.sun || {}), background: Object.assign({ type: 'none' }, g.background || {}) },
+      graphicDisplay: { shadowsEnabled: !!g.shadowsEnabled, castShadows: !!g.castShadows, ambientShadows: !!g.ambientShadows, sketchyLines: !!g.sketchyLines, depthCueing: !!g.depthCueing, sun: Object.assign({ azimuth: 135, elevation: 45, intensity: 1 }, g.sun || {}), background: Object.assign({ type: 'none' }, g.background || {}) },
       vgOverrides: Object.assign({}, d.vgOverrides || {})
     };
   }
   /* element: {id, category, phase?, demolishedPhase?, designOption?}; ctx: {phaseOk(el)->bool, optionOk(el)->bool} (tuỳ chọn) */
+  /* Bóng đổ: không bao giờ có ở Wireframe (dù cờ vẫn bật và vẫn được giữ trong state); các style khác cần công tắc shadowsEnabled hoặc castShadows / ambientShadows */
+  function canShowShadows(view) { const d = normalize(view && view.display ? view.display : view), g = d.graphicDisplay; return d.visualStyle !== 'wireframe' && !!(g.shadowsEnabled || g.castShadows || g.ambientShadows); }
   function evaluate(el, view, ctx) {
-    const d = normalize(view && view.display ? view.display : view), c = ctx || {}, res = { visible: true, isRevealGhost: false, halftone: false, opacity: 1, detailLevel: d.detailLevel, visualStyle: d.visualStyle, styleOverride: null };
+    const d = normalize(view && view.display ? view.display : view), c = ctx || {}, res = { visible: true, isRevealGhost: false, halftone: false, opacity: 1, detailLevel: d.detailLevel, visualStyle: d.visualStyle, styleOverride: null, canShowShadows: canShowShadows(d) };
     const hide = () => { res.visible = false; res.isRevealGhost = false; return res; };
     if ((c.phaseOk && !c.phaseOk(el)) || (c.optionOk && !c.optionOk(el))) return hide();
     const perm = d.hiddenElementIds.includes(el.id) || d.hiddenCategories.includes(el.category);
@@ -70,6 +72,6 @@
     textures: { faces: true, hiddenEdges: false, edges: true, lighting: false, colors: 'material', textures: true },
     realistic: { faces: true, hiddenEdges: false, edges: false, lighting: true, colors: 'material', textures: true }
   }[s] || null);
-  const api = { STYLES, DETAILS, MODES, normalize, evaluate, ops, detailSpec, styleSpec };
+  const api = { STYLES, DETAILS, MODES, normalize, canShowShadows, evaluate, ops, detailSpec, styleSpec };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).viewdisplay = api;
 })(typeof window !== 'undefined' ? window : globalThis);

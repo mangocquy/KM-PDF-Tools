@@ -41,3 +41,16 @@ test('Visual Style / Detail Level: đổi không đụng dữ liệu khác; giá
   for (const s of V.STYLES) assert.ok(V.styleSpec(s)); assert.equal(V.styleSpec('wireframe').faces, false); assert.equal(V.styleSpec('realistic').edges, false);
 });
 test('ops không đột biến view gốc (Undo/Redo an toàn)', () => { const v0 = base(), s = JSON.stringify(v0); V.ops.hideElements(v0, ['w1']); V.ops.setTemp(v0, 'hideElement', ['w1'], []); assert.equal(JSON.stringify(v0), s); });
+
+test('bóng đổ: Wireframe luôn không có bóng dù shadowsEnabled = true; style khác theo công tắc', () => {
+  const VD = require('../../src/bim/viewdisplay.js'), mk = (visualStyle, g) => ({ display: { visualStyle, graphicDisplay: g } });
+  assert.equal(VD.canShowShadows(mk('wireframe', { shadowsEnabled: true, castShadows: true, ambientShadows: true })), false);
+  for (const s of ['hiddenLine', 'shaded', 'consistentColors', 'textures', 'realistic']) { assert.equal(VD.canShowShadows(mk(s, { shadowsEnabled: true })), true, s + ' bật'); assert.equal(VD.canShowShadows(mk(s, { shadowsEnabled: false })), false, s + ' tắt'); assert.equal(VD.canShowShadows(mk(s, { castShadows: true })), true); assert.equal(VD.canShowShadows(mk(s, { ambientShadows: true })), true); }
+  assert.equal(VD.evaluate({}, mk('wireframe', { shadowsEnabled: true })).canShowShadows, false); assert.equal(VD.evaluate({}, mk('shaded', { shadowsEnabled: true })).canShowShadows, true);
+});
+test('bóng đổ: chuyển qua lại các style không làm mất cấu hình shadow, Undo/Redo giữ nguyên', () => {
+  const VD = require('../../src/bim/viewdisplay.js'); let v = VD.ops.setGraphic({ display: VD.normalize({}) }, { shadowsEnabled: true, castShadows: true, ambientShadows: true, sun: { azimuth: 200 } });
+  const keep = JSON.stringify(v.display.graphicDisplay), w = VD.ops.setVisualStyle(v, 'wireframe'), back = VD.ops.setVisualStyle(w, 'shaded');
+  assert.equal(JSON.stringify(w.display.graphicDisplay), keep); assert.equal(VD.canShowShadows(w), false); assert.equal(JSON.stringify(back.display.graphicDisplay), keep); assert.equal(VD.canShowShadows(back), true);
+  assert.equal(JSON.stringify(v.display.graphicDisplay), keep, 'bản gốc không bị sửa (Undo/Redo an toàn)');
+});

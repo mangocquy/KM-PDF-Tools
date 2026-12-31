@@ -1154,13 +1154,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       cropEnabled: !!d.cropEnabled, cropRegionVisible: !!d.cropRegionVisible, annotationCrop: !!d.annotationCrop, cropBox: d.cropBox || null,
       revealHidden: !!d.revealHidden, hiddenElementIds: (d.hiddenElementIds || []).slice(), hiddenCategories: (d.hiddenCategories || []).slice(),
       tempHideIsolate: { active: !!t.active && MODES.includes(t.mode), mode: MODES.includes(t.mode) ? t.mode : null, elementIds: (t.elementIds || []).slice(), categories: (t.categories || []).slice() },
-      graphicDisplay: { castShadows: !!g.castShadows, ambientShadows: !!g.ambientShadows, sketchyLines: !!g.sketchyLines, depthCueing: !!g.depthCueing, sun: Object.assign({ azimuth: 135, elevation: 45, intensity: 1 }, g.sun || {}), background: Object.assign({ type: 'none' }, g.background || {}) },
+      graphicDisplay: { shadowsEnabled: !!g.shadowsEnabled, castShadows: !!g.castShadows, ambientShadows: !!g.ambientShadows, sketchyLines: !!g.sketchyLines, depthCueing: !!g.depthCueing, sun: Object.assign({ azimuth: 135, elevation: 45, intensity: 1 }, g.sun || {}), background: Object.assign({ type: 'none' }, g.background || {}) },
       vgOverrides: Object.assign({}, d.vgOverrides || {})
     };
   }
   /* element: {id, category, phase?, demolishedPhase?, designOption?}; ctx: {phaseOk(el)->bool, optionOk(el)->bool} (tuỳ chọn) */
+  /* Bóng đổ: không bao giờ có ở Wireframe (dù cờ vẫn bật và vẫn được giữ trong state); các style khác cần công tắc shadowsEnabled hoặc castShadows / ambientShadows */
+  function canShowShadows(view) { const d = normalize(view && view.display ? view.display : view), g = d.graphicDisplay; return d.visualStyle !== 'wireframe' && !!(g.shadowsEnabled || g.castShadows || g.ambientShadows); }
   function evaluate(el, view, ctx) {
-    const d = normalize(view && view.display ? view.display : view), c = ctx || {}, res = { visible: true, isRevealGhost: false, halftone: false, opacity: 1, detailLevel: d.detailLevel, visualStyle: d.visualStyle, styleOverride: null };
+    const d = normalize(view && view.display ? view.display : view), c = ctx || {}, res = { visible: true, isRevealGhost: false, halftone: false, opacity: 1, detailLevel: d.detailLevel, visualStyle: d.visualStyle, styleOverride: null, canShowShadows: canShowShadows(d) };
     const hide = () => { res.visible = false; res.isRevealGhost = false; return res; };
     if ((c.phaseOk && !c.phaseOk(el)) || (c.optionOk && !c.optionOk(el))) return hide();
     const perm = d.hiddenElementIds.includes(el.id) || d.hiddenCategories.includes(el.category);
@@ -1210,7 +1212,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     textures: { faces: true, hiddenEdges: false, edges: true, lighting: false, colors: 'material', textures: true },
     realistic: { faces: true, hiddenEdges: false, edges: false, lighting: true, colors: 'material', textures: true }
   }[s] || null);
-  const api = { STYLES, DETAILS, MODES, normalize, evaluate, ops, detailSpec, styleSpec };
+  const api = { STYLES, DETAILS, MODES, normalize, canShowShadows, evaluate, ops, detailSpec, styleSpec };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).viewdisplay = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
@@ -1299,6 +1301,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* Có đổ bóng Mặt Trời không (Automatic cũ: chỉ Realistic) */
   const castOn = (g, style) => g.shadows === '1' || (g.shadows === 'auto' && style === 'realistic');
 
+  /* Bóng đổ có được vẽ không: Wireframe / view 2D không bao giờ; các style khác theo công tắc (Cast Shadows hoặc Ambient Shadows). Cờ vẫn được giữ trong view khi đổi style */
+  const canShowShadows = (g, style, is3d) => style !== 'wire' && is3d !== false && (castOn(g, style) || g.ambShadow);
+
   /* Hộp thoại → patch lưu vào view; chỉ khoá của GDO, đã kẹp giá trị */
   function patchFrom(f) {
     const n = normalize(f), p = {};
@@ -1334,7 +1339,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     return out;
   }
 
-  return { STYLES, SILHOUETTES, SCHEMES, BACKGROUNDS, RPC, SUN_PRESETS, DEFAULTS, KEYS, normalize, availability, castOn, patchFrom, derive };
+  return { STYLES, SILHOUETTES, SCHEMES, BACKGROUNDS, RPC, SUN_PRESETS, DEFAULTS, KEYS, normalize, availability, castOn, canShowShadows, patchFrom, derive };
 });
 </script>
 <script>/* BIM tool 3D - mô hình dữ liệu (đơn vị mm, mặt bằng x/y; không phụ thuộc giao diện nên chạy được trong node để test) */
@@ -5442,6 +5447,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     else { sun.target.position.set(0, 0, 0); sun.position.set(6, 12, 8); }
     sun.target.updateMatrixWorld();
   }
+  /* Consistent Colors: đèn chính đi theo camera (màu đồng nhất), nên bóng do một Mặt Trời riêng cường độ 0 tạo ra — chỉ hiện trên mặt hứng bóng, không đổi sắc độ các mặt */
+  let shSunL = null; function shadowSun() { if (!shSunL) { shSunL = new T.DirectionalLight(0xffffff, 0); shSunL.shadow.mapSize.set(2048, 2048); shSunL.shadow.bias = -0.0005; shSunL.shadow.normalBias = 0.03; scene.add(shSunL, shSunL.target); } return shSunL; }
   function ambientLights(on, c, r) {
     if (on && !ambSh) { ambSh = []; for (const [az, al, it] of [[0, 88, 0.16], [0, 55, 0.07], [90, 55, 0.07], [180, 55, 0.07], [270, 55, 0.07]]) { const l = new T.DirectionalLight(0xffffff, it); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; l.userData.def = [az, al]; scene.add(l, l.target); ambSh.push(l); } }
     if (!ambSh) return; const k = r * 3 + 10;
@@ -5454,7 +5461,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     scene.background = bgOf(d.bg);
     const shadows = d.castShadows, amb = d.ambientShadows, anyS = shadows || amb;
     hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : 0.85) * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : 0.85) * d.sunF : 0;
-    placeSun(); sun.castShadow = shadows; const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.6; sc.right = sc.top = r * 1.6; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
+    placeSun(); sun.castShadow = shadows && !headlight; { const l = shadowSun(); l.visible = headlight && shadows; l.castShadow = headlight && shadows; if (l.visible) { const al = g.sunAlt * Math.PI / 180, az = (g.sunAz + (g.sunRel ? camAz() : 0)) * Math.PI / 180, k = r * 3 + 10; l.target.position.copy(c); l.target.updateMatrixWorld(); l.position.set(c.x + Math.cos(al) * Math.sin(az) * k, c.y + Math.sin(al) * k, c.z - Math.cos(al) * Math.cos(az) * k); const q = l.shadow.camera; q.left = q.bottom = -r * 1.6; q.right = q.top = r * 1.6; q.near = 0.1; q.far = r * 8 + 30; q.updateProjectionMatrix(); } } const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.6; sc.right = sc.top = r * 1.6; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
     ambientLights(amb && is3, c, r);
     if (renderer) {
       renderer.shadowMap.enabled = anyS; renderer.shadowMap.type = T.PCFSoftShadowMap; if (sun.shadow.intensity !== undefined) sun.shadow.intensity = Math.max(0, Math.min(1, d.shadowF));
