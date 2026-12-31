@@ -589,3 +589,33 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #planSvg g.scp .scb{stroke:#10a010;stroke-width:1.8;stroke-dasharray:9 6}
 
 #vcb .vsb.on{background:#cad6ed;border-color:var(--accent)}
+/* Graphic Display Options (kiểu Revit) */
+#gdoModal .dlg.gdo{width:400px;min-width:0;max-height:92vh;display:flex;flex-direction:column;background:#f0f0f0;color:#222}
+#gdoModal .gdob{display:block;overflow:auto;padding:8px;flex:1;background:#f0f0f0}
+#gdoModal .gsec{border:1px solid #c9c9c9;margin-bottom:6px;background:#f0f0f0}
+#gdoModal .gsh{font-size:12px;font-weight:600;padding:2px 4px;cursor:pointer;user-select:none;background:#f0f0f0}
+#gdoModal .gsb{padding:3px 8px 6px}
+#gdoModal .gsec.shut .gsb{display:none}
+#gdoModal .gsec.off .gsh{color:#888}
+#gdoModal .gdrow{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:12px}
+#gdoModal .gdrow>label:first-child{width:128px;flex:none}
+#gdoModal .gdrow select,#gdoModal .gdrow .gbtn{flex:1;min-width:0}
+#gdoModal .gdrow input[type=range]{flex:1;min-width:0}
+#gdoModal .gnum{width:52px;flex:none;text-align:right}
+#gdoModal .gck{display:flex;align-items:center;gap:6px;font-size:12px;margin:3px 0;white-space:nowrap}
+#gdoModal .off,#gdoModal .off *{color:#8a8a8a}
+#gdoModal .gbtn{background:#d6e7f7;border:1px solid #4c8ed6;border-radius:3px;padding:3px 6px;font-size:12px}
+#gdoModal .gbtn:disabled{background:#e4e4e4;border-color:#c4c4c4;color:#8a8a8a}
+#gdoModal .gcap{font-size:12px;margin-top:4px}
+#gdoModal .gdual{display:flex;align-items:center;gap:6px;margin:2px 0}
+#gdoModal .gdr{position:relative;flex:1;height:22px}
+#gdoModal .gdr input[type=range]{position:absolute;left:0;right:0;top:3px;width:100%;margin:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+#gdoModal .gdr input[type=range]::-webkit-slider-thumb{pointer-events:auto}
+#gdoModal .gdr input[type=range]::-moz-range-thumb{pointer-events:auto}
+#gdoModal .gdr input[type=range]::-webkit-slider-runnable-track{height:4px;background:transparent}
+#gdoModal .gdt{position:absolute;top:9px;height:4px;background:#8fb4de;border-radius:2px}
+#gdoModal .gdr:before{content:"";position:absolute;left:0;right:0;top:9px;height:4px;background:#d4d4d4;border-radius:2px}
+#gdoModal .gnf{display:flex;justify-content:space-between;font-size:11px;color:#555;margin:0 56px 2px 56px}
+#gdoModal .gfoot{padding:6px 10px;border-top:1px solid #c9c9c9;background:#f0f0f0;display:flex;flex-direction:column;gap:6px;align-items:flex-start;font-size:12px}
+#gdoModal .df{background:#f0f0f0}
+#gdoModal input:disabled,#gdoModal select:disabled{opacity:.55}

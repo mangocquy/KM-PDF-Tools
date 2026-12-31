@@ -109,6 +109,11 @@
   scene.add(gridGroup);
   const wallsGroup = new T.Group(), ghostGroup = new T.Group(), gridsGroup = new T.Group(), knifeGroup = new T.Group(), scopeGroup = new T.Group(); scene.add(wallsGroup, ghostGroup, gridsGroup, knifeGroup); const scopeScene = new T.Scene(); scopeScene.add(scopeGroup); const levelGroup = new T.Group(); scene.add(levelGroup);
   const V = { tx: 0, ty: 0, tz: 0, yaw: -0.65, pitch: 0.55, dist: 16, half: 7 };
+  /* Graphic Display Options (kiểu Revit): logic thuần ở bim/gdo.js; ở đây chỉ đổi tham số đã suy ra thành đối tượng three.js */
+  const GD = window.KMBim.gdo; let gdoMemo = null, gdoLast = null, sceneR = 10;
+  const camAz = () => 180 - V.yaw * 180 / Math.PI; /* góc phương vị của camera theo cùng quy ước với Mặt Trời (0 = phía Bắc) */
+  const gdoG = () => { if (!gdoMemo) gdoMemo = GD.normalize(doc.viewProp(vkey())); return gdoMemo; };
+  const gdoD = () => GD.derive(gdoG(), { style: styleOf(), is3d: S.view === '3d', dist: V.dist, radius: sceneR, camYaw: camAz(), dpr: window.devicePixelRatio || 1, hasLights: false });
   const VIEWS = new Proxy({ '3d': '{3D}', plan: 'Plan', front: 'Front elevation', right: 'Right elevation', back: 'Rear elevation', left: 'Left elevation', bottom: 'Bottom' }, { get: (t, k) => (k === '3d' && doc && doc.viewProps && doc.viewProps['3d'] && doc.viewProps['3d'].name ? doc.viewProps['3d'].name : k in t ? t[k] : /^sec:/.test(k) ? (doc.section(+k.slice(4)) || {}).name : /^sheet:/.test(k) ? (doc.sheet(+k.slice(6)) || {}).name : /^sch:/.test(k) ? (doc.schedule(+k.slice(4)) || {}).name : undefined) });
   const ODIR = { plan: [[0, 100, 0], [0, 0, -1]], front: [[0, 0, 100], [0, 1, 0]], back: [[0, 0, -100], [0, 1, 0]], right: [[100, 0, 0], [0, 1, 0]], left: [[-100, 0, 0], [0, 1, 0]], bottom: [[0, -100, 0], [0, 0, -1]] };
   let dirty = true; const redraw = () => { dirty = true; };
@@ -139,7 +144,7 @@
       ortho.position.set(V.tx + off[0], V.ty + off[1], V.tz + off[2]); ortho.lookAt(V.tx, V.ty, V.tz); ortho.updateProjectionMatrix(); ortho.updateMatrixWorld(); cam = ortho;
     }
   }
-  function resize() { if (!renderer) return; const [w, h] = size(); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); redraw(); }
+  function resize() { if (!renderer) return; const [w, h] = size(); renderer.setPixelRatio(gdoLast ? gdoLast.pixelRatio : Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); redraw(); }
   function applyCropClip() { /* vùng cắt view: GL (lưới, nền) cũng bị cắt theo khung */
     let pl = [];
     if (S.view === 'plan') { const cr = doc.crop(S.planLevel); if (cr.on) { const r = doc.cropRect(S.planLevel); pl = [new T.Plane(new T.Vector3(1, 0, 0), -r[0] * MM), new T.Plane(new T.Vector3(-1, 0, 0), r[2] * MM), new T.Plane(new T.Vector3(0, 0, -1), -r[1] * MM), new T.Plane(new T.Vector3(0, 0, 1), r[3] * MM)]; } }
@@ -180,7 +185,7 @@
     const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); };
     canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
-  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); thickEdges3d(); updateHalo(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
+  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; gdoMemo = null; smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); else if (gdoLast && gdoLast.sunRelActive) placeSun(); silUniforms(); applyCropClip(); thickEdges3d(); updateHalo(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
     if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
     silUpdate(); renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
   new ResizeObserver(resize).observe(vp);
@@ -399,28 +404,71 @@
   let haloLast = '';
   /* 3D: nút Line Weights bật (S.thin = false) → nét cạnh dày ~2 px (vẽ thêm 2 bản dịch ≤1 px theo màn hình; Thin Lines → 1 px như cũ) */
   function thickEdges3d() {
-    const vp = doc.viewProp(vkey()), thick = S.view === '3d' && !S.thin, sk = S.view === '3d' && !!vp.sketchy, on = thick || sk, [, h] = size(); if (!on && !wallsGroup.userData.thk) { applyFog(vp); return; } wallsGroup.userData.thk = on;
-    const wpp = 2 * V.dist * Math.tan((persp.fov * Math.PI / 180) / 2) / Math.max(1, h), b = camBasis(), amt = (+vp.sketchAmt || 2) * wpp; let n = 0;
+    const d = gdoD(), thick = S.view === '3d' && !S.thin, sk = d.sketch.on, on = thick || sk, [, h] = size(); if (!on && !wallsGroup.userData.thk) { applyFog(d); return; } wallsGroup.userData.thk = on;
+    const wpp = 2 * V.dist * Math.tan((persp.fov * Math.PI / 180) / 2) / Math.max(1, h), b = camBasis(), amt = d.sketch.jitterPx * wpp, ext = d.sketch.extPx * wpp; let n = 0;
     for (const c of wallsGroup.children.slice()) {
       if (!c.isLineSegments || c.userData.clone || (!c.userData.ekey && c.userData.wid === undefined)) continue; n++;
       if (!c.userData.cl) { if (!on) continue; c.userData.cl = [0, 1, 2, 3].map(() => { const q = new T.LineSegments(c.geometry, c.material); q.userData.clone = 1; q.raycast = () => {}; wallsGroup.add(q); return q; }); }
       const j = (k) => (((n * 7919 + k * 104729) % 1000) / 1000 - 0.5) * 2; /* lệch giả ngẫu nhiên cố định theo từng đối tượng */
       c.userData.cl.forEach((q, i) => {
         q.visible = c.visible && (i < 2 ? thick : sk); q.rotation.copy(c.rotation); q.scale.copy(c.scale); q.position.copy(c.position);
-        if (i < 2) q.position.addScaledVector(i ? b.u : b.r, wpp * 0.9); else q.position.addScaledVector(b.r, j(i) * amt).addScaledVector(b.u, j(i + 5) * amt);
+        if (i < 2) q.position.addScaledVector(i ? b.u : b.r, wpp * 0.9); else { if (sk) q.geometry = sketchGeo(c, ext); q.position.addScaledVector(b.r, j(i) * amt).addScaledVector(b.u, j(i + 5) * amt); }
       });
     }
-    applyFog(vp);
+    applyFog(d);
   }
-  /* Depth Cueing: làm mờ dần theo khoảng cách tới camera (3D) */
-  function applyFog(vp) {
-    const want = S.view === '3d' && !!vp.depthCue; if (!want) { if (scene.fog) { scene.fog = null; } return; }
-    const col = scene.background && scene.background.isColor ? scene.background : new T.Color(0xffffff), d = V.dist, n = d * ((vp.depthNear !== undefined ? vp.depthNear : 80) / 100), f = d * ((vp.depthFar !== undefined ? vp.depthFar : 220) / 100);
-    if (!scene.fog || !scene.fog.isFog) scene.fog = new T.Fog(col, n, f); scene.fog.color.copy(col); scene.fog.near = n; scene.fog.far = Math.max(n + 0.1, f);
+  /* Sketchy Lines · Extension: mỗi đoạn thẳng được kéo dài quá hai đầu một đoạn ngẫu nhiên cố định (≈ 0,4–1,3 × Extension px) */
+  const hash01 = (k) => ((Math.imul(k + 1, 2654435761) >>> 0) % 1000) / 1000;
+  function sketchGeo(c, e) {
+    const src = c.geometry, sc = Math.max(1e-6, Math.abs(c.scale.x)), eo = e / sc; if (eo < 1e-7 || src.index || !src.attributes.position) return src;
+    const u = c.userData, cur = u.skg; if (cur && cur.src === src && Math.abs(cur.e - eo) <= cur.e * 0.2) return cur.geo;
+    const P = src.attributes.position.array, n = P.length / 3, out = new Float32Array(P.length);
+    for (let i = 0; i + 1 < n; i += 2) {
+      const o = i * 3, dx = P[o + 3] - P[o], dy = P[o + 4] - P[o + 1], dz = P[o + 5] - P[o + 2], L = Math.hypot(dx, dy, dz) || 1, e1 = eo * (0.4 + 0.9 * hash01(i)) / L, e2 = eo * (0.4 + 0.9 * hash01(i + 7777)) / L;
+      out[o] = P[o] - dx * e1; out[o + 1] = P[o + 1] - dy * e1; out[o + 2] = P[o + 2] - dz * e1; out[o + 3] = P[o + 3] + dx * e2; out[o + 4] = P[o + 4] + dy * e2; out[o + 5] = P[o + 5] + dz * e2;
+    }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(out, 3)); if (cur && cur.geo !== src) cur.geo.dispose(); u.skg = { src, e: eo, geo }; return geo;
   }
+  /* Depth Cueing: sương mù cùng màu nền, bắt đầu / kết thúc theo % chiều sâu mô hình trước camera; Fade Limit = mức nét còn lại ở xa nhất */
+  function applyFog(d) {
+    const f = d.fog; if (!f.on) { if (scene.fog) scene.fog = null; return; }
+    const col = new T.Color(d.fogColor); if (!scene.fog || !scene.fog.isFog) scene.fog = new T.Fog(col, f.near, f.far); scene.fog.color.copy(col); scene.fog.near = f.near; scene.fog.far = f.far;
+  }
+  /* Silhouettes: viền đen ngoài cùng của vật thể (khối vỏ đảo mặt, đẩy ra theo pháp tuyến đã làm mượt, độ dày cố định theo pixel) */
+  let silMat = null;
+  function silShader() {
+    if (silMat) return silMat;
+    silMat = new T.ShaderMaterial({ side: T.BackSide, uniforms: { uPx: { value: 1 }, uVp: { value: new T.Vector2(1, 1) }, uCol: { value: new T.Color(0x000000) } },
+      vertexShader: 'attribute vec3 snorm; uniform float uPx; uniform vec2 uVp; void main(){ vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vec2 nn = (projectionMatrix * vec4(normalize(normalMatrix * snorm), 0.0)).xy; float L = length(nn); if (L > 1e-6) nn /= L; p.xy += nn * uPx * 2.0 / uVp * p.w; gl_Position = p; }',
+      fragmentShader: 'uniform vec3 uCol; void main(){ gl_FragColor = vec4(uCol, 1.0); }' });
+    return silMat;
+  }
+  function smoothNormals(geo) {
+    if (geo.userData.snorm) return geo.userData.snorm; const P = geo.attributes.position, N = geo.attributes.normal; if (!P || !N) return null;
+    const mp = new Map(), key = (i) => Math.round(P.getX(i) * 1e4) + ',' + Math.round(P.getY(i) * 1e4) + ',' + Math.round(P.getZ(i) * 1e4);
+    for (let i = 0; i < P.count; i++) { const k = key(i); let a = mp.get(k); if (!a) { a = [0, 0, 0]; mp.set(k, a); } a[0] += N.getX(i); a[1] += N.getY(i); a[2] += N.getZ(i); }
+    const out = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { const a = mp.get(key(i)), L = Math.hypot(a[0], a[1], a[2]) || 1; out[i * 3] = a[0] / L; out[i * 3 + 1] = a[1] / L; out[i * 3 + 2] = a[2] / L; }
+    const at = new T.BufferAttribute(out, 3); geo.userData.snorm = at; return at;
+  }
+  function applySilhouettes() {
+    const d = gdoLast; if (!d || d.silPx <= 0 || S.view !== '3d') return;
+    for (const c of wallsGroup.children.slice()) {
+      if (!c.isMesh || !c.geometry || c.userData.sil || c.userData.clone || !c.material || c.material.colorWrite === false || c.material.transparent) continue; /* vật thể trong suốt: không viền (vỏ đen sẽ lộ qua mặt kính) */
+      const sn = smoothNormals(c.geometry); if (!sn) continue; c.geometry.setAttribute('snorm', sn);
+      const hl = new T.Mesh(c.geometry, silShader()); hl.userData.sil = 1; hl.raycast = () => {}; hl.castShadow = false; hl.receiveShadow = false; c.add(hl);
+    }
+  }
+  function silUniforms() { if (!silMat) return; const [w, h] = size(); silMat.uniforms.uVp.value.set(w, h); silMat.uniforms.uPx.value = gdoLast ? gdoLast.silPx : 0; }
   function updateHalo() {
     const [w, h] = size(); let d = ''; const A = new T.Vector3(), B = new T.Vector3(), pr = (v) => { v.project(cam); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
-    const run = (c, lvl) => { if (!c.geometry || !c.geometry.attributes.position) return; c.updateMatrixWorld(true); const pos = c.geometry.attributes.position, step = c.isLineSegments ? 2 : 1, n = pos.count; for (let i = 0; i + 1 < n; i += step) { A.fromBufferAttribute(pos, i).applyMatrix4(c.matrixWorld); B.fromBufferAttribute(pos, i + 1).applyMatrix4(c.matrixWorld); const p = pr(A), q = pr(B); if (p && q) d += 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + 'L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1); } };
+    /* 3D: halo chỉ vẽ phần cạnh nhìn thấy (cạnh nằm sau mặt tường / khối khác bị che thì không vẽ): bắn tia từ camera tới 6 điểm giữa của mỗi đoạn */
+    const rc = new T.Raycaster(), dir = new T.Vector3(), O = new T.Vector3(), M = new T.Vector3(), C0 = new T.Vector3(), C1 = new T.Vector3(); let occ = null, budget = 500;
+    const occluders = () => occ || (occ = wallsGroup.children.filter((o) => o.isMesh && o.visible && o.material && !o.material.transparent && o.material.colorWrite !== false));
+    const seen = (P) => { let tP; if (cam.isOrthographicCamera) { cam.getWorldDirection(dir); O.copy(P).addScaledVector(dir, -20); tP = 20; } else { O.copy(cam.position); dir.copy(P).sub(O); tP = dir.length(); dir.divideScalar(tP || 1); } rc.set(O, dir); rc.near = 0; rc.far = Math.max(0, tP - (0.012 + tP * 0.0005)); return rc.intersectObjects(occluders(), false).length === 0; };
+    const seg = (P, Q) => { const p = pr(P.clone()), q = pr(Q.clone()); if (p && q) d += 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + 'L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1); };
+    const run = (c, lvl) => { if (!c.geometry || !c.geometry.attributes.position) return; c.updateMatrixWorld(true); const pos = c.geometry.attributes.position, step = c.isLineSegments ? 2 : 1, n = pos.count, chk = c.isLineSegments && c.parent === wallsGroup && S.view === '3d'; for (let i = 0; i + 1 < n; i += step) { A.fromBufferAttribute(pos, i).applyMatrix4(c.matrixWorld); B.fromBufferAttribute(pos, i + 1).applyMatrix4(c.matrixWorld);
+      if (chk && budget-- > 0) { const K = 16; let st = -1; for (let k = 0; k <= K; k++) { const ok = k < K && seen(M.lerpVectors(A, B, (k + 0.25) / K)) && seen(M.lerpVectors(A, B, (k + 0.75) / K)); if (ok && st < 0) st = k; if (!ok && st >= 0) { if (k - st >= 2 || (st === 0 && k === K)) seg(C0.lerpVectors(A, B, st / K), C1.lerpVectors(A, B, k / K)); st = -1; } /* mảnh ngắn hơn 1/8 đoạn chỉ là đầu mút lọt qua khe: bỏ */ } continue; }
+      const p = pr(A), q = pr(B); if (p && q) d += 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + 'L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1); } };
     let hv = '', on = '';
     if (!isVec()) for (const [g, skip] of [[wallsGroup, S.view === 'plan'], [gridsGroup, false], [scopeGroup, false]]) { if (skip) continue; for (const c of g.children) { if (!c.userData.hl) continue; d = ''; run(c); if (c.userData.hl === 2) hv += d; else on += d; } }
     let sl = ''; if (!isVec() && S.view === '3d') for (const c of scopeGroup.children) if (c.userData.scopeLn) { d = ''; run(c); sl += d; }
@@ -1090,7 +1138,7 @@
   const VSTYLES = [['wire', 'Wireframe'], ['hidden', 'Hidden Line'], ['shaded', 'Shaded'], ['consistent', 'Consistent Colors'], ['textures', 'Textures'], ['realistic', 'Realistic']];
   const vsName = () => (VSTYLES.find((x) => x[0] === styleOf()) || VSTYLES[1])[1];
   const isShd = () => { const t = styleOf(); return t === 'shaded' || t === 'textures' || t === 'realistic'; }; /* các kiểu có tô màu vật liệu */
-  const edgesOn = () => { const t = styleOf(); if (t === 'wire' || S.view !== '3d') return true; return t === 'realistic' ? false : S.showEdges; }; /* Wireframe: luôn hiện cạnh thật · Realistic: không vẽ cạnh */
+  const edgesOn = () => { const t = styleOf(); if (t === 'wire' || t === 'hidden' || S.view !== '3d') return true; const ve = doc.viewProp(vkey()).edges; if (ve !== undefined) return !!ve; return t === 'realistic' ? false : S.showEdges; }; /* Wireframe: luôn hiện cạnh thật · Realistic: không vẽ cạnh */
   const VSI = { wire: '<path d="M3 6l5-3 5 3v5l-5 3-5-3zM3 6l5 3 5-3M8 9v5" fill="none" stroke="#333" stroke-width="1"/>', hidden: '<path d="M3 6l5-3 5 3v5l-5 3-5-3zM3 6l5 3 5-3M8 9v5" fill="#fff" stroke="#333" stroke-width="1"/>', shaded: '<path d="M3 6l5-3 5 3-5 3z" fill="#9cc5ef"/><path d="M3 6l5 3v5l-5-3z" fill="#4f8fd6"/><path d="M13 6l-5 3v5l5-3z" fill="#2e6db4"/><path d="M3 6l5-3 5 3v5l-5 3-5-3zM3 6l5 3 5-3M8 9v5" fill="none" stroke="#1f3b66" stroke-width=".8"/>', consistent: '<path d="M3 6l5-3 5 3-5 3z" fill="#5a9ae0"/><path d="M3 6l5 3v5l-5-3z" fill="#5a9ae0"/><path d="M13 6l-5 3v5l5-3z" fill="#5a9ae0"/><path d="M3 6l5-3 5 3v5l-5 3-5-3zM3 6l5 3 5-3M8 9v5" fill="none" stroke="#fff" stroke-width=".8"/>', textures: '<path d="M3 6l5-3 5 3-5 3z" fill="#d9b48a"/><path d="M3 6l5 3v5l-5-3z" fill="#b5835a"/><path d="M13 6l-5 3v5l5-3z" fill="#9a6a44"/><path d="M5.5 7.5l5-3M4 8l3 1.8M4 10l3 1.8M12 8l-3 1.8M12 10l-3 1.8" stroke="#7a5230" stroke-width=".6" fill="none"/>', realistic: '<path d="M3 6l5-3 5 3-5 3z" fill="#e9c9a6"/><path d="M3 6l5 3v5l-5-3z" fill="#b9603a"/><path d="M13 6l-5 3v5l5-3z" fill="#7d3f25"/><path d="M5 5.2l3-1.4" stroke="#fff" stroke-width="1.2" opacity=".85"/><ellipse cx="8" cy="14.6" rx="5" ry="1" fill="#000" opacity=".18"/>' };
   const vsIco = (k) => '<svg viewBox="0 0 16 16" width="16" height="16">' + VSI[k] + '</svg>';
   /* textures thủ tục cho vật liệu (gạch, gỗ, đá, bê tông, gạch men, kim loại, vữa) */
@@ -1121,23 +1169,57 @@
   let skyTx = null;
   function skyTex() { if (skyTx) return skyTx; const cv = document.createElement('canvas'); cv.width = 2; cv.height = 256; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#6f9ee0'); gr.addColorStop(0.55, '#b9d4f2'); gr.addColorStop(1, '#eef3f8'); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); skyTx = new T.CanvasTexture(cv); if (T.SRGBColorSpace) skyTx.colorSpace = T.SRGBColorSpace; return skyTx; }
   const groundSh = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShadowMaterial({ opacity: 0.3 })); groundSh.rotation.x = -Math.PI / 2; groundSh.visible = false; groundSh.renderOrder = -1; scene.add(groundSh); scene.add(sun.target); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
-  let headlight = false;
-  function applyLighting() {
-    const st = styleOf(), vp = doc.viewProp(vkey()), is3 = S.view === '3d';
-    let bg = vp.bg || 'auto'; if (bg === 'auto') bg = (is3 && st === 'realistic') ? 'sky' : 'white';
-    scene.background = bg === 'sky' ? skyTex() : new T.Color(bg === 'gray' ? 0xc9ced6 : 0xffffff);
-    const shadows = is3 && st !== 'wire' && st !== 'hidden' && (vp.shadows === '1' || ((vp.shadows === undefined || vp.shadows === 'auto') && st === 'realistic'));
-    headlight = is3 && st === 'consistent';
-    hemi.intensity = headlight ? 0.8 : st === 'realistic' ? 0.7 : 0.85; sun.intensity = headlight ? 0.55 : st === 'realistic' ? 1.05 : 0.85;
-    const bb = new T.Box3().setFromObject(wallsGroup), ok = !bb.isEmpty(), c = ok ? bb.getCenter(new T.Vector3()) : new T.Vector3(), r = ok ? Math.max(3, bb.getBoundingSphere(new T.Sphere()).radius) : 10;
-    const custom = vp.sunAz !== undefined || vp.sunAlt !== undefined || shadows;
+  /* ----- Background: None / Sky / Gradient / Solid Color / Image ----- */
+  const bgTexCache = new Map(); let bgImgSrc = '', bgImgTex = null;
+  const hexMix = (a, b, t) => { const A = new T.Color(a), B = new T.Color(b); return '#' + A.lerp(B, t).getHexString(); };
+  function gradTex(stops) { const key = stops.join(); if (bgTexCache.has(key)) return bgTexCache.get(key); const cv = document.createElement('canvas'); cv.width = 2; cv.height = 256; const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256); stops.forEach((c, i) => gr.addColorStop(i / (stops.length - 1), c)); g.fillStyle = gr; g.fillRect(0, 0, 2, 256); const tx = new T.CanvasTexture(cv); if (T.SRGBColorSpace) tx.colorSpace = T.SRGBColorSpace; bgTexCache.set(key, tx); return tx; }
+  /* ảnh nền: "Cover" lấp đầy khung (cắt phần thừa), "Stretch" kéo giãn */
+  function fitBgImage() {
+    if (!bgImgTex || !bgImgTex.image || !gdoLast) return; const im = bgImgTex.image, iw = im.naturalWidth || im.width || 1, ih = im.naturalHeight || im.height || 1, [w, h] = size(), ar = (w / h) / (iw / ih);
+    if (gdoLast.bg.fit === 'cover') { if (ar > 1) { bgImgTex.repeat.set(1, 1 / ar); bgImgTex.offset.set(0, (1 - 1 / ar) / 2); } else { bgImgTex.repeat.set(ar, 1); bgImgTex.offset.set((1 - ar) / 2, 0); } } else { bgImgTex.repeat.set(1, 1); bgImgTex.offset.set(0, 0); }
+    bgImgTex.needsUpdate = true;
+  }
+  function bgOf(b) {
+    if (b.type === 'sky') return gradTex([b.top, hexMix(b.top, b.hor, 0.6), b.hor]);
+    if (b.type === 'gradient') return gradTex([b.top, b.hor, b.gnd]);
+    if (b.type === 'solid') return new T.Color(b.solid);
+    if (b.type === 'image' && b.img) {
+      if (bgImgSrc !== b.img) { bgImgSrc = b.img; const im = new Image(); const tx = new T.Texture(im); if (T.SRGBColorSpace) tx.colorSpace = T.SRGBColorSpace; tx.wrapS = tx.wrapT = T.ClampToEdgeWrapping; bgImgTex = tx; im.onload = () => { tx.needsUpdate = true; fitBgImage(); redraw(); }; im.src = b.img; }
+      fitBgImage(); return bgImgTex;
+    }
+    return new T.Color(0xffffff);
+  }
+  /* ----- Mặt Trời + Ambient Shadows (xấp xỉ: 5 đèn "bầu trời" mờ có bóng, đỉnh đầu + 4 hướng xiên) ----- */
+  let headlight = false, ambSh = null; const sceneC = new T.Vector3();
+  function placeSun() {
+    const d = gdoLast; if (!d) return;
     if (headlight) { sun.target.position.set(0, 0, 0); sun.position.copy(cam.position); }
-    else if (custom) { const az = (vp.sunAz !== undefined ? +vp.sunAz : 135) * Math.PI / 180, al = (vp.sunAlt !== undefined ? +vp.sunAlt : 50) * Math.PI / 180; sun.target.position.copy(c); sun.position.set(c.x + Math.cos(al) * Math.sin(az) * (r * 3 + 10), c.y + Math.sin(al) * (r * 3 + 10), c.z - Math.cos(al) * Math.cos(az) * (r * 3 + 10)); }
+    else if (d.sunCustom) { const g = gdoG(), az = (g.sunAz + (g.sunRel ? camAz() : 0)) * Math.PI / 180, al = g.sunAlt * Math.PI / 180, k = sceneR * 3 + 10; sun.target.position.copy(sceneC); sun.position.set(sceneC.x + Math.cos(al) * Math.sin(az) * k, sceneC.y + Math.sin(al) * k, sceneC.z - Math.cos(al) * Math.cos(az) * k); }
     else { sun.target.position.set(0, 0, 0); sun.position.set(6, 12, 8); }
-    sun.target.updateMatrixWorld(); sun.castShadow = shadows; const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.25; sc.right = sc.top = r * 1.25; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
-    if (renderer) { renderer.shadowMap.enabled = shadows; renderer.shadowMap.type = T.PCFSoftShadowMap; }
-    groundSh.visible = shadows; groundSh.position.set(c.x, -0.006, c.z); groundSh.scale.set(r * 8 + 40, r * 8 + 40, 1);
-    wallsGroup.traverse((o) => { if (o.isMesh) { o.castShadow = shadows; o.receiveShadow = shadows; } });
+    sun.target.updateMatrixWorld();
+  }
+  function ambientLights(on, c, r) {
+    if (on && !ambSh) { ambSh = []; for (const [az, al, it] of [[0, 88, 0.16], [0, 55, 0.07], [90, 55, 0.07], [180, 55, 0.07], [270, 55, 0.07]]) { const l = new T.DirectionalLight(0xffffff, it); l.castShadow = true; l.shadow.mapSize.set(1024, 1024); l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; l.userData.def = [az, al]; scene.add(l, l.target); ambSh.push(l); } }
+    if (!ambSh) return; const k = r * 3 + 10;
+    for (const l of ambSh) { l.visible = on; if (!on) continue; const [az, al] = l.userData.def, a = az * Math.PI / 180, e = al * Math.PI / 180; l.target.position.copy(c); l.target.updateMatrixWorld(); l.position.set(c.x + Math.cos(e) * Math.sin(a) * k, c.y + Math.sin(e) * k, c.z - Math.cos(e) * Math.cos(a) * k); const sc = l.shadow.camera; sc.left = sc.bottom = -r * 1.25; sc.right = sc.top = r * 1.25; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix(); }
+  }
+  function applyLighting() {
+    gdoMemo = null; const st = styleOf(), is3 = S.view === '3d', raw = doc.viewProp(vkey()), g = gdoG();
+    const bb = new T.Box3().setFromObject(wallsGroup), ok = !bb.isEmpty(), c = ok ? bb.getCenter(new T.Vector3()) : new T.Vector3(), r = ok ? Math.max(3, bb.getBoundingSphere(new T.Sphere()).radius) : 10; sceneR = r; sceneC.copy(c);
+    const d = gdoD(); d.sunCustom = raw.sunAz !== undefined || raw.sunAlt !== undefined || d.castShadows || g.sunRel || d.ambientShadows; headlight = is3 && st === 'consistent'; d.sunRelActive = !!(g.sunRel && d.sunCustom && !headlight); gdoLast = d;
+    scene.background = bgOf(d.bg);
+    const shadows = d.castShadows, amb = d.ambientShadows, anyS = shadows || amb;
+    hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : 0.85) * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : 0.85) * d.sunF : 0;
+    placeSun(); sun.castShadow = shadows; const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.25; sc.right = sc.top = r * 1.25; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
+    ambientLights(amb && is3, c, r);
+    if (renderer) {
+      renderer.shadowMap.enabled = anyS; renderer.shadowMap.type = T.PCFSoftShadowMap; if (sun.shadow.intensity !== undefined) sun.shadow.intensity = Math.max(0, Math.min(1, d.shadowF));
+      renderer.toneMapping = d.manualExposure ? T.LinearToneMapping : T.NoToneMapping; renderer.toneMappingExposure = d.exposure;
+      if (renderer.getPixelRatio() !== d.pixelRatio) { renderer.setPixelRatio(d.pixelRatio); const [w, h] = size(); renderer.setSize(w, h, false); }
+    }
+    canvas.style.filter = d.cssFilter;
+    groundSh.material.opacity = Math.max(0, Math.min(0.9, 0.3 * d.shadowF)); groundSh.visible = anyS; groundSh.position.set(c.x, -0.006, c.z); groundSh.scale.set(r * 8 + 40, r * 8 + 40, 1);
+    wallsGroup.traverse((o) => { if (o.isMesh && !o.userData.sil) { o.castShadow = anyS; o.receiveShadow = anyS; } });
   }
   const styleOf = () => (S.wire ? 'wire' : (doc.viewProp(vkey()).style || (S.view === '3d' ? 'shaded' : 'hidden')));
   const edgeBase = () => { if (S.bw) return 0x000000; const s = styleOf(); return s === 'shaded' || s === 'consistent' ? 0x1b1f27 : 0x2a303b; };
@@ -1167,7 +1249,7 @@
       const nm = curMat || matOfColor(color), tt = nm ? matTex(nm, doc.matShade(nm, color)) : null, gl = nm ? doc.matGloss(nm) : 0.3, mt = tt && tt.kind === 'metal' ? 0.55 * gl : 0;
       m = new T.MeshStandardMaterial({ color: tt ? 0xffffff : bwCol(color), map: tt ? tt.tx : null, roughness: st === 'realistic' ? 1 - 0.75 * gl : 0.9, metalness: st === 'realistic' ? mt : 0 });
     } else m = (st === 'hidden' || S.bw) ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: bwCol(color), roughness: 0.92, metalness: 0 });
-    const tp = +doc.viewProp(vkey()).transp || 0; if (tp > 0 && st !== 'hidden' && !S.bw) { m.transparent = true; m.opacity = 1 - Math.min(90, tp) / 100; m.depthWrite = false; }
+    { const op = gdoD().opacity; if (op < 1) { m.transparent = true; m.opacity = op; m.depthWrite = false; } }
     m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
   }
   /* mỗi khối: một mesh (để chọn / che nét khuất) + các cạnh; mud / eud: userData của mesh và của cạnh */
@@ -1307,7 +1389,7 @@
   }
   function rebuild() { rebuild0(); runHK('rebuild'); }
   function rebuild0() {
-    doc.syncFloors(); joinVolCache = new Map(); slabCache = new Map();
+    gdoMemo = null; doc.syncFloors(); joinVolCache = new Map(); slabCache = new Map();
     disposeGroup(wallsGroup);
     if (vis('walls')) for (const w of doc.walls.filter(ph)) {
       const g = doc.group(w.grp), on = S.sel.includes(w.id), pm = w.parts ? (doc.viewProp('3d').partsVis || 'orig') : 'orig';
@@ -1347,7 +1429,7 @@
       const m = addSolid(poly, g.z0, g.z1, o.color || (o.kind === 'door' ? '#8a6a4a' : '#8fb8d8'), { key: k }, { ekey: k }, esOn(k)); if (o.kind === 'window' && m.material.color && isShd()) { m.material.transparent = true; m.material.opacity = o.glaze === undefined ? 0.5 : o.glaze; m.material.depthWrite = false; }
     }
     markRevealGhosts();
-    curMat = null; rebuildLevelPlanes(); gridGroup.visible = S.showGrid; wallsGroup.visible = S.view !== 'plan'; rebuildGrids(); applyLighting(); applyHover(); redraw(); if (isVec()) vecRender(false);
+    curMat = null; rebuildLevelPlanes(); gridGroup.visible = S.showGrid; wallsGroup.visible = S.view !== 'plan'; rebuildGrids(); applyLighting(); applySilhouettes(); applyHover(); redraw(); if (isVec()) vecRender(false);
   }
   function ghostSegs(list, lines) {
     disposeGroup(ghostGroup);
@@ -3629,26 +3711,70 @@
     if (v === 'wire') { S.wire = true; rebuild(); syncTools(); redraw(); renderAll(); return; }
     S.wire = false; commit(() => doc.setViewProp(vkey(), { style: v }));
   }
+  /* ===== Graphic Display Options (bố cục và hành vi như Revit; logic ở bim/gdo.js) ===== */
   function openGDO() {
-    const vp = doc.viewProp(vkey());
-    askForm('Graphic Display Options', [
-      { k: 'style', label: 'Model display style', type: 'select', options: VSTYLES, value: S.wire ? 'wire' : styleOf() },
-      { k: 'edges', label: 'Show edges', type: 'select', options: [['1', 'Yes'], ['0', 'No']], value: S.showEdges ? '1' : '0' },
-      { k: 'transp', label: 'Transparency (0–90 %)', type: 'number', value: +vp.transp || 0 },
-      { k: 'bw', label: 'Color mode', type: 'select', options: [['1', 'Black & white'], ['0', 'Color']], value: S.bw ? '1' : '0' },
-      { k: 'shadows', label: 'Cast projection shadows', type: 'select', options: [['auto', 'Automatic (Realistic only)'], ['1', 'On'], ['0', 'Off']], value: vp.shadows || 'auto' },
-      { k: 'sunAz', label: 'Sun azimuth (° from North)', type: 'number', value: vp.sunAz !== undefined ? vp.sunAz : 135 },
-      { k: 'sunAlt', label: 'Sun altitude (°)', type: 'number', value: vp.sunAlt !== undefined ? vp.sunAlt : 50 },
-      { k: 'sketchy', label: 'Sketchy lines (3D)', type: 'select', options: [['0', 'Off'], ['1', 'On']], value: vp.sketchy ? '1' : '0' },
-      { k: 'sketchAmt', label: 'Sketchy jitter (px)', type: 'number', value: vp.sketchAmt !== undefined ? vp.sketchAmt : 2 },
-      { k: 'depth', label: 'Depth cueing (3D)', type: 'select', options: [['0', 'Off'], ['1', 'On']], value: vp.depthCue ? '1' : '0' },
-      { k: 'depthNear', label: 'Fade starts at (% of view distance)', type: 'number', value: vp.depthNear !== undefined ? vp.depthNear : 80 },
-      { k: 'depthFar', label: 'Fully faded at (% of view distance)', type: 'number', value: vp.depthFar !== undefined ? vp.depthFar : 220 },
-      { k: 'bg', label: 'Background', type: 'select', options: [['auto', 'Automatic (Sky in Realistic)'], ['white', 'White'], ['sky', 'Sky'], ['gray', 'Gray']], value: vp.bg || 'auto' }], (v) => {
-      S.bw = v.bw === '1'; S.showEdges = v.edges === '1'; S.wire = v.style === 'wire';
-      const patch = { transp: Math.max(0, Math.min(90, v.transp || 0)), shadows: v.shadows, sunAz: isFinite(v.sunAz) ? v.sunAz : 135, sunAlt: Math.max(1, Math.min(90, isFinite(v.sunAlt) ? v.sunAlt : 50)), bg: v.bg, sketchy: v.sketchy === '1', sketchAmt: Math.max(0.5, Math.min(8, isFinite(v.sketchAmt) ? v.sketchAmt : 2)), depthCue: v.depth === '1', depthNear: Math.max(0, Math.min(400, isFinite(v.depthNear) ? v.depthNear : 80)), depthFar: Math.max(10, Math.min(1000, isFinite(v.depthFar) ? v.depthFar : 220)) }; if (v.style !== 'wire') patch.style = v.style;
-      commit(() => doc.setViewProp(vkey(), patch)); rebuild(); syncTools(); redraw(); renderProps();
+    const old = document.getElementById('gdoModal'); if (old) old.remove();
+    const raw = doc.viewProp(vkey()), g0 = GD.normalize(raw), is3 = S.view === '3d', st0 = S.wire ? 'wire' : styleOf(), cast0 = GD.castOn(g0, st0);
+    const f = Object.assign({}, g0, { style: st0, edges: st0 === 'realistic' ? !!raw.edges : !!S.showEdges, cast: cast0, bw: !!S.bw }); let init = JSON.stringify(f);
+    const opt = (list, cur) => list.map((o) => '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
+    const sel = (k, list) => '<select data-g="' + k + '">' + opt(list, f[k]) + '</select>';
+    const ck = (k, label) => '<label class="gck"><input type="checkbox" data-g="' + k + '"> ' + label + '</label>';
+    const sl = (k, label, min, max, step) => '<div class="gdrow"><label>' + label + '</label><input type="range" data-g="' + k + '" min="' + min + '" max="' + max + '" step="' + (step || 1) + '"><input type="number" class="gnum" data-g="' + k + '" min="' + min + '" max="' + max + '" step="' + (step || 1) + '"></div>';
+    const sec = (id, title, body) => '<div class="gsec" data-sec="' + id + '"><div class="gsh" data-tog="' + id + '"><span class="car">▾</span> ' + title + '</div><div class="gsb">' + body + '</div></div>';
+    const col = (k, label, fors) => '<div class="gdrow" data-bgfor="' + fors + '"><label>' + label + '</label><input type="color" data-g="' + k + '"></div>';
+    const html = '<div class="dlg gdo"><div class="dh">Graphic Display Options<button class="x" data-gx="cancel">✕</button></div><div class="db gdob">'
+      + sec('md', 'Model Display', '<div class="gdrow"><label>Style:</label>' + sel('style', VSTYLES) + '</div>' + ck('edges', 'Show Edges') + ck('smooth', 'Smooth lines with anti-aliasing') + sl('transp', 'Transparency:', 0, 100) + '<div class="gdrow"><label>Silhouettes:</label>' + sel('sil', GD.SILHOUETTES) + '</div><div class="gdrow"><label>Color mode (KM):</label><select data-g="bw"><option value="1">Black &amp; white</option><option value="0">Color</option></select></div>')
+      + sec('sh', 'Shadows', ck('cast', 'Cast Shadows') + ck('ambShadow', 'Show Ambient Shadows'))
+      + sec('sk', 'Sketchy Lines', ck('sketchy', 'Enable Sketchy Lines') + sl('sketchJit', 'Jitter:', 0, 10) + sl('sketchExt', 'Extension:', 0, 10))
+      + sec('dc', 'Depth Cueing', ck('dcShow', 'Show Depth') + '<div class="gcap">Fade Start/End Location:</div><div class="gdual"><input type="number" class="gnum" data-g="dcStart" min="0" max="100"><div class="gdr"><div class="gdt"></div><input type="range" data-g="dcStart" min="0" max="100"><input type="range" data-g="dcEnd" min="0" max="100"></div><input type="number" class="gnum" data-g="dcEnd" min="0" max="100"></div><div class="gnf"><span>Near</span><span>Far</span></div>' + sl('dcLimit', 'Fade Limit (%):', 0, 100) + '<div class="gnf"><span>Light</span><span>Dark</span></div>')
+      + sec('lt', 'Lighting', '<div class="gdrow"><label>Scheme:</label>' + sel('scheme', GD.SCHEMES) + '</div><div class="gdrow"><label>Sun Setting:</label><button class="btn gbtn" data-gb="sun"></button></div><div class="gdrow"><label>Artificial Lights:</label><button class="btn gbtn" data-gb="art">Artificial Lights...</button></div>' + sl('sunPct', 'Sun:', 0, 100) + sl('ambPct', 'Ambient Light:', 0, 100) + sl('shPct', 'Shadows:', 0, 100))
+      + sec('rl', 'Realistic', '<div class="gdrow"><label>Exposure:</label><label class="gck"><input type="radio" name="gexp" data-g="expMode" value="auto"> Automatic</label><label class="gck"><input type="radio" name="gexp" data-g="expMode" value="manual"> Manual</label></div>' + sl('expVal', 'Value:', 0, 21, 0.25) + '<div class="gnf"><span>Brighter</span><span>Darker</span></div><div class="gdrow"><label>Image:</label><button class="btn gbtn" data-gb="cc">Color Correction ...</button></div><div class="gdrow"><label>RPC:</label>' + sel('rpc', GD.RPC) + '</div>')
+      + sec('bg', 'Background', '<div class="gdrow"><label>Background:</label>' + sel('bgType', GD.BACKGROUNDS) + '</div>' + col('bgTop', 'Sky color:', 'sky gradient') + col('bgHor', 'Horizon color:', 'sky gradient') + col('bgGnd', 'Ground color:', 'gradient') + col('bgSolid', 'Color:', 'solid') + '<div class="gdrow" data-bgfor="image"><label>Image:</label><button class="btn gbtn" data-gb="img">Choose image...</button><input type="file" accept="image/*" hidden data-gfile></div><div class="gdrow" data-bgfor="image"><label>Fit:</label><select data-g="bgFit"><option value="cover">Cover (crop)</option><option value="stretch">Stretch</option></select></div>')
+      + '</div><div class="gfoot"><button class="btn" data-gx="tpl">Save as View Template...</button><a href="#" data-gx="help">How do these settings affect view graphics?</a></div><div class="df"><span style="flex:1"></span><button class="btn pri" data-gx="ok">OK</button><button class="btn" data-gx="cancel">Cancel</button><button class="btn" data-gx="apply">Apply</button></div></div>';
+    const m = document.createElement('div'); m.id = 'gdoModal'; m.className = 'modal'; m.innerHTML = html; document.body.appendChild(m);
+    const why = { wire: 'Not available in the Wireframe visual style', none3: 'Only available in 3D views', depth: 'Depth Cueing is available for Wireframe and Hidden Line styles in 3D views', light: 'Lighting is available for Shaded, Consistent Colors, Textures and Realistic styles in 3D views', real: 'Only available in the Realistic visual style', edges: 'Edges are always shown in Wireframe and Hidden Line styles' };
+    const sync = (active) => {
+      const av = GD.availability(f.style, is3, false), dis = { edges: !av.showEdges, smooth: !av.smooth, transp: !av.transp, sil: !av.sil, cast: !av.cast, ambShadow: !av.ambient, sketchy: !av.sketchy, sketchJit: !(av.sketchy && f.sketchy), sketchExt: !(av.sketchy && f.sketchy), dcShow: !av.depthShow, dcStart: !(av.depthShow && f.dcShow), dcEnd: !(av.depthShow && f.dcShow), dcLimit: !(av.depthShow && f.dcShow), scheme: !av.lighting, sunPct: !av.lighting, ambPct: !av.lighting, shPct: !av.lighting, expMode: !av.realistic, expVal: !(av.realistic && f.expMode === 'manual'), rpc: !av.realistic, bgType: !av.background, bgTop: !av.background, bgHor: !av.background, bgGnd: !av.background, bgSolid: !av.background, bgFit: !av.background },
+        reason = { edges: why.edges, transp: why.wire, sil: why.wire, cast: is3 ? why.wire : why.none3, ambShadow: is3 ? why.wire : why.none3, dcShow: why.depth, dcStart: why.depth, dcEnd: why.depth, dcLimit: why.depth, scheme: why.light, sunPct: why.light, ambPct: why.light, shPct: why.light, expMode: why.real, expVal: why.real, rpc: why.real, bgType: why.none3 };
+      for (const el of m.querySelectorAll('[data-g]')) {
+        const k = el.dataset.g; if (el === active) { /* đang gõ: giữ nguyên giá trị */ } else if (el.type === 'checkbox') el.checked = !!f[k]; else if (el.type === 'radio') el.checked = f[k] === el.value; else if (k === 'bw') el.value = f.bw ? '1' : '0'; else el.value = f[k];
+        const d = !!dis[k]; el.disabled = d; el.title = d ? (reason[k] || '') : ''; const lab = el.closest('.gck, .gdrow'); if (lab) lab.classList.toggle('off', d);
+      }
+      const set = (sel2, d, t) => { const b = m.querySelector(sel2); b.disabled = d; b.title = d ? t : ''; };
+      set('[data-gb=sun]', !av.lighting, why.light); set('[data-gb=art]', !av.artificial, av.lighting ? 'There are no artificial lighting fixtures in the model' : why.light); set('[data-gb=cc]', !av.realistic, why.real); set('[data-gb=img]', !av.background, why.none3);
+      m.querySelector('[data-gb=sun]').textContent = '<' + f.sunName + '>';
+      for (const r of m.querySelectorAll('[data-bgfor]')) r.style.display = r.dataset.bgfor.split(' ').includes(f.bgType) ? '' : 'none';
+      const lo = Math.min(f.dcStart, f.dcEnd), hi = Math.max(f.dcStart, f.dcEnd), tr = m.querySelector('.gdt'); tr.style.left = lo + '%'; tr.style.width = (hi - lo) + '%';
+      for (const [id, off] of [['md', false], ['sh', !av.cast], ['sk', false], ['dc', !av.depthShow], ['lt', !av.lighting], ['rl', !av.realistic], ['bg', !av.background]]) m.querySelector('[data-sec=' + id + ']').classList.toggle('off', off);
+      m.querySelector('[data-gx=apply]').disabled = JSON.stringify(f) === init;
+    };
+    const readEl = (el) => (el.type === 'checkbox' ? el.checked : el.type === 'radio' ? el.value : el.type === 'number' || el.type === 'range' ? parseFloat(el.value) : el.value);
+    m.addEventListener('input', (e) => { const el = e.target, k = el.dataset && el.dataset.g; if (!k) return; let v = readEl(el); if (el.type === 'radio' && !el.checked) return; if (k === 'bw') v = el.value === '1'; if ((el.type === 'number' || el.type === 'range') && !isFinite(v)) return; f[k] = v; if (k === 'dcStart' && f.dcStart > f.dcEnd) f.dcEnd = f.dcStart; if (k === 'dcEnd' && f.dcEnd < f.dcStart) f.dcStart = f.dcEnd; sync(el); });
+    m.addEventListener('change', (e) => { const el = e.target; if (el.dataset && el.dataset.gfile !== undefined && el.files && el.files[0]) { const fr = new FileReader(); fr.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 1920 / Math.max(im.width, im.height)), cv = document.createElement('canvas'); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); f.bgImg = cv.toDataURL('image/jpeg', 0.85); sync(); toast('Background image loaded (' + im.width + '×' + im.height + ').', 'ok'); }; im.src = fr.result; }; fr.readAsDataURL(el.files[0]); } });
+    const close = () => m.remove();
+    const doApply = () => {
+      const p = GD.patchFrom(f); p.shadows = f.cast === cast0 ? g0.shadows : (f.cast ? '1' : '0'); p.edges = f.edges;
+      for (const k of Object.keys(p)) if (raw[k] === undefined && JSON.stringify(p[k]) === JSON.stringify(GD.DEFAULTS[k])) delete p[k]; /* giữ nguyên khoá chưa từng đặt (ví dụ hướng Mặt Trời mặc định) */
+      S.bw = !!f.bw; S.wire = f.style === 'wire'; if (f.style !== 'wire') p.style = f.style; if (f.style !== 'realistic') S.showEdges = !!f.edges;
+      commit(() => doc.setViewProp(vkey(), p)); rebuild(); syncTools(); redraw(); renderProps(); init = JSON.stringify(f); sync();
+    };
+    m.addEventListener('click', (e) => {
+      const gx = e.target.closest('[data-gx]'), tg = e.target.closest('[data-tog]'), gb = e.target.closest('[data-gb]');
+      if (tg) { const sc = tg.parentElement; sc.classList.toggle('shut'); tg.querySelector('.car').textContent = sc.classList.contains('shut') ? '▸' : '▾'; return; }
+      if (gb && !gb.disabled) {
+        const b = gb.dataset.gb;
+        if (b === 'sun') askForm('Sun Settings', [{ k: 'name', label: 'Settings', type: 'select', options: GD.SUN_PRESETS, value: f.sunName }, { k: 'az', label: 'Azimuth (° from North)', value: f.sunAz }, { k: 'alt', label: 'Altitude (°)', value: f.sunAlt }, { k: 'rel', label: 'Azimuth is', type: 'select', options: [['0', 'Fixed'], ['1', 'Relative to view']], value: f.sunRel ? '1' : '0' }], (v) => { f.sunName = v.name; if (isFinite(v.az)) f.sunAz = Math.max(-360, Math.min(360, v.az)); if (isFinite(v.alt)) f.sunAlt = Math.max(1, Math.min(90, v.alt)); f.sunRel = v.rel === '1'; sync(); });
+        else if (b === 'cc') askForm('Color Correction', [{ k: 'h', label: 'Highlights (0–1)', value: f.ccH, step: 0.05 }, { k: 's', label: 'Shadows (0–1)', value: f.ccS, step: 0.05 }, { k: 'sat', label: 'Saturation (0–2)', value: f.ccSat, step: 0.05 }], (v) => { if (isFinite(v.h)) f.ccH = Math.max(0, Math.min(1, v.h)); if (isFinite(v.s)) f.ccS = Math.max(0, Math.min(1, v.s)); if (isFinite(v.sat)) f.ccSat = Math.max(0, Math.min(2, v.sat)); sync(); });
+        else if (b === 'img') m.querySelector('[data-gfile]').click();
+        return;
+      }
+      if (!gx) return; const a = gx.dataset.gx;
+      if (a === 'ok') { if (JSON.stringify(f) !== init) doApply(); close(); } else if (a === 'cancel') close(); else if (a === 'apply') doApply();
+      else if (a === 'tpl') { doApply(); close(); CMD.vtplCreate(); }
+      else if (a === 'help') { e.preventDefault(); vModal('gdoHelp', 'How do these settings affect view graphics?', '<p style="font-size:12px;line-height:1.5">The settings apply to the current view only. Some options depend on the Visual Style: Wireframe has no transparency, silhouettes, shadows or lighting; Depth Cueing is for Wireframe and Hidden Line; Lighting, Exposure and Background are for 3D views (Exposure only in Realistic).</p><p style="font-size:12px;line-height:1.5">Ambient Shadows is an approximation (soft shadows from five sky lights). Silhouettes are skipped on transparent objects. RPC and artificial lights have no effect yet because the model has no such objects.</p>'); }
     });
+    m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') close(); });
+    sync(); m.querySelector('[data-g=style]').focus();
   }
   function showVsMenu(btn) {
     const old = document.getElementById('vsMenu'); if (old) { old.remove(); return; } const cur = styleOf(), m = document.createElement('div'); m.id = 'vsMenu'; m.className = 'vsmenu';
@@ -5165,7 +5291,7 @@
   dkReg('mline', { cls: 'mln', radius: true, add: (a, b) => doc.addMLine(a, b, mlProps()), find: (id) => doc.mline(id), list: () => doc.mlines.filter(ph) });
   dkReg('sep', { cls: 'sepl', radius: true, add: (a, b) => doc.addSep(a, b, S.planLevel), find: (id) => doc.seps.find((x) => x.id === id), list: () => doc.seps.filter(ph) });
   dkReg('ref', { cls: 'refl', shapes: ['line', 'pick'], chain: false, add: (a, b) => doc.addRef(a, b) });
-  window.__bimCtx = { doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
+  window.__bimCtx = { gdoDbg: () => ({ d: gdoLast && { fog: gdoLast.fog, sil: gdoLast.silPx, sk: gdoLast.sketch }, fog: scene.fog && { n: scene.fog.near, f: scene.fog.far }, dist: V.dist, R: sceneR, ortho: !!cam.isOrthographicCamera, camd: cam.position.distanceTo(new T.Vector3(V.tx, V.ty, V.tz)) }), doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
   window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam, V };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
