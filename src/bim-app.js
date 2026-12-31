@@ -195,7 +195,7 @@
   }
   function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; gdoMemo = null; shadowPause(); smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); else if (gdoLast && gdoLast.sunRelActive) placeSun(); silUniforms(); applyCropClip(); thickEdges3d(); updateHalo(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
     if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
-    silUpdate(); renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
+    silUpdate(); renderer.render(scene, cam); aoRender(); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
   new ResizeObserver(resize).observe(vp);
 
   function bbox() {
@@ -1227,16 +1227,80 @@
     if (!ambSh) return; const k = r * 3 + 10;
     for (const l of ambSh) { l.visible = on; if (!on) continue; const [az, al] = l.userData.def, a = az * Math.PI / 180, e = al * Math.PI / 180; l.target.position.copy(c); l.target.updateMatrixWorld(); l.position.set(c.x + Math.cos(e) * Math.sin(a) * k, c.y + Math.sin(e) * k, c.z - Math.cos(e) * Math.cos(a) * k); const sc = l.shadow.camera; sc.left = sc.bottom = -r * 1.25; sc.right = sc.top = r * 1.25; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix(); }
   }
+  /* Ambient Shadows = Ambient Occlusion (SSAO): chỗ hai mặt giao nhau / sát chân tường tối mềm dần, không có hướng nắng.
+     Vẽ độ sâu cảnh (chỉ khối đặc) vào texture → shader lấy mẫu bán cầu quanh pháp tuyến → làm mờ có xét độ sâu → nhân vào ảnh đã vẽ. */
+  let aoR = null;
+  function aoInit() {
+    if (aoR) return aoR;
+    const mk = () => new T.WebGLRenderTarget(4, 4, { minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: true });
+    const common = 'uniform sampler2D tDepth; uniform mat4 pInv; uniform mat4 proj; uniform vec2 res; uniform float rad; varying vec2 vUv;\n#include <packing>\nfloat rdD(vec2 uv){ return unpackRGBAToDepth(texture2D(tDepth, uv)); }\nvec3 vp(vec2 uv){ float d = rdD(uv); vec4 p = pInv * vec4(uv * 2. - 1., d * 2. - 1., 1.); return p.xyz / p.w; }\n';
+    const vs = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+    const u = () => ({ tDepth: { value: null }, pInv: { value: new T.Matrix4() }, proj: { value: new T.Matrix4() }, res: { value: new T.Vector2(1, 1) }, rad: { value: 1 }, tAo: { value: null }, strength: { value: 0.8 } });
+    const aoMat = new T.ShaderMaterial({ uniforms: u(), vertexShader: vs, depthTest: false, depthWrite: false, fragmentShader: common + `
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main(){
+        float d = rdD(vUv); if (d > 0.9999) { gl_FragColor = vec4(1.); return; }
+        vec3 P = vp(vUv); vec2 px = 1. / res;
+        vec3 ax = vp(vUv + vec2(px.x, 0.)) - P, bx = P - vp(vUv - vec2(px.x, 0.)); if (abs(ax.z) > abs(bx.z)) ax = bx;
+        vec3 ay = vp(vUv + vec2(0., px.y)) - P, by = P - vp(vUv - vec2(0., px.y)); if (abs(ay.z) > abs(by.z)) ay = by;
+        vec3 N = normalize(cross(ax, ay)); if (N.z < 0.) N = -N;
+        vec3 T0 = normalize(abs(N.x) < 0.9 ? cross(N, vec3(1., 0., 0.)) : cross(N, vec3(0., 1., 0.))); vec3 B0 = cross(N, T0);
+        float ang = (mod(gl_FragCoord.x, 4.) * 4. + mod(gl_FragCoord.y, 4.)) / 16. * 6.2831853, occ = 0.; /* xoay đều theo ô 4×4 → khi làm mờ 5×5 nhiễu triệt tiêu */
+        for (int i = 0; i < 20; i++) {
+          float fi = float(i), a = ang + fi * 2.3999632, r = sqrt((fi + 0.5) / 20.), sc = mix(0.15, 1., (fi + 1.) / 20.);
+          vec3 l = vec3(r * cos(a), r * sin(a), sqrt(max(0., 1. - r * r)));
+          vec3 sp = P + (T0 * l.x + B0 * l.y + N * l.z) * rad * sc;
+          vec4 q = proj * vec4(sp, 1.); vec2 uv = q.xy / q.w * 0.5 + 0.5;
+          if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) continue;
+          if (rdD(uv) > 0.9999) continue;
+          vec3 S = vp(uv);
+          float rc = smoothstep(0., 1., rad / max(1e-4, abs(P.z - S.z)));
+          occ += (S.z > sp.z + 0.02 * rad ? 1. : 0.) * rc;
+        }
+        gl_FragColor = vec4(vec3(1. - occ / 20.), 1.);
+      }` });
+    const cpMat = new T.ShaderMaterial({ uniforms: u(), vertexShader: vs, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.ZeroFactor, blendDst: T.SrcColorFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
+      fragmentShader: common + `
+      uniform sampler2D tAo; uniform float strength;
+      void main(){
+        float d = rdD(vUv); if (d > 0.9999) { gl_FragColor = vec4(1.); return; }
+        float z0 = vp(vUv).z, sum = 0., wsum = 0.; vec2 px = 1. / res;
+        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
+          vec2 uv = vUv + vec2(float(i), float(j)) * px; if (rdD(uv) > 0.9999) continue;
+          float w = abs(vp(uv).z - z0) < 0.04 * rad ? 1. : 0.; sum += texture2D(tAo, uv).r * w; wsum += w;
+        }
+        float ao = wsum > 0. ? sum / wsum : 1.;
+        gl_FragColor = vec4(vec3(1. - strength * (1. - ao)), 1.);
+      }` });
+    const quad = new T.Mesh(new T.PlaneGeometry(2, 2), aoMat); quad.frustumCulled = false; const qs = new T.Scene(); qs.add(quad);
+    aoR = { depthRT: mk(), aoRT: mk(), depthMat: new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking }), aoMat, cpMat, quad, qs, qcam: new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), v2: new T.Vector2(), col: new T.Color() };
+    return aoR;
+  }
+  function aoRender() {
+    if (!renderer || S.view !== '3d' || S.wire || !gdoLast || !gdoLast.ambientShadows) return;
+    const R = aoInit(), d = gdoLast, db = renderer.getDrawingBufferSize(R.v2), W = Math.max(2, db.x | 0), H = Math.max(2, db.y | 0);
+    if (R.depthRT.width !== W || R.depthRT.height !== H) { R.depthRT.setSize(W, H); R.aoRT.setSize(W, H); }
+    const hid = []; scene.traverse((o) => { if (o.visible && (o.isLine || o.isLineSegments || o.isPoints || o.isSprite || (o.isMesh && o !== groundSh && ((o.userData && o.userData.sil) || (o.material && o.material.transparent && !(o.material.opacity >= 1)))))) { hid.push(o); o.visible = false; } });
+    const sct = renderer.getScissorTest(), shE = renderer.shadowMap.enabled, ac = renderer.autoClear, cc = renderer.getClearColor(R.col).getHex(), ca = renderer.getClearAlpha(), bg = scene.background;
+    renderer.setScissorTest(false); renderer.shadowMap.enabled = false; renderer.autoClear = true; scene.background = null; renderer.setClearColor(0xffffff, 1);
+    scene.overrideMaterial = R.depthMat; renderer.setRenderTarget(R.depthRT); renderer.render(scene, cam); scene.overrideMaterial = null; scene.background = bg;
+    for (const o of hid) o.visible = true;
+    const rad = Math.min(1.6, Math.max(0.45, sceneR * 0.1)), set = (m) => { const un = m.uniforms; un.tDepth.value = R.depthRT.texture; un.pInv.value.copy(cam.projectionMatrixInverse); un.proj.value.copy(cam.projectionMatrix); un.res.value.set(W, H); un.rad.value = rad; };
+    set(R.aoMat); set(R.cpMat); R.cpMat.uniforms.tAo.value = R.aoRT.texture; R.cpMat.uniforms.strength.value = Math.min(1, 0.8 * Math.max(0.2, d.shadowF));
+    R.quad.material = R.aoMat; renderer.setRenderTarget(R.aoRT); renderer.render(R.qs, R.qcam);
+    renderer.setRenderTarget(null); renderer.setScissorTest(sct); renderer.shadowMap.enabled = shE; renderer.autoClear = false; renderer.setClearColor(cc, ca);
+    R.quad.material = R.cpMat; renderer.render(R.qs, R.qcam); renderer.autoClear = ac;
+  }
   function applyLighting() {
     gdoMemo = null; const st = styleOf(), is3 = S.view === '3d', raw = doc.viewProp(vkey()), g = gdoG();
     const bb = new T.Box3().setFromObject(wallsGroup), ok = !bb.isEmpty(), c = ok ? bb.getCenter(new T.Vector3()) : new T.Vector3(), r = ok ? Math.max(3, bb.getBoundingSphere(new T.Sphere()).radius) : 10; sceneR = r; sceneC.copy(c);
     const d = gdoD(); d.sunCustom = raw.sunAz !== undefined || raw.sunAlt !== undefined || d.castShadows || g.sunRel || d.ambientShadows; headlight = is3 && st === 'consistent'; d.sunRelActive = !!(g.sunRel && d.sunCustom && !headlight); gdoLast = d;
     scene.background = bgOf(d.bg);
-    const shadows = d.castShadows, amb = d.ambientShadows, anyS = shadows || amb;
-    hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : st === 'hidden' ? 0.95 : 0.85) * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : st === 'hidden' ? 14 : 0.85) * d.sunF : 0;
-    if (toonStyle()) { hemi.color.set(0xffffff); hemi.groundColor.set(0xffffff); hemi.intensity = 0.69 * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? 2.45 * d.sunF : 0; } else if (is3 && st === 'hidden') { hemi.color.set(0xffffff); hemi.groundColor.set(0xffffff); } else { hemi.color.set(0xdfe8ff); hemi.groundColor.set(0x3a4252); }
+    const shadows = d.castShadows, amb = d.ambientShadows, anyS = shadows; /* Ambient Shadows là SSAO (aoRender), không dùng bản đồ bóng */
+    hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : st === 'hidden' ? 0.95 : 0.85) * d.ambF * 1; sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : st === 'hidden' ? 14 : 0.85) * d.sunF : 0;
+    if (toonStyle()) { hemi.color.set(0xffffff); hemi.groundColor.set(0xffffff); hemi.intensity = 0.69 * d.ambF * 1; sun.intensity = d.sunOn ? 2.45 * d.sunF : 0; } else if (is3 && st === 'hidden') { hemi.color.set(0xffffff); hemi.groundColor.set(0xffffff); } else { hemi.color.set(0xdfe8ff); hemi.groundColor.set(0x3a4252); }
     placeSun(); sun.castShadow = shadows && !headlight; { const l = shadowSun(); l.visible = headlight && shadows; l.castShadow = headlight && shadows; if (l.visible) { const al = g.sunAlt * Math.PI / 180, az = (g.sunAz + (g.sunRel ? camAz() : 0)) * Math.PI / 180, k = r * 3 + 10; l.target.position.copy(c); l.target.updateMatrixWorld(); l.position.set(c.x + Math.cos(al) * Math.sin(az) * k, c.y + Math.sin(al) * k, c.z - Math.cos(al) * Math.cos(az) * k); const q = l.shadow.camera; q.left = q.bottom = -r * 1.6; q.right = q.top = r * 1.6; q.near = 0.1; q.far = r * 8 + 30; q.updateProjectionMatrix(); } } const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.6; sc.right = sc.top = r * 1.6; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
-    ambientLights(amb && is3, c, r);
+    ambientLights(false, c, r);
     if (renderer) {
       renderer.shadowMap.needsUpdate = true; renderer.shadowMap.enabled = anyS; renderer.shadowMap.type = T.PCFSoftShadowMap; if (sun.shadow.intensity !== undefined) sun.shadow.intensity = Math.max(0, Math.min(1, d.shadowF));
       renderer.toneMapping = d.manualExposure ? T.LinearToneMapping : T.NoToneMapping; renderer.toneMappingExposure = d.exposure;
@@ -1245,7 +1309,7 @@
     canvas.style.filter = d.cssFilter;
     /* mặt phẳng hứng bóng dự phòng (chỉ hứng bóng, không chọn / bắt điểm được): đặt ở Level thấp nhất, rộng đủ phủ mô hình + vùng bóng đổ dài theo độ cao Mặt Trời */
     { const lv = (doc.levels || []).map((l) => l.elev * MM), y0 = (lv.length ? Math.min(...lv) : 0) - 0.003, el = Math.max(8, g.sunAlt) * Math.PI / 180, bh = ok ? Math.max(0.5, bb.max.y - y0) : 3, reach = Math.min(400, bh / Math.tan(el)), ext = Math.max(ok ? bb.max.x - bb.min.x : 10, ok ? bb.max.z - bb.min.z : 10) + 2 * reach + 20;
-      groundSh.material.opacity = d.shadowOpacity; groundSh.material.color.set(d.shadowColor); groundSh.visible = anyS; groundSh.position.set(c.x, y0, c.z); groundSh.scale.set(ext, ext, 1); }
+      groundSh.material.opacity = d.shadowOpacity; groundSh.material.color.set(d.shadowColor); groundSh.visible = anyS || amb; groundSh.position.set(c.x, y0, c.z); groundSh.scale.set(ext, ext, 1); }
     wallsGroup.traverse((o) => { if (o.isMesh && !o.userData.sil) { o.castShadow = anyS; o.receiveShadow = anyS; } });
   }
   const styleOf = () => (S.wire ? 'wire' : (doc.viewProp(vkey()).style || 'hidden'));
