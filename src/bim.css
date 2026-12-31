@@ -101,7 +101,7 @@ table.pt{width:100%;border-collapse:collapse}
 #selBox{position:absolute;pointer-events:none;z-index:5}
 #selBox.win{border:1px solid #4da3ff;background:#4da3ff26}
 #selBox.cross{border:1px dashed #5fd38d;background:#5fd38d22}
-.grip{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#4da3ff;border:2px solid #000000;cursor:move;z-index:6;box-shadow:0 0 0 1px #c2d7f4}
+.grip{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#4da3ff;border:2px solid #000000;cursor:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cg%20fill%3D%22%23fff%22%20stroke%3D%22%23111%22%20stroke-width%3D%221.3%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%202l4%205h-3v6h6v-3l5%204-5%204v-3h-6v6h3l-4%205-4-5h3v-6H7v3l-5-4%205-4v3h6V7h-3z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 14 14, move;z-index:6;box-shadow:0 0 0 1px #c2d7f4}
 #gripB{background:#ffb04d}
 .grip[hidden]{display:none}
 .pt select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:2px 3px;color:var(--text)}

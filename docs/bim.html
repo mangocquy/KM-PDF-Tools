@@ -113,7 +113,7 @@ table.pt{width:100%;border-collapse:collapse}
 #selBox{position:absolute;pointer-events:none;z-index:5}
 #selBox.win{border:1px solid #4da3ff;background:#4da3ff26}
 #selBox.cross{border:1px dashed #5fd38d;background:#5fd38d22}
-.grip{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#4da3ff;border:2px solid #000000;cursor:move;z-index:6;box-shadow:0 0 0 1px #c2d7f4}
+.grip{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#4da3ff;border:2px solid #000000;cursor:url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cg%20fill%3D%22%23fff%22%20stroke%3D%22%23111%22%20stroke-width%3D%221.3%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%202l4%205h-3v6h6v-3l5%204-5%204v-3h-6v6h3l-4%205-4-5h3v-6H7v3l-5-4%205-4v3h6V7h-3z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 14 14, move;z-index:6;box-shadow:0 0 0 1px #c2d7f4}
 #gripB{background:#ffb04d}
 .grip[hidden]{display:none}
 .pt select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:3px;padding:2px 3px;color:var(--text)}
@@ -4876,6 +4876,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40"><path d="M3 2v19l5-5 4 9 3-1.5-4-8.5h7z" fill="#fff" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/><circle cx="29" cy="29" r="9.5" fill="#1f6feb" stroke="#fff" stroke-width="1.5"/><g transform="translate(21 21)" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="' + g + '"/></g></svg>';
     return (_curCache[t] = 'url("data:image/svg+xml;utf8,' + encodeURIComponent(svg) + '") 3 2, default');
   }
+  /* con trỏ di chuyển (4 mũi tên) bằng SVG — thay bàn tay / move mặc định */
+  const MOVE_CUR = 'url("data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cg%20fill%3D%22%23fff%22%20stroke%3D%22%23111%22%20stroke-width%3D%221.3%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14%202l4%205h-3v6h6v-3l5%204-5%204v-3h-6v6h3l-4%205-4-5h3v-6H7v3l-5-4%205-4v3h6V7h-3z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E") 14 14, move';
   const KNIFE = 'url("data:image/svg+xml;utf8,<svg xmlns=%27http://www.w3.org/2000/svg%27 width=%2732%27 height=%2732%27 viewBox=%270 0 32 32%27><path d=%27M2 30 L6 18 L22 4 L28 10 L14 26 Z%27 fill=%27%23e8eef9%27 stroke=%27%23101722%27 stroke-width=%271.6%27 stroke-linejoin=%27round%27/><path d=%27M6 18 L14 26%27 stroke=%27%23101722%27 stroke-width=%271.6%27/><path d=%27M20 6 L26 12 L30 8 L24 2 Z%27 fill=%27%23c77d3a%27 stroke=%27%23101722%27 stroke-width=%271.4%27/></svg>") 3 29, crosshair';
   /* 3D: khung đường cắt vuông góc trên tiết diện tường tại điểm chuột (công cụ Tách) */
   function knife3d() {
@@ -4904,7 +4906,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (sc && (w !== null || g !== null || el)) sc = 0; if (!sc) se = -1; if (cr && cr[0] === 's') { sc = S.scsel; se = -1; }
     if (w === S.hoverW && g === S.hoverG && el === S.hoverE && sc === (S.hoverS || 0) && se === (S.hoverSE === undefined ? -1 : S.hoverSE) && cr === (S.hoverC || '')) { const dc = drawCur(); if (dc && canvas.style.cursor !== dc) canvas.style.cursor = dc; return; }
     const scChg = sc !== (S.hoverS || 0) || se !== (S.hoverSE === undefined ? -1 : S.hoverSE); S.hoverSE = se; S.hoverW = w; S.hoverG = g; S.hoverE = el; S.hoverS = sc; S.hoverC = cr; if (scChg && S.view === '3d') rebuildScopes(); applyHover();
-    canvas.style.cursor = S.tool === 'move' ? 'move' : drawCur() ? drawCur() : toolCursor(S.tool) ? toolCursor(S.tool) : ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? 'pointer' : (drawCur() || 'default');
+    canvas.style.cursor = S.tool === 'move' ? MOVE_CUR : drawCur() ? drawCur() : toolCursor(S.tool) ? toolCursor(S.tool) : ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? MOVE_CUR : (drawCur() || 'default');
   }
   canvas.addEventListener('pointerleave', () => { if (S.hoverW !== null || S.hoverG !== null || S.hoverE || S.hoverS) { S.hoverW = null; S.hoverG = null; S.hoverE = null; S.hoverS = 0; S.hoverC = ''; applyHover(); } });
   $('#bubbles').addEventListener('pointerover', (e) => { const b = e.target.closest('.bub'); if (b && S.tool === 'select') { S.hoverW = null; S.hoverG = +b.dataset.gid; applyHover(); } });
@@ -6729,7 +6731,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function wcGripAt(e) { const k = S.esel; if (S.view !== '3d' || !k || k[0] !== 'h') return null; const c = doc.wcut(+k.slice(1)), W = c && doc.wall(c.wall); if (!W) return null; const f = wcFrame(W), r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; placeCamera(); for (const g of wcArrows(c, W, f)) if (Math.hypot(g.c[0] - mx, g.c[1] - my) < 12) return { c, W, f, side: g.side }; for (let i = 0; i < c.pts.length; i++) { const a = wcScr(W, f, c.pts[i]); if (Math.hypot(a[0] - mx, a[1] - my) < 9) return { c, W, f, i }; } const sp = c.pts.map((q) => wcScr(W, f, q)); let ins = false; for (let i = 0, j = sp.length - 1; i < sp.length; j = i++) if ((sp[i][1] > my) !== (sp[j][1] > my) && mx < (sp[j][0] - sp[i][0]) * (my - sp[i][1]) / (sp[j][1] - sp[i][1]) + sp[i][0]) ins = !ins; if (ins) return { c, W, f, move: true }; return null; }
   canvas.addEventListener('pointerdown', (e) => { if (e.button !== 0 || S.tool !== 'select') return; if (wcDimEdit(e)) { e.stopImmediatePropagation(); e.preventDefault(); return; } const g = wcGripAt(e); if (!g) return; e.stopImmediatePropagation(); e.preventDefault(); pushUndo(); wcg = g; canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); }, true);
   canvas.addEventListener('pointermove', (e) => {
-    if (!wcg) { const g = wcGripAt(e); if (g) canvas.style.cursor = 'move'; return; } e.stopImmediatePropagation(); const { c, W, f, i, side } = wcg; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
+    if (!wcg) { const g = wcGripAt(e); if (g) canvas.style.cursor = MOVE_CUR; return; } e.stopImmediatePropagation(); const { c, W, f, i, side } = wcg; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
     const t = wcHit(W, f); if (!t) return;
     if (wcg.move) { const [ux, uz] = wcUV(W, f, t); if (!wcg.p0) { wcg.p0 = [ux, uz]; wcg.o = c.pts.map((p) => p.slice()); } const ts = wcg.o.map((p) => p[0]), vs = wcg.o.map((p) => p[1]); let dt = Math.round((ux - wcg.p0[0]) / 10) * 10, dv = Math.round((uz - wcg.p0[1]) / 10) * 10; dt = Math.max(-Math.min(...ts), Math.min(f.L - Math.max(...ts), dt)); dv = Math.max(-Math.min(...vs), Math.min(f.H - Math.max(...vs), dv)); c.pts.forEach((p, j) => { p[0] = wcg.o[j][0] + dt; p[1] = wcg.o[j][1] + dv; }); changed(); return; }
     const uv = wcUV(W, f, t), q = [Math.max(0, Math.min(f.L, Math.round(uv[0] / 10) * 10)), Math.max(0, Math.min(f.H, Math.round(uv[1] / 10) * 10))], old = side ? null : c.pts[i].slice();
@@ -9410,7 +9412,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (rfBox) { e.stopImmediatePropagation(); rfBox.x1 = e.clientX; rfBox.y1 = e.clientY; if (!rfBox.moved && Math.hypot(rfBox.x1 - rfBox.x0, rfBox.y1 - rfBox.y0) < 5) return; rfBox.moved = true; const cr = canvas.getBoundingClientRect(), wnd = rfBox.x1 >= rfBox.x0; sbEl.hidden = false; sbEl.className = wnd ? 'win' : 'cross'; sbEl.style.left = Math.min(rfBox.x0, rfBox.x1) - cr.left + 'px'; sbEl.style.top = Math.min(rfBox.y0, rfBox.y1) - cr.top + 'px'; sbEl.style.width = Math.abs(rfBox.x1 - rfBox.x0) + 'px'; sbEl.style.height = Math.abs(rfBox.y1 - rfBox.y0) + 'px'; return; }
     if (rfDrag) { e.stopImmediatePropagation(); const pt = rfPt(e); if (!pt) return; const dl = [pt.p[0] - rfDrag.start[0], pt.p[1] - rfDrag.start[1]]; if (Math.hypot(dl[0], dl[1]) > 1 || rfDrag.moved) { rfDrag.moved = true; rfApplyDrag(dl); renderProps(); redraw(); } return; }
     if (R.fs && S.view === '3d') return; const raw = groundAt(e); if (!raw) return;
-    canvas.style.cursor = rfOverSel(raw) ? 'move' : (R.mode === 'walls' ? 'default' : (drawCur() || toolCursor(S.tool) || (R.mode === 'sel' ? 'default' : 'crosshair')));
+    canvas.style.cursor = rfOverSel(raw) ? MOVE_CUR : (R.mode === 'walls' ? 'default' : (drawCur() || toolCursor(S.tool) || (R.mode === 'sel' ? 'default' : 'crosshair')));
   }, true);
   const rfDragEnd = (e) => {
     if (rfBox) { const b = rfBox; rfBox = null; sbEl.hidden = true; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } const R = S.rf; if (!R) return;
