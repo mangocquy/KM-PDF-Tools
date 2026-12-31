@@ -134,10 +134,10 @@ table.pt{width:100%;border-collapse:collapse}
 #dimSvg .tk{stroke-width:var(--lwt,1.6)}
 #dimSvg text{fill:#0c0f14;font-family:Arial,'Liberation Sans',Helvetica,sans-serif;font-size:var(--fs,12px);paint-order:stroke;stroke:#e2e6ed;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 #dimSvg .dim.prev{opacity:.7}
-#dimSvg .dim.sel polyline.dl{stroke:#6aa6ff}#dimSvg .dim.sel polygon,#dimSvg .dim.sel circle{fill:#6aa6ff}#dimSvg .dim.sel line:not(.hit),#dimSvg .dim.sel text{stroke:#6aa6ff;fill:#c2d8f4}
-#dimSvg .dim.sel text{stroke:#e2e6ed}
-#dimSvg.pick .dim:hover line:not(.hit){stroke:#ffc94a}
-#dimSvg.pick .dim:hover text{fill:#ffd97a}
+#dimSvg .dim.sel polyline.dl,#dimSvg .dim.sel line:not(.hit){stroke:#2f6fdf}#dimSvg .dim.sel polygon,#dimSvg .dim.sel circle:not(.dxgrip){fill:#2f6fdf}#dimSvg .dim.sel text{fill:#2f6fdf}#dimSvg .dim.sel{filter:drop-shadow(0 0 2.5px rgba(47,111,223,.65))}
+#dimSvg .dim.sel text,#dimSvg.pick .dim:hover text{stroke:#e2e6ed}
+#dimSvg.pick .dim:hover line:not(.hit),#dimSvg.pick .dim:hover polyline.dl{stroke:#2296ff}#dimSvg.pick .dim:hover polygon,#dimSvg.pick .dim:hover circle:not(.dxgrip){fill:#2296ff}#dimSvg.pick .dim:hover{filter:drop-shadow(0 0 2.5px rgba(34,150,255,.7))}
+#dimSvg.pick .dim:hover text{fill:#1a6fd0}
 #dimSvg line.hv{stroke:#ffc94a;stroke-width:3;stroke-linecap:round}
 #dimSvg line.pk{stroke:#6aa6ff;stroke-width:3;stroke-linecap:round}
 #planSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
@@ -393,7 +393,7 @@ body.bw #planSvg .shf path{fill:rgba(0,0,0,.05);stroke:#000}
 body.bw #planSvg .cur:not(.sel):not(.hv) path{stroke:#000}
 body.bw #planSvg .gpl path{stroke:#000}
 body.bw #planSvg .cmp .pl{stroke:#000}
-body.bw #dimSvg .dim:not(:hover) line:not(.hit),body.bw #dimSvg .dim:not(:hover) path,body.bw #dimSvg .dim:not(:hover) polyline.dl{stroke:#000}body.bw #dimSvg .dim:not(:hover) polygon,body.bw #dimSvg .dim:not(:hover) circle{fill:#000}body.bw #dimSvg .dim text{fill:#000}
+body.bw #dimSvg .dim:not(:hover):not(.sel) line:not(.hit),body.bw #dimSvg .dim:not(:hover):not(.sel) path,body.bw #dimSvg .dim:not(:hover):not(.sel) polyline.dl{stroke:#000}body.bw #dimSvg .dim:not(:hover):not(.sel) polygon,body.bw #dimSvg .dim:not(:hover):not(.sel) circle{fill:#000}body.bw #dimSvg .dim:not(:hover):not(.sel) text{fill:#000}
 /* Nền trắng tuyệt đối #FFFFFF cho mọi view */
 #vp,#gl,#vec,.vwrap{background:#fff}
 #planSvg g.scp .scb{fill:none !important}
@@ -636,6 +636,8 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .tdot:hover{background:#6aa6ff}
 .edlab{position:absolute;pointer-events:none;background:#fff;color:#1d4fd8;border:1px solid #3f66c8;border-radius:3px;padding:1px 6px;font:12px/1.4 system-ui,sans-serif;white-space:nowrap;z-index:5}
 .tdv,.tdf{font-family:Arial,'Liberation Sans',Helvetica,sans-serif}
+#dimSvg circle.dxgrip,body.bw #dimSvg .dim circle.dxgrip{fill:#3f66c8;stroke:#fff}
+#dimSvg .dim .dxdel circle{fill:#fff!important}
 
 </style>
 </head>
@@ -5004,7 +5006,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const sg = g.segs; sg.forEach((x, i) => { const a = sp2(x.a), b = sp2(x.b), lx = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let uu = [(b[0] - a[0]) / lx, (b[1] - a[1]) / lx]; if (uu[0] < -1e-6 || (Math.abs(uu[0]) <= 1e-6 && uu[1] > 0)) uu = [-uu[0], -uu[1]]; const nn = [-uu[1], uu[0]]; let ang = Math.atan2(uu[1], uu[0]) * 180 / Math.PI; const alt = lx < 30 * K ? (i % 2 ? 1 : -1) * 8 * K : 0, mx = (a[0] + b[0]) / 2 + nn[0] * -9 * K + uu[0] * alt, my = (a[1] + b[1]) / 2 + nn[1] * -9 * K + uu[1] * alt; h += '<text transform="translate(' + f(mx) + ' ' + f(my) + ') rotate(' + f(ang) + ') scale(0.8 1)" text-anchor="middle">' + esc(doc.dimLabel(d, x.value, sg.length)) + '</text>'; });
     if (/sel/.test(cls || '') && d.id && P.length > 2) P.forEach((p, i) => { const ri = g.pts[i].ri; if (ri === undefined) return; const o = i === 0 ? -1 : 1, bx = p.q[0] + n[0] * 0 + u[0] * 0, by = p.q[1]; const ox = p.q[0] - (p.e[0] - p.q[0]) * 0, dxv = p.q[0] - p.e[0], dyv = p.q[1] - p.e[1], dl = Math.hypot(dxv, dyv) || 1, cx = p.q[0] + dxv / dl * 12 * K, cy = p.q[1] + dyv / dl * 12 * K; void o; void bx; void by; void ox;
       h += '<g class="dxdel" data-dx="' + ri + '" style="pointer-events:all;cursor:pointer"><title>Delete this reference from the dimension</title><circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + f(5.5 * K) + '" fill="#fff" stroke="#c0392b" stroke-width="1"/><path d="M' + f(cx - 2.6 * K) + ' ' + f(cy - 2.6 * K) + 'L' + f(cx + 2.6 * K) + ' ' + f(cy + 2.6 * K) + 'M' + f(cx + 2.6 * K) + ' ' + f(cy - 2.6 * K) + 'L' + f(cx - 2.6 * K) + ' ' + f(cy + 2.6 * K) + '" stroke="#c0392b" stroke-width="1.3" fill="none"/></g>'; });
-    if (/sel/.test(cls || '') && d.id && P.length >= 2) { P.forEach((p, i) => { const ri = g.pts[i].ri; if (ri !== undefined) h += '<circle class="dxgrip" data-dg="' + ri + '" cx="' + f(p.e[0]) + '" cy="' + f(p.e[1]) + '" r="' + f(3.6 * K) + '" fill="#3f66c8" stroke="#fff" stroke-width="1" style="pointer-events:all;cursor:crosshair"><title>Drag to another edge to change the reference</title></circle>'; });
+    if (/sel/.test(cls || '') && d.id && P.length >= 2) { P.forEach((p, i) => { const ri = g.pts[i].ri; if (ri !== undefined) h += '<circle class="dxgrip" data-dg="' + ri + '" cx="' + f(p.e[0]) + '" cy="' + f(p.e[1]) + '" r="' + f(2.6 * K) + '" fill="#3f66c8" stroke="#fff" stroke-width="1" style="pointer-events:all;cursor:crosshair"><title>Drag to another edge to change the reference</title></circle>'; });
       if (sg.length >= 2) { const m = [(s1[0] + s2[0]) / 2 - n[0] * 22 * K, (s1[1] + s2[1]) / 2 - n[1] * 22 * K]; h += '<g class="dxeq" data-deq="' + d.id + '" style="pointer-events:all;cursor:pointer"><title>Equality (EQ)</title><rect x="' + f(m[0] - 10 * K) + '" y="' + f(m[1] - 6 * K) + '" width="' + f(20 * K) + '" height="' + f(12 * K) + '" rx="' + f(2 * K) + '" fill="' + (d.eq ? '#2457d6' : '#fff') + '" stroke="#2457d6" stroke-width="1"/><text x="' + f(m[0]) + '" y="' + f(m[1] + 3.5 * K) + '" text-anchor="middle" style="font:bold ' + f(9 * K) + 'px sans-serif;fill:' + (d.eq ? '#fff' : '#2457d6') + ';stroke:none">EQ</text></g>'; } }
     if (/sel/.test(cls || '') && d.id && d.kind !== 'angular') { const lx = s2[0] + u[0] * 16 * K, ly = s2[1] + u[1] * 16 * K, c = d.lock ? '#c0392b' : '#2457d6', k2 = 4.5 * K;
       h += '<g class="dxlock" data-dlock="' + d.id + '" style="pointer-events:all;cursor:pointer"><title>' + (d.lock ? 'Locked: click to unlock' : 'Click to lock this dimension') + '</title><rect x="' + f(lx - 6 * K) + '" y="' + f(ly - 6 * K) + '" width="' + f(12 * K) + '" height="' + f(12 * K) + '" fill="#fff" stroke="none"/><rect x="' + f(lx - k2) + '" y="' + f(ly - 0.5 * K) + '" width="' + f(2 * k2) + '" height="' + f(5 * K) + '" rx="' + f(K) + '" fill="' + (d.lock ? c : '#fff') + '" stroke="' + c + '" stroke-width="1.2"/><path d="M' + f(lx - 3 * K) + ' ' + f(ly - 0.5 * K) + 'v' + f(-2 * K) + 'a' + f(3 * K) + ' ' + f(3 * K) + ' 0 0 1 ' + f(6 * K) + ' 0' + (d.lock ? 'v' + f(2 * K) : '') + '" fill="none" stroke="' + c + '" stroke-width="1.2"/></g>'; }

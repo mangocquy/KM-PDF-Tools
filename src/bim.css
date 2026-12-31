@@ -122,10 +122,10 @@ table.pt{width:100%;border-collapse:collapse}
 #dimSvg .tk{stroke-width:var(--lwt,1.6)}
 #dimSvg text{fill:#0c0f14;font-family:Arial,'Liberation Sans',Helvetica,sans-serif;font-size:var(--fs,12px);paint-order:stroke;stroke:#e2e6ed;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
 #dimSvg .dim.prev{opacity:.7}
-#dimSvg .dim.sel polyline.dl{stroke:#6aa6ff}#dimSvg .dim.sel polygon,#dimSvg .dim.sel circle{fill:#6aa6ff}#dimSvg .dim.sel line:not(.hit),#dimSvg .dim.sel text{stroke:#6aa6ff;fill:#c2d8f4}
-#dimSvg .dim.sel text{stroke:#e2e6ed}
-#dimSvg.pick .dim:hover line:not(.hit){stroke:#ffc94a}
-#dimSvg.pick .dim:hover text{fill:#ffd97a}
+#dimSvg .dim.sel polyline.dl,#dimSvg .dim.sel line:not(.hit){stroke:#2f6fdf}#dimSvg .dim.sel polygon,#dimSvg .dim.sel circle:not(.dxgrip){fill:#2f6fdf}#dimSvg .dim.sel text{fill:#2f6fdf}#dimSvg .dim.sel{filter:drop-shadow(0 0 2.5px rgba(47,111,223,.65))}
+#dimSvg .dim.sel text,#dimSvg.pick .dim:hover text{stroke:#e2e6ed}
+#dimSvg.pick .dim:hover line:not(.hit),#dimSvg.pick .dim:hover polyline.dl{stroke:#2296ff}#dimSvg.pick .dim:hover polygon,#dimSvg.pick .dim:hover circle:not(.dxgrip){fill:#2296ff}#dimSvg.pick .dim:hover{filter:drop-shadow(0 0 2.5px rgba(34,150,255,.7))}
+#dimSvg.pick .dim:hover text{fill:#1a6fd0}
 #dimSvg line.hv{stroke:#ffc94a;stroke-width:3;stroke-linecap:round}
 #dimSvg line.pk{stroke:#6aa6ff;stroke-width:3;stroke-linecap:round}
 #planSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
@@ -381,7 +381,7 @@ body.bw #planSvg .shf path{fill:rgba(0,0,0,.05);stroke:#000}
 body.bw #planSvg .cur:not(.sel):not(.hv) path{stroke:#000}
 body.bw #planSvg .gpl path{stroke:#000}
 body.bw #planSvg .cmp .pl{stroke:#000}
-body.bw #dimSvg .dim:not(:hover) line:not(.hit),body.bw #dimSvg .dim:not(:hover) path,body.bw #dimSvg .dim:not(:hover) polyline.dl{stroke:#000}body.bw #dimSvg .dim:not(:hover) polygon,body.bw #dimSvg .dim:not(:hover) circle{fill:#000}body.bw #dimSvg .dim text{fill:#000}
+body.bw #dimSvg .dim:not(:hover):not(.sel) line:not(.hit),body.bw #dimSvg .dim:not(:hover):not(.sel) path,body.bw #dimSvg .dim:not(:hover):not(.sel) polyline.dl{stroke:#000}body.bw #dimSvg .dim:not(:hover):not(.sel) polygon,body.bw #dimSvg .dim:not(:hover):not(.sel) circle{fill:#000}body.bw #dimSvg .dim:not(:hover):not(.sel) text{fill:#000}
 /* Nền trắng tuyệt đối #FFFFFF cho mọi view */
 #vp,#gl,#vec,.vwrap{background:#fff}
 #planSvg g.scp .scb{fill:none !important}
@@ -624,3 +624,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .tdot:hover{background:#6aa6ff}
 .edlab{position:absolute;pointer-events:none;background:#fff;color:#1d4fd8;border:1px solid #3f66c8;border-radius:3px;padding:1px 6px;font:12px/1.4 system-ui,sans-serif;white-space:nowrap;z-index:5}
 .tdv,.tdf{font-family:Arial,'Liberation Sans',Helvetica,sans-serif}
+#dimSvg circle.dxgrip,body.bw #dimSvg .dim circle.dxgrip{fill:#3f66c8;stroke:#fff}
+#dimSvg .dim .dxdel circle{fill:#fff!important}
