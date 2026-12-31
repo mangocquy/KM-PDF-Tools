@@ -3533,7 +3533,7 @@
   const prow = (l, v, cls) => '<tr><td class="pl">' + l + '</td><td class="pv' + (cls ? ' ' + cls : '') + '">' + v + '</td></tr>';
   /* mục mẹ co/giãn như Revit; với view: chỉ Graphics mở sẵn, các mục còn lại thu gọn */
   S.pc = {}; let pvMode = false; const PV_COL = ['Underlay', 'Extents', 'Identity Data', 'Phasing', 'View to Sheet Positioning'];
-  const psec = (title, rows, attr) => { const pk = (pvMode && S.view === '3d' ? '3|' : '') + title, col = S.pc[pk] !== undefined ? S.pc[pk] : (pvMode && (S.view === '3d' ? title !== 'Extents' : PV_COL.includes(title))); return '<div class="psec' + (col ? ' pcol' : '') + '"' + (attr || '') + ' data-pt="' + pk + '"><div class="ph"><span>' + title + '</span><span class="car">' + (col ? '▾' : '▴') + '</span></div>' + (col ? '' : '<table class="pt">' + rows + '</table>') + '</div>'; };
+  const psec = (title, rows, attr) => { const pk = (pvMode && S.view === '3d' ? '3|' : '') + title, col = S.pc[pk] !== undefined ? S.pc[pk] : false; return '<div class="psec' + (col ? ' pcol' : '') + '"' + (attr || '') + ' data-pt="' + pk + '"><div class="ph"><span>' + title + '</span><span class="car">' + (col ? '▾' : '▴') + '</span></div>' + (col ? '' : '<table class="pt">' + rows + '</table>') + '</div>'; };
   function typeBar(selId, curId, many) {
     return '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.wall + '</svg></div><div class="psel"><div class="pk">Wall</div><select id="' + selId + '">' + (many ? '<option value="">— multiple groups, choose to merge —</option>' : '') + doc.groups.map((g) => '<option value="' + g.id + '"' + (g.id === curId && !many ? ' selected' : '') + '>' + esc(g.name) + '</option>').join('') + '</select>' + (many ? '' : '<button class="btn" id="editType" data-gid="' + curId + '" title="Edit wall type: layers, materials, thickness">Edit type…</button>') + '</div></div>';
   }
@@ -4016,7 +4016,7 @@
       const st = doc.stats(), plan = S.view === 'plan', vk = vkey(), vp = doc.viewProp(vk), lvN = doc.level(S.planLevel).name;
       const vsel = (k, opts, val) => '<select data-vp="' + k + '">' + opts.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(val) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
       const vchk = (k, val) => '<input type="checkbox" data-vp="' + k + '"' + (val ? ' checked' : '') + '>';
-      pvMode = true; try { if (S.view === '3d') h += props3d(); else h += propsView(); } finally { pvMode = false; } if (S.view !== '3d') h += '<p class="hintp">Select <b>Wall</b> (Hotkey WA or W) or <b>Grid</b> (GR) in the Architecture tab to start drawing. Display Model, Underlay, View Range, Crop and Scope Box affect the drawing; the remaining properties are stored per view.</p>';
+      pvMode = true; try { if (S.view === '3d') h += props3d(); else h += propsView(); } finally { pvMode = false; }
     }
     props.innerHTML = h;
   }
