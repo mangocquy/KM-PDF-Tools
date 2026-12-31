@@ -20,3 +20,8 @@ test('roofLoop: nối đoạn rời, đầu lệch lấy giao điểm; vòng h�
   const f = d.addRoofFootprint(rect(0, 0, 6000, 4000, [true, false, true, false]), { slope: 30 }); f.arrow = { a: [-100, 0], b: [100, 0], slope: 10 }; d.mirrorElem && 0;
   const defsBefore = f.edges.map((e) => e.def).join(); assert.equal(defsBefore, 'true,false,true,false');
 });
+test('mái mũi tên dốc: điểm thấp nhất của chu vi nằm đúng mặt phẳng level + offset, không chìm xuống dưới', () => {
+  const d = new M.BimDoc(), f = d.addRoofFootprint(rect(0, 0, 6000, 4000, [false, false, false, false]), { slope: 30 }); f.arrow = { a: [-500, 0], b: [2000, 0], slope: 30, h0: 200 };
+  let lo = Infinity; for (const p of f.pts) lo = Math.min(lo, d.roofHeightAt(f, p[0], p[1])); near(lo, 200, 1e-6);
+  near(d.roofHeightAt(f, 6000, 2000), 200 + 6000 * Math.tan(Math.PI / 6), 1e-6);
+});
