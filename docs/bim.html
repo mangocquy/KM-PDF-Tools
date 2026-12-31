@@ -1291,7 +1291,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const st = STYLES.includes(style) ? style : 'shaded', solid = st !== 'wire', lit = st === 'shaded' || st === 'consistent' || st === 'textures' || st === 'realistic';
     return {
       showEdges: lit, smooth: true, transp: solid, sil: solid,
-      cast: solid && is3d, ambient: solid && is3d,
+      cast: solid /* mặt bằng cũng có bóng đổ trên sàn */, ambient: solid && is3d,
       sketchy: true, depthShow: is3d && (st === 'wire' || st === 'hidden'),
       lighting: is3d && lit, artificial: is3d && lit && !!hasLights,
       realistic: is3d && st === 'realistic', realisticEdit: is3d /* chỉnh được ở mọi style 3D, chỉ có tác dụng khi Style = Realistic */, background: is3d
@@ -5213,12 +5213,26 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     S.crd = g; canvas.addEventListener('pointermove', mvH); canvas.addEventListener('pointerup', upH); canvas.addEventListener('pointercancel', upH);
   }
   const cropOut = (e) => { if (S.view !== 'plan') return false; const cr = doc.crop(S.planLevel); if (!cr.on) return false; const raw = groundAt(e); return !!raw && !doc.inRect(doc.cropRect(S.planLevel), raw); };
+  /* Bóng đổ trên mặt bằng: chiếu khối tường theo tia Mặt Trời xuống cao độ của Level đang xem (hull lồi của chân tường + đỉnh tường đã dịch) */
+  function planShadows() {
+    if (S.view !== 'plan' || S.wire || !vis('walls')) return ''; const g = gdoG(), st = styleOf(); if (!GD.castOn(g, st)) return '';
+    const d = gdoD(), lv = doc.level(S.planLevel); if (!lv) return ''; const L0 = lv.elev, az = (g.sunAz + (g.sunRel ? 0 : 0)) * Math.PI / 180, tn = Math.tan(Math.max(1, g.sunAlt) * Math.PI / 180);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const hull = (P) => { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const lo = [], up = []; for (const p of P) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of P.slice().reverse()) { while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } lo.pop(); up.pop(); return lo.concat(up); };
+    let paths = '';
+    for (const w of doc.walls.filter(ph)) {
+      const z = doc.wallZ(w), hh = z.z1 - Math.max(z.z0, L0); if (z.z1 <= L0 || hh <= 0) continue; const k = hh / tn, dx = -Math.sin(az) * k, dy = -Math.cos(az) * k, raw = doc.wallPolygon(w);
+      const P = raw.concat(raw.map((q) => [q[0] + dx, q[1] + dy])), H = hull(P); if (H.length < 3) continue;
+      paths += 'M' + H.map(sp2).map((q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L') + 'Z';
+    }
+    return paths ? '<path class="pshadow" style="fill:' + d.shadowColor + ';fill-opacity:' + Math.max(0.15, d.shadowOpacity).toFixed(2) + ';stroke:none;pointer-events:none" d="' + paths + '"/>' : '';
+  }
   function updatePlanSvg() {
     annot(); const el = $('#planSvg'); let h = '';
     if (S.view === 'plan') {
       placeCamera(); const z = doc.vrZ(S.planLevel), rank = { beyond: 0, proj: 1, cut: 2 }, items = [];
       if (vis('walls')) for (const w of doc.walls.filter(ph)) { const c = doc.planClass(w, S.planLevel, z); if (c) items.push([c, w]); }
-      h += planUnderlay() + planUnder(z) + roomsFill() + modelPlanSvg(true);
+      h += planUnderlay() + planUnder(z) + roomsFill() + planShadows() + modelPlanSvg(true);
       items.sort((a, b) => rank[a[0]] - rank[b[0]]);
       const cm = new Map(items.map(([c0, w0]) => [w0.id, c0]));
       for (const [c, w] of items) {

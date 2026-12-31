@@ -27,7 +27,7 @@ test('availability: Hidden Line không có Lighting nhưng có Transparency, Sha
   const a = G.availability('hidden', true); assert.equal(a.lighting, false); assert.equal(a.transp, true); assert.equal(a.cast, true); assert.equal(a.depthShow, true); assert.equal(a.showEdges, false);
 });
 test('availability: view 2D (mặt bằng) không có Shadows / Lighting / Background; Artificial Lights cần có đèn', () => {
-  const a = G.availability('shaded', false); assert.equal(a.cast, false); assert.equal(a.lighting, false); assert.equal(a.background, false);
+  const a = G.availability('shaded', false); assert.equal(a.cast, true); assert.equal(a.lighting, false); assert.equal(a.background, false);
   assert.equal(G.availability('realistic', true, false).artificial, false); assert.equal(G.availability('realistic', true, true).artificial, true);
 });
 test('derive: Transparency → opacity, tắt ở Wireframe', () => {

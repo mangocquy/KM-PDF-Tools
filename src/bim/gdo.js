@@ -73,7 +73,7 @@
     const st = STYLES.includes(style) ? style : 'shaded', solid = st !== 'wire', lit = st === 'shaded' || st === 'consistent' || st === 'textures' || st === 'realistic';
     return {
       showEdges: lit, smooth: true, transp: solid, sil: solid,
-      cast: solid && is3d, ambient: solid && is3d,
+      cast: solid /* mặt bằng cũng có bóng đổ trên sàn */, ambient: solid && is3d,
       sketchy: true, depthShow: is3d && (st === 'wire' || st === 'hidden'),
       lighting: is3d && lit, artificial: is3d && lit && !!hasLights,
       realistic: is3d && st === 'realistic', realisticEdit: is3d /* chỉnh được ở mọi style 3D, chỉ có tác dụng khi Style = Realistic */, background: is3d
