@@ -1070,7 +1070,7 @@
         svg += ln(A, A2, 'ext') + ln(B, B2, 'ext') + ln(A2, B2, 'dl') + '<circle cx="' + A2[0].toFixed(1) + '" cy="' + A2[1].toFixed(1) + '" r="3"/><circle cx="' + B2[0].toFixed(1) + '" cy="' + B2[1].toFixed(1) + '" r="3"/>';
         { const m = [(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2]; btn += tdLab(m, T.len.value, 'len', '', A2, B2) + tdPerm(m, A2, B2, 'len', T.len.value); }
         }
-        for (const d of T.perp) { const q0 = sp(d.p0), q1 = sp(d.p1); if (d.t < 0 || d.t > d.L) { const ef = d.side > 0 ? e.eL : e.eR, E0 = d.t < 0 ? w.a : w.b, e0 = sp([E0[0] + T.n[0] * ef, E0[1] + T.n[1] * ef]); svg += ln(e0, q0, 'ext'); } { const c = Math.max(d.r0, Math.min(d.r1, d.t)); if (Math.abs(c - d.t) > 1) svg += ln(sp([d.a[0] + d.u[0] * c + d.n[0] * d.fc, d.a[1] + d.u[1] * c + d.n[1] * d.fc]), q1, 'ext'); } svg += ln(q0, q1, 'dl') + '<circle cx="' + q0[0].toFixed(1) + '" cy="' + q0[1].toFixed(1) + '" r="3"/><circle cx="' + q1[0].toFixed(1) + '" cy="' + q1[1].toFixed(1) + '" r="3"/>'; btn += '<button class="tdot" data-td="tdref" title="Click to switch the reference of the temporary dimension (wall face / centerline)" style="left:' + q0[0].toFixed(0) + 'px;top:' + q0[1].toFixed(0) + 'px"></button>'; { const m = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2]; btn += tdLab(m, d.value, 'gap', 'data-side="' + d.side + '"', q0, q1) + tdPerm(m, q0, q1, 'gap' + d.side, d.value); } }
+        for (const d of T.perp) { const q0 = sp(d.p0), q1 = sp(d.p1); if (d.t < 0 || d.t > d.L) { const ef = (S.tdRef || {})[w.id] === 'center' ? 0 : (d.side > 0 ? e.eL : e.eR), E0 = d.t < 0 ? w.a : w.b, e0 = sp([E0[0] + T.n[0] * ef, E0[1] + T.n[1] * ef]); svg += ln(e0, q0, 'ext'); } { const c = Math.max(d.r0, Math.min(d.r1, d.t)); if (Math.abs(c - d.t) > 1) svg += ln(sp([d.a[0] + d.u[0] * c + d.n[0] * d.fc, d.a[1] + d.u[1] * c + d.n[1] * d.fc]), q1, 'ext'); } svg += ln(q0, q1, 'dl') + '<circle cx="' + q0[0].toFixed(1) + '" cy="' + q0[1].toFixed(1) + '" r="3"/><circle cx="' + q1[0].toFixed(1) + '" cy="' + q1[1].toFixed(1) + '" r="3"/>'; btn += '<button class="tdot" data-td="tdref" title="Click to switch the reference of the temporary dimension (wall face / centerline)" style="left:' + q0[0].toFixed(0) + 'px;top:' + q0[1].toFixed(0) + 'px"></button>'; { const m = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2]; btn += tdLab(m, d.value, 'gap', 'data-side="' + d.side + '"', q0, q1) + tdPerm(m, q0, q1, 'gap' + d.side, d.value); } }
         for (const d of T.axes || []) { const q0 = sp(d.p0), q1 = sp(d.p1); svg += ln(q0, q1, 'dl') + '<circle cx="' + q0[0].toFixed(1) + '" cy="' + q0[1].toFixed(1) + '" r="3"/><circle cx="' + q1[0].toFixed(1) + '" cy="' + q1[1].toFixed(1) + '" r="3"/>'; { const m = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2]; btn += tdLab(m, d.value, 'axis', 'data-axis="' + d.axis + '" title="Moves the wall along the ' + d.axis.toUpperCase() + ' axis only"', q0, q1) + tdPerm(m, q0, q1, 'ax' + d.axis, d.value); } }
         if (T.perp.length && !T.axes.length) { const Eb = sp([mid[0] + T.n[0] * (e.eR - px * 14), mid[1] + T.n[1] * (e.eR - px * 14)]); btn += '<button class="tdf" data-td="tdend" title="Move the dimensions to the other end of the wall (auto / start / end)" style="left:' + Eb[0].toFixed(0) + 'px;top:' + Eb[1].toFixed(0) + 'px"><svg viewBox="-10 -10 20 20" width="18" height="18"><path d="M-7 -3H7M3 -7L7 -3L3 1M7 4H-7M-3 0L-7 4L-3 8" fill="none" stroke="#6aa6ff" stroke-width="1.8"/></svg></button>'; }
         const F = sp([mid[0] + T.n[0] * (e.eL + px * 14), mid[1] + T.n[1] * (e.eL + px * 14)]), ang = Math.atan2(sp([mid[0] + T.n[0] * 100, mid[1] + T.n[1] * 100])[1] - sp(mid)[1], sp([mid[0] + T.n[0] * 100, mid[1] + T.n[1] * 100])[0] - sp(mid)[0]) * 180 / Math.PI;
@@ -1727,6 +1727,25 @@
     let t = hit.t - (hit.w.id === o.wall ? d.off : 0); if (S.snapGrid) t = Math.round(t / S.gridMm) * S.gridMm;
     if (hit.w.id === o.wall && Math.abs(t - o.t) < 0.5) return; if (doc.moveOpening(d.id, hit.w.id, t)) { d.moved = true; rebuild(); renderProps(); redraw(); }
   }
+  /* kéo thả phần tử rời (component, cột, cầu thang, lan can, tường kính, chữ 3D, ...) bằng nhấp giữ và kéo; có nhãn dim tạm Δx / Δy theo con trỏ */
+  function showEdLab(e, d) {
+    const host = $('#tdim').parentElement, r = canvas.getBoundingClientRect(); let el = $('#edLab'); if (!el) { el = document.createElement('div'); el.id = 'edLab'; el.className = 'edlab'; host.appendChild(el); }
+    const f = (v) => Math.round(v); el.textContent = 'Δx ' + f(d[0]) + '  Δy ' + f(d[1]) + '  (' + f(Math.hypot(d[0], d[1])) + ')'; el.style.left = (e.clientX - r.left + 16) + 'px'; el.style.top = (e.clientY - r.top + 16) + 'px';
+  }
+  function hideEdLab() { const el = $('#edLab'); if (el) el.remove(); }
+  function startEd(key, e) {
+    const base = groundAt(e); if (!base) return false; if (S.esel !== key) setE(key); pushUndo();
+    S.ed = { key, base, snap0: S.undo[S.undo.length - 1], moved: false, b0: badIdSet() }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } return true;
+  }
+  function updateEd(e) {
+    const m = S.ed, raw = m && groundAt(e); if (!raw) return; let d = [raw[0] - m.base[0], raw[1] - m.base[1]];
+    if (S.snapGrid) d = [Math.round(d[0] / S.gridMm) * S.gridMm, Math.round(d[1] / S.gridMm) * S.gridMm]; if (e.shiftKey) { if (Math.abs(d[0]) >= Math.abs(d[1])) d[1] = 0; else d[0] = 0; }
+    restore(m.snap0); const ok = elemMoveRun(m.key, d, false)(); m.moved = Math.hypot(d[0], d[1]) >= 1; m.d = d; if (ok === false) return; rebuild(); renderProps(); showEdLab(e, d); redraw();
+  }
+  function endEd(e) {
+    const m = S.ed; S.ed = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    if (!m.moved) { restore(m.snap0); S.undo.pop(); rebuild(); } else { S.redo = []; changed(); guardOpenings(m.b0); } renderAll(); redraw();
+  }
   function endOd(e) {
     const d = S.od; S.od = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
     if (!d.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(d.b0); } redraw();
@@ -1871,7 +1890,7 @@
     const raw = moveRaw(e); if (!raw || !mv) return; const m = mv; let d = moveConstrain([raw[0] - m.base[0], raw[1] - m.base[1]], e, raw);
     if (m.copy) { m.delta = d; previewCopy(d, m.selW.map((id) => doc.wall(id)).filter(Boolean), m.selG ? [doc.grid(m.selG)] : []); m.moved = Math.hypot(d[0], d[1]) >= 1; }
     else if (applyMoveLive(d)) { m.delta = d; m.moved = Math.hypot(d[0], d[1]) >= 1; }
-    S.curP = [m.base[0] + m.delta[0], m.base[1] + m.delta[1]]; redraw();
+    S.curP = [m.base[0] + m.delta[0], m.base[1] + m.delta[1]]; if (S.view !== 'plan') showEdLab(e, m.delta); redraw();
   }
   function cancelMove() { if (!mv) return; const m = mv; mv = null; if (!m.copy) { m.ends.concat(m.gends).forEach(([o, e], i) => { o[e] = m.orig[i]; }); for (const [o, sn] of m.arc0) o.bulge = sn.bulge; S.undo.pop(); } ghost(null); S.curP = null; rebuild(); renderAll(); }
   function cloneObjects(walls, grids, d) {
@@ -2452,8 +2471,8 @@
       const sn = snapPlan(e, raw); if (!S.draft) startDraft(sn.p); else { addSeg(sn.p); if (!S.chain) { endDraft(); S.curP = sn.p; return; } }
       S.curP = sn.p; S.snap = sn; if (S.draft) ghost(S.draft.last, S.curP); redraw(); return;
     }
-    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], hitW = hh && hh.object.userData.id !== undefined ? hh.object.userData.id : (!hh && S.tool === 'select' ? planNearWall(e) : null), hitG = hh ? null : hitGrid(e);
-    const hitO = S.tool === 'select' ? (S.view === 'plan' ? hit2d(e) : projView() ? (() => { const pk = pickAt(e); return pk && pk.k && pk.k[0] === 'o' ? pk.k : null; })() : null) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); let hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], hitW = hh && hh.object.userData.id !== undefined ? hh.object.userData.id : (!hh && S.tool === 'select' ? planNearWall(e) : null), hitG = hh ? null : hitGrid(e);
+    const hitO = S.tool === 'select' ? (S.view === 'plan' ? hit2d(e) : projView() ? (() => { const pk = pickAt(e); return pk && pk.k && 'okctrvxu'.includes(pk.k[0]) ? pk.k : null; })() : null) : null; const hitE0 = hitO && typeof hitO === 'string' && 'kctrvxu'.includes(hitO[0]) ? hitO : null; if (hitE0 && projView()) hitW = null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null, hitE: hitO && typeof hitO === 'string' && 'kctrvxu'.includes(hitO[0]) && hitO[0] !== 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
   });
   /* ---------- quét chọn: trái→phải = chỉ chọn vật nằm trọn trong ô; phải→trái = chọn mọi vật chạm ô ---------- */
   let selBox = null; const sbEl = $('#selBox');
@@ -2685,11 +2704,13 @@
   function alignPick(e) { const l = alignList(e); if (!l.length) return null; return l[(S.alTab || 0) % l.length]; }
   canvas.addEventListener('pointermove', (e) => {
     if (S.od && !nav) { updateOd(e); return; }
+    if (S.ed && !nav) { updateEd(e); return; }
     if (mv && !nav) { updateMove(e); return; }
     if (S.tool === 'align' && S.view === '3d' && !nav) { let f = faceAt(e); if (f && S.al3 && Math.abs(f.n[0] * S.al3.n[0] + f.n[1] * S.al3.n[1] + f.n[2] * S.al3.n[2]) < 0.9995) f = null; /* chỉ mặt song song với mặt gốc (cùng hướng XY / XZ / YZ) mới sáng */ const k = f ? f.obj.uuid + ':' + f.c.toFixed(3) + f.n.map((x) => x.toFixed(3)).join() : ''; if (k !== S.al3k) { S.al3k = k; S.al3h = f; drawAl3(); } return; }
     if (S.tool === 'align' && view2or3() && !nav) { const l = alignList(e), k = l.length ? alKey(l[0]) : ''; if (k !== S.alK) { S.alK = k; S.alTab = 0; } const h = l.length ? l[(S.alTab || 0) % l.length] : null; if ((h ? alKey(h) : '') !== (S.alh ? alKey(S.alh) : '')) { S.alh = h; redraw(); } }
     if (S.tool === 'paste' && S.clip && !nav) { const raw = groundAt(e); if (raw) { S.curP = snapPlan(e, raw).p; previewPaste(S.curP); } }
     if (selBox && !selBox.moved && Math.hypot(e.clientX - selBox.x0, e.clientY - selBox.y0) >= 5) selBox.moved = true;
+    if (selBox && selBox.moved && selBox.hitE && !selBox.hitO && !mv && !S.od && !S.ed && !selBox.noDrag && doc.elemOf(selBox.hitE)) { const b = selBox, key = b.hitE; selBox = null; sbEl.hidden = true; if (startEd(key, b.ev)) { updateEd(e); return; } }
     if (selBox && selBox.moved && selBox.hitO && !mv && !S.od && !selBox.noDrag) { const b = selBox, key = b.hitO; selBox = null; sbEl.hidden = true; if (S.esel !== key) setE(key); startOd(+key.slice(1), b.ev); updateOd(e); return; }
     if (selBox && selBox.moved && (selBox.hitW !== null || selBox.hitG !== null) && !mv && !selBox.noDrag) { // kéo từ trên vật thể → di chuyển (giữ Ctrl: sao chép)
       const b = selBox, ev = b.ev; selBox = null; sbEl.hidden = true;
@@ -2728,7 +2749,7 @@
     if (S.tool === 'grid' && raw) { S.gripRef = S.gshape === 'line' && S.gp && S.gp.length === 1 ? S.gp[0] : null; const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; if (S.gp) previewGrid(); redraw(); }
     if (S.tool === 'wall' && raw) { const sn = snapPlan(e, raw); S.curP = sn.p; S.snap = sn; $('#stSnap').innerHTML = sn.kind === 'end' ? '<b>End point</b>' : sn.kind === 'center' ? '<b>Center</b>' : sn.kind === 'line' ? '<b>Wall body</b>' : sn.kind === 'grid' ? 'Grid' : ''; if (S.draft) ghost(S.draft.last, S.curP); else if (S.sp) previewShape(); redraw(); }
   });
-  canvas.addEventListener('pointerup', (e) => { if (S.od) { endOd(e); return; } if (mv && mv.mode === 'drag') { try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } finishMove(true); return; } if (selBox) { boxEnd(e); return; } if (!nav) return; const n = nav; nav = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } if (n.btn === 2 && !n.moved) { openCtx(e); return; } if (n.btn === 2 && !n.moved && (S.draft || S.sp || S.gp || S.dr || mv)) endDraft(); });
+  canvas.addEventListener('pointerup', (e) => { hideEdLab(); if (S.ed) { endEd(e); return; } if (S.od) { endOd(e); return; } if (mv && mv.mode === 'drag') { try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } finishMove(true); return; } if (selBox) { boxEnd(e); return; } if (!nav) return; const n = nav; nav = null; try { canvas.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } if (n.btn === 2 && !n.moved) { openCtx(e); return; } if (n.btn === 2 && !n.moved && (S.draft || S.sp || S.gp || S.dr || mv)) endDraft(); });
   canvas.addEventListener('dblclick', () => { if (S.draft) endDraft(); if (S.tool === 'select' && S.esel && S.esel[0] === 's') setView('sec:' + S.esel.slice(1)); });
   function smPlanPath(w) {
     const { eL, eR } = doc.edges(w), K = doc.smK || 4, f = (q) => q[0].toFixed(1) + ' ' + q[1].toFixed(1), Lp = doc.smPts(w, eL, K).map(sp2), Rp = doc.smPts(w, eR, K).map(sp2), nb = (end) => doc.walls.some((o) => o !== w && o.sm === w.sm && (Math.hypot(o.a[0] - w[end][0], o.a[1] - w[end][1]) < 0.5 || Math.hypot(o.b[0] - w[end][0], o.b[1] - w[end][1]) < 0.5));
@@ -5467,7 +5488,7 @@
   dkReg('mline', { cls: 'mln', radius: true, add: (a, b) => doc.addMLine(a, b, mlProps()), find: (id) => doc.mline(id), list: () => doc.mlines.filter(ph) });
   dkReg('sep', { cls: 'sepl', radius: true, add: (a, b) => doc.addSep(a, b, S.planLevel), find: (id) => doc.seps.find((x) => x.id === id), list: () => doc.seps.filter(ph) });
   dkReg('ref', { cls: 'refl', shapes: ['line', 'pick'], chain: false, add: (a, b) => doc.addRef(a, b) });
-  window.__bimCtx = { gdoDbg: () => ({ gs: { sa: renderer.shadowMap.autoUpdate, frozen: navMove, v: groundSh.visible, p: groundSh.position.toArray(), sc: groundSh.scale.toArray(), op: groundSh.material.opacity, sm: renderer.shadowMap.enabled, sunc: sun.castShadow, sunI: sun.intensity, sunP: sun.position.toArray() }, d: gdoLast && { fog: gdoLast.fog, sil: gdoLast.silPx, sk: gdoLast.sketch }, fog: scene.fog && { n: scene.fog.near, f: scene.fog.far }, dist: V.dist, R: sceneR, ortho: !!cam.isOrthographicCamera, camd: cam.position.distanceTo(new T.Vector3(V.tx, V.ty, V.tz)) }), doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
+  window.__bimCtx = { pickAt, toScreen: (p) => { placeCamera(); return toScreen(p); }, proj3: (x, y, z) => { placeCamera(); return proj3(x, y, z); }, gdoDbg: () => ({ gs: { sa: renderer.shadowMap.autoUpdate, frozen: navMove, v: groundSh.visible, p: groundSh.position.toArray(), sc: groundSh.scale.toArray(), op: groundSh.material.opacity, sm: renderer.shadowMap.enabled, sunc: sun.castShadow, sunI: sun.intensity, sunP: sun.position.toArray() }, d: gdoLast && { fog: gdoLast.fog, sil: gdoLast.silPx, sk: gdoLast.sketch }, fog: scene.fog && { n: scene.fog.near, f: scene.fog.far }, dist: V.dist, R: sceneR, ortho: !!cam.isOrthographicCamera, camd: cam.position.distanceTo(new T.Vector3(V.tx, V.ty, V.tz)) }), doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
   window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam, V };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();

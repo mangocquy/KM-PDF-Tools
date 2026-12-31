@@ -622,3 +622,4 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 
 .tdot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#3f66c8;border:1.5px solid #fff;padding:0;cursor:pointer;pointer-events:all;z-index:3}
 .tdot:hover{background:#6aa6ff}
+.edlab{position:absolute;pointer-events:none;background:#fff;color:#1d4fd8;border:1px solid #3f66c8;border-radius:3px;padding:1px 6px;font:12px/1.4 system-ui,sans-serif;white-space:nowrap;z-index:5}
