@@ -3905,7 +3905,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const b = Object.assign({}, bbox()); if (S.view === '3d') for (const sb of doc.scopes) if (doc.scopeVisible(sb.id, '3d')) { b.x0 = Math.min(b.x0, sb.x0); b.y0 = Math.min(b.y0, sb.y0); b.x1 = Math.max(b.x1, sb.x1); b.y1 = Math.max(b.y1, sb.y1); b.hmax = Math.max(b.hmax, (sb.z0 || 0) + sb.h); } /* 3D: khung nhìn mặc định ôm cả khối hộp scope */
     const cx = (b.x0 + b.x1) / 2 * MM, cy = (b.y0 + b.y1) / 2 * MM, ex = Math.max((b.x1 - b.x0) * MM, 3), ey = Math.max((b.y1 - b.y0) * MM, 3), hh = b.hmax * MM, [w, h] = size(), asp = w / h;
     V.tx = cx; V.tz = -cy; V.ty = S.view === '3d' || S.view === 'plan' ? 0 : hh / 2;
-    if (S.view === '3d') V.dist = Math.max(ex, ey, hh) * 1.9 + 4;
+    if (S.view === '3d') {
+      V.dist = Math.max(ex, ey, hh) * 1.9 + 4;
+      /* vừa khít khung làm việc: thu/phóng dist sao cho cả 8 góc khối bao nằm gọn trong màn hình (lề 4%) */
+      let zlo = 0; for (const sb of doc.scopes) if (doc.scopeVisible(sb.id, '3d')) zlo = Math.min(zlo, sb.z0 || 0); V.ty = (zlo * MM + hh) / 2;
+      {
+        const X = [b.x0 * MM, b.x1 * MM], Z = [-b.y1 * MM, -b.y0 * MM], Y = [zlo * MM, hh], mx = w * 0.04, my = h * 0.04;
+        const fits = (d) => { V.dist = d; placeCamera(); for (const x of X) for (const y of Y) for (const z of Z) { const q = new T.Vector3(x, y, z).project(cam), px = (q.x + 1) / 2 * w, py = (1 - q.y) / 2 * h; if (!(px >= mx && px <= w - mx && py >= my && py <= h - my)) return false; } return true; };
+        let lo = 0.5, hi = V.dist * 4 + 50; for (let i = 0; i < 4 && !fits(hi); i++) hi *= 3; for (let i = 0; i < 28; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; } V.dist = hi;
+      }
+    }
     else { const ww = S.view === 'plan' || S.view === 'bottom' ? ex : (S.view === 'front' || S.view === 'back' ? ex : ey), hh2 = S.view === 'plan' || S.view === 'bottom' ? ey : hh; V.half = Math.max(hh2 / 2, ww / 2 / asp) * 1.25 + 0.5; }
     redraw();
   }
