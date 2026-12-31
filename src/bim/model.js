@@ -1423,15 +1423,15 @@
       this.locks = this.locks.filter((l) => this.lockLines(l)); return moved;
     },
     /* ===== Kích thước tạm của tường (Temporary Dimensions): chiều dài + khoảng cách tới tường/lưới song song gần nhất ở mỗi bên ===== */
-    tempDimsWall(id, lv, z, off, end) {
+    tempDimsWall(id, lv, z, off, end, mode) {
       const w = this.wall(id); if (!w) return null; const L = this.length(w); if (L < 1) return null; const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], pn = (p) => (p[0] - w.a[0]) * n[0] + (p[1] - w.a[1]) * n[1];
       /* ứng viên: tường / lưới song song ở mỗi bên. Ưu tiên cái chồng lên chiều dài tường; bên nào thiếu thì tìm rộng ra (cả đoạn kéo dài của tường) */
-      const eW = this.edges(w), cand = [], add = (sd, d, r0, r1, tgt) => { const a = Math.abs(d); if (a < 1) return; cand.push({ k: sd > 0 ? 1 : -1, a, r0, r1, tgt }); };
+      const ctr = mode === 'center', eW = ctr ? { eL: 0, eR: 0 } : this.edges(w), cand = [], add = (sd, d, r0, r1, tgt) => { const a = Math.abs(d); if (a < 1) return; cand.push({ k: sd > 0 ? 1 : -1, a, r0, r1, tgt }); };
       for (const o of this.walls) {
         if (o === w || !this.planClass(o, lv, z)) continue; const Lo = this.length(o); if (Lo < 1) continue; const vo = [(o.b[0] - o.a[0]) / Lo, (o.b[1] - o.a[1]) / Lo]; if (Math.abs(vo[0] * n[0] + vo[1] * n[1]) > 0.02) continue;
         /* dim bắt vào mặt tường quay vào nhau (khoảng hở thông thủy): mặt của tường kề hướng về tường đang chọn */
         const Po = this.wallPolygon(o), fm = [0, 2].map((e) => { const m = [(Po[e][0] + Po[(e + 1) % 4][0]) / 2, (Po[e][1] + Po[(e + 1) % 4][1]) / 2]; return { e, v: pn(m) }; }), c0 = pn(o.a), face = c0 > 0 ? (fm[0].v < fm[1].v ? fm[0] : fm[1]) : (fm[0].v > fm[1].v ? fm[0] : fm[1]);
-        add(c0 > 0 ? 1 : -1, face.v - (c0 > 0 ? eW.eL : eW.eR), Math.min(pr(o.a), pr(o.b)), Math.max(pr(o.a), pr(o.b)), { t: 'w', id: o.id, e: face.e });
+        add(c0 > 0 ? 1 : -1, (ctr ? c0 : face.v) - (c0 > 0 ? eW.eL : eW.eR), Math.min(pr(o.a), pr(o.b)), Math.max(pr(o.a), pr(o.b)), { t: 'w', id: o.id, e: ctr ? 4 : face.e });
       }
       for (const g of this.grids) { if (g.kind === 'arc') continue; const Lg = dist(g.a, g.b), vg = [(g.b[0] - g.a[0]) / Lg, (g.b[1] - g.a[1]) / Lg]; if (Lg < 1 || Math.abs(vg[0] * n[0] + vg[1] * n[1]) > 0.02) continue; { const c0 = pn(g.a); add(c0 > 0 ? 1 : -1, c0 - (c0 > 0 ? eW.eL : eW.eR), -Infinity, Infinity, { t: 'g', id: g.id }); } }
       /* không có tường / lưới song song ở một bên (vd tường chéo): bắt vào điểm góc gần nhất của các tường khác ở bên đó, đo vuông góc với tường */
@@ -1441,7 +1441,7 @@
       if (!ch[1] && !ch[-1]) { const bp = pts.sort((a, b) => a.a - b.a)[0]; if (bp) ch[bp.k] = bp; } /* chỉ điểm gần nhất, một dim (như Revit) */
       const mid = (lo, hi) => (Math.max(lo, -L) + Math.min(hi, 2 * L)) / 2, own = (c) => { const lo = Math.max(0, c.r0), hi = Math.min(L, c.r1); return hi - lo >= 1 ? (lo + hi) / 2 : mid(Math.max(-L, c.r0), Math.min(2 * L, c.r1)); };
       let tc = null; if ((ch[1] && ch[1].pt) || (ch[-1] && ch[-1].pt)) tc = (this.isJoined(w, 'a') && !this.isJoined(w, 'b')) ? L + (off > 0 ? off : 600) : -(off > 0 ? off : 600); /* đặt ở đầu tự do của tường */ else if (ch[1] && ch[-1]) { /* hai bên cùng nằm trên một đường kích thước: chỗ cả hai tường kề cùng có mặt */ const lo = Math.max(ch[1].r0, ch[-1].r0), hi = Math.min(ch[1].r1, ch[-1].r1), c0 = Math.max(lo, 0), c1 = Math.min(hi, L); if (c1 - c0 >= 1) tc = (c0 + c1) / 2; else if (hi - lo >= 1 && isFinite(lo + hi)) { const o = Math.min(off > 0 ? off : 600, (hi - lo) / 2); tc = lo >= L ? lo + o : hi <= 0 ? hi - o : (lo + hi) / 2; /* ngay sát đầu tường kề, như Revit */ } }
-      const Pw = this.wallPolygon(w), fs = [0, 2].map((e) => ({ e, v: pn([(Pw[e][0] + Pw[(e + 1) % 4][0]) / 2, (Pw[e][1] + Pw[(e + 1) % 4][1]) / 2]) })), faceOfSel = (side) => (side > 0 ? (fs[0].v > fs[1].v ? fs[0].e : fs[1].e) : (fs[0].v < fs[1].v ? fs[0].e : fs[1].e));
+      const Pw = this.wallPolygon(w), fs = [0, 2].map((e) => ({ e, v: pn([(Pw[e][0] + Pw[(e + 1) % 4][0]) / 2, (Pw[e][1] + Pw[(e + 1) % 4][1]) / 2]) })), faceOfSel = (side) => ctr ? 4 : (side > 0 ? (fs[0].v > fs[1].v ? fs[0].e : fs[1].e) : (fs[0].v < fs[1].v ? fs[0].e : fs[1].e));
       if ((end === 'a' || end === 'b') && !(ch[1] && ch[1].pt) && !(ch[-1] && ch[-1].pt)) tc = end === 'a' ? -(off > 0 ? off : 600) : L + (off > 0 ? off : 600); /* người dùng chọn đặt dim ở đầu a / đầu b */
       const perp = [ch[1], ch[-1]].filter(Boolean).map((c) => ({ side: c.k, value: c.a, t: tc !== null ? tc : own(c), tgt: c.tgt, r0: c.r0, r1: c.r1 }));
       /* tường chéo: không đo vuông góc mà đo theo trục X và Y (tường chỉ dời ngang / dọc): từ mặt tường tới điểm góc gần nhất theo phương ngang và theo phương dọc */
@@ -1468,8 +1468,8 @@
       const fits = (x) => this.length(x) > 1 && this.openingsOf(x.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(x) + 0.5); if (!this.walls.every(fits)) { for (const [o, a, b] of snap) { o.a = a; o.b = b; } return false; } return true;
     },
     /* đổi khoảng cách từ tường tới đường song song ở phía side (±1 theo pháp tuyến) thành value: tường dời, đường kia đứng yên */
-    setWallGap(id, side, value, lv, z) {
-      const T = this.tempDimsWall(id, lv, z); if (!T) return false; const d = T.perp.find((x) => x.side === side); if (!d || !(value >= 0)) return false; const delta = value - d.value; return this.shiftWall(id, [-T.n[0] * side * delta, -T.n[1] * side * delta]);
+    setWallGap(id, side, value, lv, z, mode) {
+      const T = this.tempDimsWall(id, lv, z, undefined, undefined, mode); if (!T) return false; const d = T.perp.find((x) => x.side === side); if (!d || !(value >= 0)) return false; const delta = value - d.value; return this.shiftWall(id, [-T.n[0] * side * delta, -T.n[1] * side * delta]);
     },
     /* tường chéo: đổi khoảng cách theo trục X hoặc Y tới điểm góc gần nhất; tường chỉ dời ngang (X) hoặc dọc (Y), điểm góc đứng yên */
     setWallAxisGap(id, axis, value, lv, z) {

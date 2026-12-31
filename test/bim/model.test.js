@@ -672,3 +672,10 @@ test('dim khóa: chọn tham chiếu gốc khác — tham chiếu đầu thành 
   assert.equal(d.dimLockSet(dm.id, true, 1), true); d.shiftWall(w1.id, [0, 250]); d.enforceDimLocks(); assert.ok(Math.abs(w1.a[1]) < 0.1, 'w1 là bên đi theo nên về 0: ' + w1.a[1]);
   d.shiftWall(w2.id, [0, 400]); d.enforceDimLocks(); assert.ok(Math.abs(w1.a[1] - 400) < 0.1, 'dời gốc w2 thì w1 theo: ' + w1.a[1]);
 });
+
+test('dim tạm: chế độ tim tường đo giữa hai tim, đổi số dời tường đúng', () => {
+  const d = new M.BimDoc(), g = d.groups[0].id; const w1 = d.addWall([0, 0], [6000, 0], g), w2 = d.addWall([0, 4000], [6000, 4000], g);
+  const F = d.tempDimsWall(w1.id, d.levels[0].id, 0).perp[0], C = d.tempDimsWall(w1.id, d.levels[0].id, 0, undefined, undefined, 'center').perp[0];
+  assert.ok(Math.abs(C.value - 4000) < 0.5, 'tim–tim 4000: ' + C.value); assert.ok(F.value < C.value, 'mặt–mặt nhỏ hơn: ' + F.value); assert.equal(C.tgt.e, 4); assert.equal(C.eSel, 4);
+  assert.equal(d.setWallGap(w1.id, C.side, 3000, d.levels[0].id, 0, 'center'), true); assert.ok(Math.abs(Math.abs(w2.a[1] - w1.a[1]) - 3000) < 0.5);
+});

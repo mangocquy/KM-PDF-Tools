@@ -632,6 +632,9 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #gdoModal .df{background:#f0f0f0}
 #gdoModal input:disabled,#gdoModal select:disabled{opacity:.55}
 
+.tdot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#3f66c8;border:1.5px solid #fff;padding:0;cursor:pointer;pointer-events:all;z-index:3}
+.tdot:hover{background:#6aa6ff}
+
 </style>
 </head>
 <body>
@@ -2769,15 +2772,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       this.locks = this.locks.filter((l) => this.lockLines(l)); return moved;
     },
     /* ===== Kích thước tạm của tường (Temporary Dimensions): chiều dài + khoảng cách tới tường/lưới song song gần nhất ở mỗi bên ===== */
-    tempDimsWall(id, lv, z, off, end) {
+    tempDimsWall(id, lv, z, off, end, mode) {
       const w = this.wall(id); if (!w) return null; const L = this.length(w); if (L < 1) return null; const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], pn = (p) => (p[0] - w.a[0]) * n[0] + (p[1] - w.a[1]) * n[1];
       /* ứng viên: tường / lưới song song ở mỗi bên. Ưu tiên cái chồng lên chiều dài tường; bên nào thiếu thì tìm rộng ra (cả đoạn kéo dài của tường) */
-      const eW = this.edges(w), cand = [], add = (sd, d, r0, r1, tgt) => { const a = Math.abs(d); if (a < 1) return; cand.push({ k: sd > 0 ? 1 : -1, a, r0, r1, tgt }); };
+      const ctr = mode === 'center', eW = ctr ? { eL: 0, eR: 0 } : this.edges(w), cand = [], add = (sd, d, r0, r1, tgt) => { const a = Math.abs(d); if (a < 1) return; cand.push({ k: sd > 0 ? 1 : -1, a, r0, r1, tgt }); };
       for (const o of this.walls) {
         if (o === w || !this.planClass(o, lv, z)) continue; const Lo = this.length(o); if (Lo < 1) continue; const vo = [(o.b[0] - o.a[0]) / Lo, (o.b[1] - o.a[1]) / Lo]; if (Math.abs(vo[0] * n[0] + vo[1] * n[1]) > 0.02) continue;
         /* dim bắt vào mặt tường quay vào nhau (khoảng hở thông thủy): mặt của tường kề hướng về tường đang chọn */
         const Po = this.wallPolygon(o), fm = [0, 2].map((e) => { const m = [(Po[e][0] + Po[(e + 1) % 4][0]) / 2, (Po[e][1] + Po[(e + 1) % 4][1]) / 2]; return { e, v: pn(m) }; }), c0 = pn(o.a), face = c0 > 0 ? (fm[0].v < fm[1].v ? fm[0] : fm[1]) : (fm[0].v > fm[1].v ? fm[0] : fm[1]);
-        add(c0 > 0 ? 1 : -1, face.v - (c0 > 0 ? eW.eL : eW.eR), Math.min(pr(o.a), pr(o.b)), Math.max(pr(o.a), pr(o.b)), { t: 'w', id: o.id, e: face.e });
+        add(c0 > 0 ? 1 : -1, (ctr ? c0 : face.v) - (c0 > 0 ? eW.eL : eW.eR), Math.min(pr(o.a), pr(o.b)), Math.max(pr(o.a), pr(o.b)), { t: 'w', id: o.id, e: ctr ? 4 : face.e });
       }
       for (const g of this.grids) { if (g.kind === 'arc') continue; const Lg = dist(g.a, g.b), vg = [(g.b[0] - g.a[0]) / Lg, (g.b[1] - g.a[1]) / Lg]; if (Lg < 1 || Math.abs(vg[0] * n[0] + vg[1] * n[1]) > 0.02) continue; { const c0 = pn(g.a); add(c0 > 0 ? 1 : -1, c0 - (c0 > 0 ? eW.eL : eW.eR), -Infinity, Infinity, { t: 'g', id: g.id }); } }
       /* không có tường / lưới song song ở một bên (vd tường chéo): bắt vào điểm góc gần nhất của các tường khác ở bên đó, đo vuông góc với tường */
@@ -2787,7 +2790,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (!ch[1] && !ch[-1]) { const bp = pts.sort((a, b) => a.a - b.a)[0]; if (bp) ch[bp.k] = bp; } /* chỉ điểm gần nhất, một dim (như Revit) */
       const mid = (lo, hi) => (Math.max(lo, -L) + Math.min(hi, 2 * L)) / 2, own = (c) => { const lo = Math.max(0, c.r0), hi = Math.min(L, c.r1); return hi - lo >= 1 ? (lo + hi) / 2 : mid(Math.max(-L, c.r0), Math.min(2 * L, c.r1)); };
       let tc = null; if ((ch[1] && ch[1].pt) || (ch[-1] && ch[-1].pt)) tc = (this.isJoined(w, 'a') && !this.isJoined(w, 'b')) ? L + (off > 0 ? off : 600) : -(off > 0 ? off : 600); /* đặt ở đầu tự do của tường */ else if (ch[1] && ch[-1]) { /* hai bên cùng nằm trên một đường kích thước: chỗ cả hai tường kề cùng có mặt */ const lo = Math.max(ch[1].r0, ch[-1].r0), hi = Math.min(ch[1].r1, ch[-1].r1), c0 = Math.max(lo, 0), c1 = Math.min(hi, L); if (c1 - c0 >= 1) tc = (c0 + c1) / 2; else if (hi - lo >= 1 && isFinite(lo + hi)) { const o = Math.min(off > 0 ? off : 600, (hi - lo) / 2); tc = lo >= L ? lo + o : hi <= 0 ? hi - o : (lo + hi) / 2; /* ngay sát đầu tường kề, như Revit */ } }
-      const Pw = this.wallPolygon(w), fs = [0, 2].map((e) => ({ e, v: pn([(Pw[e][0] + Pw[(e + 1) % 4][0]) / 2, (Pw[e][1] + Pw[(e + 1) % 4][1]) / 2]) })), faceOfSel = (side) => (side > 0 ? (fs[0].v > fs[1].v ? fs[0].e : fs[1].e) : (fs[0].v < fs[1].v ? fs[0].e : fs[1].e));
+      const Pw = this.wallPolygon(w), fs = [0, 2].map((e) => ({ e, v: pn([(Pw[e][0] + Pw[(e + 1) % 4][0]) / 2, (Pw[e][1] + Pw[(e + 1) % 4][1]) / 2]) })), faceOfSel = (side) => ctr ? 4 : (side > 0 ? (fs[0].v > fs[1].v ? fs[0].e : fs[1].e) : (fs[0].v < fs[1].v ? fs[0].e : fs[1].e));
       if ((end === 'a' || end === 'b') && !(ch[1] && ch[1].pt) && !(ch[-1] && ch[-1].pt)) tc = end === 'a' ? -(off > 0 ? off : 600) : L + (off > 0 ? off : 600); /* người dùng chọn đặt dim ở đầu a / đầu b */
       const perp = [ch[1], ch[-1]].filter(Boolean).map((c) => ({ side: c.k, value: c.a, t: tc !== null ? tc : own(c), tgt: c.tgt, r0: c.r0, r1: c.r1 }));
       /* tường chéo: không đo vuông góc mà đo theo trục X và Y (tường chỉ dời ngang / dọc): từ mặt tường tới điểm góc gần nhất theo phương ngang và theo phương dọc */
@@ -2814,8 +2817,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const fits = (x) => this.length(x) > 1 && this.openingsOf(x.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(x) + 0.5); if (!this.walls.every(fits)) { for (const [o, a, b] of snap) { o.a = a; o.b = b; } return false; } return true;
     },
     /* đổi khoảng cách từ tường tới đường song song ở phía side (±1 theo pháp tuyến) thành value: tường dời, đường kia đứng yên */
-    setWallGap(id, side, value, lv, z) {
-      const T = this.tempDimsWall(id, lv, z); if (!T) return false; const d = T.perp.find((x) => x.side === side); if (!d || !(value >= 0)) return false; const delta = value - d.value; return this.shiftWall(id, [-T.n[0] * side * delta, -T.n[1] * side * delta]);
+    setWallGap(id, side, value, lv, z, mode) {
+      const T = this.tempDimsWall(id, lv, z, undefined, undefined, mode); if (!T) return false; const d = T.perp.find((x) => x.side === side); if (!d || !(value >= 0)) return false; const delta = value - d.value; return this.shiftWall(id, [-T.n[0] * side * delta, -T.n[1] * side * delta]);
     },
     /* tường chéo: đổi khoảng cách theo trục X hoặc Y tới điểm góc gần nhất; tường chỉ dời ngang (X) hoặc dọc (Y), điểm góc đứng yên */
     setWallAxisGap(id, axis, value, lv, z) {
@@ -5359,7 +5362,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function updateTemp() {
     const el = $('#tdim'); if (!el || S.tdEdit) return; let html = '';
     if (S.view === 'plan' && S.tool === 'select' && S.sel.length === 1 && !S.draft && !mv && !S.gdMv) {
-      const w = doc.wall(S.sel[0]), z = doc.vrZ(S.planLevel), T = w && !w.bulge && doc.planClass(w, S.planLevel, z) ? doc.tempDimsWall(w.id, S.planLevel, z, mmPerPx([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]) * 40, (S.tdEnd || {})[w.id]) : null;
+      const w = doc.wall(S.sel[0]), z = doc.vrZ(S.planLevel), T = w && !w.bulge && doc.planClass(w, S.planLevel, z) ? doc.tempDimsWall(w.id, S.planLevel, z, mmPerPx([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]) * 40, (S.tdEnd || {})[w.id], (S.tdRef || {})[w.id]) : null;
       if (T) {
         placeCamera(); const sp = (q) => proj3(q[0], q[1], 0), mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], px = mmPerPx(mid), th = doc.group(w.grp).thickMm, e = doc.edges(w), ln = (a, b, c) => '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" class="' + (c || '') + '"/>', lab = (p, v, k, extra) => '<button class="tdv" data-td="' + k + '" ' + (extra || '') + ' style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + tdFmt(v) + '</button>';
         let svg = '', btn = ''; const off = (T.n[0] * (e.eL + px * 34)), offy = (T.n[1] * (e.eL + px * 34)); // đường kích thước chiều dài nằm phía mặt ngoài (+pháp tuyến)
@@ -5368,7 +5371,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         svg += ln(A, A2, 'ext') + ln(B, B2, 'ext') + ln(A2, B2, 'dl') + '<circle cx="' + A2[0].toFixed(1) + '" cy="' + A2[1].toFixed(1) + '" r="3"/><circle cx="' + B2[0].toFixed(1) + '" cy="' + B2[1].toFixed(1) + '" r="3"/>';
         { const m = [(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2]; btn += tdLab(m, T.len.value, 'len', '', A2, B2) + tdPerm(m, A2, B2, 'len', T.len.value); }
         }
-        for (const d of T.perp) { const q0 = sp(d.p0), q1 = sp(d.p1); if (d.t < 0 || d.t > d.L) { const ef = d.side > 0 ? e.eL : e.eR, E0 = d.t < 0 ? w.a : w.b, e0 = sp([E0[0] + T.n[0] * ef, E0[1] + T.n[1] * ef]); svg += ln(e0, q0, 'ext'); } { const c = Math.max(d.r0, Math.min(d.r1, d.t)); if (Math.abs(c - d.t) > 1) svg += ln(sp([d.a[0] + d.u[0] * c + d.n[0] * d.fc, d.a[1] + d.u[1] * c + d.n[1] * d.fc]), q1, 'ext'); } svg += ln(q0, q1, 'dl') + '<circle cx="' + q0[0].toFixed(1) + '" cy="' + q0[1].toFixed(1) + '" r="3"/><circle cx="' + q1[0].toFixed(1) + '" cy="' + q1[1].toFixed(1) + '" r="3"/>'; { const m = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2]; btn += tdLab(m, d.value, 'gap', 'data-side="' + d.side + '"', q0, q1) + tdPerm(m, q0, q1, 'gap' + d.side, d.value); } }
+        for (const d of T.perp) { const q0 = sp(d.p0), q1 = sp(d.p1); if (d.t < 0 || d.t > d.L) { const ef = d.side > 0 ? e.eL : e.eR, E0 = d.t < 0 ? w.a : w.b, e0 = sp([E0[0] + T.n[0] * ef, E0[1] + T.n[1] * ef]); svg += ln(e0, q0, 'ext'); } { const c = Math.max(d.r0, Math.min(d.r1, d.t)); if (Math.abs(c - d.t) > 1) svg += ln(sp([d.a[0] + d.u[0] * c + d.n[0] * d.fc, d.a[1] + d.u[1] * c + d.n[1] * d.fc]), q1, 'ext'); } svg += ln(q0, q1, 'dl') + '<circle cx="' + q0[0].toFixed(1) + '" cy="' + q0[1].toFixed(1) + '" r="3"/><circle cx="' + q1[0].toFixed(1) + '" cy="' + q1[1].toFixed(1) + '" r="3"/>'; btn += '<button class="tdot" data-td="tdref" title="Click to switch the reference of the temporary dimension (wall face / centerline)" style="left:' + q0[0].toFixed(0) + 'px;top:' + q0[1].toFixed(0) + 'px"></button>'; { const m = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2]; btn += tdLab(m, d.value, 'gap', 'data-side="' + d.side + '"', q0, q1) + tdPerm(m, q0, q1, 'gap' + d.side, d.value); } }
         for (const d of T.axes || []) { const q0 = sp(d.p0), q1 = sp(d.p1); svg += ln(q0, q1, 'dl') + '<circle cx="' + q0[0].toFixed(1) + '" cy="' + q0[1].toFixed(1) + '" r="3"/><circle cx="' + q1[0].toFixed(1) + '" cy="' + q1[1].toFixed(1) + '" r="3"/>'; { const m = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2]; btn += tdLab(m, d.value, 'axis', 'data-axis="' + d.axis + '" title="Moves the wall along the ' + d.axis.toUpperCase() + ' axis only"', q0, q1) + tdPerm(m, q0, q1, 'ax' + d.axis, d.value); } }
         if (T.perp.length && !T.axes.length) { const Eb = sp([mid[0] + T.n[0] * (e.eR - px * 14), mid[1] + T.n[1] * (e.eR - px * 14)]); btn += '<button class="tdf" data-td="tdend" title="Move the dimensions to the other end of the wall (auto / start / end)" style="left:' + Eb[0].toFixed(0) + 'px;top:' + Eb[1].toFixed(0) + 'px"><svg viewBox="-10 -10 20 20" width="18" height="18"><path d="M-7 -3H7M3 -7L7 -3L3 1M7 4H-7M-3 0L-7 4L-3 8" fill="none" stroke="#6aa6ff" stroke-width="1.8"/></svg></button>'; }
         const F = sp([mid[0] + T.n[0] * (e.eL + px * 14), mid[1] + T.n[1] * (e.eL + px * 14)]), ang = Math.atan2(sp([mid[0] + T.n[0] * 100, mid[1] + T.n[1] * 100])[1] - sp(mid)[1], sp([mid[0] + T.n[0] * 100, mid[1] + T.n[1] * 100])[0] - sp(mid)[0]) * 180 / Math.PI;
@@ -5446,7 +5449,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const fl = e.target.closest('[data-oflip]'); if (fl) { e.stopPropagation(); const oo = S.esel && S.esel[0] === 'o' ? doc.opening(+S.esel.slice(1)) : null; if (oo) { const k = fl.dataset.oflip; commit(() => doc.setOpening(oo.id, { [k]: -(oo[k] || 1) })); } return; }
     const b = e.target.closest('[data-perm]'); if (!b) return; e.stopPropagation(); const key = b.dataset.perm; let refs = null, p = null;
     if (key[0] === 'o') { const o = S.esel && S.esel[0] === 'o' ? doc.opening(+S.esel.slice(1)) : null; if (o) openingDimsHtml(o); const Q = S.opSegs && S.opSegs[key[1]]; if (Q) { refs = Q.refs; const t = (Q.t0 + Q.t1) / 2, w = doc.wall(S.opSegs.w); if (w) p = [w.a[0] + S.opSegs.u[0] * t + S.opSegs.n[0] * (S.opSegs.h + 500), w.a[1] + S.opSegs.u[1] * t + S.opSegs.n[1] * (S.opSegs.h + 500)]; } }
-    else if (S.sel.length === 1) { const id = S.sel[0], w = doc.wall(id), T = w && doc.tempDimsWall(id, S.planLevel, doc.vrZ(S.planLevel));
+    else if (S.sel.length === 1) { const id = S.sel[0], w = doc.wall(id), T = w && doc.tempDimsWall(id, S.planLevel, doc.vrZ(S.planLevel), undefined, undefined, (S.tdRef || {})[id]);
       if (T && key[0] === 'a' && key[1] === 'x' || T && key === 'axy') { const ax = key[2], d = (T.axes || []).find((x) => x.axis === ax); if (d) { refs = [{ t: 'w', id, e: d.eSel }, { t: 'pt', p: d.pt }]; p = d.pt.slice(); const nd0 = (() => { let r = null; commit(() => { r = doc.addDim({ kind: 'linear', ax: ax === 'x' ? 0 : 1, refs, p }); }); return r; })(); toast(nd0 ? 'Permanent dimension created.' : 'Cannot create the dimension here.', nd0 ? 'ok' : 'err'); return; } }
       else
       if (T && key === 'len') { const eL = doc.edges(w).eL; refs = [{ t: 'w', id, e: 3 }, { t: 'w', id, e: 1 }]; p = [(w.a[0] + w.b[0]) / 2 + T.n[0] * (eL + 600), (w.a[1] + w.b[1]) / 2 + T.n[1] * (eL + 600)]; }
@@ -5470,11 +5473,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   });
   $('#tdim').addEventListener('click', (e) => {
     const b = e.target.closest('[data-td]'); if (!b || !S.sel.length) return; const k = b.dataset.td, id = S.sel[0];
+    if (k === 'tdref') { S.tdRef = S.tdRef || {}; S.tdRef[id] = S.tdRef[id] === 'center' ? undefined : 'center'; tdLast = null; toast(S.tdRef[id] ? 'Temporary dimensions: measuring to wall centerlines.' : 'Temporary dimensions: measuring to wall faces.'); updateTemp(); return; }
     if (k === 'tdend') { S.tdEnd = S.tdEnd || {}; const c = S.tdEnd[id]; S.tdEnd[id] = c === 'a' ? 'b' : c === 'b' ? undefined : 'a'; tdLast = null; updateTemp(); return; }
     if (k === 'flip') { commit(() => doc.flipWall(id)); toast('Flipped the interior / exterior sides of the wall.'); return; }
     const old = b.textContent; S.tdEdit = true; b.outerHTML = '<span class="tdv ed" style="left:' + b.style.left + ';top:' + b.style.top + '"><input type="text" value="' + parseFloat(old) + '" data-k="' + k + '" data-side="' + (b.dataset.side || '') + '" data-axis="' + (b.dataset.axis || '') + '"></span>';
     const inp = $('#tdim input'); inp.focus(); inp.select();
-    const end = (apply) => { if (!S.tdEdit) return; const v = parseFloat(String(inp.value).replace(',', '.')); S.tdEdit = false; tdLast = null; if (apply && v >= 0 && isFinite(v)) { const side = +inp.dataset.side, z = doc.vrZ(S.planLevel); let ok = false; const run = () => { ok = k === 'rad' ? doc.setArcRadius(id, v) : k === 'len' ? doc.setWallLength(id, v) : k === 'axis' ? doc.setWallAxisGap(id, inp.dataset.axis, v, S.planLevel, z) : doc.setWallGap(id, side, v, S.planLevel, z); return ok; }; const snap = snapshot(); const t = run(); restore(snap); if (t) { commit(run); if (k !== 'rad') S.sel = []; renderAll(); } else toast('Cannot modify: the wall would shrink, the door no longer fits or the value is invalid.', 'err'); } redraw(); };
+    const end = (apply) => { if (!S.tdEdit) return; const v = parseFloat(String(inp.value).replace(',', '.')); S.tdEdit = false; tdLast = null; if (apply && v >= 0 && isFinite(v)) { const side = +inp.dataset.side, z = doc.vrZ(S.planLevel); let ok = false; const run = () => { ok = k === 'rad' ? doc.setArcRadius(id, v) : k === 'len' ? doc.setWallLength(id, v) : k === 'axis' ? doc.setWallAxisGap(id, inp.dataset.axis, v, S.planLevel, z) : doc.setWallGap(id, side, v, S.planLevel, z, (S.tdRef || {})[id]); return ok; }; const snap = snapshot(); const t = run(); restore(snap); if (t) { commit(run); if (k !== 'rad') S.sel = []; renderAll(); } else toast('Cannot modify: the wall would shrink, the door no longer fits or the value is invalid.', 'err'); } redraw(); };
     inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); end(true); } else if (ev.key === 'Escape') { ev.preventDefault(); end(false); } });
     inp.addEventListener('blur', () => end(false));
   });
