@@ -11,7 +11,7 @@
   const R = (v) => Math.round(v * 100) / 100, key = (t, z) => R(t) + ',' + R(z);
   const area = (L) => { let a = 0; for (let i = 0; i < L.length; i++) { const p = L[i], q = L[(i + 1) % L.length]; a += p.t * q.z - q.t * p.z; } return a / 2; };
   function inside(L, t, z) { let c = false; for (let i = 0, j = L.length - 1; i < L.length; j = i++) { const a = L[i], b = L[j]; if ((a.z > z) !== (b.z > z) && t < (b.t - a.t) * (z - a.z) / (b.z - a.z) + a.t) c = !c; } return c; }
-  function loops(pcs) {
+  function loops(pcs, opt) {
     const ts = [...new Set(pcs.flatMap((p) => [R(p.ta), R(p.tb)]))].sort((a, b) => a - b), roofV = new Set(), E = [];
     for (const p of pcs) {
       const q = [[p.ta, p.zb[0]], [p.tb, p.zb[1]], [p.tb, p.zt[1]], [p.ta, p.zt[0]]];
@@ -40,8 +40,8 @@
       while (r && !r.dead && guard++ < 100000) { r.dead = true; loop.push({ t: r.a[0], z: r.a[1], roof: roofV.has(r.ka) }); if (r.kb === r0.ka) break; const nx = (out.get(r.kb) || []).filter((x) => !x.dead); if (!nx.length) { r = null; break; } let best = nx[0]; if (nx.length > 1) { const d0 = [r.b[0] - r.a[0], r.b[1] - r.a[1]]; let bs = -1e9; for (const x of nx) { const d1 = [x.b[0] - x.a[0], x.b[1] - x.a[1]], s = Math.atan2(d0[0] * d1[1] - d0[1] * d1[0], d0[0] * d1[0] + d0[1] * d1[1]); if (s > bs) { bs = s; best = x; } } } r = best; }
       if (r && loop.length >= 3) L.push(loop);
     }
-    /* bỏ đỉnh thẳng hàng (trừ đỉnh mái dốc — hình 3D có thể gãy ở đó) */
-    for (const lp of L) { let ch = true; while (ch && lp.length > 3) { ch = false; for (let i = 0; i < lp.length; i++) { const p = lp[(i + lp.length - 1) % lp.length], c = lp[i], n = lp[(i + 1) % lp.length]; if (c.roof) continue; const cr = (c.t - p.t) * (n.z - c.z) - (c.z - p.z) * (n.t - c.t), dt = (c.t - p.t) * (n.t - c.t) + (c.z - p.z) * (n.z - c.z); if (Math.abs(cr) < 1e-6 * (Math.hypot(c.t - p.t, c.z - p.z) + 1) && dt > 0) { lp.splice(i, 1); ch = true; break; } } } }
+    /* bỏ đỉnh thẳng hàng (trừ đỉnh mái dốc — hình 3D có thể gãy ở đó; tường cong giữ nguyên để mặt cong đủ đỉnh) */
+    if (!(opt && opt.keep)) for (const lp of L) { let ch = true; while (ch && lp.length > 3) { ch = false; for (let i = 0; i < lp.length; i++) { const p = lp[(i + lp.length - 1) % lp.length], c = lp[i], n = lp[(i + 1) % lp.length]; if (c.roof) continue; const cr = (c.t - p.t) * (n.z - c.z) - (c.z - p.z) * (n.t - c.t), dt = (c.t - p.t) * (n.t - c.t) + (c.z - p.z) * (n.z - c.z); if (Math.abs(cr) < 1e-6 * (Math.hypot(c.t - p.t, c.z - p.z) + 1) && dt > 0) { lp.splice(i, 1); ch = true; break; } } } }
     const outers = L.filter((l) => area(l) > 0).map((l) => ({ outer: l, holes: [] })), holes = L.filter((l) => area(l) < 0);
     for (const h of holes) { const o = outers.find((x) => inside(x.outer, h[0].t, h[0].z)) || outers.find((x) => inside(x.outer, (h[0].t + h[1].t) / 2, (h[0].z + h[1].z) / 2)); if (o) o.holes.push(h); }
     return outers;

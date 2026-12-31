@@ -1579,39 +1579,59 @@
   /* Tường dạng B-rep (kiểu Revit): mỗi mặt tường là MỘT đa giác (vòng ngoài + vòng trong cho cửa/lỗ), tam giác hoá một lần với đỉnh dùng chung;
      nét vẽ lấy từ cạnh của vòng biên, không từ lưới tam giác → không có đường nối mảnh, không có khe hở T-junction. Trả về null nếu tường không hợp (tường cong, nối góc đổi theo cao độ…) → dùng cách chia mảnh cũ. */
   function addWallFaces(w, pcs, color, on) {
-    const WF = window.KMBim.wallface; if (!WF || w.bulge || w.sm || pcs.length < 2) return null; const slabs = doc.wallSlabs(w); if (!slabs.length) return null;
+    const WF = window.KMBim.wallface; if (!WF || w.sm || pcs.length < 2) return null; const arc = !!w.bulge, slabs = doc.wallSlabs(w); if (!slabs.length) return null;
     const L = doc.length(w) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, pr = (p) => (p[0] - w.a[0]) * ux + (p[1] - w.a[1]) * uy, zw = doc.wallZ(w), rf = doc.wallRoofFn(w), z0 = zw.z0;
     const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); t = Math.max(Math.min(t0, t1), Math.min(Math.max(t0, t1), t)); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
-    const dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), groups = slabs.map(() => []);
+    const AF = arc ? doc.arcFaces(w) : null, AE = arc ? doc.arcEnds(w) : null; if (arc && !AF) return null;
+    /* ánh xạ (t, mặt trước/sau) → điểm mặt bằng; tường cong: theo cung, đầu cung có thể lệch do nối góc */
+    const maps = (si) => {
+      if (!arc) { const P = slabs[si].poly; return { FA: (t) => at(P[0], P[1], t), FB: (t) => at(P[3], P[2], t) }; }
+      const eA = AE && slabs.ua !== false, eB = AE && slabs.ub !== false, d0 = Math.min(1, ...pcs.filter((q) => q.fa < 1e-9).map((q) => q.fb)), d1 = Math.max(0, ...pcs.filter((q) => q.fb > 1 - 1e-9).map((q) => q.fa));
+      const mp = (f, l0, l1) => { f = Math.max(0, Math.min(1, f)); if (eA && f < d0) return l0 + (d0 - l0) * (f / d0); if (eB && f > d1) return d1 + (l1 - d1) * ((f - d1) / (1 - d1)); return f; };
+      return { FA: (t) => doc.arcPt(AF, AF.rl, mp(t / L, AE ? AE.l0 : 0, AE ? AE.l1 : 1)), FB: (t) => doc.arcPt(AF, AF.rr, mp(t / L, AE ? AE.r0 : 0, AE ? AE.r1 : 1)) };
+    };
+    const dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), groups = slabs.map(() => []), step = arc ? Math.PI / 90 : 0;
     for (const q of pcs) {
-      const zm = (q.z0 + q.z1) / 2; let si = slabs.findIndex((s) => zm >= s.z0 - 0.5 && zm <= s.z1 + 0.5); if (si < 0) return null; const P = slabs[si].poly, FA = (t) => at(P[0], P[1], t), FB = (t) => at(P[3], P[2], t);
-      const ta = q.ta !== undefined ? q.ta : Math.min(pr(q.poly[0]), pr(q.poly[3])), tb = q.tb !== undefined ? q.tb : Math.max(pr(q.poly[1]), pr(q.poly[2]));
-      if (dd(FA(ta), q.poly[0]) > 1 || dd(FA(tb), q.poly[1]) > 1 || dd(FB(tb), q.poly[2]) > 1 || dd(FB(ta), q.poly[3]) > 1) return null;
-      groups[si].push({ ta, tb, zb: q.zb ? q.zb.slice() : [q.z0, q.z0], zt: q.zt ? q.zt.slice() : [q.z1, q.z1], roof: !!(q.zt && rf) });
+      if (arc && q.zt) return null; const zm = (q.z0 + q.z1) / 2; const si = slabs.findIndex((s) => zm >= s.z0 - 0.5 && zm <= s.z1 + 0.5); if (si < 0) return null; const { FA, FB } = maps(si);
+      const ta = arc ? q.fa * L : q.ta !== undefined ? q.ta : Math.min(pr(q.poly[0]), pr(q.poly[3])), tb = arc ? q.fb * L : q.tb !== undefined ? q.tb : Math.max(pr(q.poly[1]), pr(q.poly[2])), n2 = q.poly.length / 2 - 1;
+      if (arc ? (dd(FA(ta), q.poly[0]) > 2 || dd(FA(tb), q.poly[n2]) > 2 || dd(FB(tb), q.poly[n2 + 1]) > 2 || dd(FB(ta), q.poly[q.poly.length - 1]) > 2) : (dd(FA(ta), q.poly[0]) > 1 || dd(FA(tb), q.poly[1]) > 1 || dd(FB(tb), q.poly[2]) > 1 || dd(FB(ta), q.poly[3]) > 1)) return null;
+      const it = { ta, tb, zb: q.zb ? q.zb.slice() : [q.z0, q.z0], zt: q.zt ? q.zt.slice() : [q.z1, q.z1], roof: !!(q.zt && rf) };
+      if (arc) { const n = Math.max(1, Math.ceil(Math.abs(AF.sw) * (q.fb - q.fa) / step)); for (let i = 0; i < n; i++) groups[si].push(Object.assign({}, it, { ta: ta + (tb - ta) * i / n, tb: ta + (tb - ta) * (i + 1) / n })); } else groups[si].push(it);
     }
     const pos = [], nor = [], uvs = [];
     const V3 = (p, z) => [p[0] * MM, (z - z0) * MM, -p[1] * MM], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const tri = (a, b, c, ex, ua, ub, uc) => { let n = crs(sub(b, a), sub(c, a)); const l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-12) return; if (n[0] * ex[0] + n[1] * ex[1] + n[2] * ex[2] < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; n = [-n[0], -n[1], -n[2]]; } n = [n[0] / l, n[1] / l, n[2] / l]; for (const [v, u] of [[a, ua], [b, ub], [c, uc]]) { pos.push(v[0], v[1], v[2]); nor.push(n[0], n[1], n[2]); uvs.push(u[0], u[1]); } };
     const lines = [], seg = (a, b) => { if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 1e-9) lines.push(a[0], a[1], a[2], b[0], b[1], b[2]); };
     for (let si = 0; si < slabs.length; si++) {
-      const P = slabs[si].poly, FA = (t) => at(P[0], P[1], t), FB = (t) => at(P[3], P[2], t), items = groups[si]; if (!items.length) continue; const comps = WF.loops(items); if (!comps.length) continue;
-    const e0 = [P[1][0] - P[0][0], P[1][1] - P[0][1]], el = Math.hypot(e0[0], e0[1]) || 1; let nA = [e0[1] / el, -e0[0] / el]; if (nA[0] * (P[0][0] - P[3][0]) + nA[1] * (P[0][1] - P[3][1]) < 0) nA = [-nA[0], -nA[1]]; const nF = [nA[0], 0, -nA[1]];
-    for (const c of comps) {
-      const loopsAll = [c.outer, ...c.holes], FF = [], BB = [];
-      for (const lp of loopsAll) { FF.push([]); BB.push([]); const k = FF.length - 1; for (const v of lp) { const fp = FA(v.t), bp = FB(v.t); let zf = v.z, zb = v.z; if (v.roof && rf) { const a = z0 + rf(fp[0], fp[1]), b = z0 + rf(bp[0], bp[1]); if (isFinite(a)) zf = a; if (isFinite(b)) zb = b; } FF[k].push(V3(fp, zf)); BB[k].push(V3(bp, zb)); } }
-      const all = loopsAll.flat(), tris = T.ShapeUtils.triangulateShape(c.outer.map((v) => new T.Vector2(v.t, v.z)), c.holes.map((h) => h.map((v) => new T.Vector2(v.t, v.z)))), Ff = FF.flat(), Bf = BB.flat();
-      const uvF = (v) => [v.t * MM, v.z * MM];
-      for (const [i, j, k] of tris) { tri(Ff[i], Ff[j], Ff[k], nF, uvF(all[i]), uvF(all[j]), uvF(all[k])); tri(Bf[i], Bf[j], Bf[k], [-nF[0], 0, -nF[2]], uvF(all[i]), uvF(all[j]), uvF(all[k])); }
-      loopsAll.forEach((lp, k) => {
-        const n = lp.length; for (let i = 0; i < n; i++) {
-          const j = (i + 1) % n, a = lp[i], b = lp[j], dt = b.t - a.t, dz = b.z - a.z, ex = [ux * dz, -dt, -uy * dz], fi = FF[k][i], fj = FF[k][j], bi = BB[k][i], bj = BB[k][j], len = Math.hypot(dt, dz) * MM;
-          tri(fi, fj, bj, ex, [0, 0], [len, 0], [len, 1]); tri(fi, bj, bi, ex, [0, 0], [len, 1], [0, 1]); seg(fi, fj); seg(bi, bj);
-          const h = (A) => { const p = A[(i + n - 1) % n], c0 = A[i], q = A[j], d1 = sub(c0, p), d2 = sub(q, c0), l1 = Math.hypot(...d1), l2 = Math.hypot(...d2); if (l1 < 1e-9 || l2 < 1e-9) return false; return (d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2]) / (l1 * l2) < Math.cos(3 * Math.PI / 180); };
-          /* nét xuyên bề dày chỉ ở đỉnh thật sự gấp góc (đỉnh nằm giữa cạnh thẳng không có nét) */
-          if (h(FF[k]) || h(BB[k])) seg(FF[k][i], BB[k][i]);
+      const { FA, FB } = maps(si), items = groups[si]; if (!items.length) continue; const comps = WF.loops(items, { keep: arc }); if (!comps.length) continue;
+      for (const c of comps) {
+        const loopsAll = [c.outer, ...c.holes], FF = [], BB = [];
+        for (const lp of loopsAll) { FF.push([]); BB.push([]); const k = FF.length - 1; for (const v of lp) { const fp = FA(v.t), bp = FB(v.t); let zf = v.z, zb = v.z; if (v.roof && rf) { const a = z0 + rf(fp[0], fp[1]), b = z0 + rf(bp[0], bp[1]); if (isFinite(a)) zf = a; if (isFinite(b)) zb = b; } FF[k].push(V3(fp, zf)); BB[k].push(V3(bp, zb)); } }
+        const all = loopsAll.flat(), tris = T.ShapeUtils.triangulateShape(c.outer.map((v) => new T.Vector2(v.t, v.z)), c.holes.map((h) => h.map((v) => new T.Vector2(v.t, v.z)))), Ff = FF.flat(), Bf = BB.flat();
+        const uvF = (v) => [v.t * MM, v.z * MM];
+        if (!arc) for (const [i, j, k] of tris) { const ex = [0, 1, 2].reduce((s0, m) => { const q = [i, j, k][m], d = sub(Ff[q], Bf[q]); return [s0[0] + d[0], s0[1] + d[1], s0[2] + d[2]]; }, [0, 0, 0]); tri(Ff[i], Ff[j], Ff[k], ex, uvF(all[i]), uvF(all[j]), uvF(all[k])); tri(Bf[i], Bf[j], Bf[k], [-ex[0], -ex[1], -ex[2]], uvF(all[i]), uvF(all[j]), uvF(all[k])); }
+        loopsAll.forEach((lp, k) => {
+          const n = lp.length; for (let i = 0; i < n; i++) {
+            const j = (i + 1) % n, a = lp[i], b = lp[j], dt = b.t - a.t, dz = b.z - a.z, fi = FF[k][i], fj = FF[k][j], bi = BB[k][i], bj = BB[k][j], len = Math.hypot(dt, dz) * MM, tm = (a.t + b.t) / 2, tg = (() => { const p = FA(tm - 2), q = FA(tm + 2), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; })(), ex = [tg[0] * dz, -dt, -tg[1] * dz];
+            tri(fi, fj, bj, ex, [0, 0], [len, 0], [len, 1]); tri(fi, bj, bi, ex, [0, 0], [len, 1], [0, 1]); seg(fi, fj); seg(bi, bj);
+            const h = (A) => { const p = A[(i + n - 1) % n], c0 = A[i], q = A[j], d1 = sub(c0, p), d2 = sub(q, c0), l1 = Math.hypot(...d1), l2 = Math.hypot(...d2); if (l1 < 1e-9 || l2 < 1e-9) return false; return (d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2]) / (l1 * l2) < Math.cos(3 * Math.PI / 180); };
+            /* nét xuyên bề dày chỉ ở đỉnh thật sự gấp góc (đỉnh nằm giữa cạnh thẳng / cung trơn không có nét) */
+            if (h(FF[k]) || h(BB[k])) seg(FF[k][i], BB[k][i]);
+          }
+        });
+      }
+      if (arc) { /* mặt cong: chia theo từng dải ≤2° (chia tam giác theo dải để mặt không bị cắt thành dây cung); mỗi cạnh đứng của dải chứa mọi đỉnh z lân cận → không nứt T-junction */
+        const RR = (v) => Math.round(v * 100) / 100, zs = new Map(); const addZ = (t, z, roof) => { const k = RR(t); if (!zs.has(k)) zs.set(k, new Map()); const m = zs.get(k), zk = RR(z); if (!m.has(zk) || roof) m.set(zk, { z, roof: !!roof }); };
+        for (const it of items) { addZ(it.ta, it.zb[0]); addZ(it.tb, it.zb[1]); addZ(it.ta, it.zt[0], it.roof); addZ(it.tb, it.zt[1], it.roof); }
+        const pt3 = (F, t, v) => { const fp = F(t); let z = v.z; if (v.roof && rf) { const a = z0 + rf(fp[0], fp[1]); if (isFinite(a)) z = a; } return V3(fp, z); };
+        for (const it of items) {
+          const sideZ = (t, lo, hi) => [...zs.get(RR(t)).values()].filter((v) => v.z > lo + 0.01 && v.z < hi - 0.01).sort((a, b) => a.z - b.z);
+          const poly = [{ t: it.ta, z: it.zb[0] }, ...sideZ(it.ta, it.zb[0], it.zt[0]).map((v) => ({ t: it.ta, z: v.z, roof: v.roof })), { t: it.ta, z: it.zt[0], roof: it.roof }, { t: it.tb, z: it.zt[1], roof: it.roof }, ...sideZ(it.tb, it.zb[1], it.zt[1]).reverse().map((v) => ({ t: it.tb, z: v.z, roof: v.roof })), { t: it.tb, z: it.zb[1] }];
+          const idx = T.ShapeUtils.triangulateShape(poly.map((v) => new T.Vector2(v.t, v.z)), []);
+          for (const [i, j, k] of idx) { const q = [i, j, k], Fp = q.map((m) => pt3(FA, poly[m].t, poly[m])), Bp = q.map((m) => pt3(FB, poly[m].t, poly[m])), ex = [0, 1, 2].reduce((s0, m) => { const d = sub(Fp[m], Bp[m]); return [s0[0] + d[0], s0[1] + d[1], s0[2] + d[2]]; }, [0, 0, 0]), uu = q.map((m) => [poly[m].t * MM, poly[m].z * MM]);
+            tri(Fp[0], Fp[1], Fp[2], ex, uu[0], uu[1], uu[2]); tri(Bp[0], Bp[1], Bp[2], [-ex[0], -ex[1], -ex[2]], uu[0], uu[1], uu[2]); }
         }
-      });
-    }
+      }
     }
     if (!pos.length) return null;
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
@@ -1620,6 +1640,7 @@
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
     let eg0 = new T.BufferGeometry(); eg0.setAttribute('position', new T.Float32BufferAttribute(lines, 3)); const zt1 = Math.max(...pcs.map((q) => q.z1)); eg0 = joinEdges(eg0, 'w' + w.id, z0, { poly: slabs[0].poly, z0, z1: zt1 });
     const ed = new T.LineSegments(eg0, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, { wid: w.id }); ed.position.y = z0 * MM + 0.003; wallsGroup.add(ed);
+    if (arc && !on0(on)) for (const q of pcs) if (q.poly.length >= 8) silAdd(q.poly, q.z0, q.z1, em, on);
     return mesh;
   }
   /* tường gắn đỉnh vào mái dốc: vẽ đường giao giữa mặt tường và mặt dưới mái (cả hai mặt tường) */
