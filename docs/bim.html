@@ -5496,7 +5496,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       groundSh.material.opacity = d.shadowOpacity; groundSh.material.color.set(d.shadowColor); groundSh.visible = anyS; groundSh.position.set(c.x, y0, c.z); groundSh.scale.set(ext, ext, 1); }
     wallsGroup.traverse((o) => { if (o.isMesh && !o.userData.sil) { o.castShadow = anyS; o.receiveShadow = anyS; } });
   }
-  const styleOf = () => (S.wire ? 'wire' : (doc.viewProp(vkey()).style || (S.view === '3d' ? 'shaded' : 'hidden')));
+  const styleOf = () => (S.wire ? 'wire' : (doc.viewProp(vkey()).style || 'hidden'));
   const edgeBase = () => { if (S.bw) return 0x000000; const s = styleOf(); return s === 'shaded' || s === 'consistent' ? 0x1b1f27 : 0x2a303b; };
   /* chế độ đen trắng: đổi màu vật liệu sang thang xám (giữ độ sáng tương đối) */
   function bwCol(c) { if (!S.bw) return c; const k = new T.Color(c), l = 0.299 * k.r + 0.587 * k.g + 0.114 * k.b, g = Math.max(0.78, Math.min(1, 0.75 + 0.25 * l)); return new T.Color(g, g, g); }
