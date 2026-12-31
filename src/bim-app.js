@@ -117,9 +117,12 @@
   let depthBox = new T.Box3(), depthN = '';
   function fitDepth(c, px, py, pz) {
     const sig = wallsGroup.children.length + ':' + scopeGroup.children.length + ':' + levelGroup.children.length + ':' + gridsGroup.children.length;
-    if (sig !== depthN) { depthN = sig; depthBox = new T.Box3().setFromObject(wallsGroup); for (const g of [scopeGroup, levelGroup, gridsGroup]) if (g.children.length) depthBox.union(new T.Box3().setFromObject(g)); } /* gồm cả hộp scope/level/lưới trục để không bị cắt góc */
-    if (depthBox.isEmpty()) { if (c.isOrthographicCamera) { c.near = -300; c.far = 600; } return; }
-    const ctr = depthBox.getCenter(new T.Vector3()), R = depthBox.getSize(new T.Vector3()).length() / 2 + 2, d = Math.hypot(px - ctr.x, py - ctr.y, pz - ctr.z); if (c.isOrthographicCamera) { c.near = d - R - 1; c.far = d + R + 1; } else { c.near = Math.max(0.05, d - R - 1); c.far = d + R * 4 + 20; }
+    if (sig !== depthN) { depthN = sig; depthBox = new T.Box3().setFromObject(wallsGroup); for (const g of [scopeGroup, levelGroup, gridsGroup]) if (g.children.length) depthBox.union(new T.Box3().setFromObject(g)); }
+    /* không cắt nét ở xa/gần: gộp thêm khối scope + các Level (tính mới mỗi khung hình, rẻ) và nới dải độ sâu rộng */
+    const bx = depthBox.clone(); for (const sb of doc.scopes || []) { bx.expandByPoint(new T.Vector3(sb.x0 * MM, (sb.z0 || 0) * MM, -sb.y1 * MM)); bx.expandByPoint(new T.Vector3(sb.x1 * MM, ((sb.z0 || 0) + sb.h) * MM, -sb.y0 * MM)); }
+    for (const l of doc.levels || []) { const r = doc.levelRect(l.id); bx.expandByPoint(new T.Vector3(r[0] * MM, l.elev * MM, -r[3] * MM)); bx.expandByPoint(new T.Vector3(r[2] * MM, l.elev * MM, -r[1] * MM)); }
+    if (bx.isEmpty()) { if (c.isOrthographicCamera) { c.near = -300; c.far = 600; } return; }
+    const ctr = bx.getCenter(new T.Vector3()), R = bx.getSize(new T.Vector3()).length() / 2 + 2, d = Math.hypot(px - ctr.x, py - ctr.y, pz - ctr.z); if (c.isOrthographicCamera) { c.near = d - R * 1.5 - 5; c.far = d + R * 1.5 + 5; } else { c.near = Math.max(0.05, d - R * 1.5 - 5); c.far = d + R * 4 + 50; }
   }
   function placeCamera() {
     if (isVec()) return;
@@ -404,7 +407,7 @@
   function haloSvgPost(root) {
     const SK = 'text,.hit,.pf,.lh,.lhd,.sga,.sgb,.rmf,.arf';
     for (const g of root.querySelectorAll('.hv,.sel')) {
-      if (g.closest('.lhd')) continue; const lvl = g.classList.contains('hv') ? 'hv' : 'sel';
+      if (g.closest('.lhd') || g.classList.contains('pw') && g.classList.contains('sel') && !g.classList.contains('hv')) continue; /* tường đã chọn: nét chuyển xanh như Revit, không halo */ const lvl = g.classList.contains('hv') ? 'hv' : 'sel';
       for (const e of g.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse')) {
         if (e.matches(SK) || e.closest('.lhd,.sga') || e.classList.contains('halo')) continue; const cs = getComputedStyle(e); if (!cs.stroke || cs.stroke === 'none' || cs.strokeOpacity === '0') continue;
         const hl = e.cloneNode(false); hl.setAttribute('class', 'halo ' + lvl); hl.removeAttribute('id'); hl.removeAttribute('style'); hl.style.cssText = 'fill:none;stroke-dasharray:none;stroke-width:' + Math.max(3, (parseFloat(cs.strokeWidth) || 1) * 3) + 'px'; e.after(hl);
