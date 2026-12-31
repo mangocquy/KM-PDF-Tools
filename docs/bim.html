@@ -4957,6 +4957,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (S.dkind === 'radial' || S.dkind === 'diameter') return out;
     for (const g of doc.grids) if (g.kind === 'line') out.push({ ref: { t: 'g', id: g.id }, a: g.a, b: g.b });
     if (S.dpick !== 'wall' && S.dkind !== 'angular') for (const o of doc.openings) { const w = doc.wall(o.wall); if (!w || !ph(w)) continue; for (const e of [0, 1, 2]) { const R = { t: 'o', id: o.id, e }, q = doc.refLine(R); if (q) out.push({ ref: R, a: q.a, b: q.b }); } }
+    /* đã chọn tham chiếu đầu: chỉ còn các đường song song với nó (đã chọn trục dọc thì bỏ trục ngang và ngược lại) */
+    if (S.dr && S.dr.refs && S.dr.refs.length >= 1 && !S.dr.entire && S.dkind !== 'angular') { const q0 = doc.refLine(S.dr.refs[0]); if (q0) { const dx = q0.b[0] - q0.a[0], dy = q0.b[1] - q0.a[1], l0 = Math.hypot(dx, dy); if (l0 > 1) return out.filter((c) => { const ex = c.b[0] - c.a[0], ey = c.b[1] - c.a[1], l1 = Math.hypot(ex, ey); return l1 < 1 || Math.abs(dx * ey - dy * ex) / (l0 * l1) < 0.02; }); } }
     return out;
   }
   const dimOpts = (refs, p) => ({ kind: ['angular', 'linear', 'radial', 'diameter'].includes(S.dkind) ? S.dkind : 'aligned', refs, p, tk: S.dtk, eq: S.deq, n: S.dr && S.dr.n });
