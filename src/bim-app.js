@@ -359,7 +359,7 @@
     for (const sb of doc.scopes) {
       if (!doc.scopeVisible(sb.id, '3d') && S.scsel !== sb.id) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, yb = (sb.z0 || 0) * MM, y1 = ((sb.z0 || 0) + sb.h) * MM, c = [[x0, yb, z0], [x1, yb, z0], [x1, yb, z1], [x0, yb, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
-      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: 0x003bbd, dashSize: 0.12, gapSize: 0.22, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
+      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: 0x003bbd, dashSize: 0.12, gapSize: 0.22, clippingPlanes: [] })); ln.computeLineDistances(); ln.userData.scopeLn = 1; ln.material.visible = false; scopeGroup.add(ln);
       /* chỉ CẠNH được rê/chọn mới sáng (như Revit) — không tô cả hộp */
       const edL = (k, lvl) => { if (k < 0 || k > 11) return; const [a, b] = ed[k], hl = new T.LineSegments(new T.BufferGeometry().setFromPoints([new T.Vector3(...c[a]), new T.Vector3(...c[b])]), new T.LineBasicMaterial({ visible: false })); hl.userData.hl = lvl; scopeGroup.add(hl); };
       if (S.scsel === sb.id && S.scse >= 0) edL(S.scse, 1);
@@ -400,8 +400,9 @@
     const run = (c, lvl) => { if (!c.geometry || !c.geometry.attributes.position) return; c.updateMatrixWorld(true); const pos = c.geometry.attributes.position, step = c.isLineSegments ? 2 : 1, n = pos.count; for (let i = 0; i + 1 < n; i += step) { A.fromBufferAttribute(pos, i).applyMatrix4(c.matrixWorld); B.fromBufferAttribute(pos, i + 1).applyMatrix4(c.matrixWorld); const p = pr(A), q = pr(B); if (p && q) d += 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + 'L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1); } };
     let hv = '', on = '';
     if (!isVec()) for (const [g, skip] of [[wallsGroup, S.view === 'plan'], [gridsGroup, false], [scopeGroup, false]]) { if (skip) continue; for (const c of g.children) { if (!c.userData.hl) continue; d = ''; run(c); if (c.userData.hl === 2) hv += d; else on += d; } }
-    const key = hv + '|' + on; if (key === haloLast) return; haloLast = key;
-    haloEl.innerHTML = (on ? '<path class="halo sel" d="' + on + '"/>' : '') + (hv ? '<path class="halo hv" d="' + hv + '"/>' : '');
+    let sl = ''; if (!isVec() && S.view === '3d') for (const c of scopeGroup.children) if (c.userData.scopeLn) { d = ''; run(c); sl += d; }
+    const key = hv + '|' + on + '|' + sl; if (key === haloLast) return; haloLast = key;
+    haloEl.innerHTML = (sl ? '<path class="scopeln" d="' + sl + '"/>' : '') + (on ? '<path class="halo sel" d="' + on + '"/>' : '') + (hv ? '<path class="halo hv" d="' + hv + '"/>' : '');
   }
   /* SVG (mặt bằng, mặt đứng, Level…): nhân đôi các nét của phần tử .hv/.sel thành halo dày gấp 3 */
   function haloSvgPost(root) {

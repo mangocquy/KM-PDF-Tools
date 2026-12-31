@@ -583,3 +583,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #haloSvg path.halo.hv{stroke-width:7.5px}
 #haloSvg .halo.sel,#planSvg .halo.sel{stroke:rgba(47,111,223,.45)}
 #planSvg .pw.sel .pl,#planSvg .pw.sel path.pl,body.bw #planSvg .pw.sel .pl,body.bw #planSvg .pw.sel path.pl{stroke:#1f5fe0!important}
+
+/* scope box 3D: nét đứt đều, dày, xanh lá (như Revit) */
+#haloSvg path.scopeln{fill:none;stroke:#10a010;stroke-width:1.8px;stroke-dasharray:9 6;stroke-linecap:butt}
+#planSvg g.scp .scb{stroke:#10a010;stroke-width:1.8;stroke-dasharray:9 6}
