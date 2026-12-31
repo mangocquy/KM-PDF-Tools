@@ -633,3 +633,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #tdim .tdv:not(.ed){color:#1a3fb8 !important;font:600 12px Arial,'Liberation Sans',Helvetica,sans-serif;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
 #tdim text.atxt{fill:#1a3fb8}
 #tdim .tdperm svg *{stroke:#1a3fb8}
+#tdim .tdw{display:inline-block;transform:scaleX(.8);margin:0 -.33em}
+#tdim line.tkm{stroke:#9db4ee;stroke-width:1.4}
