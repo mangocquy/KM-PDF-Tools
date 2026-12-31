@@ -1487,8 +1487,14 @@
     if (eg.length) { const g2 = new T.BufferGeometry(); g2.setAttribute('position', new T.Float32BufferAttribute(eg, 3)); const l2 = new T.LineSegments(g2, new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() })); l2.raycast = () => {}; wallsGroup.add(l2); }
     return true;
   }
+  /* Tường bị chia nhiều khối (do cửa/lỗ đục): phình mỗi khối ~0,4 mm để các khối chồng nhẹ lên nhau → không còn khe hở li ti (T-junction) hiện thành nét khi xoay góc nhìn; tường nhìn như 1 khối đặc. Chỉ áp cho mặt tô, nét cạnh vẫn tính từ hình gốc. */
+  function inflateGeo(geo, e) {
+    const g = geo.clone(), P = g.attributes.position; g.computeBoundingBox(); const c = g.boundingBox.getCenter(new T.Vector3());
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); P.setXYZ(i, x + (x > c.x + 1e-9 ? e : x < c.x - 1e-9 ? -e : 0), y + (y > c.y + 1e-9 ? e : y < c.y - 1e-9 ? -e : 0), z + (z > c.z + 1e-9 ? e : z < c.z - 1e-9 ? -e : 0)); }
+    P.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+  }
   function addSolid(poly, z0, z1, color, mud, eud, on, rise, holes, fv, cuts) {
-    const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
+    const geo = prismGeo(poly, z1 - z0, rise, holes, cuts), mesh = new T.Mesh(fv ? inflateGeo(geo, 0.4 * MM) : geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, mud, { on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); if (fv) { mm.transparent = false; mm.opacity = 1; } else { mm.transparent = true; mm.opacity = 0.82; } } /* chọn đối tượng → tô xanh kiểu Revit (hơi trong) cho mọi loại đối tượng */ wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
     let eg0 = new T.EdgesGeometry(geo, 25); if (fv) eg0 = flatEdges(eg0, fv, z0); let eg1 = joinEdges(eg0, eud && (eud.ekey || (eud.wid ? 'w' + eud.wid : null)), z0, { poly, z0, z1 }); if (eud && eud.wid) { eg1 = seamEdges(eg1, eud.wid, z0); eg1 = arcPieceSeams(eg1, eud.wid, z0, z1); eg1 = coplanarEdges(eg1, eud, poly, z0, z1); { const ww = doc.wall(eud.wid); if (ww && ww.attTop) eg1 = orthoEdges(eg1, ww, z0); } } const ed = new T.LineSegments(eg1, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, eud); ed.position.y = z0 * MM + 0.003; /* nâng nét 3 mm: nét chân tường nằm đúng mép dưới mặt tường nên bị khoét thành chấm */ wallsGroup.add(ed); if (poly.length >= 8 && !on0(on)) silAdd(poly, z0, z1, em, on); else if (eud && eud.wid && !on0(on)) smoothSil(eud.wid, z0, z1, em, on); return mesh;
@@ -1662,12 +1668,20 @@
     let best = null; for (const w of doc.walls.filter(ph)) { const L = doc.length(w), r = wallNear(w, raw), dn = MD.dist(raw, r.q); if (r.t > 0 && r.t < L && dn <= doc.group(w.grp).thickMm / 2 + 200 && (!best || dn < best.dn)) best = { w, t: r.t, dn }; }
     return best;
   }
+  /* điểm (X,Y) dưới con trỏ khi kéo cửa: mặt bằng → mặt phẳng sàn; 3D → điểm chạm trên mặt tường (rồi mặt phẳng đứng của tường chủ), không phụ thuộc cao độ nhìn */
+  function odPoint(e, o) {
+    if (S.view !== '3d') return groundAt(e);
+    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh && c.userData.id !== undefined), false)[0];
+    if (hh) return [hh.point.x / MM, -hh.point.z / MM];
+    const w = o && doc.wall(o.wall); if (!w) return null; const L = doc.length(w) || 1, nx = -(w.b[1] - w.a[1]) / L, ny = (w.b[0] - w.a[0]) / L, pl = new T.Plane(new T.Vector3(nx, 0, -ny), -(nx * w.a[0] + ny * w.a[1]) * MM), t = new T.Vector3();
+    return raycaster.ray.intersectPlane(pl, t) ? [t.x / MM, -t.z / MM] : null;
+  }
   function startOd(id, e) {
-    const o = doc.opening(id); if (!o) return; const raw = groundAt(e), hit = raw ? wallAtPoint(raw) : null; pushUndo();
+    const o = doc.opening(id); if (!o) return; const raw = odPoint(e, o), hit = raw ? wallAtPoint(raw) : null; pushUndo();
     S.od = { id, moved: false, b0: badIdSet(), off: hit && hit.w.id === o.wall ? hit.t - o.t : 0 }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
   }
   function updateOd(e) {
-    const d = S.od, o = d && doc.opening(d.id), raw = groundAt(e); if (!o || !raw) return; const hit = wallAtPoint(raw); if (!hit) return;
+    const d = S.od, o = d && doc.opening(d.id), raw = o && odPoint(e, o); if (!o || !raw) return; const hit = wallAtPoint(raw); if (!hit) return;
     let t = hit.t - (hit.w.id === o.wall ? d.off : 0); if (S.snapGrid) t = Math.round(t / S.gridMm) * S.gridMm;
     if (hit.w.id === o.wall && Math.abs(t - o.t) < 0.5) return; if (doc.moveOpening(d.id, hit.w.id, t)) { d.moved = true; rebuild(); renderProps(); redraw(); }
   }
@@ -2395,7 +2409,7 @@
       S.curP = sn.p; S.snap = sn; if (S.draft) ghost(S.draft.last, S.curP); redraw(); return;
     }
     placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], hitW = hh && hh.object.userData.id !== undefined ? hh.object.userData.id : (!hh && S.tool === 'select' ? planNearWall(e) : null), hitG = hh ? null : hitGrid(e);
-    const hitO = S.view === 'plan' && S.tool === 'select' ? hit2d(e) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    const hitO = S.tool === 'select' ? (S.view === 'plan' ? hit2d(e) : S.view === '3d' && hh && hh.object.userData.key && hh.object.userData.key[0] === 'o' ? hh.object.userData.key : null) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
   });
   /* ---------- quét chọn: trái→phải = chỉ chọn vật nằm trọn trong ô; phải→trái = chọn mọi vật chạm ô ---------- */
   let selBox = null; const sbEl = $('#selBox');
