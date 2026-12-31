@@ -647,3 +647,11 @@ test('tempDimsWall: tường chéo — dim theo trục X và Y, sửa số chỉ
   const ay = w.a[1], by = w.b[1]; assert.equal(d.setWallAxisGap(w.id, 'x', x.value - 1000, lv, z), true); assert.ok(Math.abs(w.a[1] - ay) < 1e-6 && Math.abs(w.b[1] - by) < 1e-6, 'sửa X: chỉ dời ngang'); assert.ok(Math.abs(w.a[0] - 5000) < 1e-6 && Math.abs(w.b[0] - 1000) < 1e-6);
   const ax = w.a[0], bx = w.b[0], T2 = d.tempDimsWall(w.id, lv, z), y2 = T2.axes.find((a) => a.axis === 'y'); assert.equal(d.setWallAxisGap(w.id, 'y', y2.value + 500, lv, z), true); assert.ok(Math.abs(w.a[0] - ax) < 1e-6 && Math.abs(w.b[0] - bx) < 1e-6, 'sửa Y: chỉ dời dọc'); assert.ok(Math.abs(w.a[1] - (6000 - 500)) < 1e-6 || Math.abs(w.a[1] - 6000) > 1, 'có dời dọc');
 });
+
+test('dim cố định từ dim tạm tường chéo: kiểu linear theo trục, đo tại cao độ điểm góc, theo tường khi dời', () => {
+  const d = new M.BimDoc(); const g = d.groups[0].id, P = [[0, 10000], [22000, 10000], [22000, -8000], [10000, -8000], [10000, 6000], [4000, 6000]];
+  for (let i = 0; i < 6; i++) d.addWall(P[i], P[(i + 1) % 6], g);
+  const w = d.walls[5], lv = d.levels[0].id, z = d.vrZ(lv), T = d.tempDimsWall(w.id, lv, z);
+  for (const a of T.axes) { const nd = d.addDim({ kind: 'linear', ax: a.axis === 'x' ? 0 : 1, refs: [{ t: 'w', id: w.id, e: a.eSel }, { t: 'pt', p: a.pt }], p: a.pt.slice() }); assert.ok(nd, a.axis); const G = d.dimGeom(nd); assert.ok(Math.abs(G.value - a.value) < 0.01, `${a.axis}: ${G.value} vs ${a.value}`); }
+  const x = T.axes.find((a) => a.axis === 'x'), dm = d.dims[0]; d.setWallAxisGap(w.id, 'x', x.value - 1000, lv, z); assert.ok(Math.abs(d.dimGeom(dm).value - (x.value - 1000)) < 0.01, 'dim cố định đổi theo khi tường dời');
+});

@@ -231,6 +231,7 @@
     refLine(r) {
       if (!r) return null;
       if (r.t === 'g') { const g = this.grid(r.id); return g ? { a: g.a, b: g.b } : null; }
+      if (r.t === 'pt') return r.p && r.p.length === 2 ? { a: r.p.slice(), b: r.p.slice() } : null; /* điểm cố định (góc tường lúc tạo dim) */
       if (r.t === 'o') { /* cửa: đường vuông góc tường tại tim (0) / mép đầu (1) / mép cuối (2) ô cửa */
         const o = this.openings.find((x) => x.id === r.id), ow = o && this.wall(o.wall); if (!ow) return null; const L = this.length(ow) || 1, u = [(ow.b[0] - ow.a[0]) / L, (ow.b[1] - ow.a[1]) / L], n = [-u[1], u[0]], h = this.group(ow.grp).thickMm / 2, t = o.t + (r.e === 1 ? -o.w / 2 : r.e === 2 ? o.w / 2 : 0), c = [ow.a[0] + u[0] * t, ow.a[1] + u[1] * t];
         return { a: [c[0] - n[0] * h, c[1] - n[1] * h], b: [c[0] + n[0] * h, c[1] + n[1] * h] };
@@ -245,7 +246,7 @@
     }
     addDim(o) {
       if (!o || !o.refs || !o.refs.length || !o.p || (o.refs.length < 2 && o.kind !== 'radial' && o.kind !== 'diameter')) return null; const kind = ['aligned', 'linear', 'angular', 'radial', 'diameter'].includes(o.kind) ? o.kind : 'aligned'; if (kind === 'angular' && o.refs.length !== 2) return null; if ((kind === 'radial' || kind === 'diameter') && o.refs.length !== 1) return null;
-      const d = { id: ++this.dimSeq, kind, refs: o.refs.map((r) => Object.assign({}, r)), p: o.p.slice() }; if (o.n && o.n.length === 2) d.n = o.n.slice(); for (const k of ['tk', 'pre', 'suf', 'txt', 'eq']) if (o[k] !== undefined && o[k] !== '') d[k] = o[k];
+      const d = { id: ++this.dimSeq, kind, refs: o.refs.map((r) => Object.assign({}, r)), p: o.p.slice() }; if (o.n && o.n.length === 2) d.n = o.n.slice(); for (const k of ['tk', 'pre', 'suf', 'txt', 'eq', 'ax']) if (o[k] !== undefined && o[k] !== '') d[k] = o[k];
       if (!this.dimGeom(d)) { this.dimSeq--; return null; } this.dims.push(d); return d;
     }
     dim(id) { return this.dims.find((d) => d.id === id) || null; }
@@ -284,9 +285,9 @@
       if (d.kind === 'angular') return this._angGeom(d);
       const Ls = d.refs.map((r) => this.refLine(r)); if (Ls.length < 2 || Ls.some((l) => !l)) return null; const mid = (L) => [(L.a[0] + L.b[0]) / 2, (L.a[1] + L.b[1]) / 2], M = Ls.map(mid); let items = [], u, n;
       if (d.kind === 'linear') {
-        const m1 = M[0], m2 = M[M.length - 1], ax = Math.abs(m2[0] - m1[0]) >= Math.abs(m2[1] - m1[1]) ? 0 : 1, ot = 1 - ax;
+        const m1 = M[0], m2 = M[M.length - 1], ax = d.ax === 0 || d.ax === 1 ? d.ax : (Math.abs(m2[0] - m1[0]) >= Math.abs(m2[1] - m1[1]) ? 0 : 1), ot = 1 - ax, PR = d.refs.findIndex((r) => r.t === 'pt'), PP = PR >= 0 ? Ls[PR].a : null;
         u = ax === 0 ? [0, 1] : [1, 0]; n = ax === 0 ? [1, 0] : [0, 1];
-        items = Ls.map((L, i) => { const c = Math.abs(L.b[ax] - L.a[ax]) < Math.abs(L.b[ot] - L.a[ot]) * 0.02 ? L.a[ax] : M[i][ax]; return { s: c, q: ax === 0 ? [c, d.p[1]] : [d.p[0], c], L }; });
+        items = Ls.map((L, i) => { let c = Math.abs(L.b[ax] - L.a[ax]) < Math.abs(L.b[ot] - L.a[ot]) * 0.02 ? L.a[ax] : M[i][ax]; if (PP && i !== PR && Math.abs(L.b[ot] - L.a[ot]) > 1e-6 && Math.abs(L.b[ax] - L.a[ax]) > 1e-6) { const tt = (PP[ot] - L.a[ot]) / (L.b[ot] - L.a[ot]); c = L.a[ax] + tt * (L.b[ax] - L.a[ax]); } /* mặt tường chéo: lấy tại cao độ của điểm góc */ return { s: c, q: ax === 0 ? [c, d.p[1]] : [d.p[0], c], L }; });
       } else {
         let dx = Ls[0].b[0] - Ls[0].a[0], dy = Ls[0].b[1] - Ls[0].a[1]; if (d.n) { dx = d.n[1]; dy = -d.n[0]; } const Ln = Math.hypot(dx, dy) || 1; u = [dx / Ln, dy / Ln]; n = [-u[1], u[0]]; /* d.n: hướng đo cố định (dim cả bức tường) */ const P1 = M[0], t = (d.p[0] - P1[0]) * u[0] + (d.p[1] - P1[1]) * u[1];
         items = Ls.map((L, i) => { const v = (M[i][0] - P1[0]) * n[0] + (M[i][1] - P1[1]) * n[1]; return { s: v, q: [P1[0] + u[0] * t + n[0] * v, P1[1] + u[1] * t + n[1] * v], L }; });
@@ -1403,7 +1404,7 @@
       this.locks = this.locks.filter((l) => this.lockLines(l)); return moved;
     },
     /* ===== Kích thước tạm của tường (Temporary Dimensions): chiều dài + khoảng cách tới tường/lưới song song gần nhất ở mỗi bên ===== */
-    tempDimsWall(id, lv, z, off) {
+    tempDimsWall(id, lv, z, off, end) {
       const w = this.wall(id); if (!w) return null; const L = this.length(w); if (L < 1) return null; const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], pn = (p) => (p[0] - w.a[0]) * n[0] + (p[1] - w.a[1]) * n[1];
       /* ứng viên: tường / lưới song song ở mỗi bên. Ưu tiên cái chồng lên chiều dài tường; bên nào thiếu thì tìm rộng ra (cả đoạn kéo dài của tường) */
       const eW = this.edges(w), cand = [], add = (sd, d, r0, r1, tgt) => { const a = Math.abs(d); if (a < 1) return; cand.push({ k: sd > 0 ? 1 : -1, a, r0, r1, tgt }); };
@@ -1422,14 +1423,16 @@
       const mid = (lo, hi) => (Math.max(lo, -L) + Math.min(hi, 2 * L)) / 2, own = (c) => { const lo = Math.max(0, c.r0), hi = Math.min(L, c.r1); return hi - lo >= 1 ? (lo + hi) / 2 : mid(Math.max(-L, c.r0), Math.min(2 * L, c.r1)); };
       let tc = null; if ((ch[1] && ch[1].pt) || (ch[-1] && ch[-1].pt)) tc = (this.isJoined(w, 'a') && !this.isJoined(w, 'b')) ? L + (off > 0 ? off : 600) : -(off > 0 ? off : 600); /* đặt ở đầu tự do của tường */ else if (ch[1] && ch[-1]) { /* hai bên cùng nằm trên một đường kích thước: chỗ cả hai tường kề cùng có mặt */ const lo = Math.max(ch[1].r0, ch[-1].r0), hi = Math.min(ch[1].r1, ch[-1].r1), c0 = Math.max(lo, 0), c1 = Math.min(hi, L); if (c1 - c0 >= 1) tc = (c0 + c1) / 2; else if (hi - lo >= 1 && isFinite(lo + hi)) { const o = Math.min(off > 0 ? off : 600, (hi - lo) / 2); tc = lo >= L ? lo + o : hi <= 0 ? hi - o : (lo + hi) / 2; /* ngay sát đầu tường kề, như Revit */ } }
       const Pw = this.wallPolygon(w), fs = [0, 2].map((e) => ({ e, v: pn([(Pw[e][0] + Pw[(e + 1) % 4][0]) / 2, (Pw[e][1] + Pw[(e + 1) % 4][1]) / 2]) })), faceOfSel = (side) => (side > 0 ? (fs[0].v > fs[1].v ? fs[0].e : fs[1].e) : (fs[0].v < fs[1].v ? fs[0].e : fs[1].e));
+      if ((end === 'a' || end === 'b') && !(ch[1] && ch[1].pt) && !(ch[-1] && ch[-1].pt)) tc = end === 'a' ? -(off > 0 ? off : 600) : L + (off > 0 ? off : 600); /* người dùng chọn đặt dim ở đầu a / đầu b */
       const perp = [ch[1], ch[-1]].filter(Boolean).map((c) => ({ side: c.k, value: c.a, t: tc !== null ? tc : own(c), tgt: c.tgt, r0: c.r0, r1: c.r1 }));
       /* tường chéo: không đo vuông góc mà đo theo trục X và Y (tường chỉ dời ngang / dọc): từ mặt tường tới điểm góc gần nhất theo phương ngang và theo phương dọc */
       const diag = Math.abs(u[0]) > 0.02 && Math.abs(u[1]) > 0.02, axes = [];
       if (diag) {
         let bq = null; for (const q of pts.map((c) => c.tgt.p)) { const c0 = pn(q), r = c0 - (c0 > 0 ? eW.eL : eW.eR); const ed = Math.hypot(pr(q) - Math.max(0, Math.min(L, pr(q))), c0); if (!bq || ed < bq.ed) bq = { r, q, ed }; } /* điểm góc gần tường nhất (theo khoảng cách tới đoạn tường); hai dim X và Y là hai cạnh góc vuông tới điểm đó */
         const bx = bq && Math.abs(bq.r / n[0]) >= 1 ? { d: bq.r / n[0], q: bq.q } : null, by = bq && Math.abs(bq.r / n[1]) >= 1 ? { d: bq.r / n[1], q: bq.q } : null;
-        if (bx) axes.push({ axis: 'x', value: Math.abs(bx.d), sg: Math.sign(bx.d), p0: [bx.q[0] - bx.d, bx.q[1]], p1: bx.q.slice() });
-        if (by) axes.push({ axis: 'y', value: Math.abs(by.d), sg: Math.sign(by.d), p0: [by.q[0], by.q[1] - by.d], p1: by.q.slice() });
+        const esel = bq ? faceOfSel(bq.r > 0 ? 1 : -1) : 0;
+        if (bx) axes.push({ axis: 'x', eSel: esel, pt: bx.q.slice(), value: Math.abs(bx.d), sg: Math.sign(bx.d), p0: [bx.q[0] - bx.d, bx.q[1]], p1: bx.q.slice() });
+        if (by) axes.push({ axis: 'y', eSel: esel, pt: by.q.slice(), value: Math.abs(by.d), sg: Math.sign(by.d), p0: [by.q[0], by.q[1] - by.d], p1: by.q.slice() });
       }
       return { axes, len: (this.isJoined(w, 'a') && this.isJoined(w, 'b')) ? null : { a: w.a.slice(), b: w.b.slice(), value: L }, perp: (diag ? [] : perp).map((d) => ({ side: d.side, value: d.value, t: d.t, p0: [w.a[0] + u[0] * d.t + n[0] * (d.side > 0 ? eW.eL : eW.eR), w.a[1] + u[1] * d.t + n[1] * (d.side > 0 ? eW.eL : eW.eR)], p1: [w.a[0] + u[0] * d.t + n[0] * ((d.side > 0 ? eW.eL : eW.eR) + d.side * d.value), w.a[1] + u[1] * d.t + n[1] * ((d.side > 0 ? eW.eL : eW.eR) + d.side * d.value)], eSel: faceOfSel(d.side), tgt: d.tgt, L, r0: d.r0, r1: d.r1, fc: (d.side > 0 ? eW.eL : eW.eR) + d.side * d.value, u, n, a: w.a.slice() })), u, n };
     },
