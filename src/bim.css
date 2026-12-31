@@ -189,7 +189,7 @@ table.pt{width:100%;border-collapse:collapse}
 #vec .schw{padding:18px 24px;color:#d0d5e3;font:13px Arial,sans-serif}#vec .schh{display:flex;gap:8px;align-items:center;margin-bottom:12px}#vec .schh b{font-size:16px}#vec .schh .sp{flex:1}
 table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,table.sch td{border:1px solid #4a5365;padding:5px 9px;text-align:left}table.sch th{background:#0d1015;font-weight:700}table.sch td.n{text-align:right}table.sch td.emp{text-align:center;color:#777788}table.sch tfoot td{background:#07080c}
 
-#planSvg .nte .nl{fill:none;stroke:#ffd27a;stroke-width:1.1}#planSvg .nte .nl.dash{stroke-dasharray:5 3;opacity:.7}#planSvg .nte .nd{fill:#ffd27a}
+#planSvg .nte .nl{fill:none;stroke:#ffd27a;stroke-width:var(--lwp,1.1)}#planSvg .nte .nl.dash{stroke-dasharray:5 3;opacity:.7}#planSvg .nte .nd{fill:#ffd27a}
 #planSvg .nte text.nt{fill:#f4e5c2;font-family:Arial,sans-serif;paint-order:stroke;stroke:rgba(235,238,243,.75);stroke-width:2.5px}
 #planSvg .nte.sel .nl,#planSvg .nte.hv .nl{}#planSvg .nte.sel text.nt,#planSvg .nte.hv text.nt{fill:#c2d7f4}#planSvg .nte.ghostn{opacity:.6}
 

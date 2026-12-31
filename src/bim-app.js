@@ -675,6 +675,7 @@
   /* Tỷ lệ view kiểu Revit: chữ và nét ghi chú có kích thước cố định trên giấy (mm), nên khi tỷ lệ đổi (1:50 → 1:200) hay thu phóng thì chữ / nét đổi theo */
   /* kiểu đo dim tạm của tường: theo từng tường (chấm xanh) hoặc mặc định ở Manage > Additional Settings > Annotations > Temporary Dimensions */
   const tdMode = (id) => (S.tdRef || {})[id] || ((doc.mng && doc.mng.tdWall) === 'center' ? 'center' : undefined);
+  const mvT = () => (window.__bimMultiText ? window.__bimMultiText() : 'Varies');
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   function annot() {
     let a = { fs: 12, lwc: 1, lwp: 1.1, lwd: 1, lwt: 1.6, bub: 22 }; for (let i = 1; i <= 16; i++) a['lwm' + i] = 1;
@@ -745,7 +746,7 @@
       const a0 = Math.atan2(a[1] - c[1], a[0] - c[0]), a1 = Math.atan2(b[1] - c[1], b[0] - c[0]), d = ((a1 - a0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI, ra = Math.hypot(a[0] - c[0], a[1] - c[1]), rb = Math.hypot(b[0] - c[0], b[1] - c[1]), r = n.kind === 'arc' ? ra : Math.min(ra, rb) * 0.6, mid = a0 + d / 2;
       h = ln(Pq(c), Pq(a), 'nl dash') + ln(Pq(c), Pq(b), 'nl dash') + arc(c, r, a0, d) + txt(Pq([c[0] + r * 1.12 * Math.cos(mid), c[1] + r * 1.12 * Math.sin(mid)]), T, 0, 4, 'middle');
     }
-    else if (n.kind === 'dline') { if (n.pts.length < 2) return ''; h = '<path class="nl" d="M' + fx(Pq(n.pts[0])) + 'L' + fx(Pq(n.pts[1])) + '"/>'; }
+    else if (n.kind === 'dline') { if (n.pts.length < 2) return ''; const ls = n.ls && ((doc.mng && doc.mng.lineStyles) || []).find((q) => q.name === n.ls); h = '<path class="nl"' + (ls ? ' style="stroke:' + ls.color + ';stroke-width:var(--lwm' + ls.w + ',1);stroke-dasharray:' + window.__bimCtx.mg.dashOf(ls.pat) + '"' : '') + ' d="M' + fx(Pq(n.pts[0])) + 'L' + fx(Pq(n.pts[1])) + '"/>'; }
     else if (n.kind === 'insul') {
       if (n.pts.length < 2) return ''; const a = n.pts[0], b = n.pts[1], Ln = Math.hypot(b[0] - a[0], b[1] - a[1]); if (Ln < 1) return '';
       const u = [(b[0] - a[0]) / Ln, (b[1] - a[1]) / Ln], nn = [-u[1], u[0]], w = n.w || 100, r = w / 2, pitch = w * 0.9, N = Math.max(1, Math.floor(Ln / pitch)), pp = [];
@@ -4219,8 +4220,8 @@
     const sel = (a, opts, v) => '<select data-ifc="' + a + '" data-ik="' + kd + '">' + opts.map(([o, l]) => '<option value="' + o + '"' + (String(o) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>';
     const d0 = I[0].def, asV = same((x) => x.as) ? I[0].as : '__mixed', preV = same((x) => x.pre) ? I[0].pre : '__mixed', curAs = same((x) => x.effAs) ? I[0].effAs : d0.as;
     return psec('IFC Parameters', prow('Export to IFC', sel('exp', [['type', 'By Type'], ['yes', 'Yes'], ['no', 'No']], same((x) => x.exp) ? I[0].exp : '__mixed'))
-      + prow('Export to IFC As', '<button class="matb" data-ifcpick="' + kd + '" title="Choose the IFC entity this element is exported as">' + esc(asV === '__mixed' ? '— varies —' : asV || 'By Type (' + d0.as + ')') + '<span class="mdots">…</span></button>')
-      + prow('IFC Predefined Type', sel('pre', [['', 'By Type (' + (same((x) => x.effPre) ? I[0].effPre : '…') + ')']].concat(preV === '__mixed' ? [['__mixed', '— varies —']] : []).concat((MD.IFC_CLASSES[curAs] || []).map((c) => [c, c])), preV))
+      + prow('Export to IFC As', '<button class="matb" data-ifcpick="' + kd + '" title="Choose the IFC entity this element is exported as">' + esc(asV === '__mixed' ? '*' + mvT() + '*' : asV || 'By Type (' + d0.as + ')') + '<span class="mdots">…</span></button>')
+      + prow('IFC Predefined Type', sel('pre', [['', 'By Type (' + (same((x) => x.effPre) ? I[0].effPre : '…') + ')']].concat(preV === '__mixed' ? [['__mixed', '*' + mvT() + '*']] : []).concat((MD.IFC_CLASSES[curAs] || []).map((c) => [c, c])), preV))
       + prow('IfcGUID', one ? '<input type="text" data-ifc="guid" data-ik="' + kd + '" value="' + esc(I[0].guid) + '" spellcheck="false" title="22-character IFC GUID. Clear the box to regenerate it automatically."' + (I[0].custom ? ' style="font-style:italic"' : '') + '>' : '*varies*', one ? '' : 'ro'));
   }
   function renderProps() { renderProps0(); runHK('props'); }
