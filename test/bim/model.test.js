@@ -743,3 +743,18 @@ test('dim mặt đứng + dời/sửa chữ cho dim mặt cắt/mặt đứng, l
   assert.ok(d.setViewDim('elev', 'front', x.id, { p: -900, txt: 'A' })); const e = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON())));
   assert.equal(e.edims.front[0].p, -900); assert.equal(e.edims.front[0].txt, 'A'); assert.ok(e.removeElevDim('front', x.id)); assert.equal(e.edims.front.length, 0);
 });
+
+test('level: plan options, heads, 2D extents, elbow, 3D extents, propagate, type, JSON', () => {
+  const d = new M.BimDoc();
+  const a = d.addLevel(13600, null, { plan: false }), b = d.addLevel(17200, null, { floor: true, ceil: false });
+  assert.equal(a.fp, false); assert.equal(a.cp, false); assert.equal(b.fp, undefined); assert.equal(b.cp, false);
+  assert.ok(d.levelHead(a, 'r')); assert.ok(!d.levelHead(a, 'l')); d.setLevelHead(a.id, 'l', true); assert.ok(d.levelHead(a, 'l'));
+  assert.ok(d.setLevelExt2(a.id, 'front', 4000, -500)); assert.deepEqual(d.levelExt2(a, 'front'), [-500, 4000]); assert.ok(!d.setLevelExt2(a.id, 'front', 0, 10));
+  assert.ok(d.setLevelElbow(a.id, 'front', 'r', [0, 400]));
+  assert.equal(d.propagateLevelExt([a.id], 'front', ['back', 'left', 'front']) > 0, true); assert.deepEqual(a.e2.back, [-500, 4000]); assert.equal(a.e2.left, undefined); assert.deepEqual(a.elb.back.r, [0, 400]);
+  assert.ok(d.setLevelExt3(a.id, 0, false, 2000)); assert.equal(d.levelRect(a.id)[2], 2000); d.maximizeLevelExt3(a.id); assert.deepEqual(d.levelRect(a.id), d.levelRectDefault()); d.resetLevelExt3(a.id); assert.equal(a.e3, undefined);
+  assert.ok(d.setLevelType({ sym: 'none', lw: 3, pat: 'solid', ts: 3, col: '#112233', showElev: false })); assert.ok(!d.setLevelType({ lw: 99 })); assert.ok(!d.setLevelType({ sym: 'x' }));
+  const D = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON())));
+  assert.equal(D.lvType.sym, 'none'); assert.deepEqual(D.levels.find((l) => l.id === a.id).e2.front, [-500, 4000]);
+  d.setLevelLock(a.id, false); assert.equal(a.lkOff, true); d.setLevelLock(a.id, true); assert.equal(a.lkOff, undefined);
+});

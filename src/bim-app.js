@@ -1144,7 +1144,7 @@
       h += wcOutlines(); if (S.wc) h += wcSvg();
     } else if (S.view !== '3d') {
       placeCamera(); const [w] = size();
-      if (vis('levels') && S.view !== 'bottom') for (const l of doc.levels) { const y = proj3(0, 0, l.elev)[1], rr = doc.levelRect(l.id), xs = [[rr[0], rr[1]], [rr[2], rr[1]], [rr[2], rr[3]], [rr[0], rr[3]]].map((q) => proj3(q[0], q[1], l.elev)[0]), xa = Math.min(...xs), xb = Math.max(...xs); /* Level chỉ chạy trong phạm vi hộp Grids and Levels */ h += '<g class="lv' + (S.lsel === l.id ? ' sel' : '') + '"><line x1="' + xa.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + xb.toFixed(1) + '" y2="' + y.toFixed(1) + '"/><text x="' + (Math.min(w, xb) - 8).toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + esc(l.name) + '  ' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + '</text></g>'; }
+      if (vis('levels') && S.view !== 'bottom') h += levelElevSvg(w);
     }
     if (S.tool === 'level' && S.lghost != null && S.view !== 'plan' && S.view !== '3d') { const [w] = size(), y = proj3(0, 0, S.lghost)[1]; h += '<g class="lv ghost"><line x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/><text x="' + (w - 8) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + (S.lghost >= 0 ? '+' : '-') + (Math.abs(S.lghost) / 1000).toFixed(3) + '</text></g>'; }
     if (h !== planHtmlLast) { planHtmlLast = h; el.innerHTML = h; haloSvgPost(el); }
@@ -2484,6 +2484,11 @@
   /* ---------- chuột / bàn phím trên khung nhìn ---------- */
   let nav = null;
   const camBasis = () => { const e = cam.matrixWorld.elements; return { r: new T.Vector3(e[0], e[1], e[2]), u: new T.Vector3(e[4], e[5], e[6]) }; };
+  canvas.addEventListener('contextmenu', (e) => { /* Level trong mặt đứng: Reset / Maximize 3D Extents */
+    if (!lvIsElev() || S.tool !== 'select') return; const hq = lvHitAt(e), lv = (hq && doc.level(hq.id)) || pickLevel(e); if (!lv) return;
+    const reset = () => commit(() => { doc.resetLevelExt3(lv.id); for (const v of ['front', 'back', 'left', 'right']) doc.setLevelExt2(lv.id, v, null); }), maxi = () => commit(() => { doc.maximizeLevelExt3(lv.id); doc.setLevelExt2(lv.id, S.view, null); });
+    showCtx(e.clientX, e.clientY, [{ label: 'Reset to 3D Extents', fn: () => { reset(); renderAll(); } }, { label: 'Maximize 3D Extents', fn: () => { maxi(); renderAll(); } }]);
+  });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   document.addEventListener('contextmenu', (e) => { const t = e.target; if (t && t.closest && t.closest('input,textarea,select,[contenteditable="true"]')) return; e.preventDefault(); }, true); // chặn menu chuột phải của trình duyệt trong toàn app (ô nhập liệu vẫn giữ để dán/chép)
   $('#vec').addEventListener('contextmenu', (e) => { e.preventDefault(); const its = []; if (isSheet() && S.vpSel) its.push({ label: 'Remove the viewport from the sheet', hint: 'Del', fn: delSel }, '-'); its.push(...viewItems()); if (anyHidden()) its.push('-', { label: 'Show hidden elements again', fn: () => commit(() => doc.setViewProp(vkey(), { vis: {} })) }); showCtx(e.clientX, e.clientY, its); });
@@ -2522,9 +2527,12 @@
     }
     if (S.tool === 'level') {
       if (S.view === 'plan' || S.view === '3d') return toast('Draw level elevations in Elevation (Front / Right / Rear / Left).', 'err');
-      const z = levelZ(e); if (z === null) return; const ex = doc.levels.find((l) => Math.abs(l.elev - z) < 1);
+      const lvOpt = () => (S.lvMk === false ? { plan: false } : { floor: S.lvFp !== false, ceil: S.lvCp !== false });
+      let z = levelZ(e); if (z === null) return;
+      if (S.lvMode === 'pick') { const ref = pickLevel(e); if (!ref) return toast('Pick Lines: click an existing level line.', 'err'); const off = Math.abs(+S.lvOff || 0); if (!off) return toast('Pick Lines: enter an Offset (mm) first.', 'err'); const zc = zAt(e, 0, 0); z = ref.elev + (zc !== null && zc < ref.elev ? -off : off); }
+      const ex = doc.levels.find((l) => Math.abs(l.elev - z) < 1);
       if (ex) return toast('Already has an elevation ' + z + ' mm (' + ex.name + ').', 'err');
-      let nl; commit(() => { nl = doc.addLevel(z); }); S.lsel = null; renderAll(); toast('Created ' + nl.name + ' at +' + (z / 1000).toFixed(3) + ' m', 'ok'); return;
+      let nl; commit(() => { nl = doc.addLevel(z, null, lvOpt()); }); S.lnum = ''; S.lsel = null; renderAll(); toast('Created ' + nl.name + ' at +' + (z / 1000).toFixed(3) + ' m', 'ok'); return;
     }
     if (S.tool === 'door' || S.tool === 'window') {
       S.og = S.view === 'plan' ? (wallUnder(e) || S.og) : wallUnder(e); if (!S.og) return toast('Hover over a wall and click to place ' + (S.tool === 'door' ? 'door' : 'window') + '.', 'err');
@@ -2617,7 +2625,7 @@
       const first = S.fp && S.fp[0]; if (S.fp && S.fp.length >= 3) { const s0 = toScreen(first), s1 = toScreen(sn.p); if (Math.hypot(s0[0] - s1[0], s0[1] - s1[1]) < 12) { const pts = S.fp; S.fp = null; S.gripRef = null; finishFloor(pts); return; } }
       S.fp = (S.fp || []).concat([sn.p]); S.gripRef = sn.p; syncTools(); redraw(); return;
     }
-    if (S.tool === 'select' && S.view !== 'plan' && S.view !== '3d') { const lv = pickLevel(e); if (lv) { S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.lsel = lv.id; rebuild(); renderAll(); startLevelDrag(e, lv); return; } }
+    if (S.tool === 'select' && S.view !== 'plan' && S.view !== '3d') { if (S.lsel && e.button === 0) { const hq = lvHitAt(e); if (hq && lvAction(e, hq)) return; } const lv = pickLevel(e); if (lv) { S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.lsel = lv.id; rebuild(); renderAll(); startLevelDrag(e, lv); return; } }
     if (S.tool === 'move' || S.tool === 'copy') {
       if (S.view === 'front' || S.view === 'back' || S.view === 'left' || S.view === 'right' || S.view === 'bottom') return toast('Move / copy in Plan or 3D.', 'err');
       if (!hasSelection()) { pickWall(e); if (hasSelection()) syncTools(); return; }
@@ -2775,6 +2783,101 @@
     return { w: best, t: nr.t, swing: nr.side };
   }
   function finishFloor(pts, bound) { if (S.fsub === 'area') { commit(() => { doc.addArea(pts, { base: S.planLevel }); }); return; } let f; commit(() => { f = doc.addFloor(pts, Object.assign({ base: S.planLevel, off: S.fdef.off }, doc.typeProps('floor', S.ftype), S.fsub === 'topo' ? { sub: 'topo', thick: 1500, off: 0, color: '#8aa968' } : S.fsub === 'mass' ? { sub: 'mass', thick: 3000, off: 3000, color: '#9ec8e6' } : S.fsub === 'prop' ? { sub: 'prop', thick: 10, off: 0, color: '#d9453f' } : S.fsub === 'ceiling' ? { sub: 'ceiling', thick: (MD.CEIL_TYPES.find((t) => t.id === S.ceilDef.type) || MD.CEIL_TYPES[0]).thick, off: S.ceilDef.off, color: (MD.CEIL_TYPES.find((t) => t.id === S.ceilDef.type) || MD.CEIL_TYPES[0]).color, cty: S.ceilDef.type } : S.fsub === 'roof' ? { sub: 'roof', thick: 150, off: 3000, color: '#b5654a' } : {}, bound ? { bound } : {})); }); if (!f) toast('Invalid floor boundary (needs ≥ 3 points with an area).', 'err'); }
+
+  /* ===== Level trong mặt đứng (kiểu Revit): 2D/3D extents, đầu ký hiệu 2 phía, Elbow, ổ khóa căn hàng ===== */
+  const lvIsElev = () => S.view === 'front' || S.view === 'back' || S.view === 'left' || S.view === 'right';
+  const lvAx = (v) => (v === 'front' || v === 'back' ? 0 : 1);
+  const lvPt = (v, u, z) => (lvAx(v) === 0 ? proj3(u, 0, z) : proj3(0, u, z));
+  function lvEnds(l, v) {
+    const ax = lvAx(v), rr = doc.levelRect(l.id), e2 = doc.levelExt2(l, v), u0 = e2 ? e2[0] : (ax === 0 ? rr[0] : rr[1]), u1 = e2 ? e2[1] : (ax === 0 ? rr[2] : rr[3]), x0 = lvPt(v, u0, l.elev)[0], x1 = lvPt(v, u1, l.elev)[0];
+    return x0 <= x1 ? { uL: u0, uR: u1, xa: x0, xb: x1, is2: !!e2 } : { uL: u1, uR: u0, xa: x1, xb: x0, is2: !!e2 };
+  }
+  const lvU = (v, z, sx) => { const a = lvPt(v, 0, z)[0], b = lvPt(v, 1000, z)[0]; return Math.abs(b - a) < 1e-9 ? 0 : (sx - a) / (b - a) * 1000; };
+  /* các Level có đầu cùng phía trùng nhau (nhóm căn hàng) */
+  function lvGroup(l, v, side) { const E = lvEnds(l, v), u = side === 'l' ? E.uL : E.uR; return doc.levels.filter((q) => { const F = lvEnds(q, v); return F.is2 === E.is2 && Math.abs((side === 'l' ? F.uL : F.uR) - u) < 1; }); }
+  function levelElevSvg(w) {
+    const v = S.view, T = doc.lvType, f1 = (n) => n.toFixed(1), fs = ((S.ann && S.ann.fs) || 12) * (T.ts || 2.5) / 2.5, R = Math.max(6, fs * 0.8); let h = ''; S.lvHit = [];
+    const dash = { dashdot: '14 4 2 4', solid: 'none', dash: '10 5' }[T.pat] || '14 4 2 4';
+    for (const l of doc.levels) {
+      const E = lvEnds(l, v), y = proj3(0, 0, l.elev)[1], sel = S.lsel === l.id, sty = (sel ? '' : (T.col ? 'stroke:' + T.col + ';' : '')) + 'stroke-dasharray:' + dash + ';stroke-width:' + Math.max(1, T.lw * 0.6).toFixed(1);
+      const lab = (T.showName ? esc(l.name) : '') + (T.showName && T.showElev ? '  ' : '') + (T.showElev ? (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) : '');
+      h += '<g class="lv' + (sel ? ' sel' : '') + '"><line style="' + sty + '" x1="' + f1(E.xa) + '" y1="' + f1(y) + '" x2="' + f1(E.xb) + '" y2="' + f1(y) + '"/>';
+      for (const sd of ['l', 'r']) {
+        if (!doc.levelHead(l, sd) || T.sym === 'none') continue; const dir = sd === 'r' ? 1 : -1, ex = sd === 'r' ? E.xb : E.xa, eb = (l.elb && l.elb[v] && l.elb[v][sd]) || null; let hx = ex, hy = y;
+        if (eb) { const u = sd === 'r' ? E.uR : E.uL, p = lvPt(v, u + eb[0], l.elev + eb[1]); hx = p[0]; hy = proj3(0, 0, l.elev + eb[1])[1]; h += '<polyline style="stroke-dasharray:none;' + (!sel && T.col ? 'stroke:' + T.col : '') + '" fill="none" points="' + f1(ex) + ',' + f1(y) + ' ' + f1(ex + dir * 10) + ',' + f1(y) + ' ' + f1(hx - dir * 10) + ',' + f1(hy) + ' ' + f1(hx) + ',' + f1(hy) + '"/>'; }
+        { const tw = lab.length * fs * 0.55 + 2 * R + 14; if (!eb) { if (sd === 'r') hx = Math.min(hx, w - tw); else hx = Math.max(hx, tw); } } /* đầu nằm ngoài khung nhìn: bám mép để vẫn thấy tên Level */
+        h += '<circle style="stroke-dasharray:none;fill:none;' + (!sel && T.col ? 'stroke:' + T.col : '') + '" cx="' + f1(hx + dir * R) + '" cy="' + f1(hy) + '" r="' + f1(R) + '"/><text style="font-size:' + f1(fs) + 'px" x="' + f1(hx + dir * (2 * R + 4)) + '" y="' + f1(hy + fs * 0.35) + '" text-anchor="' + (sd === 'r' ? 'start' : 'end') + '">' + lab + '</text>';
+        if (sel && eb) S.lvHit.push({ k: 'elgrip', side: sd, id: l.id, x: hx, y: hy, r: 7 });
+      }
+      if (sel) {
+        for (const sd of ['l', 'r']) {
+          const dir = sd === 'r' ? 1 : -1, ex = sd === 'r' ? E.xb : E.xa, on = doc.levelHead(l, sd), eb = l.elb && l.elb[v] && l.elb[v][sd], grp = lvGroup(l, v, sd), lk = grp.length > 1;
+          h += '<circle class="lgrip" cx="' + f1(ex) + '" cy="' + f1(y) + '" r="5" style="fill:#3f66c8;stroke:#fff;stroke-width:1.5;stroke-dasharray:none"/>'; S.lvHit.push({ k: 'grip', side: sd, id: l.id, x: ex, y, r: 8 });
+          const yy = y + 20, c = (n) => ex + dir * n;
+          h += '<text class="lctl" style="font-size:10px;fill:#3f66c8;stroke:none;stroke-dasharray:none" x="' + f1(c(14)) + '" y="' + f1(yy + 3.5) + '" text-anchor="middle" data-t="dim">' + (E.is2 ? '2D' : '3D') + '</text>'; S.lvHit.push({ k: 'dim', side: sd, id: l.id, x: c(14), y: yy, r: 9 });
+          h += '<rect x="' + f1(c(34) - 5) + '" y="' + f1(yy - 5) + '" width="10" height="10" style="fill:#fff;stroke:#3f66c8;stroke-dasharray:none"/>' + (on ? '<path d="M' + f1(c(34) - 3) + ' ' + f1(yy) + 'l2.5 3 4-6" style="fill:none;stroke:#3f66c8;stroke-dasharray:none;stroke-width:1.6"/>' : ''); S.lvHit.push({ k: 'chk', side: sd, id: l.id, x: c(34), y: yy, r: 7 });
+          if (on) { h += '<path d="M' + f1(c(52) - 6) + ' ' + f1(yy + 4) + 'l4 0 4 -8 4 0" style="fill:none;stroke:' + (eb ? '#e07000' : '#3f66c8') + ';stroke-dasharray:none;stroke-width:1.5"/>'; S.lvHit.push({ k: 'elb', side: sd, id: l.id, x: c(52), y: yy, r: 8 }); }
+          if (lk) { const lx = c(70); h += '<g style="stroke:#3f66c8;stroke-dasharray:none;fill:' + (l.lkOff ? 'none' : '#3f66c8') + '"><rect x="' + f1(lx - 4) + '" y="' + f1(yy - 2) + '" width="8" height="6"/><path style="fill:none;stroke-width:1.4" d="M' + f1(lx - 2.5) + ' ' + f1(yy - 2) + 'v-2.5a2.5 2.5 0 0 1 5 0' + (l.lkOff ? '' : 'v2.5') + '"/></g>'; S.lvHit.push({ k: 'lock', side: sd, id: l.id, x: lx, y: yy, r: 8 }); }
+        }
+        const gs = [['l', 'L'], ['r', 'R']].map(([sd]) => lvGroup(l, v, sd)); for (const [i, sd] of ['l', 'r'].entries()) { const g = gs[i]; if (g.length > 1 && !l.lkOff) { const xs = g.map((q) => { const F = lvEnds(q, v); return sd === 'l' ? F.xa : F.xb; }), ys = g.map((q) => proj3(0, 0, q.elev)[1]); h += '<line style="stroke:#3f66c8;stroke-dasharray:4 3;stroke-width:1" x1="' + f1(xs[0]) + '" y1="' + f1(Math.min(...ys) - 14) + '" x2="' + f1(xs[0]) + '" y2="' + f1(Math.max(...ys) + 14) + '"/>'; } }
+      }
+      h += '</g>';
+    }
+    return h;
+  }
+  /* bấm vào điều khiển Level đang chọn (grip, 2D/3D, ô đầu ký hiệu, Elbow, ổ khóa) */
+  function lvHitAt(e) { if (!S.lvHit || !S.lvHit.length || !lvIsElev()) return null; const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 1e9; for (const q of S.lvHit) { const d = Math.hypot(q.x - x, q.y - y); if (d <= q.r && d < bd) { bd = d; best = q; } } return best; }
+  function lvAction(e, q) {
+    const v = S.view, l = doc.level(q.id); if (!l) return false;
+    if (q.k === 'dim') { const E = lvEnds(l, v); commit(() => { if (E.is2) doc.setLevelExt2(l.id, v, null); else doc.setLevelExt2(l.id, v, Math.min(E.uL, E.uR), Math.max(E.uL, E.uR)); }); renderAll(); return true; }
+    if (q.k === 'chk') { commit(() => doc.setLevelHead(l.id, q.side, !doc.levelHead(l, q.side))); renderAll(); return true; }
+    if (q.k === 'lock') { commit(() => doc.setLevelLock(l.id, !!l.lkOff)); renderAll(); return true; }
+    if (q.k === 'elb') { const has = l.elb && l.elb[v] && l.elb[v][q.side]; commit(() => doc.setLevelElbow(l.id, v, q.side, has ? null : [0, 400])); renderAll(); return true; }
+    if (q.k === 'grip') { lvGripDrag(e, l, q.side); return true; }
+    if (q.k === 'elgrip') { lvElbowDrag(e, l, q.side); return true; }
+    return false;
+  }
+  function lvGripDrag(e, l0, side) {
+    const v = S.view, E0 = lvEnds(l0, v), u0 = side === 'l' ? E0.uL : E0.uR, grp = l0.lkOff ? [l0] : lvGroup(l0, v, side), is2 = E0.is2; let pushed = false; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    const mv = (ev) => {
+      const r = canvas.getBoundingClientRect(); placeCamera(); let u = lvU(v, l0.elev, ev.clientX - r.left); const tol = 8 * mmPerPx([0, 0]); let snapped = false;
+      for (const q of doc.levels) { if (grp.includes(q)) continue; const F = lvEnds(q, v); for (const c of [F.uL, F.uR]) if (Math.abs(c - u) < tol) { u = c; snapped = true; } }
+      if (!snapped) u = Math.round(u / 10) * 10; if (Math.abs(u - u0) < 1 && !pushed) return;
+      if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; }
+      const starts = grp.map((q) => lvEnds(q, v)); grp.forEach((q, i) => { const E = starts[i]; if (is2) { const pr = { L: E.uL, R: E.uR }; pr[side.toUpperCase()] = u; doc.setLevelExt2(q.id, v, Math.min(pr.L, pr.R), Math.max(pr.L, pr.R)); } else doc.setLevelExt3(q.id, lvAx(v), (side === 'l') === (E.uL <= E.uR), u); });
+      rebuild(); redraw();
+    };
+    const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); };
+    canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  }
+  function lvElbowDrag(e, l, side) {
+    const v = S.view; let pushed = false; const o = l.elb[v][side].slice(), sx = e.clientX, sy = e.clientY; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    const E = lvEnds(l, v), dirx = (side === 'r') === (E.uL <= E.uR) ? 1 : -1, mm = mmPerPx([0, 0]);
+    const mv = (ev) => { if (!pushed && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 3) return; if (!pushed) { pushed = true; S.undo.push(snapshot()); S.redo = []; } const sg = lvPt(v, 1000, 0)[0] - lvPt(v, 0, 0)[0] >= 0 ? 1 : -1; doc.setLevelElbow(l.id, v, side, [Math.round((o[0] + (ev.clientX - sx) * mm * sg) / 10) * 10, Math.round((o[1] - (ev.clientY - sy) * mm) / 10) * 10]); rebuild(); redraw(); };
+    const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); void dirx; };
+    canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  }
+
+  function levelTypeHtml(l) {
+    const T = doc.lvType, op = (v, lab, cur) => '<option value="' + v + '"' + (v === cur ? ' selected' : '') + '>' + lab + '</option>', el = lvIsElev();
+    return psec('Extents / Heads', prow('Head at left end', '<input type="checkbox" data-lh="l"' + (doc.levelHead(l, 'l') ? ' checked' : '') + '>') + prow('Head at right end', '<input type="checkbox" data-lh="r"' + (doc.levelHead(l, 'r') ? ' checked' : '') + '>') + prow('Alignment lock', '<input type="checkbox" data-lh="lk"' + (l.lkOff ? '' : ' checked') + '>') + prow('3D extents', l.e3 ? 'Custom' : 'Default', 'ro'))
+      + '<div class="pnew"><button class="btn" data-lvcmd="max3d" title="Maximize 3D Extents: stretch this level\'s 3D extents to the whole model">Maximize 3D Extents</button><button class="btn" data-lvcmd="reset3d" title="Reset to 3D Extents: clear the custom 3D extents and this level\'s 2D extents in every view">Reset to 3D Extents</button>' + (el ? '<button class="btn" data-lvcmd="prop" title="Propagate Extents: copy this level\'s extents, heads and elbows from this view to parallel views">Propagate Extents…</button>' : '') + '</div>'
+      + psec('Type Properties (all levels)', prow('Symbol', '<select data-lt="sym">' + op('circle', 'Level Head - Circle', T.sym) + op('none', '<None>', T.sym) + '</select>') + prow('Line Weight', '<input type="number" min="1" max="16" step="1" data-lt="lw" value="' + T.lw + '">') + prow('Line Pattern', '<select data-lt="pat">' + op('dashdot', 'Dash dot', T.pat) + op('solid', 'Solid', T.pat) + op('dash', 'Dash', T.pat) + '</select>') + prow('Color', '<input type="color" data-lt="col" value="' + (T.col || '#7fa6d8') + '">') + prow('Text Size (mm)', '<input type="number" min="1" max="10" step="0.5" data-lt="ts" value="' + T.ts + '">') + prow('Show Elevation', '<input type="checkbox" data-lt="showElev"' + (T.showElev ? ' checked' : '') + '>') + prow('Show Level Name', '<input type="checkbox" data-lt="showName"' + (T.showName ? ' checked' : '') + '>'));
+  }
+  document.addEventListener('change', (e) => {
+    const t = e.target; if (!t || !t.closest || !t.closest('#props')) return;
+    if (t.dataset.lt) { const k = t.dataset.lt, val = t.type === 'checkbox' ? t.checked : t.value; let ok = false; commit(() => { ok = doc.setLevelType({ [k]: val }); }); if (!ok) toast('Invalid value.', 'err'); renderAll(); }
+    else if (t.dataset.lh && S.lsel) { const k = t.dataset.lh; commit(() => { if (k === 'lk') doc.setLevelLock(S.lsel, t.checked); else doc.setLevelHead(S.lsel, k, t.checked); }); renderAll(); }
+  });
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('#props [data-lvcmd]'); if (!b || !S.lsel) return; const l = doc.level(S.lsel); if (!l) return;
+    if (b.dataset.lvcmd === 'max3d') { commit(() => { doc.maximizeLevelExt3(l.id); for (const v of ['front', 'back', 'left', 'right']) doc.setLevelExt2(l.id, v, null); }); renderAll(); toast('Maximized 3D extents.', 'ok'); return; }
+    if (b.dataset.lvcmd === 'reset3d') { commit(() => { doc.resetLevelExt3(l.id); for (const v of ['front', 'back', 'left', 'right']) doc.setLevelExt2(l.id, v, null); }); renderAll(); toast('Reset to 3D extents.', 'ok'); return; }
+    if (b.dataset.lvcmd === 'prop') {
+      const from = S.view, par = ['front', 'back', 'left', 'right'].filter((v) => v !== from && lvAx(v) === lvAx(from)); if (!par.length) return toast('No parallel views.', 'err');
+      const ids = lvMulti() || [l.id]; askForm('Propagate Datum Extents', par.map((v) => ({ k: v, label: VIEWS[v] || v, type: 'select', options: [['1', 'Yes'], ['0', 'No']], value: '1' })), (r) => { const to = par.filter((v) => r[v] === '1'); let n = 0; commit(() => { n = doc.propagateLevelExt(ids, from, to); }); renderAll(); toast('Propagated to ' + to.length + ' view(s).', 'ok'); });
+    }
+  });
   function levelZ(e) { const z = zAt(e, 0, 0); return z === null ? null : Math.round(z / 50) * 50; }
   /* kéo thả Level lên/xuống trong mặt đứng: Level là một mặt phẳng, mọi vật thể có chân/đỉnh theo Level sẽ đi theo */
   function startLevelDrag(e, lv) {
@@ -2922,7 +3025,7 @@
     if (S.tool === 'dim' && isElev()) { elevDimMove(e); return; }
     if (S.tool === 'dim') { updateDimHover(e); if (S.dr && (S.dr.refs.length >= 2 || ((S.dkind === 'radial' || S.dkind === 'diameter') && S.dr.refs.length >= 1))) { { const raw0 = groundAt(e); const rr = S.dr.refs; S.curRaw = raw0 && rr.length >= 2 && S.dkind !== 'angular' ? dimAlignSnap(dimOpts(rr, raw0), raw0) : (S.dal = null, raw0); } redraw(); } }
     if (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw') { S.wc.cur = S.view === 'plan' ? wcPlanT(e) : wcPoint(e); redraw(); } updateHover(e); if ((S.tool === 'trim' && S.mp) || S.tool === 'split' || S.tool === 'splitg') { S.pvP = pointAt(e); redraw(); knife3d(); }
-    if (S.tool === 'level' && S.view !== 'plan' && S.view !== '3d') { S.lghost = levelZ(e); redraw(); }
+    if (S.tool === 'level' && S.view !== 'plan' && S.view !== '3d') { S.lghost = levelZ(e); if (S.lvMode === 'pick') { const ref = pickLevel(e), off = Math.abs(+S.lvOff || 0), zc = zAt(e, 0, 0); S.lghost = ref && off ? ref.elev + (zc !== null && zc < ref.elev ? -off : off) : null; } redraw(); }
     if (S.tool === 'door' || S.tool === 'window') { S.og = wallUnder(e); const r = S.og; $('#stSnap').innerHTML = r ? '<b>Wall ' + r.w.id + '</b>' : ''; ghostOpening(); redraw(); }
     if ((S.tool === 'move' || S.tool === 'copy') && S.esel && S.view === '3d' && S.emv && !nav) { let q = planeAt(e, S.mvY || 0); if (q) { if (e.shiftKey) { const dx = q[0] - S.emv.base[0], dy = q[1] - S.emv.base[1]; q = Math.abs(dx) >= Math.abs(dy) ? [q[0], S.emv.base[1]] : [S.emv.base[0], q[1]]; } S.curP = q; drawMvLine(); } }
     if ((S.tool === 'move' || S.tool === 'copy') && S.esel && S.view === 'plan') { const rw = groundAt(e); if (rw) { S.gripRef = S.emv ? S.emv.base : null; const sn = snapPlan(e, rw); S.curP = sn.p; S.snap = sn; redraw(); } }
@@ -3133,6 +3236,11 @@
     if (ctrl && (k === 'v' || k === 'V')) { e.preventDefault(); startPaste(); return; }
     if (ctrl && (k === 'a' || k === 'A')) { e.preventDefault(); if (S.view !== 'plan' && S.view !== '3d' && !/^sec:/.test(S.view)) return; S.esel = null; S.gsel = null; S.dsel = null; S.lsel = null; S.sel = doc.walls.map((w) => w.id); setDimMulti(S.view === 'plan' ? doc.dims.map((d) => d.id) : []); rebuild(); renderAll(); toast('Selected ' + S.sel.length + ' wall(s)' + (S.view === 'plan' ? ' and ' + doc.dims.length + ' dimension(s)' : '') + '.', 'ok'); return; }
     if (ctrl) return;
+    if (S.tool === 'level' && S.view !== 'plan' && S.view !== '3d' && S.lvMode !== 'pick' && !e.target.closest('input,textarea,select')) {
+      if (/^[0-9.\-]$/.test(k)) { S.lnum = (S.lnum || '') + k; $('#stHint').textContent = 'Level elevation (mm): ' + S.lnum + '  — Enter to create, Backspace to edit'; e.preventDefault(); return; }
+      if (k === 'Backspace' && S.lnum) { S.lnum = S.lnum.slice(0, -1); $('#stHint').textContent = 'Level elevation (mm): ' + S.lnum; e.preventDefault(); return; }
+      if (k === 'Enter' && S.lnum) { const z = Math.round(parseFloat(S.lnum)); S.lnum = ''; e.preventDefault(); if (!Number.isFinite(z)) return toast('Invalid elevation.', 'err'); if (doc.levels.some((l) => Math.abs(l.elev - z) < 1)) return toast('Already has an elevation ' + z + ' mm.', 'err'); let nl; commit(() => { nl = doc.addLevel(z, null, S.lvMk === false ? { plan: false } : { floor: S.lvFp !== false, ceil: S.lvCp !== false }); }); renderAll(); toast('Created ' + nl.name + ' at +' + (z / 1000).toFixed(3) + ' m', 'ok'); return; }
+    }
     if (DKCFG[S.tool] && dkKey(e)) { e.preventDefault(); return; }
     if (S.tool === 'mgroup' && k === 'Enter') { e.preventDefault(); CMD.mgmake(); return; }
     if (POLY_N[S.tool] && S.rg && k === 'Enter') { e.preventDefault(); if (S.rg.length >= 3) { const pts = S.rg; S.rg = null; commit(() => { doc.addNote(POLY_N[S.tool], Object.assign({ base: S.planLevel, pts, p: pts[0] }, POLY_N[S.tool] === 'cloud' && window.__bimCurRev ? { rev: window.__bimCurRev() } : {})); }); } return; }
@@ -3980,7 +4088,7 @@
   const CPL = { mline: 'Place Model Line', ref: 'Place Reference Plane', t3d: 'Place 3D Text', mgroup: 'Create Group', shaft: 'Create Shaft Opening Sketch', face: 'Opening by Face', dormer: 'Dormer Opening', curtain: 'Place Curtain Wall', cgrid: 'Place Curtain Grid', cmull: 'Place Mullion', mbf: 'Model by Face', lcont: 'Label Contours', room: 'Place Room', area: 'Place Area', sep: 'Place Room Separation', stair: 'Create Stair', railing: 'Create Railing Path', comp: 'Place Component' };
   const ctxLabel = (mode) => (mode === 'ofp' && S.rf && S.rf.open && S.rf.open.kind === 'ceiling' ? 'Modify | Create Ceiling Boundary' : mode === 'cplace' && CPL[S.tool] ? 'Modify | ' + CPL[S.tool] : CTX[mode].label);
   function syncRibbon() {
-    const MODCTX = { align: 'malign', split: 'msplit', splitg: 'msplitg' }, mode = MODCTX[S.tool] || (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw' && S.view === '3d' ? 'wcut' : S.tool === 'rooffp' && S.rf ? (S.rf.open ? 'ofp' : 'rfp') : S.tool === 'wall' ? 'place' : S.tool === 'mline' ? 'mlplace' : S.tool === 'sep' ? 'sepplace' : S.tool === 'ceilplace' ? 'ceilctx' : S.tool === 'door' ? 'oplace' : S.tool === 'window' ? 'wplace' : S.tool === 'comp' ? 'compl' : S.tool === 'column' ? 'colpl' : S.tool === 'stair' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'mbf', 'lcont'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? window.__eselMode(S.esel) : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null)), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
+    const MODCTX = { align: 'malign', split: 'msplit', splitg: 'msplitg' }, mode = MODCTX[S.tool] || (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw' && S.view === '3d' ? 'wcut' : S.tool === 'rooffp' && S.rf ? (S.rf.open ? 'ofp' : 'rfp') : S.tool === 'wall' ? 'place' : S.tool === 'mline' ? 'mlplace' : S.tool === 'sep' ? 'sepplace' : S.tool === 'ceilplace' ? 'ceilctx' : S.tool === 'door' ? 'oplace' : S.tool === 'window' ? 'wplace' : S.tool === 'comp' ? 'compl' : S.tool === 'column' ? 'colpl' : S.tool === 'stair' || S.tool === 'stair' || S.tool === 'railing' || S.tool === 'room' || S.tool === 'area' || S.tool === 'sep' || NOTE_T[S.tool] || POLY_N[S.tool] || ['comp', 't3d', 'mline', 'ref', 'level', 'shaft', 'curtain', 'mgroup', 'cgrid', 'cmull', 'face', 'dormer', 'mbf', 'lcont'].includes(S.tool) ? 'cplace' : S.tool === 'floor' ? 'fplace' : S.esel ? window.__eselMode(S.esel) : S.tool === 'grid' ? 'gplace' : S.tool === 'dim' ? 'dplace' : S.dsel ? 'dsel' : S.gsel ? 'gsel' : (S.sel.length ? 'sel' : null)), tab = $('.rt.ctx'), pane = $('.rtab[data-rtab=ctx]');
     if (!mode && MODSTAY.has(S.tool) && S.rt !== 'mod') showTab('mod');
     if (mode !== S.ctx) {
       if (mode) { tab.hidden = false; tab.textContent = ctxLabel(mode); pane.innerHTML = CTX[mode].panels.map(panelHtml).join(''); injectIcons(pane); for (const b of $$('.rtab[data-rtab=ctx] [data-tool]')) b.classList.toggle('on', b.dataset.tool === S.tool); if (!S.ctx && S.rt !== 'ctx') S.prevRt = S.rt; showTab('ctx'); }
@@ -4015,6 +4123,7 @@
       } else if (S.tool === 'ceilplace' || (S.tool === 'floor' && S.fsub === 'ceiling' && S.fshape !== 'polygon' && S.fshape !== 'cpolygon')) ob.innerHTML = lab + '<label>Type: <select id="optCeilType">' + MD.CEIL_TYPES.map((t) => '<option value="' + t.id + '"' + (t.id === S.ceilDef.type ? ' selected' : '') + '>' + esc(t.name) + '</option>').join('') + '</select></label><label>Height Offset from Level: <input id="optCeilOff" type="number" step="50" value="' + S.ceilDef.off + '"> mm</label>';
       else if (S.tool === 'floor' && (S.fshape === 'polygon' || S.fshape === 'cpolygon')) ob.innerHTML = lab + sidesLab();
       else if (S.tool === 'wallcut' && S.wc && S.wc.mode === 'polygon') ob.innerHTML = lab + sidesLab();
+      else if (S.tool === 'level') ob.innerHTML = lab + '<label><input type="checkbox" id="optLvMk"' + (S.lvMk !== false ? ' checked' : '') + '> Make Plan View</label>' + (S.lvMk !== false ? '<label><input type="checkbox" id="optLvFp"' + (S.lvFp !== false ? ' checked' : '') + '> Floor Plan</label><label><input type="checkbox" id="optLvCp"' + (S.lvCp !== false ? ' checked' : '') + '> Ceiling Plan</label>' : '') + '<label>Create: <select id="optLvMode"><option value="draw"' + (S.lvMode !== 'pick' ? ' selected' : '') + '>Draw (click height / type value + Enter)</option><option value="pick"' + (S.lvMode === 'pick' ? ' selected' : '') + '>Pick Lines</option></select></label>' + (S.lvMode === 'pick' ? '<label>Offset: <input id="optLvOff" type="number" step="100" value="' + (S.lvOff || 0) + '" style="width:70px"> mm</label>' : '') + '<span class="obh">' + (S.lvMode === "pick" ? 'Click an existing level line; the new level is placed at the offset on the side of the cursor.' : 'Click at the height, or type the elevation in mm and press Enter.') + '</span>';
       else if (S.tool === 'align') ob.innerHTML = lab + ((doc.locks || []).length ? '<button class="pbtn" id="optAlUnlock" type="button">Remove ' + doc.locks.length + ' lock(s)</button>' : '') + '<span class="obh">Click the reference line, then the line to move (Tab: switch line · Esc: cancel)</span>';
       else ob.innerHTML = lab + modToolOpts();
       ob.hidden = false;
@@ -4025,6 +4134,7 @@
   { const sv = (e) => { const t = e.target; if (t.id === 'optAlPref') { S.alPref = t.value; S.alr = null; S.alh = null; renderAll(); } else if (t.id === 'optAlMulti') S.alMulti = t.checked; else if (t.id === 'optAlLock') S.alLock = t.checked; else if (t.dataset && t.dataset.offd) { const v = parseFloat(t.value); if (Number.isFinite(v) && v > 0) S.offd = v; } else if (t.dataset && t.dataset.mircopy) S.mirCopy = t.checked; else if (t.dataset && t.dataset.sgap) { const v = parseFloat(t.value); if (Number.isFinite(v) && v > 0) S.sgap = v; } };
     document.addEventListener('change', (e) => { if (e.target.closest && e.target.closest('.rtab[data-rtab=ctx]')) sv(e); }); }
   $('#optbar').addEventListener('change', (e) => { if (e.target.id === 'optCeilType') { S.ceilDef.type = e.target.value; renderProps(); return; } if (e.target.id === 'optCeilOff') { const v = parseFloat(e.target.value); if (Number.isFinite(v)) S.ceilDef.off = v; renderProps(); return; } if (e.target.id === 'optLvl') { S.planLevel = +e.target.value; rebuild(); renderAll(); redraw(); } });
+  $('#optbar').addEventListener('change', (e) => { const t = e.target; if (t.id === 'optLvMk') { S.lvMk = t.checked; syncRibbon(); } else if (t.id === 'optLvFp') S.lvFp = t.checked; else if (t.id === 'optLvCp') S.lvCp = t.checked; else if (t.id === 'optLvMode') { S.lvMode = t.value; S.lghost = null; syncRibbon(); } else if (t.id === 'optLvOff') S.lvOff = parseFloat(t.value) || 0; });
   $('#optbar').addEventListener('click', (e) => { if (e.target.id === 'optAlUnlock') { commit(() => { doc.locks = []; }); toast('All alignment locks removed.'); syncRibbon(); } });
   $('#optbar').addEventListener('change', (e) => {
     const t = e.target; if (t.id === 'optDtk') S.dtk = t.value; else if (t.id === 'optDpick') { S.dpick = t.value; S.dr = null; renderAll(); } else if (t.id === 'optDpref') S.dprefer = t.value; else if (t.id === 'optDopen') S.dopen = t.value; else if (t.id === 'optDwalls') S.dwalls = t.checked; else if (t.id === 'optDeq') S.deq = t.checked; else if (t.id === 'optGrp') { S.cur = +t.value; renderAll(); } else if (t.id === 'optChain') S.chain = t.checked; else if (t.id === 'optLoc') S.wloc = t.value; else if (t.id === 'optOff') S.woff = parseFloat(String(t.value).replace(',', '.')) || 0; else if (t.id === 'optJoin') S.wjoin = t.value; else if (t.id === 'optAlPref') { S.alPref = t.value; S.alr = null; S.alh = null; renderAll(); } else if (t.id === 'optAlMulti') S.alMulti = t.checked; else if (t.id === 'optAlLock') S.alLock = t.checked; else if (t.id === 'optSides') { S.sides = Math.max(3, Math.min(64, Math.round(+t.value) || 6)); t.value = S.sides; syncTools(); }
@@ -4443,7 +4553,7 @@
       h += '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.level + '</svg></div><div class="psel"><div class="pk">Level elevation</div><b>Placing</b></div></div>' + psec('Placing', prow('Next name', esc(doc.nextLevelName()), 'ro') + prow('Number of existing levels', doc.levels.length, 'ro')) + '<p class="hintp">Switch to Elevation, move the mouse to the required height and click. New levels are named Level 2, 3, 4… automatically. Select a level line to rename / change elevation; Delete to remove.</p>';
     } else if (S.tool === 'select' && S.lsel && doc.levels.some((l) => l.id === S.lsel)) {
       const l = doc.level(S.lsel);
-      h += '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.level + '</svg></div><div class="psel"><div class="pk">Level elevation</div><b>' + esc(l.name) + '</b></div></div>' + psec('Identity', prow('Name', '<input type="text" data-lp="name" value="' + esc(l.name) + '">') + prow('Elevation (mm)', '<input type="number" data-lp="elev" step="50" value="' + l.elev + '">') + prow('Objects using this level', doc.levelUsed(l.id), 'ro') + prow('Building story', '<input type="checkbox" data-lp="story"' + (l.story !== false ? ' checked' : '') + '>') + prow('Notes', '<input type="text" data-lp="comments" value="' + esc(l.comments || '') + '">') + prow('Height to next level (mm)', (() => { const i = doc.levels.indexOf(l), n = doc.levels[i + 1]; return n ? n.elev - l.elev : '—'; })(), 'ro')) + '<p class="hintp">Walls that reference this level through Base Level / Top Level follow when the elevation changes. It can only be deleted when no wall uses it.</p>';
+      h += '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.level + '</svg></div><div class="psel"><div class="pk">Level elevation</div><b>' + esc(l.name) + '</b></div></div>' + psec('Identity', prow('Name', '<input type="text" data-lp="name" value="' + esc(l.name) + '">') + prow('Elevation (mm)', '<input type="number" data-lp="elev" step="50" value="' + l.elev + '">') + prow('Objects using this level', doc.levelUsed(l.id), 'ro') + prow('Building story', '<input type="checkbox" data-lp="story"' + (l.story !== false ? ' checked' : '') + '>') + prow('Notes', '<input type="text" data-lp="comments" value="' + esc(l.comments || '') + '">') + prow('Height to next level (mm)', (() => { const i = doc.levels.indexOf(l), n = doc.levels[i + 1]; return n ? n.elev - l.elev : '—'; })(), 'ro')) + levelTypeHtml(l) + '<p class="hintp">Walls that reference this level through Base Level / Top Level follow when the elevation changes. It can only be deleted when no wall uses it.</p>';
     } else if (S.tool === 'door' || S.tool === 'window') {
       const k = S.tool, d = S.odef[k], inp = (f, v) => '<input type="number" data-od="' + k + '.' + f + '" step="50" min="1" value="' + v + '">';
       h += etype(k === 'door' ? 'Door' : 'Window', k, 'Placing') + psec('Placing', tyRows(k, S.otype[k]) + prow('Threshold elevation (mm)', inp('sill', d.sill)) + prow('Hinge', (S.ohand || 1) < 0 ? 'Right side' : 'Left side', 'ro')) + '<p class="hintp">Hover over a wall: mark <b style="color:#6ee7a0">xanh</b> can be placed, <b style="color:#ff6b6b">red</b> not enough room. The door opens toward the side of the mouse. Space flips the hinge. After placing, select the door to edit its position and size.</p>';
@@ -4630,14 +4740,14 @@
   function browserTree(tab) {
     const empty = (k, l) => nd(k, l, [], { dim: 1 });
     if (tab === 'views') {
-      const plans = doc.levels.slice().sort((x, y) => x.elev - y.elev).map((l) => nd('pl' + l.id, esc(l.name), [], { leaf: 1, on: S.view === 'plan' && S.planLevel === l.id && !S.cpv, attr: 'data-v="plan" data-lv="' + l.id + '" data-cp="0"', txt: l.name })); /* mỗi Level có đúng một mặt bằng */
+      const plans = doc.levels.filter((l) => l.fp !== false).sort((x, y) => x.elev - y.elev).map((l) => nd('pl' + l.id, esc(l.name), [], { leaf: 1, on: S.view === 'plan' && S.planLevel === l.id && !S.cpv, attr: 'data-v="plan" data-lv="' + l.id + '" data-cp="0"', txt: l.name })); /* mỗi Level có đúng một mặt bằng */
       const elev = ['front', 'right', 'back', 'left'].map((v) => nd('e' + v, VIEWS[v], [], { leaf: 1, on: S.view === v, attr: 'data-v="' + v + '"', txt: VIEWS[v] }));
       const lvs = doc.levels.slice().sort((x, y) => x.elev - y.elev), per = (pre, suf) => lvs.map((l) => empty(pre + l.id, esc(l.name) + ' - ' + suf)); /* mục chưa có view thật: làm mờ */
       const grp = (k, label, kids) => nd(k, label, kids, { dim: 1 });
       const sections = doc.sections.length ? [nd('sc', 'Sections (Working Section)', doc.sections.map((s) => nd('sc' + s.id, esc(s.name), [], { leaf: 1, on: S.view === 'sec:' + s.id, attr: 'data-v="sec:' + s.id + '"', txt: s.name })), { open: 1 })] : [];
       const disc = (k, label, subs) => nd(k, label, subs.map((x) => grp(k + x[0], x[1], per(k + x[0] + '_', x[2]))), { dim: 1 });
       return [nd('vroot', 'Views (Discipline)', [
-        nd('arch', 'Architectural', [nd('fp', 'Floor Plans (Architectural Plan)', plans, { open: 1 }), grp('fps', 'Floor Plans (Site Plan)', [empty('site', 'Site')]), nd('cp', 'Ceiling Plans (Architectural Ceiling Plan)', doc.levels.slice().sort((x, y) => x.elev - y.elev).map((l) => nd('cpl' + l.id, esc(l.name), [], { leaf: 1, on: S.view === 'plan' && S.planLevel === l.id && !!S.cpv, attr: 'data-v="plan" data-lv="' + l.id + '" data-cp="1"', txt: l.name })), { open: 1 }), nd('el', 'Elevations (Building Elevation)', elev, { open: 1 })].concat(sections), { open: 1 }),
+        nd('arch', 'Architectural', [nd('fp', 'Floor Plans (Architectural Plan)', plans, { open: 1 }), grp('fps', 'Floor Plans (Site Plan)', [empty('site', 'Site')]), nd('cp', 'Ceiling Plans (Architectural Ceiling Plan)', doc.levels.filter((l) => l.cp !== false).sort((x, y) => x.elev - y.elev).map((l) => nd('cpl' + l.id, esc(l.name), [], { leaf: 1, on: S.view === 'plan' && S.planLevel === l.id && !!S.cpv, attr: 'data-v="plan" data-lv="' + l.id + '" data-cp="1"', txt: l.name })), { open: 1 }), nd('el', 'Elevations (Building Elevation)', elev, { open: 1 })].concat(sections), { open: 1 }),
         nd('coor', 'Coordination', [grp('fpw', 'Floor Plans (Working Plan)', per('fpw_', 'Working')), nd('v3', '3D Views', [nd('v3d', esc(doc.viewProp('3d').name || '{3D}'), [], { leaf: 1, on: S.view === '3d', attr: 'data-v="3d"', txt: '3D' })], { open: 1 })], { open: 1 }),
         disc('ele', 'Electrical', [['a', 'Floor Plans (Lighting Plan)', 'Lighting'], ['b', 'Floor Plans (Power Plan)', 'Power'], ['c', 'Ceiling Plans (Electrical Ceiling Plan)', 'Lighting']]),
         disc('mec', 'Mechanical', [['a', 'Floor Plans (Mechanical Plan)', 'Mechanical'], ['b', 'Ceiling Plans (Mechanical Ceiling Plan)', 'Mechanical']]),

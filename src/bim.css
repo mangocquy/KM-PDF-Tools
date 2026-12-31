@@ -135,7 +135,7 @@ table.pt{width:100%;border-collapse:collapse}
 #planSvg .pw.cut .pf{fill:#b3bac7;fill-opacity:1;stroke:none}
 #planSvg .pw.beyond .pl{opacity:.45}
 #planSvg .lv line{stroke:#7fa6d8;stroke-width:var(--lwd,1);stroke-dasharray:14 4 2 4}
-#planSvg .lv text{fill:#9cc0ee;font-size:var(--fs,12px)}
+#planSvg .lv text{fill:#9cc0ee;font-size:var(--fs,12px)}#planSvg .lv polyline,#planSvg .lv circle{stroke:#7fa6d8;stroke-width:var(--lwd,1)}#planSvg .lv.sel line,#planSvg .lv.sel polyline,#planSvg .lv.sel circle:not(.lgrip){stroke:#3f66c8}
 .modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50}
 .modal .dlg{background:#d0d6e3;border:1px solid var(--line);border-radius:8px;min-width:640px;max-width:92vw;box-shadow:0 10px 40px #000a}
 .dlg .dh{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:600}
@@ -372,7 +372,7 @@ body.bw #planSvg path.ocov{fill:#fff}
 body.bw #planSvg .rmf{fill:#000 !important;fill-opacity:.06}
 body.bw #planSvg .arf{fill:#000;fill-opacity:.05;stroke:#000}
 body.bw #planSvg .sepl path{stroke:#000}
-body.bw #planSvg .lv:not(.sel):not(.ghost) line{stroke:#000}body.bw #planSvg .lv:not(.sel):not(.ghost) text{fill:#000}
+body.bw #planSvg .lv:not(.sel):not(.ghost) line,body.bw #planSvg .lv:not(.sel):not(.ghost) polyline,body.bw #planSvg .lv:not(.sel):not(.ghost) circle{stroke:#000}body.bw #planSvg .lv:not(.sel):not(.ghost) text{fill:#000}
 body.bw #planSvg g.sec:not(.sel):not(.hv) .sl{stroke:#000}body.bw #planSvg g.sec:not(.sel):not(.hv) .sa,body.bw #planSvg g.sec:not(.sel):not(.hv) text{fill:#000}
 body.bw #planSvg .nte:not(.sel):not(.hv) .nl{stroke:#000}body.bw #planSvg .nte .nd{fill:#000}body.bw #planSvg .nte text.nt{fill:#000}
 body.bw #planSvg .refl:not(.sel):not(.hv) path{stroke:#555}body.bw #planSvg .refl text{fill:#555}
