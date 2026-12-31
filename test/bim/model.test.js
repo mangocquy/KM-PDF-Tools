@@ -665,3 +665,10 @@ test('dim khóa: tham chiếu đầu là gốc; sửa tham chiếu khác bị đ
   d.shiftWall(w1.id, [0, 300]); d.enforceDimLocks(); assert.ok(Math.abs(w2.a[1] - 4300) < 0.1, 'follower đi theo gốc: ' + w2.a[1]);
   d.dimLockSet(dm.id, false); d.shiftWall(w2.id, [0, 500]); d.enforceDimLocks(); assert.ok(Math.abs(w2.a[1] - 4800) < 0.1, 'mở khóa thì tự do');
 });
+
+test('dim khóa: chọn tham chiếu gốc khác — tham chiếu đầu thành bên đi theo', () => {
+  const d = new M.BimDoc(), g = d.groups[0].id; const w1 = d.addWall([0, 0], [6000, 0], g), w2 = d.addWall([0, 4000], [6000, 4000], g);
+  const dm = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: w1.id, e: 4 }, { t: 'w', id: w2.id, e: 4 }], p: [3000, 2000] });
+  assert.equal(d.dimLockSet(dm.id, true, 1), true); d.shiftWall(w1.id, [0, 250]); d.enforceDimLocks(); assert.ok(Math.abs(w1.a[1]) < 0.1, 'w1 là bên đi theo nên về 0: ' + w1.a[1]);
+  d.shiftWall(w2.id, [0, 400]); d.enforceDimLocks(); assert.ok(Math.abs(w1.a[1] - 400) < 0.1, 'dời gốc w2 thì w1 theo: ' + w1.a[1]);
+});
