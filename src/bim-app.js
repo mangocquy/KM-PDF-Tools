@@ -192,7 +192,8 @@
   }
   function fit() {
     if (isVec()) { vecRender(true); return; }
-    const b = bbox(), cx = (b.x0 + b.x1) / 2 * MM, cy = (b.y0 + b.y1) / 2 * MM, ex = Math.max((b.x1 - b.x0) * MM, 3), ey = Math.max((b.y1 - b.y0) * MM, 3), hh = b.hmax * MM, [w, h] = size(), asp = w / h;
+    const b = Object.assign({}, bbox()); if (S.view === '3d') for (const sb of doc.scopes) if (doc.scopeVisible(sb.id, '3d')) { b.x0 = Math.min(b.x0, sb.x0); b.y0 = Math.min(b.y0, sb.y0); b.x1 = Math.max(b.x1, sb.x1); b.y1 = Math.max(b.y1, sb.y1); b.hmax = Math.max(b.hmax, (sb.z0 || 0) + sb.h); } /* 3D: khung nhìn mặc định ôm cả khối hộp scope */
+    const cx = (b.x0 + b.x1) / 2 * MM, cy = (b.y0 + b.y1) / 2 * MM, ex = Math.max((b.x1 - b.x0) * MM, 3), ey = Math.max((b.y1 - b.y0) * MM, 3), hh = b.hmax * MM, [w, h] = size(), asp = w / h;
     V.tx = cx; V.tz = -cy; V.ty = S.view === '3d' || S.view === 'plan' ? 0 : hh / 2;
     if (S.view === '3d') V.dist = Math.max(ex, ey, hh) * 1.9 + 4;
     else { const ww = S.view === 'plan' || S.view === 'bottom' ? ex : (S.view === 'front' || S.view === 'back' ? ex : ey), hh2 = S.view === 'plan' || S.view === 'bottom' ? ey : hh; V.half = Math.max(hh2 / 2, ww / 2 / asp) * 1.25 + 0.5; }
@@ -280,6 +281,7 @@
     let idx = S.tabs.findIndex((t) => tabKeyEq(t, v, lvl, cp)), fresh = false; if (idx < 0) { S.tabs.push({ view: v, lv: lvl, cp, cam: null, vv: null }); idx = S.tabs.length - 1; fresh = true; }
     S.tab = idx; const t = S.tabs[idx]; S.view = v; S.cpv = cp; if (lv) S.planLevel = lv; else if (v === 'plan' && !fresh) S.planLevel = t.lv;
     if (!fresh && !same && t.cam) { Object.assign(V, t.cam); S.vv = t.vv; noFit = true; }
+    if (v === '3d' && !t.fit3) { t.fit3 = 1; noFit = false; } /* lần đầu mở tab 3D: khung nhìn ôm cả khối hộp scope */
     vecSync(); if (!noFit) fit(); rebuild(); syncView(); renderBrowser(); renderProps(); renderTabs(); redraw();
   }
 
