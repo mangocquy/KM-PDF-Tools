@@ -1579,7 +1579,7 @@
   /* Tường dạng B-rep (kiểu Revit): mỗi mặt tường là MỘT đa giác (vòng ngoài + vòng trong cho cửa/lỗ), tam giác hoá một lần với đỉnh dùng chung;
      nét vẽ lấy từ cạnh của vòng biên, không từ lưới tam giác → không có đường nối mảnh, không có khe hở T-junction. Trả về null nếu tường không hợp (tường cong, nối góc đổi theo cao độ…) → dùng cách chia mảnh cũ. */
   function addWallFaces(w, pcs, color, on) {
-    const WF = window.KMBim.wallface; if (!WF || w.sm || pcs.length < 2) return null; const arc = !!w.bulge, slabs = doc.wallSlabs(w); if (!slabs.length) return null;
+    const WF = window.KMBim.wallface; if (!WF || pcs.length < 2) return null; const arc = !!w.bulge, slabs = doc.wallSlabs(w); if (!slabs.length) return null;
     const L = doc.length(w) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, pr = (p) => (p[0] - w.a[0]) * ux + (p[1] - w.a[1]) * uy, zw = doc.wallZ(w), rf = doc.wallRoofFn(w), z0 = zw.z0;
     const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); t = Math.max(Math.min(t0, t1), Math.min(Math.max(t0, t1), t)); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
     const AF = arc ? doc.arcFaces(w) : null, AE = arc ? doc.arcEnds(w) : null; if (arc && !AF) return null;
@@ -1601,6 +1601,7 @@
     const pos = [], nor = [], uvs = [];
     const V3 = (p, z) => [p[0] * MM, (z - z0) * MM, -p[1] * MM], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const tri = (a, b, c, ex, ua, ub, uc) => { let n = crs(sub(b, a), sub(c, a)); const l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-12) return; if (n[0] * ex[0] + n[1] * ex[1] + n[2] * ex[2] < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; n = [-n[0], -n[1], -n[2]]; } n = [n[0] / l, n[1] / l, n[2] / l]; for (const [v, u] of [[a, ua], [b, ub], [c, uc]]) { pos.push(v[0], v[1], v[2]); nor.push(n[0], n[1], n[2]); uvs.push(u[0], u[1]); } };
+    const tMin = Math.min(...pcs.map((q) => arc ? q.fa * L : (q.ta !== undefined ? q.ta : Math.min(pr(q.poly[0]), pr(q.poly[3]))))), tMax = Math.max(...pcs.map((q) => arc ? q.fb * L : (q.tb !== undefined ? q.tb : Math.max(pr(q.poly[1]), pr(q.poly[2]))))), atEnd = (t) => w.sm && (Math.abs(t - tMin) < 0.01 || Math.abs(t - tMax) < 0.01); /* chuỗi tường trơn: đầu nối giữa hai nửa không có nét */
     const lines = [], seg = (a, b) => { if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 1e-9) lines.push(a[0], a[1], a[2], b[0], b[1], b[2]); };
     for (let si = 0; si < slabs.length; si++) {
       const { FA, FB } = maps(si), items = groups[si]; if (!items.length) continue; const comps = WF.loops(items, { keep: arc }); if (!comps.length) continue;
@@ -1613,10 +1614,10 @@
         loopsAll.forEach((lp, k) => {
           const n = lp.length; for (let i = 0; i < n; i++) {
             const j = (i + 1) % n, a = lp[i], b = lp[j], dt = b.t - a.t, dz = b.z - a.z, fi = FF[k][i], fj = FF[k][j], bi = BB[k][i], bj = BB[k][j], len = Math.hypot(dt, dz) * MM, tm = (a.t + b.t) / 2, tg = (() => { const p = FA(tm - 2), q = FA(tm + 2), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; })(), ex = [tg[0] * dz, -dt, -tg[1] * dz];
-            tri(fi, fj, bj, ex, [0, 0], [len, 0], [len, 1]); tri(fi, bj, bi, ex, [0, 0], [len, 1], [0, 1]); seg(fi, fj); seg(bi, bj);
-            const h = (A) => { const p = A[(i + n - 1) % n], c0 = A[i], q = A[j], d1 = sub(c0, p), d2 = sub(q, c0), l1 = Math.hypot(...d1), l2 = Math.hypot(...d2); if (l1 < 1e-9 || l2 < 1e-9) return false; return (d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2]) / (l1 * l2) < Math.cos(3 * Math.PI / 180); };
+            tri(fi, fj, bj, ex, [0, 0], [len, 0], [len, 1]); tri(fi, bj, bi, ex, [0, 0], [len, 1], [0, 1]); const endEdge = Math.abs(dt) < 1e-9 && atEnd(a.t); if (!endEdge) { seg(fi, fj); seg(bi, bj); }
+            const h = (A) => { const p = A[(i + n - 1) % n], c0 = A[i], q = A[j], d1 = sub(c0, p), d2 = sub(q, c0), l1 = Math.hypot(...d1), l2 = Math.hypot(...d2); if (l1 < 1e-9 || l2 < 1e-9) return false; return (d1[0] * d2[0] + d1[1] * d2[1] + d1[2] * d2[2]) / (l1 * l2) < Math.cos((arc ? 20 : 3) * Math.PI / 180); };
             /* nét xuyên bề dày chỉ ở đỉnh thật sự gấp góc (đỉnh nằm giữa cạnh thẳng / cung trơn không có nét) */
-            if (h(FF[k]) || h(BB[k])) seg(FF[k][i], BB[k][i]);
+            if ((h(FF[k]) || h(BB[k])) && !atEnd(a.t)) seg(FF[k][i], BB[k][i]);
           }
         });
       }
@@ -1640,7 +1641,7 @@
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
     let eg0 = new T.BufferGeometry(); eg0.setAttribute('position', new T.Float32BufferAttribute(lines, 3)); const zt1 = Math.max(...pcs.map((q) => q.z1)); eg0 = joinEdges(eg0, 'w' + w.id, z0, { poly: slabs[0].poly, z0, z1: zt1 });
     const ed = new T.LineSegments(eg0, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, { wid: w.id }); ed.position.y = z0 * MM + 0.003; wallsGroup.add(ed);
-    if (arc && !on0(on)) for (const q of pcs) if (q.poly.length >= 8) silAdd(q.poly, q.z0, q.z1, em, on);
+    if (arc && !on0(on)) { for (const q of pcs) if (q.poly.length >= 8) silAdd(q.poly, q.z0, q.z1, em, on); if (w.sm) smoothSil(w.id, z0, zt1, em, on); }
     return mesh;
   }
   /* tường gắn đỉnh vào mái dốc: vẽ đường giao giữa mặt tường và mặt dưới mái (cả hai mặt tường) */
