@@ -180,7 +180,7 @@
     const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); };
     canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
-  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); updateHalo(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
+  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); thickEdges3d(); updateHalo(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
     if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
     silUpdate(); renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
   new ResizeObserver(resize).observe(vp);
@@ -395,6 +395,16 @@
      nét gốc giữ nguyên màu; thêm một nét xanh trong suốt, dày gấp 3, vẽ đè lên; hết rê/chọn thì mất */
   const haloEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); haloEl.id = 'haloSvg'; $('#planSvg').after(haloEl);
   let haloLast = '';
+  /* 3D: nút Line Weights bật (S.thin = false) → nét cạnh dày ~2 px (vẽ thêm 2 bản dịch ≤1 px theo màn hình; Thin Lines → 1 px như cũ) */
+  function thickEdges3d() {
+    const on = S.view === '3d' && !S.thin, [, h] = size(); if (!on && !wallsGroup.userData.thk) return; wallsGroup.userData.thk = on;
+    const wpp = 2 * V.dist * Math.tan((persp.fov * Math.PI / 180) / 2) / Math.max(1, h), b = camBasis();
+    for (const c of wallsGroup.children.slice()) {
+      if (!c.isLineSegments || c.userData.clone || (!c.userData.ekey && c.userData.wid === undefined)) continue;
+      if (!c.userData.cl) { if (!on) continue; c.userData.cl = [0, 1].map(() => { const q = new T.LineSegments(c.geometry, c.material); q.userData.clone = 1; q.raycast = () => {}; wallsGroup.add(q); return q; }); }
+      c.userData.cl.forEach((q, i) => { q.visible = on && c.visible; q.rotation.copy(c.rotation); q.scale.copy(c.scale); q.position.copy(c.position).addScaledVector(i ? b.u : b.r, wpp * 0.9); });
+    }
+  }
   function updateHalo() {
     const [w, h] = size(); let d = ''; const A = new T.Vector3(), B = new T.Vector3(), pr = (v) => { v.project(cam); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
     const run = (c, lvl) => { if (!c.geometry || !c.geometry.attributes.position) return; c.updateMatrixWorld(true); const pos = c.geometry.attributes.position, step = c.isLineSegments ? 2 : 1, n = pos.count; for (let i = 0; i + 1 < n; i += step) { A.fromBufferAttribute(pos, i).applyMatrix4(c.matrixWorld); B.fromBufferAttribute(pos, i + 1).applyMatrix4(c.matrixWorld); const p = pr(A), q = pr(B); if (p && q) d += 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + 'L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1); } };
@@ -2958,7 +2968,7 @@
     clipcopy: copyToClip, clipcut: () => { if (!hasSelection()) return toast('Select an object, then click Cut.', 'err'); copyToClip(true); }, pastesame: pasteSame, pastelv: () => pasteLevels(true), pastepick: () => pasteLevels(false), createsimilar: createSimilarSel,
     createparts: () => { const ids = S.sel.length ? S.sel.slice() : S.esel && S.esel[0] === 'P' ? [+S.esel.slice(1).split('.')[0]] : []; if (!ids.length) return toast('Select the wall(s), then click Create Parts.', 'err'); let n = 0; commit(() => { n = doc.createParts(ids); }); toast(n ? n + ' wall(s) divided into parts by layer. Set Parts Visibility to Show Parts or Show Both in View Properties.' : 'Nothing to divide: the wall already has parts, or it is a curved wall (not supported yet).', n ? 'ok' : 'err'); },
     revertparts: () => { const ids = S.sel.length ? S.sel.slice() : S.esel && S.esel[0] === 'P' ? [+S.esel.slice(1).split('.')[0]] : []; if (!ids.length) return toast('Select the wall or part to revert.', 'err'); let n = 0; if (S.esel && S.esel[0] === 'P') { S.esel = null; setSel(ids); } commit(() => { n = doc.revertParts(ids); }); toast(n ? 'Reverted to the original wall.' : 'This wall has no parts.', n ? 'ok' : 'err'); }, wall: () => setTool('wall'), gridtool: () => setTool('grid'), delete: delSel, undo, redo, fit,
-    thin: () => { S.thin = !S.thin; planHtmlLast = ''; syncTools(); redraw(); toast(S.thin ? 'Thin lines: all lines have the same thin weight.' : 'Line weights on: cut walls show bold lines.'); },
+    thin: () => { S.thin = !S.thin; planHtmlLast = ''; dirty = true; syncTools(); redraw(); toast(S.thin ? 'Thin lines: all lines have the same thin weight.' : 'Line weights on: cut walls show bold lines.'); },
     v3d: () => setView('3d'), vplan: () => setView('plan'), vfront: () => setView('front'), vright: () => setView('right'), vback: () => setView('back'), vleft: () => setView('left'),
     lang: () => { if (window.KMI18n) { KMI18n.toggle(); KMI18n.btn(); } },
     grid: () => toggle('showGrid'), edges: () => toggle('showEdges'), wire: () => toggle('wire'), persp: () => toggle('persp3d'), viewrange: openViewRange, vv: openVV, snapGrid: () => toggle('snapGrid'), snapWall: () => toggle('snapWall'), ortho: () => toggle('ortho'),
