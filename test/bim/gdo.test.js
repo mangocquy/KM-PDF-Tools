@@ -37,10 +37,10 @@ test('derive: Transparency → opacity, tắt ở Wireframe', () => {
 test('derive: Silhouettes → bề dày nét', () => {
   assert.equal(G.derive(G.normalize({ sil: 'thin' }), ctx()).silPx, 1); assert.equal(G.derive(G.normalize({ sil: 'wide' }), ctx()).silPx, 3.5); assert.equal(G.derive(G.normalize({ sil: 'wide' }), ctx({ style: 'wire' })).silPx, 0);
 });
-test('derive: Cast Shadows — auto chỉ bật ở Realistic; "1" / "0" ép; không có ở mặt bằng và Wireframe', () => {
+test('derive: Cast Shadows — auto chỉ bật ở Realistic; "1" / "0" ép; mặt bằng cũng có; Wireframe thì không', () => {
   assert.equal(G.derive(G.normalize({}), ctx({ style: 'realistic' })).castShadows, true); assert.equal(G.derive(G.normalize({}), ctx({ style: 'shaded' })).castShadows, false);
   assert.equal(G.derive(G.normalize({ shadows: '1' }), ctx({ style: 'shaded' })).castShadows, true); assert.equal(G.derive(G.normalize({ shadows: '0' }), ctx({ style: 'realistic' })).castShadows, false);
-  assert.equal(G.derive(G.normalize({ shadows: '1' }), ctx({ is3d: false })).castShadows, false); assert.equal(G.derive(G.normalize({ shadows: '1' }), ctx({ style: 'wire' })).castShadows, false);
+  assert.equal(G.derive(G.normalize({ shadows: '1' }), ctx({ is3d: false })).castShadows, true); assert.equal(G.derive(G.normalize({ shadows: '1' }), ctx({ style: 'wire' })).castShadows, false);
 });
 test('derive: Ambient Shadows chỉ khi bật và có thể dùng', () => {
   assert.equal(G.derive(G.normalize({ ambShadow: true }), ctx()).ambientShadows, true); assert.equal(G.derive(G.normalize({ ambShadow: true }), ctx({ style: 'wire' })).ambientShadows, false); assert.equal(G.derive(G.normalize({}), ctx()).ambientShadows, false);
