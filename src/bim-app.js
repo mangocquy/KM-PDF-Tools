@@ -1550,7 +1550,8 @@
     if (single) { const L = MD.dist(single.a, single.b), u = [(single.b[0] - single.a[0]) / L, (single.b[1] - single.a[1]) / L]; n = [-u[1], u[0]]; c0 = single.a[0] * n[0] + single.a[1] * n[1]; cands = targets.map((q) => q[0] * n[0] + q[1] * n[1]); }
     if (!copy) pushUndo();
     const arc0 = new Map(); for (const [o] of ends) if (o.bulge) arc0.set(o, { a: o.a.slice(), b: o.b.slice(), bulge: o.bulge });
-    mv = { arc0, mode, copy, base, ends, gends, orig: ends.concat(gends).map(([o, e]) => o[e].slice()), pts, targets, n, c0, cands, delta: [0, 0], moved: false, selW: S.sel.slice(), selG: S.gsel };
+    const hosts = new Map(); if (!copy) for (const [o, e] of ends) if (!selW.has(o.id) && !o.bulge && !o.sme && !hosts.has(o)) { const L0 = MD.dist(o.a, o.b); if (L0 < 1) continue; hosts.set(o, { a: o.a.slice(), u: [(o.b[0] - o.a[0]) / L0, (o.b[1] - o.a[1]) / L0], items: doc.openings.filter((q) => q.wall === o.id).map((q) => [q, q.t]), cuts: (doc.wcuts || []).filter((c) => c.wall === o.id).map((c) => [c, c.pts.map((q) => q.slice())]) }); }
+    mv = { hosts, b0: badIdSet(), arc0, mode, copy, base, ends, gends, orig: ends.concat(gends).map(([o, e]) => o[e].slice()), pts, targets, n, c0, cands, delta: [0, 0], moved: false, selW: S.sel.slice(), selG: S.gsel };
     return mv;
   }
   function moveConstrain(d, e, raw) {
@@ -1576,6 +1577,7 @@
       for (const [o, e] of m.ends) { const sn = m.arc0.get(o) || m.arc0.get(ref), r = doc.arcRetarget(sn, m.arc0.has(o) ? e : 'a', tgt); if (!r) return false; res.push(r); }
       m.ends.forEach(([o, e], i) => { o[e] = res[i].pt; if (m.arc0.has(o)) o.bulge = res[i].bulge; });
     } else list.forEach(([o, e], i) => { o[e] = [m.orig[i][0] + d[0], m.orig[i][1] + d[1]]; });
+    for (const [o, h] of m.hosts) { const dd = (o.a[0] - h.a[0]) * h.u[0] + (o.a[1] - h.a[1]) * h.u[1]; for (const [q, t0] of h.items) q.t = t0 - dd; for (const [c, p0] of h.cuts) c.pts = p0.map((q) => [q[0] - dd, q[1]]); } /* tường nối bị kéo đầu a: cửa / lỗ mở giữ nguyên vị trí thực */
     if (m.ends.some(([o]) => MD.dist(o.a, o.b) < 1)) { list.forEach(([o, e], i) => { o[e] = old[i]; }); [...m.arc0.keys()].forEach((o, i) => { o.bulge = oldB[i]; }); return false; } // không cho tường co dưới 1 mm
     rebuild(); renderProps(); redraw(); return true;
   }
@@ -1601,7 +1603,7 @@
       if (select !== false) { S.sel = r.nw; S.gsel = r.ng.length && !r.nw.length ? r.ng[0] : null; }
       changed(); return;
     }
-    S.redo = []; changed();
+    S.redo = []; changed(); guardOpenings(m.b0);
   }
   function elemOp(rot) {
     const k = S.esel; if (!k) return; const E = elemOf(k), kind = k[0]; if (!E) return; if (rot && kind === 'o') return toast('Doors always follow the wall; use Mirror to change the hinge side.', 'err');
