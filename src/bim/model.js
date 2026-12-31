@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const FAM = (root.KMBim && root.KMBim.family) || (typeof require !== 'undefined' ? require('./family.js') : null);
+  const TOPO = (root.KMBim && root.KMBim.topo) || (typeof require !== 'undefined' ? require('./topo.js') : null);
   const HOST = (root.KMBim && root.KMBim.hosted) || (typeof require !== 'undefined' ? require('./hosted.js') : null);
   const VERSION = 1, JOIN_TOL = 2;
   const PALETTE = ['#c9a27e', '#7fb3a6', '#a58fd1', '#d98c6a', '#6f9bd1'];
@@ -1497,6 +1498,34 @@
       for (const o of this.openingsOf(id)) { const m = (o.constrain && o.constrain.onExceed) || 'clamp', mg = (o.constrain && o.constrain.minEndMargin) || 0, lo = o.w / 2 + mg, hi = L - o.w / 2 - mg; if (o.t >= lo - 0.5 && o.t <= hi + 0.5) continue;
         if (m === 'shift' && hi >= lo) o.t = Math.max(lo, Math.min(hi, o.t)); else if (m === 'delete') { this.removeOpening(o.id); del++; } }
       return del;
+    },
+    /* ===== Toposolid (floor sub 'topo'): lưới địa hình TIN ===== */
+    topoTin(f) {
+      const top = this.floorZ(f).z1, n = f.pts.length; let t = f.tin;
+      if (!t) { t = f.tin = TOPO.init([f.pts], top); t.top0 = top; return t; }
+      if (t.top0 !== undefined && Math.abs(top - t.top0) > 1e-6) { const dz = top - t.top0; for (const p of t.pts) p[2] += dz; t.top0 = top; }
+      const ok = t.pts.length >= n && f.pts.every((q, i) => Math.abs(t.pts[i][0] - q[0]) < 0.5 && Math.abs(t.pts[i][1] - q[1]) < 0.5 && t.pts[i][3] === 1);
+      if (!ok) { /* biên đổi (Edit Sketch): góc mới lấy cao độ từ mặt cũ, giữ điểm trong biên */
+        let old = null; try { old = TOPO.build([t.pts.filter((p) => p[3] === 1).map((p) => [p[0], p[1]])], t, { base: top }); } catch (e) { old = null; }
+        const corners = f.pts.map((q) => { const z = old ? TOPO.elevationAt(old, q[0], q[1]) : null; return [q[0], q[1], z === null || z === undefined ? top : z, 1]; }), keep = t.pts.filter((p) => p[3] !== 1 && TOPO.inPoly(p[0], p[1], f.pts));
+        t = f.tin = { pts: corners.concat(keep), splits: [], top0: top };
+      }
+      return t;
+    },
+    topoContours(f) {
+      const M = this.topoMetrics(f), lo = M.topMin, hi = M.topMax, out = []; const pri = (f.contour && f.contour.primary) || 1000, sec = (f.contour && f.contour.secondary) || 200;
+      if (!isFinite(lo) || hi - lo < 1) return out; const mesh = M.mesh;
+      for (const c of TOPO.contours(mesh, sec)) if (c.segs.length) out.push({ z: c.z, primary: Math.abs(c.z / pri - Math.round(c.z / pri)) < 1e-6, segs: c.segs });
+      return out;
+    },
+    topoShaped(f) { if (!f || f.sub !== 'topo' || !f.tin) return false; const t = this.topoTin(f); return t.pts.length > f.pts.length || t.pts.some((p) => Math.abs(p[2] - t.pts[0][2]) > 0.5); },
+    topoMesh(f) { const t = this.topoTin(f), top = this.floorZ(f).z1, key = JSON.stringify([f.pts, t.pts, t.splits]); this._tm = this._tm || new Map(); const c = this._tm.get(f.id); if (c && c.key === key) return c.m; const m = TOPO.build([f.pts], t, { base: top }); this._tm.set(f.id, { key, m }); return m; },
+    topoMetrics(f) {
+      const t = this.topoTin(f), top = this.floorZ(f).z1, th = f.thick || 1500, M = TOPO.metrics([f.pts], t, th, { base: top }); let ex = 0;
+      for (const k of f.excav || []) { const g = this.floor(+k.slice(1)); if (g && k[0] === 'f') ex += TOPO.excavation(M.mesh, g.pts, this.floorZ(g).z0, th); }
+      let slope = null; if (M.top === null) { let mx = 0; for (const tr of M.mesh.T) { const a = M.mesh.V[tr[0]], b = M.mesh.V[tr[1]], c = M.mesh.V[tr[2]], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const h = Math.hypot(nx, ny); if (Math.abs(nz) > 1e-9) mx = Math.max(mx, h / Math.abs(nz)); } slope = Math.atan(mx) * 180 / Math.PI; }
+      const subA = (f.subs || []).reduce((s, q) => s + Math.abs(TOPO.polyArea(q.pts)) / 1e6, 0);
+      return Object.assign(M, { excavation: ex, netVolume: Math.max(0, M.volume - ex), slope, subArea: subA });
     },
     flipWall(id) {
       const w = this.wall(id); if (!w) return false; const L = this.length(w); [w.a, w.b] = [w.b, w.a]; if (w.bulge) w.bulge = -w.bulge; const ja = w.jA, jb = w.jB; delete w.jA; delete w.jB; if (jb) w.jA = jb; if (ja) w.jB = ja;
