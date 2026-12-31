@@ -4122,6 +4122,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   'use strict';
   const EPS = 1e-6;
   const LW = { cut: 0.5, proj: 0.18, thin: 0.1, grid: 0.13, level: 0.1 };
+  /* Revit: Text Offset ≈ 0,5 mm / Text Size 2,5–3 mm; cộng khoảng đệm dưới chữ → chân chữ cách đường dim ≈ 0,4 × cỡ chữ */
+  const DIM_TG = 0.4;
   const ELEV = { front: [0, 1], back: [0, -1], right: [-1, 0], left: [1, 0] }; // hướng nhìn f (mặt bằng)
 
   /* cắt đa giác bởi nửa mặt phẳng d(p) >= c (Sutherland–Hodgman) */
@@ -4216,10 +4218,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const m = 24, ar = []; for (let i = 0; i <= m; i++) { const a = g.a0 + g.sw * i / m; ar.push([g.O[0] + Math.cos(a) * g.r, g.O[1] + Math.sin(a) * g.r]); } for (let i = 0; i < m; i++) add({ k: 'line', a: ar[i], b: ar[i + 1], lw: 'thin' });
         ext(g.e1, g.q1); ext(g.e2, g.q2); const am = g.a0 + g.sw / 2; add({ k: 'text', p: [g.O[0] + Math.cos(am) * (g.r + 1.6 * N), g.O[1] + Math.sin(am) * (g.r + 1.6 * N)], s: doc.dimLabel(d, g.value, 1), anchor: 'middle', rot: 0 }); continue;
       }
-      if (g.radial) { add({ k: 'line', a: g.q1, b: g.q2, lw: 'thin' }); const ex2 = [g.q2[0] + g.u[0] * 0, g.q2[1]]; const kx = 0.8 * N; add({ k: 'line', a: [g.O[0] - kx, g.O[1]], b: [g.O[0] + kx, g.O[1]], lw: 'thin' }); add({ k: 'line', a: [g.O[0], g.O[1] - kx], b: [g.O[0], g.O[1] + kx], lw: 'thin' }); txt(g.q1, g.q2, doc.dimLabel(d, g.value, 1), 1.6 * N); continue; }
+      if (g.radial) { add({ k: 'line', a: g.q1, b: g.q2, lw: 'thin' }); const ex2 = [g.q2[0] + g.u[0] * 0, g.q2[1]]; const kx = 0.8 * N; add({ k: 'line', a: [g.O[0] - kx, g.O[1]], b: [g.O[0] + kx, g.O[1]], lw: 'thin' }); add({ k: 'line', a: [g.O[0], g.O[1] - kx], b: [g.O[0], g.O[1] + kx], lw: 'thin' }); txt(g.q1, g.q2, doc.dimLabel(d, g.value, 1), (DIM_TG * 2.5 + 1) * N); continue; }
       g.pts.forEach((p) => ext(p.e, p.q)); add({ k: 'line', a: g.q1, b: g.q2, lw: 'thin' });
       const L0 = Math.hypot(g.q2[0] - g.q1[0], g.q2[1] - g.q1[1]) || 1, u0 = [(g.q2[0] - g.q1[0]) / L0, (g.q2[1] - g.q1[1]) / L0], n0 = [-u0[1], u0[0]]; g.pts.forEach((p) => tkd(p.q, u0, n0));
-      g.segs.forEach((sg) => txt(sg.a, sg.b, doc.dimLabel(d, sg.value, g.segs.length), 1.6 * N));
+      g.segs.forEach((sg) => txt(sg.a, sg.b, doc.dimLabel(d, sg.value, g.segs.length), (DIM_TG * 2.5 + 1) * N));
     }
     return items;
   }
@@ -4320,7 +4322,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const lw = it.lw ? LW[it.lw] * (it.mul || 1) : 0, d = 'M' + it.pts.map(P).join('L') + (it.open ? '' : 'Z');
         g += '<path d="' + d + '" fill="' + fillOf(it.fill) + '"' + (lw ? ' stroke="#000" stroke-width="' + f2(lw) + '" stroke-linejoin="miter"' : ' stroke="none"') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
       } else if (it.k === 'line') g += '<line x1="' + f2(X(it.a[0])) + '" y1="' + f2(Y(it.a[1])) + '" x2="' + f2(X(it.b[0])) + '" y2="' + f2(Y(it.b[1])) + '" stroke="#000" stroke-width="' + LW[it.lw] + '"' + (it.sd ? ' data-sdim="' + it.sd + '" style="cursor:pointer"' : '') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
-      else if (it.k === 'text' && it.dimTxt) { const x = X(it.p[0]), y = Y(it.p[1]), v = it.dimTxt === 'v', tx = v ? x - 1.9 : x, ty = v ? y : y - 1.9; g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + ' transform="translate(' + f2(tx) + ' ' + f2(ty) + ') rotate(' + (v ? -90 : 0) + ') scale(0.8 1)" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="middle">' + esc(it.s) + '</text>'; }
+      else if (it.k === 'text' && it.dimTxt) { const x = X(it.p[0]), y = Y(it.p[1]), v = it.dimTxt === 'v', tx = v ? x - DIM_TG * 2.5 : x, ty = v ? y : y - DIM_TG * 2.5; g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + ' transform="translate(' + f2(tx) + ' ' + f2(ty) + ') rotate(' + (v ? -90 : 0) + ') scale(0.8 1)" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="middle">' + esc(it.s) + '</text>'; }
       else if (it.k === 'text') g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + (it.rot ? ' transform="rotate(' + f2(it.rot) + ' ' + f2(X(it.p[0])) + ' ' + f2(Y(it.p[1])) + ')"' : '') + ' x="' + f2(X(it.p[0])) + '" y="' + f2(Y(it.p[1]) + 1) + '" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="' + (it.anchor || 'start') + '">' + esc(it.s) + '</text>';
       else if (it.k === 'bubble') {
         const x = X(it.p[0]), y = Y(it.p[1]), dx = X(it.dir[0]) - x, dy = Y(it.dir[1]) - y, L = Math.hypot(dx, dy) || 1, cx = x + dx / L * 3, cy = y + dy / L * 3;
@@ -4363,7 +4365,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   function sheetToSvg(doc, sh) { const r = sheetSvg(doc, sh, { clean: true }); return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + r.W + ' ' + r.H + '" width="' + r.W + 'mm" height="' + r.H + 'mm"><defs>' + r.defs + '</defs><rect width="' + r.W + '" height="' + r.H + '" fill="white"/>' + r.g + '</svg>'; }
 
-  const api = { secDims, render, toSvgGroup, toSvg, clip, LW, ELEV, sceneForView, sheetSvg, sheetToSvg };
+  const api = { DIM_TG, secDims, render, toSvgGroup, toSvg, clip, LW, ELEV, sceneForView, sheetSvg, sheetToSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).draw = api;
 })(typeof self !== 'undefined' ? self : globalThis);
 </script>
@@ -5272,7 +5274,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (const it of items) {
       const sel = it.sd && it.sd === S.edsel ? ' style="stroke:#2f6bff;fill:#2f6bff"' : '';
       if (it.k === 'line') { const a = ePt(it.a[0], it.a[1]), b = ePt(it.b[0], it.b[1]); h += '<line' + (it.sd ? ' data-edim="' + it.sd + '" style="pointer-events:stroke;cursor:pointer;stroke-width:var(--lwd,1)' + (it.sd === S.edsel ? ';stroke:#2f6bff' : '') + '"' : '') + ' x1="' + f1(a[0]) + '" y1="' + f1(a[1]) + '" x2="' + f1(b[0]) + '" y2="' + f1(b[1]) + '"/>'; }
-      else if (it.k === 'text') { const q = ePt(it.p[0], it.p[1]), fs = S.ann.fs, v = it.dimTxt === 'v', tx = v ? q[0] - 0.75 * fs : q[0], ty = v ? q[1] : q[1] - 0.75 * fs; h += '<text' + (it.sd ? ' data-edim="' + it.sd + '"' : '') + ' transform="translate(' + f1(tx) + ' ' + f1(ty) + ') rotate(' + (v ? -90 : 0) + ') scale(0.8 1)" text-anchor="middle" style="font-size:' + fs + 'px;fill:' + (it.sd && it.sd === S.edsel ? '#2f6bff' : '#171c26') + ';pointer-events:' + (it.sd ? 'all' : 'none') + ';cursor:pointer">' + esc(it.s) + '</text>'; }
+      else if (it.k === 'text') { const q = ePt(it.p[0], it.p[1]), fs = S.ann.fs, v = it.dimTxt === 'v', tx = v ? q[0] - DIM_TG * fs : q[0], ty = v ? q[1] : q[1] - DIM_TG * fs; h += '<text' + (it.sd ? ' data-edim="' + it.sd + '"' : '') + ' transform="translate(' + f1(tx) + ' ' + f1(ty) + ') rotate(' + (v ? -90 : 0) + ') scale(0.8 1)" text-anchor="middle" style="font-size:' + fs + 'px;fill:' + (it.sd && it.sd === S.edsel ? '#2f6bff' : '#171c26') + ';pointer-events:' + (it.sd ? 'all' : 'none') + ';cursor:pointer">' + esc(it.s) + '</text>'; }
     }
     return hlt + h;
   }
@@ -5286,6 +5288,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     el.addEventListener('pointerup', () => { if (!dr) return; const g = dr; dr = null; if (!g.moved) return; const d = ((doc.edims || {})[g.view] || []).find((q) => q.id === g.id); if (!d) return; const np = d.p; d.p = g.p0; commit(() => doc.setViewDim('elev', g.view, g.id, { p: np })); redraw(); });
     el.addEventListener('dblclick', (e) => { const x = e.target.closest('[data-edim]'); if (!x || !isElev()) return; const id = +x.dataset.edim, d = ((doc.edims || {})[S.view] || []).find((q) => q.id === id); if (!d) return; const t = window.prompt('Replace the dimension text (empty = measured value):', d.txt || ''); if (t === null) return; commit(() => doc.setViewDim('elev', S.view, id, { txt: t })); redraw(); });
   })();
+  const DIM_TG = (typeof KMBim !== 'undefined' && KMBim.draw && KMBim.draw.DIM_TG) || 0.4; /* khoảng cách chữ dim → đường dim (nền chữ) / cỡ chữ: dùng chung mặt bằng, mặt cắt, mặt đứng */
   function dimSvg(d, cls) {
     const g = doc.dimGeom(d); if (!g) return ''; const K = S.ann.fs / 12, f = (v) => v.toFixed(1), ln = (a, b, c) => '<line' + (c ? ' class="' + c + '"' : '') + ' x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '"/>', head = '<g class="dim ' + (cls || '') + '"' + (d.id ? ' data-did="' + d.id + '"' : '') + '>';
     const tick = (q, u, n) => { if (d.tk === 'dot') return '<circle cx="' + f(q[0]) + '" cy="' + f(q[1]) + '" r="' + f(2.6 * K) + '"/>'; if (d.tk === 'arrow') return ''; const t = [(u[0] + n[0]) * 5 * K, (u[1] + n[1]) * 5 * K]; return ln([q[0] - t[0], q[1] - t[1]], [q[0] + t[0], q[1] + t[1]], 'tk'); };
@@ -5297,7 +5300,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const sO = sp2(g.O), sQ = sp2(g.q2), sS = sp2(g.q1), L2 = Math.hypot(sQ[0] - sS[0], sQ[1] - sS[1]) || 1; let w = [(sQ[0] - sS[0]) / L2, (sQ[1] - sS[1]) / L2]; if (w[0] < -1e-6 || (Math.abs(w[0]) <= 1e-6 && w[1] > 0)) w = [-w[0], -w[1]]; const nn = [-w[1], w[0]], k = 6 * K; let ang = Math.atan2(w[1], w[0]) * 180 / Math.PI;
       let h2 = head + ln(sS, sQ, 'hit') + ln(sS, sQ, 'dl') + ln([sO[0] - k, sO[1]], [sO[0] + k, sO[1]], 'dl') + ln([sO[0], sO[1] - k], [sO[0], sO[1] + k], 'dl') + arrow(sQ, w, nn, -1); if (g.diameter) h2 += arrow(sS, w, nn, 1);
       const pp = sp2(d.p), outside = Math.hypot(pp[0] - sO[0], pp[1] - sO[1]) > Math.hypot(sQ[0] - sO[0], sQ[1] - sO[1]) + 2; if (outside && !g.diameter) h2 += ln(sQ, pp, 'ext');
-      const mx = (sS[0] + sQ[0]) / 2 - nn[0] * 9 * K, my = (sS[1] + sQ[1]) / 2 - nn[1] * 9 * K; return h2 + '<text transform="translate(' + f(mx) + ' ' + f(my) + ') rotate(' + f(ang) + ') scale(0.8 1)" text-anchor="middle">' + esc(doc.dimLabel(d, g.value, 1)) + '</text></g>';
+      const mx = (sS[0] + sQ[0]) / 2 - nn[0] * DIM_TG * 12 * K, my = (sS[1] + sQ[1]) / 2 - nn[1] * DIM_TG * 12 * K; return h2 + '<text transform="translate(' + f(mx) + ' ' + f(my) + ') rotate(' + f(ang) + ') scale(0.8 1)" text-anchor="middle">' + esc(doc.dimLabel(d, g.value, 1)) + '</text></g>';
     }
     if (g.angular) {
       const O = sp2(g.O), pts = []; for (let i = 0; i <= 24; i++) { const a = g.a0 + g.sw * i / 24; pts.push(sp2([g.O[0] + Math.cos(a) * g.r, g.O[1] + Math.sin(a) * g.r])); }
@@ -5308,7 +5311,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const P = g.pts.map((p) => ({ q: sp2(p.q), e: sp2(p.e) })), s1 = P[0].q, s2 = P[P.length - 1].q, L = Math.hypot(s2[0] - s1[0], s2[1] - s1[1]) || 1, u = [(s2[0] - s1[0]) / L, (s2[1] - s1[1]) / L], n = [-u[1], u[0]];
     let h = head + ln(s1, s2, 'hit'); for (const p of P) h += extG(p.e, p.q); const xl = 5 * K; h += ln([s1[0] - u[0] * xl, s1[1] - u[1] * xl], [s2[0] + u[0] * xl, s2[1] + u[1] * xl], 'dl'); /* phần thừa của đường dim vượt qua tick hai đầu (Dimension Line Extension) */ P.forEach((p, i) => { h += tick(p.q, u, n); if (d.tk === 'arrow') h += arrow(p.q, u, n, i === 0 ? 1 : i === P.length - 1 ? -1 : 0) || ''; });
     if (d.tk === 'arrow') for (let i = 1; i < P.length - 1; i++) h += arrow(P[i].q, u, n, -1);
-    const sg = g.segs; sg.forEach((x, i) => { const a = sp2(x.a), b = sp2(x.b), lx = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let uu = [(b[0] - a[0]) / lx, (b[1] - a[1]) / lx]; if (uu[0] < -1e-6 || (Math.abs(uu[0]) <= 1e-6 && uu[1] > 0)) uu = [-uu[0], -uu[1]]; const nn = [-uu[1], uu[0]]; let ang = Math.atan2(uu[1], uu[0]) * 180 / Math.PI; const alt = lx < 30 * K ? (i % 2 ? 1 : -1) * 8 * K : 0, mx = (a[0] + b[0]) / 2 + nn[0] * -9 * K + uu[0] * alt, my = (a[1] + b[1]) / 2 + nn[1] * -9 * K + uu[1] * alt; h += '<text transform="translate(' + f(mx) + ' ' + f(my) + ') rotate(' + f(ang) + ') scale(0.8 1)" text-anchor="middle">' + esc(doc.dimLabel(d, x.value, sg.length)) + '</text>'; });
+    const sg = g.segs; sg.forEach((x, i) => { const a = sp2(x.a), b = sp2(x.b), lx = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let uu = [(b[0] - a[0]) / lx, (b[1] - a[1]) / lx]; if (uu[0] < -1e-6 || (Math.abs(uu[0]) <= 1e-6 && uu[1] > 0)) uu = [-uu[0], -uu[1]]; const nn = [-uu[1], uu[0]]; let ang = Math.atan2(uu[1], uu[0]) * 180 / Math.PI; const alt = lx < 30 * K ? (i % 2 ? 1 : -1) * 8 * K : 0, mx = (a[0] + b[0]) / 2 + nn[0] * -DIM_TG * 12 * K + uu[0] * alt, my = (a[1] + b[1]) / 2 + nn[1] * -DIM_TG * 12 * K + uu[1] * alt; h += '<text transform="translate(' + f(mx) + ' ' + f(my) + ') rotate(' + f(ang) + ') scale(0.8 1)" text-anchor="middle">' + esc(doc.dimLabel(d, x.value, sg.length)) + '</text>'; });
     if (/sel/.test(cls || '') && d.id && P.length > 2) P.forEach((p, i) => { const ri = g.pts[i].ri; if (ri === undefined) return; const o = i === 0 ? -1 : 1, bx = p.q[0] + n[0] * 0 + u[0] * 0, by = p.q[1]; const ox = p.q[0] - (p.e[0] - p.q[0]) * 0, dxv = p.q[0] - p.e[0], dyv = p.q[1] - p.e[1], dl = Math.hypot(dxv, dyv) || 1, cx = p.q[0] + dxv / dl * 12 * K, cy = p.q[1] + dyv / dl * 12 * K; void o; void bx; void by; void ox;
       h += '<g class="dxdel" data-dx="' + ri + '" style="pointer-events:all;cursor:pointer"><title>Delete this reference from the dimension</title><circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + f(5.5 * K) + '" fill="#fff" stroke="#c0392b" stroke-width="1"/><path d="M' + f(cx - 2.6 * K) + ' ' + f(cy - 2.6 * K) + 'L' + f(cx + 2.6 * K) + ' ' + f(cy + 2.6 * K) + 'M' + f(cx + 2.6 * K) + ' ' + f(cy - 2.6 * K) + 'L' + f(cx - 2.6 * K) + ' ' + f(cy + 2.6 * K) + '" stroke="#c0392b" stroke-width="1.3" fill="none"/></g>'; });
     if (/sel/.test(cls || '') && d.id && P.length >= 2) { P.forEach((p, i) => { const ri = g.pts[i].ri; if (ri !== undefined) h += '<circle class="dxgrip" data-dg="' + ri + '" cx="' + f(p.e[0]) + '" cy="' + f(p.e[1]) + '" r="' + f(2.6 * K) + '" fill="#3f66c8" stroke="#fff" stroke-width="1" style="pointer-events:all;cursor:crosshair"><title>Drag to another edge to change the reference</title></circle>'; });
