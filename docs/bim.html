@@ -1534,9 +1534,34 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         return { fills, lines }; } const len = this.length(w), u = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len], ops = this.openingsOf(w.id).map((o) => [o.t - o.w / 2, o.t + o.w / 2]).sort((x, y) => x[0] - y[0]);
       let acc = 0; for (let i = 0; i < L.length; i++) {
         const f0 = acc / T; acc += L[i].thick; const f1 = acc / T; if (L[i].thick > 0) fills.push({ poly: [lerp(P[0], P[3], f0), lerp(P[1], P[2], f0), lerp(P[1], P[2], f1), lerp(P[0], P[3], f1)], color: this.matShade(L[i].mat), mat: L[i].mat, i });
-        if (i < L.length - 1 && f1 > 1e-6 && f1 < 1 - 1e-6) { const A = lerp(P[0], P[3], f1), B = lerp(P[1], P[2], f1), pr = (q) => (q[0] - w.a[0]) * u[0] + (q[1] - w.a[1]) * u[1], t0 = pr(A), t1 = pr(B), at = (t) => lerp(A, B, (t - t0) / ((t1 - t0) || 1)); let cur = t0; for (const [o0, o1] of ops) { if (o0 > cur + 0.5) lines.push([at(cur), at(Math.min(o0, t1))]); cur = Math.max(cur, o1); } if (t1 > cur + 0.5) lines.push([at(cur), B]); }
+        if (i < L.length - 1 && f1 > 1e-6 && f1 < 1 - 1e-6) { const A = lerp(P[0], P[3], f1), B = lerp(P[1], P[2], f1), pr = (q) => (q[0] - w.a[0]) * u[0] + (q[1] - w.a[1]) * u[1], t0 = pr(A), t1 = pr(B), at = (t) => lerp(A, B, (t - t0) / ((t1 - t0) || 1)); let cur = t0; for (const [o0, o1] of ops) { if (o0 > cur + 0.5) lines.push([at(cur), at(Math.min(o0, t1)), i]); cur = Math.max(cur, o1); } if (t1 > cur + 0.5) lines.push([at(cur), B, i]); }
       }
       return { fills, lines };
+    }
+    /* ưu tiên dọn layer khi hai tường nối nhau (kiểu Revit): số nhỏ = ưu tiên cao; layer ưu tiên cao cắt xuyên các layer ưu tiên thấp hơn, gặp layer bằng hoặc cao hơn thì dừng (hợp nhất, không có nét) */
+    layerPrio(fn) { return { struct: 1, subst: 2, therm: 3, fin1: 4, fin2: 5, memb: 6 }[fn] || 4; }
+    /* nét ranh giới layer của tường w sau khi dọn với các tường nối (peers = mảng tường). lg = layerGeom(w) (lines có chỉ số ranh giới i).
+       - phần nét nằm trong tường kia: giữ nếu ưu tiên của nét < ưu tiên layer của tường kia, ngược lại bỏ
+       - nét chạm mặt tường kia ở đầu mút (tường đâm vào) được kéo xuyên qua các layer ưu tiên thấp hơn, dừng ở layer bằng/cao hơn */
+    layerLinesJoined(w, lg, peers) {
+      const L = this.layersOf(this.group(w.grp)), prio = (i) => Math.min(this.layerPrio(L[i].fn), this.layerPrio(L[i + 1].fn)), out = []; let segs = lg.lines.map(([a, b, i]) => ({ a, b, p: i === undefined ? 0 : prio(i) }));
+      for (const o of peers) {
+        if (!o || o === w || o.bulge || w.bulge) continue; const PO = this.wallPolygon(o), lo = this.layersOf(this.group(o.grp)), lgo = this.layerGeom(o, true), fills = lgo.fills, qOf = (pt) => { for (const f of fills) if (pip(pt, f.poly)) return this.layerPrio(lo[f.i].fn); return lo.length ? this.layerPrio(lo[0].fn) : 4; };
+        const crossings = (a, b) => { const ts = [0, 1], d = [b[0] - a[0], b[1] - a[1]]; const edges = (P) => P.map((q, k) => [q, P[(k + 1) % P.length]]); for (const [c, e] of edges(PO).concat(...fills.map((f) => edges(f.poly)))) { const r = [e[0] - c[0], e[1] - c[1]], den = d[0] * r[1] - d[1] * r[0]; if (Math.abs(den) < 1e-9) continue; const t = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den, u = ((c[0] - a[0]) * d[1] - (c[1] - a[1]) * d[0]) / den; if (t > 1e-6 && t < 1 - 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) ts.push(t); } return ts.sort((x, y) => x - y); };
+        const next = []; for (const sg of segs) {
+          let a = sg.a, b = sg.b; const onFace = (q) => { const P = PO, n = P.length; for (let k = 0; k < n; k++) { const c = P[k], e = P[(k + 1) % n], r = [e[0] - c[0], e[1] - c[1]], rl = Math.hypot(r[0], r[1]) || 1, t = ((q[0] - c[0]) * r[0] + (q[1] - c[1]) * r[1]) / (rl * rl), dd = Math.abs((q[0] - c[0]) * r[1] - (q[1] - c[1]) * r[0]) / rl; if (dd < 1.5 && t > -0.001 && t < 1.001) return true; } return false; };
+          /* đầu mút chạm mặt tường kia → kéo dài vào trong tường kia (cho tới mặt xa) để xét ưu tiên */
+          const bt = ['a', 'b'].filter((e) => { const j = this._join(w, e); return j && j.kind === 'butt' && j.other === o; }), ext = (from, to) => { if (!bt.length || !bt.some((e) => dist(from, w[e]) < dist(to, w[e])) || !onFace(from) || pip(mid2(from, to), PO)) return null; const d = [from[0] - to[0], from[1] - to[1]], dl = Math.hypot(d[0], d[1]) || 1, u = [d[0] / dl, d[1] / dl]; let far = 0; for (const q of PO) far = Math.max(far, Math.abs((q[0] - from[0]) * u[0] + (q[1] - from[1]) * u[1])); const tip = [from[0] + u[0] * (far + 1), from[1] + u[1] * (far + 1)]; return { from, tip }; };
+          const mid2 = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; const pieces = [];
+          const eb = ext(b, a), ea = ext(a, b); if (eb) pieces.push({ a: b, b: eb.tip, ext: true }); if (ea) pieces.push({ a: a, b: ea.tip, ext: true, rev: true });
+          pieces.push({ a, b, ext: false });
+          for (const pc of pieces) { const ts = crossings(pc.a, pc.b); let dead = false; for (let k = 0; k + 1 < ts.length; k++) { const t0 = ts[k], t1 = ts[k + 1]; if (t1 - t0 < 1e-6) continue; const A = [pc.a[0] + (pc.b[0] - pc.a[0]) * t0, pc.a[1] + (pc.b[1] - pc.a[1]) * t0], B = [pc.a[0] + (pc.b[0] - pc.a[0]) * t1, pc.a[1] + (pc.b[1] - pc.a[1]) * t1], m = mid2(A, B), inside = pip(m, PO);
+            if (!inside) { if (!pc.ext) next.push({ a: A, b: B, p: sg.p }); else if (!dead) { /* đoạn kéo dài ngoài tường kia: bỏ */ } continue; }
+            if (dead) continue; if (sg.p < qOf(m)) next.push({ a: A, b: B, p: sg.p }); else if (pc.ext) dead = true; } }
+        }
+        segs = next;
+      }
+      for (const sg of segs) out.push([sg.a, sg.b]); return out;
     }
     /* ---- nhóm tường: tên, màu, dày, cao. Tên dạng "Tường 220" tự chạy theo độ dày cho tới khi người dùng tự gõ tên ---- */
     addGroup(o) {
@@ -5516,7 +5541,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
           const lg = doc.layerGeom(w, dl === 'fine'); if (lg.lines.length || lg.fills.length) {
             if (isShd() || pvm !== 'orig') for (const q of lg.fills) lay += '<path style="fill:' + q.color + ';fill-opacity:1;stroke:none" d="M' + q.poly.map(sp2).map(f).join('L') + 'Z"/>';
             if (dl === 'fine') { const mpp = mmPerPx([w.a[0], w.a[1]]); for (const q of lg.fills) { const cp = doc.matCut(q.mat), pp = MD.PATTERNS[cp.pat]; if (!pp) continue; if (pp.solid) { lay += '<path class="pl ly" style="fill:' + cp.color + ';stroke:none;opacity:.85" d="M' + q.poly.map((c) => f(sp2(c))).join('L') + 'Z"/>'; continue; } let hd = ''; for (const [ang, spc] of pp) { if (spc / mpp < 4) continue; for (const [u, v] of MD.hatchLines(q.poly, ang, spc)) hd += 'M' + f(sp2(u)) + 'L' + f(sp2(v)); } if (hd) lay += '<path class="pl ly" style="stroke-width:.6;opacity:.75;stroke:' + cp.color + '" d="' + hd + '"/>'; } }
-            const ls = pv.length ? MD.outsideSegs3(lg.lines.map(([u, v]) => [[u[0], u[1], 0], [v[0], v[1], 0]]), pv).map(([u, v]) => [u, v]) : lg.lines; lay += '<path class="pl ly" style="stroke-width:1" d="' + ls.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('') + '"/>'; } }
+            const pw = doc.joinsOf('w' + w.id).filter((o) => o.key[0] === 'w').map((o) => doc.wall(+o.key.slice(1))).filter(Boolean); for (const e2 of ['a', 'b']) { const j2 = doc._join(w, e2); if (j2 && j2.other && !pw.includes(j2.other)) pw.push(j2.other); } const pw2 = pw.filter((o) => cm.get(o.id) === c); /* dọn layer theo ưu tiên chức năng (Structure cắt xuyên Finish…) như Revit */
+            const ls = !w.bulge && pw2.length ? doc.layerLinesJoined(w, lg, pw2) : pv.length ? MD.outsideSegs3(lg.lines.map(([u, v]) => [[u[0], u[1], 0], [v[0], v[1], 0]]), pv).map(([u, v]) => [u, v]) : lg.lines; lay += '<path class="pl ly" style="stroke-width:1" d="' + ls.map(([u, v]) => 'M' + f(sp2(u)) + 'L' + f(sp2(v))).join('') + '"/>'; } }
         const ovm = (doc.viewProp(vkey()).ov || {})['w' + w.id], ovs = ovm ? ' style="--ovc:' + esc(ovm.color) + (ovm.w > 0 ? ';--ovw:' + ovm.w : '') + '"' : '';
         h += '<g class="' + cls + (ovm ? ' ov' + (ovm.w > 0 ? ' ovw' : '') : '') + (w.pin ? ' pn' : '') + '"' + ovs + '>' + (c === 'cut' ? '<path class="pf"' + (pvm === 'parts' ? ' style="fill:none"' : isShd() ? ' style="fill:' + doc.group(w.grp).color + ';fill-opacity:1"' : '') + ' d="' + (arcW ? arcW.fill : P2 ? P2.map((q) => 'M' + q.map(f).join('L') + 'Z').join('') : 'M' + P.map(f).join('L') + 'Z') + '"/>' : '') + lay + '<path class="pl" d="' + d + '"/>' + (sillD ? '<path class="pl" style="stroke-width:.7;opacity:.85" d="' + sillD + '"/>' : '') + (arcW && (S.sel.includes(w.id) || S.hoverW === w.id) ? arcW.mark : '') + '</g>';
       }

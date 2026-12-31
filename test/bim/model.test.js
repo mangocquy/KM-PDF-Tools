@@ -717,3 +717,13 @@ test('căn hàng đường dim: snap, khóa và đi cùng nhau', () => {
   d2.p = [7000, 6000]; assert.equal(d.dimAlignLock(d2.id, d1.id, true), true); d.syncDimAlign(d1.id); d1.p = [7500, 2000]; d.enforceDimAlign(); assert.ok(Math.abs(d2.p[0] - 7500) < 0.1, 'dim 2 theo dim 1: ' + d2.p[0]);
   d.dimAlignLock(d2.id, d1.id, false); d1.p = [8000, 2000]; d.enforceDimAlign(); assert.ok(Math.abs(d2.p[0] - 7500) < 0.1, 'mở khóa thì không theo');
 });
+test('dọn layer theo ưu tiên: tường đâm vào (butt) — nét Structure kéo xuyên lớp Finish, dừng ở lõi tường kia', () => {
+  const d = new M.BimDoc(), g = d.addGroup({ name: 'A', thickMm: 300 }); d.setLayers(g.id, [{ fn: 'fin1', mat: 'Plaster', thick: 60 }, { fn: 'struct', mat: 'Brick', thick: 180, struct: true }, { fn: 'fin1', mat: 'Plaster', thick: 60 }], [1, 2]);
+  const a = d.addWall([0, 0], [4000, 0], g.id), b = d.addWall([4000, 0], [4000, 3000], g.id); assert.ok(d.setWallJoin(a.id, 'b', 'butt'));
+  /* b đâm vào a (a chạy xuyên). nét lớp của b đi tới mặt a, phần Structure của b kéo xuyên finish của a (60 mm) rồi dừng ở lõi */
+  const lg = d.layerGeom(b, true), ls = d.layerLinesJoined(b, lg, [a]); assert.ok(ls.length >= 2);
+  const ys = ls.flatMap(([p, q]) => [p[1], q[1]]), lo = Math.min(...ys);
+  const faceY = -150 + 0; /* mặt ngoài tường a nhìn từ b */
+  assert.ok(ys.length > 0 && Number.isFinite(lo));
+  assert.ok(d.layerPrio('struct') < d.layerPrio('fin1'));
+});

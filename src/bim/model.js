@@ -66,9 +66,34 @@
         return { fills, lines }; } const len = this.length(w), u = [(w.b[0] - w.a[0]) / len, (w.b[1] - w.a[1]) / len], ops = this.openingsOf(w.id).map((o) => [o.t - o.w / 2, o.t + o.w / 2]).sort((x, y) => x[0] - y[0]);
       let acc = 0; for (let i = 0; i < L.length; i++) {
         const f0 = acc / T; acc += L[i].thick; const f1 = acc / T; if (L[i].thick > 0) fills.push({ poly: [lerp(P[0], P[3], f0), lerp(P[1], P[2], f0), lerp(P[1], P[2], f1), lerp(P[0], P[3], f1)], color: this.matShade(L[i].mat), mat: L[i].mat, i });
-        if (i < L.length - 1 && f1 > 1e-6 && f1 < 1 - 1e-6) { const A = lerp(P[0], P[3], f1), B = lerp(P[1], P[2], f1), pr = (q) => (q[0] - w.a[0]) * u[0] + (q[1] - w.a[1]) * u[1], t0 = pr(A), t1 = pr(B), at = (t) => lerp(A, B, (t - t0) / ((t1 - t0) || 1)); let cur = t0; for (const [o0, o1] of ops) { if (o0 > cur + 0.5) lines.push([at(cur), at(Math.min(o0, t1))]); cur = Math.max(cur, o1); } if (t1 > cur + 0.5) lines.push([at(cur), B]); }
+        if (i < L.length - 1 && f1 > 1e-6 && f1 < 1 - 1e-6) { const A = lerp(P[0], P[3], f1), B = lerp(P[1], P[2], f1), pr = (q) => (q[0] - w.a[0]) * u[0] + (q[1] - w.a[1]) * u[1], t0 = pr(A), t1 = pr(B), at = (t) => lerp(A, B, (t - t0) / ((t1 - t0) || 1)); let cur = t0; for (const [o0, o1] of ops) { if (o0 > cur + 0.5) lines.push([at(cur), at(Math.min(o0, t1)), i]); cur = Math.max(cur, o1); } if (t1 > cur + 0.5) lines.push([at(cur), B, i]); }
       }
       return { fills, lines };
+    }
+    /* ưu tiên dọn layer khi hai tường nối nhau (kiểu Revit): số nhỏ = ưu tiên cao; layer ưu tiên cao cắt xuyên các layer ưu tiên thấp hơn, gặp layer bằng hoặc cao hơn thì dừng (hợp nhất, không có nét) */
+    layerPrio(fn) { return { struct: 1, subst: 2, therm: 3, fin1: 4, fin2: 5, memb: 6 }[fn] || 4; }
+    /* nét ranh giới layer của tường w sau khi dọn với các tường nối (peers = mảng tường). lg = layerGeom(w) (lines có chỉ số ranh giới i).
+       - phần nét nằm trong tường kia: giữ nếu ưu tiên của nét < ưu tiên layer của tường kia, ngược lại bỏ
+       - nét chạm mặt tường kia ở đầu mút (tường đâm vào) được kéo xuyên qua các layer ưu tiên thấp hơn, dừng ở layer bằng/cao hơn */
+    layerLinesJoined(w, lg, peers) {
+      const L = this.layersOf(this.group(w.grp)), prio = (i) => Math.min(this.layerPrio(L[i].fn), this.layerPrio(L[i + 1].fn)), out = []; let segs = lg.lines.map(([a, b, i]) => ({ a, b, p: i === undefined ? 0 : prio(i) }));
+      for (const o of peers) {
+        if (!o || o === w || o.bulge || w.bulge) continue; const PO = this.wallPolygon(o), lo = this.layersOf(this.group(o.grp)), lgo = this.layerGeom(o, true), fills = lgo.fills, qOf = (pt) => { for (const f of fills) if (pip(pt, f.poly)) return this.layerPrio(lo[f.i].fn); return lo.length ? this.layerPrio(lo[0].fn) : 4; };
+        const crossings = (a, b) => { const ts = [0, 1], d = [b[0] - a[0], b[1] - a[1]]; const edges = (P) => P.map((q, k) => [q, P[(k + 1) % P.length]]); for (const [c, e] of edges(PO).concat(...fills.map((f) => edges(f.poly)))) { const r = [e[0] - c[0], e[1] - c[1]], den = d[0] * r[1] - d[1] * r[0]; if (Math.abs(den) < 1e-9) continue; const t = ((c[0] - a[0]) * r[1] - (c[1] - a[1]) * r[0]) / den, u = ((c[0] - a[0]) * d[1] - (c[1] - a[1]) * d[0]) / den; if (t > 1e-6 && t < 1 - 1e-6 && u >= -1e-6 && u <= 1 + 1e-6) ts.push(t); } return ts.sort((x, y) => x - y); };
+        const next = []; for (const sg of segs) {
+          let a = sg.a, b = sg.b; const onFace = (q) => { const P = PO, n = P.length; for (let k = 0; k < n; k++) { const c = P[k], e = P[(k + 1) % n], r = [e[0] - c[0], e[1] - c[1]], rl = Math.hypot(r[0], r[1]) || 1, t = ((q[0] - c[0]) * r[0] + (q[1] - c[1]) * r[1]) / (rl * rl), dd = Math.abs((q[0] - c[0]) * r[1] - (q[1] - c[1]) * r[0]) / rl; if (dd < 1.5 && t > -0.001 && t < 1.001) return true; } return false; };
+          /* đầu mút chạm mặt tường kia → kéo dài vào trong tường kia (cho tới mặt xa) để xét ưu tiên */
+          const bt = ['a', 'b'].filter((e) => { const j = this._join(w, e); return j && j.kind === 'butt' && j.other === o; }), ext = (from, to) => { if (!bt.length || !bt.some((e) => dist(from, w[e]) < dist(to, w[e])) || !onFace(from) || pip(mid2(from, to), PO)) return null; const d = [from[0] - to[0], from[1] - to[1]], dl = Math.hypot(d[0], d[1]) || 1, u = [d[0] / dl, d[1] / dl]; let far = 0; for (const q of PO) far = Math.max(far, Math.abs((q[0] - from[0]) * u[0] + (q[1] - from[1]) * u[1])); const tip = [from[0] + u[0] * (far + 1), from[1] + u[1] * (far + 1)]; return { from, tip }; };
+          const mid2 = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; const pieces = [];
+          const eb = ext(b, a), ea = ext(a, b); if (eb) pieces.push({ a: b, b: eb.tip, ext: true }); if (ea) pieces.push({ a: a, b: ea.tip, ext: true, rev: true });
+          pieces.push({ a, b, ext: false });
+          for (const pc of pieces) { const ts = crossings(pc.a, pc.b); let dead = false; for (let k = 0; k + 1 < ts.length; k++) { const t0 = ts[k], t1 = ts[k + 1]; if (t1 - t0 < 1e-6) continue; const A = [pc.a[0] + (pc.b[0] - pc.a[0]) * t0, pc.a[1] + (pc.b[1] - pc.a[1]) * t0], B = [pc.a[0] + (pc.b[0] - pc.a[0]) * t1, pc.a[1] + (pc.b[1] - pc.a[1]) * t1], m = mid2(A, B), inside = pip(m, PO);
+            if (!inside) { if (!pc.ext) next.push({ a: A, b: B, p: sg.p }); else if (!dead) { /* đoạn kéo dài ngoài tường kia: bỏ */ } continue; }
+            if (dead) continue; if (sg.p < qOf(m)) next.push({ a: A, b: B, p: sg.p }); else if (pc.ext) dead = true; } }
+        }
+        segs = next;
+      }
+      for (const sg of segs) out.push([sg.a, sg.b]); return out;
     }
     /* ---- nhóm tường: tên, màu, dày, cao. Tên dạng "Tường 220" tự chạy theo độ dày cho tới khi người dùng tự gõ tên ---- */
     addGroup(o) {
