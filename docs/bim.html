@@ -1007,8 +1007,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
     addGrid(o) {
       if (dist(o.a, o.b) < 1) return null; const g = { id: ++this.gridSeq, kind: o.kind === 'arc' ? 'arc' : 'line', name: o.name || this.nextGridName(), a: o.a.slice(), b: o.b.slice(), bub: [false, true] };
-      if (g.kind === 'arc') g.c = o.c.slice(); this.grids.push(g); return g;
+      if (g.kind === 'arc') g.c = o.c.slice(); this.grids.push(g); this.fitGridToBox(g); return g;
     }
+    /* khung bao "Grids and Levels" điều khiển phạm vi lưới trục: đường thẳng được kéo dài/cắt đúng theo hộp (giữ hướng a→b) */
+    fitGridToBox(g) {
+      const bx = this.levelBox(); if (!bx || g.kind !== 'line') return false; const dx = g.b[0] - g.a[0], dy = g.b[1] - g.a[1]; let t0 = -Infinity, t1 = Infinity;
+      for (const [o, d, lo, hi] of [[g.a[0], dx, bx.x0, bx.x1], [g.a[1], dy, bx.y0, bx.y1]]) { if (Math.abs(d) < 1e-9) { if (o < lo || o > hi) return false; } else { let u = (lo - o) / d, v = (hi - o) / d; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); } }
+      if (!(t1 - t0 > 1e-6) || !Number.isFinite(t0) || !Number.isFinite(t1)) return false;
+      const A = [Math.round(g.a[0] + dx * t0), Math.round(g.a[1] + dy * t0)], B = [Math.round(g.a[0] + dx * t1), Math.round(g.a[1] + dy * t1)]; if (dist(A, B) < 1) return false; g.a = A; g.b = B; return true;
+    }
+    fitGridsToBox() { for (const g of this.grids) this.fitGridToBox(g); }
     grid(id) { return this.grids.find((g) => g.id === id) || null; }
     removeGrid(id) { const n = this.grids.length; this.grids = this.grids.filter((g) => g.id !== id); return n - this.grids.length; }
     gridNameTaken(id, name) { return this.grids.some((g) => g.id !== id && g.name === name); }
@@ -1047,7 +1055,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     /* hộp trong (scope box con): cách đều 4 mặt đứng (X, Y) của hộp ngoài (par) một khoảng inset (mm); trục Z giữ nguyên như hộp ngoài */
     _scopeInsetMax(p) { return Math.max(100, Math.floor(Math.min(p.x1 - p.x0, p.y1 - p.y0) / 2) - 100); }
     _syncScope(s) { const p = s.par ? this.scope(s.par) : null; if (!p) return; s.inset = Math.round(Math.max(100, Math.min(this._scopeInsetMax(p), +s.inset || 100))); const d = s.inset; s.x0 = p.x0 + d; s.y0 = p.y0 + d; s.x1 = p.x1 - d; s.y1 = p.y1 - d; s.z0 = p.z0 || 0; s.h = p.h; /* trục Z: không thụt, cùng cao độ với hộp ngoài */ }
-    _syncKids(id) { for (const s of this.scopes) if (s.par === id) { this._syncScope(s); this._syncKids(s.id); } }
+    _syncKids(id) { for (const s of this.scopes) if (s.par === id) { this._syncScope(s); this._syncKids(s.id); } this.fitGridsToBox(); }
     addInnerScope(parentId, inset, name) { const p = this.scope(parentId); if (!p || p.lv) return null; const id = ++this.scopeSeq, s = { id, name: name || 'Scope Box ' + id, x0: 0, y0: 0, x1: 0, y1: 0, z0: 0, h: 3000, vis: {}, par: parentId, inset: +inset || 1500 }; this.scopes.push(s); this._syncScope(s); return s; }
     setScopeInset(id, d) { const s = this.scope(id); d = +d; if (!s || !s.par || !Number.isFinite(d)) return false; s.inset = d; this._syncScope(s); this._syncKids(id); return true; }
     removeScope(id) { const n = this.scopes.length; for (const k of this.scopes.filter((s) => s.par === id)) this.removeScope(k.id); this.scopes = this.scopes.filter((s) => s.id !== id); for (const k of Object.keys(this.crops)) if (this.crops[k].scope === id) { this.crops[k] = Object.assign({}, this.crops[k], { scope: 0, rect: null }); } return n !== this.scopes.length; }
