@@ -1423,7 +1423,15 @@
       let tc = null; if ((ch[1] && ch[1].pt) || (ch[-1] && ch[-1].pt)) tc = (this.isJoined(w, 'a') && !this.isJoined(w, 'b')) ? L + (off > 0 ? off : 600) : -(off > 0 ? off : 600); /* đặt ở đầu tự do của tường */ else if (ch[1] && ch[-1]) { /* hai bên cùng nằm trên một đường kích thước: chỗ cả hai tường kề cùng có mặt */ const lo = Math.max(ch[1].r0, ch[-1].r0), hi = Math.min(ch[1].r1, ch[-1].r1), c0 = Math.max(lo, 0), c1 = Math.min(hi, L); if (c1 - c0 >= 1) tc = (c0 + c1) / 2; else if (hi - lo >= 1 && isFinite(lo + hi)) { const o = Math.min(off > 0 ? off : 600, (hi - lo) / 2); tc = lo >= L ? lo + o : hi <= 0 ? hi - o : (lo + hi) / 2; /* ngay sát đầu tường kề, như Revit */ } }
       const Pw = this.wallPolygon(w), fs = [0, 2].map((e) => ({ e, v: pn([(Pw[e][0] + Pw[(e + 1) % 4][0]) / 2, (Pw[e][1] + Pw[(e + 1) % 4][1]) / 2]) })), faceOfSel = (side) => (side > 0 ? (fs[0].v > fs[1].v ? fs[0].e : fs[1].e) : (fs[0].v < fs[1].v ? fs[0].e : fs[1].e));
       const perp = [ch[1], ch[-1]].filter(Boolean).map((c) => ({ side: c.k, value: c.a, t: tc !== null ? tc : own(c), tgt: c.tgt, r0: c.r0, r1: c.r1 }));
-      return { len: (this.isJoined(w, 'a') && this.isJoined(w, 'b')) ? null : { a: w.a.slice(), b: w.b.slice(), value: L }, perp: perp.map((d) => ({ side: d.side, value: d.value, t: d.t, p0: [w.a[0] + u[0] * d.t + n[0] * (d.side > 0 ? eW.eL : eW.eR), w.a[1] + u[1] * d.t + n[1] * (d.side > 0 ? eW.eL : eW.eR)], p1: [w.a[0] + u[0] * d.t + n[0] * ((d.side > 0 ? eW.eL : eW.eR) + d.side * d.value), w.a[1] + u[1] * d.t + n[1] * ((d.side > 0 ? eW.eL : eW.eR) + d.side * d.value)], eSel: faceOfSel(d.side), tgt: d.tgt, L, r0: d.r0, r1: d.r1, fc: (d.side > 0 ? eW.eL : eW.eR) + d.side * d.value, u, n, a: w.a.slice() })), u, n };
+      /* tường chéo: không đo vuông góc mà đo theo trục X và Y (tường chỉ dời ngang / dọc): từ mặt tường tới điểm góc gần nhất theo phương ngang và theo phương dọc */
+      const diag = Math.abs(u[0]) > 0.02 && Math.abs(u[1]) > 0.02, axes = [];
+      if (diag) {
+        let bq = null; for (const q of pts.map((c) => c.tgt.p)) { const c0 = pn(q), r = c0 - (c0 > 0 ? eW.eL : eW.eR); const ed = Math.hypot(pr(q) - Math.max(0, Math.min(L, pr(q))), c0); if (!bq || ed < bq.ed) bq = { r, q, ed }; } /* điểm góc gần tường nhất (theo khoảng cách tới đoạn tường); hai dim X và Y là hai cạnh góc vuông tới điểm đó */
+        const bx = bq && Math.abs(bq.r / n[0]) >= 1 ? { d: bq.r / n[0], q: bq.q } : null, by = bq && Math.abs(bq.r / n[1]) >= 1 ? { d: bq.r / n[1], q: bq.q } : null;
+        if (bx) axes.push({ axis: 'x', value: Math.abs(bx.d), sg: Math.sign(bx.d), p0: [bx.q[0] - bx.d, bx.q[1]], p1: bx.q.slice() });
+        if (by) axes.push({ axis: 'y', value: Math.abs(by.d), sg: Math.sign(by.d), p0: [by.q[0], by.q[1] - by.d], p1: by.q.slice() });
+      }
+      return { axes, len: (this.isJoined(w, 'a') && this.isJoined(w, 'b')) ? null : { a: w.a.slice(), b: w.b.slice(), value: L }, perp: (diag ? [] : perp).map((d) => ({ side: d.side, value: d.value, t: d.t, p0: [w.a[0] + u[0] * d.t + n[0] * (d.side > 0 ? eW.eL : eW.eR), w.a[1] + u[1] * d.t + n[1] * (d.side > 0 ? eW.eL : eW.eR)], p1: [w.a[0] + u[0] * d.t + n[0] * ((d.side > 0 ? eW.eL : eW.eR) + d.side * d.value), w.a[1] + u[1] * d.t + n[1] * ((d.side > 0 ? eW.eL : eW.eR) + d.side * d.value)], eSel: faceOfSel(d.side), tgt: d.tgt, L, r0: d.r0, r1: d.r1, fc: (d.side > 0 ? eW.eL : eW.eR) + d.side * d.value, u, n, a: w.a.slice() })), u, n };
     },
     /* đổi chiều dài tường: đầu a đứng yên, đầu b dời; các tường nối ở b đi theo. false nếu cửa không còn đủ chỗ */
     setWallLength(id, len) {
@@ -1440,6 +1448,11 @@
     /* đổi khoảng cách từ tường tới đường song song ở phía side (±1 theo pháp tuyến) thành value: tường dời, đường kia đứng yên */
     setWallGap(id, side, value, lv, z) {
       const T = this.tempDimsWall(id, lv, z); if (!T) return false; const d = T.perp.find((x) => x.side === side); if (!d || !(value >= 0)) return false; const delta = value - d.value; return this.shiftWall(id, [-T.n[0] * side * delta, -T.n[1] * side * delta]);
+    },
+    /* tường chéo: đổi khoảng cách theo trục X hoặc Y tới điểm góc gần nhất; tường chỉ dời ngang (X) hoặc dọc (Y), điểm góc đứng yên */
+    setWallAxisGap(id, axis, value, lv, z) {
+      const T = this.tempDimsWall(id, lv, z); if (!T) return false; const d = (T.axes || []).find((x) => x.axis === axis); if (!d || !(value >= 0)) return false; const delta = value - d.value, v = -d.sg * delta;
+      return this.shiftWall(id, axis === 'x' ? [v, 0] : [0, v]);
     },
     /* đảo mặt trong / mặt ngoài của tường: đảo hướng a↔b (mặt ngoài nằm bên trái hướng a→b); cửa giữ nguyên vị trí vật lý */
     /* ---- Ghim, khớp kiểu, tỷ lệ, tách có khe, cắt tới tường, gắn đỉnh/đáy ---- */
