@@ -316,7 +316,7 @@
   function disposeGroup(g) { for (const c of g.children.slice()) { g.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } }
   function prism(poly, hMm, color, opts) {
     const sh = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))), geo = new T.ExtrudeGeometry(sh, { depth: hMm * MM, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
-    const litH = S.view === '3d' && styleOf() === 'hidden' && !S.wire && gdoD().castShadows && !(opts && opts.transparent), mat = litH ? new T.MeshLambertMaterial({ color: 0xffffff }) : S.bw && !(S.view === '3d' && styleOf() === 'consistent') ? new T.MeshBasicMaterial(Object.assign({ color: (opts && opts.transparent) ? 0xb8b8b8 : 0xffffff, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {}));
+    const litH = S.view === '3d' && styleOf() === 'hidden' && !S.wire && gdoD().castShadows && !(opts && opts.transparent), mat = litH ? new T.MeshLambertMaterial({ color: 0xffffff }) : (toonStyle() && !(opts && opts.transparent)) ? toonMat({ color: S.bw ? 0xffffff : color }) : S.bw && !(S.view === '3d' && styleOf() === 'consistent') ? new T.MeshBasicMaterial(Object.assign({ color: (opts && opts.transparent) ? 0xb8b8b8 : 0xffffff, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {}));
     return { geo, mesh: new T.Mesh(geo, mat) };
   }
   /* ---------- lưới trục: đường nét đứt + bong bóng tên ở hai đầu ---------- */
@@ -1234,6 +1234,7 @@
     scene.background = bgOf(d.bg);
     const shadows = d.castShadows, amb = d.ambientShadows, anyS = shadows || amb;
     hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : st === 'hidden' ? 0.95 : 0.85) * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : st === 'hidden' ? 14 : 0.85) * d.sunF : 0;
+    if (toonStyle()) { hemi.color.set(0xffffff); hemi.groundColor.set(0xffffff); hemi.intensity = 0.69 * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? 2.45 * d.sunF : 0; } else { hemi.color.set(0xdfe8ff); hemi.groundColor.set(0x3a4252); }
     placeSun(); sun.castShadow = shadows && !headlight; { const l = shadowSun(); l.visible = headlight && shadows; l.castShadow = headlight && shadows; if (l.visible) { const al = g.sunAlt * Math.PI / 180, az = (g.sunAz + (g.sunRel ? camAz() : 0)) * Math.PI / 180, k = r * 3 + 10; l.target.position.copy(c); l.target.updateMatrixWorld(); l.position.set(c.x + Math.cos(al) * Math.sin(az) * k, c.y + Math.sin(al) * k, c.z - Math.cos(al) * Math.cos(az) * k); const q = l.shadow.camera; q.left = q.bottom = -r * 1.6; q.right = q.top = r * 1.6; q.near = 0.1; q.far = r * 8 + 30; q.updateProjectionMatrix(); } } const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.6; sc.right = sc.top = r * 1.6; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
     ambientLights(amb && is3, c, r);
     if (renderer) {
@@ -1267,15 +1268,19 @@
     return r;
   }
   function prismGeo(poly, hMm, rise, holes, cuts) { const shp = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))); for (const h of holes || []) shp.holes.push(new T.Path(h.map((p) => new T.Vector2(p[0] * MM, p[1] * MM)))); const geo = bandGeo(shp, hMm, cuts); if (rise && rise.prof) { const ps = geo.attributes.position, H = hMm * MM; for (let i = 0; i < ps.count; i++) { const d = rise.prof(ps.getX(i) / MM, -ps.getZ(i) / MM), fr = H > 0 ? Math.max(0, Math.min(1, ps.getY(i) / H)) : 0; ps.setY(i, ps.getY(i) + (d[1] + (d[0] - d[1]) * fr) * MM); } geo.computeVertexNormals(); } else if (rise) { const ps = geo.attributes.position; for (let i = 0; i < ps.count; i++) ps.setY(i, ps.getY(i) + rise(ps.getX(i) / MM, -ps.getZ(i) / MM) * MM); geo.computeVertexNormals(); } return geo; }
+  /* Tô 2 tông: chỗ có nắng = màu nguyên bản, chỗ không có nắng / bị che = tối đi (~50%) — như Revit */
+  let toonGM = null; const toonMat = (o) => { if (!toonGM) { toonGM = new T.DataTexture(new Uint8Array([0, 255]), 2, 1, T.RedFormat); toonGM.minFilter = toonGM.magFilter = T.NearestFilter; toonGM.generateMipmaps = false; toonGM.needsUpdate = true; } return new T.MeshToonMaterial(Object.assign({ gradientMap: toonGM }, o)); };
+  const toonStyle = () => S.view === '3d' && !S.wire && ['shaded', 'textures', 'realistic'].includes(styleOf());
   function solidMat(color) {
     const st = styleOf(), flat = S.view !== '3d';
     if (st === 'wire') return new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
     let m;
     if (!flat && (st === 'textures' || st === 'realistic')) { /* Textures/Realistic luôn dùng màu thật, không theo chế độ trắng đen */
       const nm = curMat || matOfColor(color), tt = nm ? matTex(nm, doc.matShade(nm, color)) : null, gl = nm ? doc.matGloss(nm) : 0.3, mt = tt && tt.kind === 'metal' ? 0.55 * gl : 0;
-      m = new T.MeshStandardMaterial({ color: tt ? 0xffffff : bwCol(color), map: tt ? tt.tx : null, roughness: st === 'realistic' ? 1 - 0.75 * gl : 0.9, metalness: st === 'realistic' ? mt : 0 });
+      m = toonMat({ color: tt ? 0xffffff : bwCol(color), map: tt ? tt.tx : null });
     } else if (!flat && st === 'consistent') m = new T.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0 }); /* Consistent Colors: luôn màu vật liệu thật (không theo chế độ trắng đen), đổ sáng theo hướng nhìn nên mỗi mặt giữ một sắc độ */
     else if (!flat && st === 'hidden' && gdoD().castShadows) m = new T.MeshLambertMaterial({ color: 0xffffff }); /* Hidden Line + Cast Shadows: mặt quay lưng Mặt Trời / nằm trong bóng tối hơn mặt được chiếu */
+    else if (!flat && st === 'shaded') m = toonMat({ color: S.bw ? 0xffffff : bwCol(color) });
     else m = (st === 'hidden' || S.bw) ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: bwCol(color), roughness: 0.92, metalness: 0 });
     { const op = gdoD().opacity; if (op < 1) { m.transparent = true; m.opacity = op; m.depthWrite = false; } }
     m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
