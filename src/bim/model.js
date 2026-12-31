@@ -1474,6 +1474,15 @@
     },
     /* ghi đè đồ họa theo view: ov = {color, w} hoặc null để xóa */
     setOverride(viewKey, keys, ov) { const vp = this.viewProps[viewKey] = Object.assign({}, this.viewProps[viewKey]); const m = Object.assign({}, vp.ov); for (const k of keys) { if (ov) m[k] = { color: ov.color, w: ov.w || 0 }; else delete m[k]; } vp.ov = m; return true; },
+    /* chặn đầu tường tại mép gần nhất của cửa/lỗ mở: tường không được ngắn hơn thân cửa (chỉ tường thẳng) */
+    clampEndpoint(id, end, p) {
+      const w = this.wall(id); if (!w || w.bulge || w.sme) return { p, clamped: false }; const L = this.length(w); if (L < 1) return { p, clamped: false };
+      const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], xs = []; for (const o of this.openingsOf(id)) xs.push([o.t - o.w / 2, o.t + o.w / 2]); for (const c of this.wcuts || []) if (c.wall === id) { const x = c.pts.map((q) => q[0]); xs.push([Math.min(...x), Math.max(...x)]); } if (!xs.length) return { p, clamped: false };
+      const s = (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1];
+      if (end === 'b') { const mx = Math.max(...xs.map((x) => x[1])); if (s < mx) return { p: [p[0] + u[0] * (mx - s), p[1] + u[1] * (mx - s)], clamped: true }; }
+      else { const mn = Math.min(...xs.map((x) => x[0])); if (s > mn) return { p: [p[0] - u[0] * (s - mn), p[1] - u[1] * (s - mn)], clamped: true }; }
+      return { p, clamped: false };
+    },
     flipWall(id) {
       const w = this.wall(id); if (!w) return false; const L = this.length(w); [w.a, w.b] = [w.b, w.a]; if (w.bulge) w.bulge = -w.bulge; const ja = w.jA, jb = w.jB; delete w.jA; delete w.jB; if (jb) w.jA = jb; if (ja) w.jB = ja;
       for (const o of this.openingsOf(id)) { o.t = L - o.t; o.hand = -(o.hand || 1); o.swing = -(o.swing || 1); } for (const c of this.wcuts || []) if (c.wall === id) for (const pt of c.pts) pt[0] = L - pt[0]; return true;
