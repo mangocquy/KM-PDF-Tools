@@ -86,3 +86,7 @@ test('derive: Background — chỉ 3D; màu sương mù theo nền', () => {
 test('patchFrom chỉ giữ khoá GDO có trong form, đã kẹp', () => {
   const p = G.patchFrom({ transp: 500, sketchy: true, junk: 1 }); assert.deepEqual(Object.keys(p).sort(), ['sketchy', 'transp']); assert.equal(p.transp, 100); assert.equal(p.sketchy, true);
 });
+test('Realistic group chỉnh được ở mọi style 3D nhưng chỉ có tác dụng ở Realistic', () => {
+  assert.equal(G.availability('shaded', true).realisticEdit, true); assert.equal(G.availability('shaded', true).realistic, false); assert.equal(G.availability('shaded', false).realisticEdit, false);
+  assert.equal(G.derive(G.normalize({ expMode: 'manual', expVal: 5 }), ctx()).exposure, 1);
+});

@@ -76,7 +76,7 @@
       cast: solid && is3d, ambient: solid && is3d,
       sketchy: true, depthShow: is3d && (st === 'wire' || st === 'hidden'),
       lighting: is3d && lit, artificial: is3d && lit && !!hasLights,
-      realistic: is3d && st === 'realistic', background: is3d
+      realistic: is3d && st === 'realistic', realisticEdit: is3d /* chỉnh được ở mọi style 3D, chỉ có tác dụng khi Style = Realistic */, background: is3d
     };
   }
 
