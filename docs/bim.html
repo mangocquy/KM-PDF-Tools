@@ -3816,9 +3816,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   let dirty = true; const redraw = () => { dirty = true; };
   function size() { return [Math.max(1, vp.clientWidth), Math.max(1, vp.clientHeight)]; }
   /* near/far bám sát mô hình: dải độ sâu hẹp thì nét cạnh nằm sát mặt không bị che chập chờn (z-fighting) → nét đứng không còn mất */
-  let depthBox = new T.Box3(), depthN = -1;
+  let depthBox = new T.Box3(), depthN = '';
   function fitDepth(c, px, py, pz) {
-    if (wallsGroup.children.length !== depthN) { depthN = wallsGroup.children.length; depthBox = new T.Box3().setFromObject(wallsGroup); }
+    const sig = wallsGroup.children.length + ':' + scopeGroup.children.length + ':' + levelGroup.children.length + ':' + gridsGroup.children.length;
+    if (sig !== depthN) { depthN = sig; depthBox = new T.Box3().setFromObject(wallsGroup); for (const g of [scopeGroup, levelGroup, gridsGroup]) if (g.children.length) depthBox.union(new T.Box3().setFromObject(g)); } /* gồm cả hộp scope/level/lưới trục để không bị cắt góc */
     if (depthBox.isEmpty()) { if (c.isOrthographicCamera) { c.near = -300; c.far = 600; } return; }
     const ctr = depthBox.getCenter(new T.Vector3()), R = depthBox.getSize(new T.Vector3()).length() / 2 + 2, d = Math.hypot(px - ctr.x, py - ctr.y, pz - ctr.z); if (c.isOrthographicCamera) { c.near = d - R - 1; c.far = d + R + 1; } else { c.near = Math.max(0.05, d - R - 1); c.far = d + R * 4 + 20; }
   }
