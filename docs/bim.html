@@ -4125,13 +4125,22 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   const area = (P) => { let s = 0; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; s += p[0] * q[1] - q[0] * p[1]; } return s / 2; };
 
+  /* P trừ lỗ H: lỗ lồi → trừ chính xác theo từng cạnh; lỗ lõm → dùng hộp bao */
+  function cutHole(P, H) {
+    let H2 = H.slice(); if (area(H2) < 0) H2.reverse(); const n = H2.length; let convex = n >= 3;
+    for (let i = 0; i < n && convex; i++) { const p = H2[i], q = H2[(i + 1) % n], r = H2[(i + 2) % n]; if ((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]) < -1e-6) convex = false; }
+    if (!convex) { const x0 = Math.min(...H.map((q) => q[0])), x1 = Math.max(...H.map((q) => q[0])), y0 = Math.min(...H.map((q) => q[1])), y1 = Math.max(...H.map((q) => q[1])), out = []; const sl = [clip(P, (q) => -q[0], -x0), clip(P, (q) => q[0], x1)], mid = clip(clip(P, (q) => q[0], x0), (q) => -q[0], -x1); sl.push(clip(mid, (q) => -q[1], -y0), clip(mid, (q) => q[1], y1)); for (const Q of sl) if (Q.length >= 3) out.push(Q); return out; }
+    const out = [], nm = (i) => { const p = H2[i], q = H2[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l, p]; };
+    for (let i = 0; i < n; i++) { const [ax, ay, p] = nm(i), c = ax * p[0] + ay * p[1]; let Q = clip(P, (q) => ax * q[0] + ay * q[1], c); for (let j = 0; j < i && Q.length; j++) { const [bx, by, pj] = nm(j); Q = clip(Q, (q) => -(bx * q[0] + by * q[1]), -(bx * pj[0] + by * pj[1])); } if (Q.length >= 3) out.push(Q); }
+    return out;
+  }
   /* gom các vật thể dạng lăng trụ: {poly, z0, z1, cls, fill} */
   function solids(doc, vis, ph) {
     const out = [];
     if (vis('walls')) for (const w of doc.walls.filter(ph)) for (const s of doc.wallPiecesFine(w)) out.push({ poly: s.poly, z0: s.z0, z1: s.z1, cls: 'wall', key: 'w' + w.id });
     if (vis('floors')) for (const f of doc.floors.filter(ph)) {
       const z = doc.floorZ(f), rise = doc.roofRise ? doc.roofRise(f) : null; let ps = [f.pts];
-      for (const h of (doc.holesFor ? doc.holesFor(f) : [])) { const x0 = Math.min(...h.map((q) => q[0])), x1 = Math.max(...h.map((q) => q[0])), y0 = Math.min(...h.map((q) => q[1])), y1 = Math.max(...h.map((q) => q[1])), nx = []; for (const P of ps) { const sl = [clip(P, (q) => -q[0], -x0), clip(P, (q) => q[0], x1)], mid = clip(clip(P, (q) => q[0], x0), (q) => -q[0], -x1); sl.push(clip(mid, (q) => -q[1], -y0), clip(mid, (q) => q[1], y1)); for (const Q of sl) if (Q.length >= 3) nx.push(Q); } ps = nx; }
+      for (const h of (doc.holesFor ? doc.holesFor(f) : [])) { const nx = []; for (const P of ps) for (const Q of cutHole(P, h)) nx.push(Q); ps = nx; }
       for (const P of ps) out.push({ poly: P, z0: z.z0, z1: z.z1, cls: 'floor', rise, key: 'f' + f.id });
     }
     if (vis('curtains')) for (const t of (doc.curtains || []).filter(ph)) { const cb = doc.curtainBoxes(t), n = [-cb.u[1], cb.u[0]], P = (s, d) => [t.a[0] + cb.u[0] * s + n[0] * d, t.a[1] + cb.u[1] * s + n[1] * d]; for (const b of cb.boxes) out.push({ poly: [P(b.s0, -b.d / 2), P(b.s1, -b.d / 2), P(b.s1, b.d / 2), P(b.s0, b.d / 2)], z0: b.z0, z1: b.z1, cls: b.glass ? 'window' : 'col' }); }
@@ -4222,6 +4231,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         else faces.push({ pts: [[u1, s.z0], [u2, s.z0], [u2, s.z1], [u1, s.z1]], depth: (d1 + d2) / 2, cls: s.cls });
       }
     }
+    /* gộp các mặt cắt liền kề cùng vật thể (do chia mảnh quanh lỗ) để không có vạch dọc giả */
+    { const g = {}, rest = []; for (const c of caps) { if (c.rise || !c.key || c.cls !== 'floor') { rest.push(c); continue; } (g[c.key + '|' + c.z0 + '|' + c.z1] = g[c.key + '|' + c.z0 + '|' + c.z1] || []).push(c); }
+      caps.length = 0; for (const c of rest) caps.push(c); for (const k in g) { const A = g[k].sort((x, y) => x.u1 - y.u1); let cur = null; for (const c of A) { if (cur && c.u1 <= cur.u2 + 0.5) cur.u2 = Math.max(cur.u2, c.u2); else { cur = Object.assign({}, c); caps.push(cur); } } } }
     faces.sort((x, y) => y.depth - x.depth);
     const fillOf = (c) => (c === 'window' ? '#cfe6f5' : 'white');
     for (const q of faces) items.push({ k: 'poly', pts: q.pts, fill: fillOf(q.cls), lw: q.cls === 'window' || q.cls === 'door' ? 'thin' : 'proj' });
