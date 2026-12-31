@@ -636,3 +636,6 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #tdim .tdw{display:inline-block;transform:scaleX(.8);margin:0 -.33em}
 #tdim line.tkm{stroke:#9db4ee;stroke-width:1.4}
 #dimSvg line.daln{stroke:#2296ff;stroke-width:1;stroke-dasharray:6 4;opacity:.9}#dimSvg .dxaln rect{pointer-events:all}
+#lwModal .lwt th{background:#e3e6ec;border:1px solid #9aa3b5;padding:2px 8px;font-weight:600;position:sticky;top:0}
+#lwModal .lwt td{border:1px dotted #8a93a6;background:#fff;min-width:96px}
+#lwModal [data-lwt].on{background:#fff;border-bottom-color:#fff;font-weight:600}

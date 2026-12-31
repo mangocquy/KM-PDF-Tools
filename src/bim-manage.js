@@ -29,17 +29,17 @@
   const catOf = (key) => { const e = D().elemOf(key); if (key[0] === 'o' && e && e.kind === 'window') return 'Windows'; if (key[0] === 'f' && e && e.sub === 'roof') return 'Roofs'; return KEYCAT[key[0]] || 'Generic Models'; };
 
   /* ---------- hiệu ứng của các thiết lập lên giao diện ---------- */
-  const lwPx = (n, kind) => { const t = D().mng.lineWeights[kind || 'model'] || [], v = t[Math.max(0, Math.min(15, (n | 0) - 1))] || 0.1; return Math.min(14, 0.1 + 10 * v); };
+  const lwPx = (n) => 'var(--lwm' + Math.max(1, Math.min(16, n | 0)) + ',1)';
   const dashOf = (pat) => { const p = D().mng.linePatterns.find((x) => x.id === pat); if (!p || !p.segs.length) return 'none'; return p.segs.map(([, v]) => Math.max(0.6, v * 1.2)).join(' '); };
   function applyCss() {
     let st = document.getElementById('mngCss'); if (!st) { st = document.createElement('style'); st.id = 'mngCss'; document.head.appendChild(st); }
     const m = D().mng, os = m.objStyles, o = m.osTouched, css = [];
     if (o) {
-      const w = os.Walls; css.push('#planSvg .pw:not(.sel):not(.hv) path.pl{stroke:' + w.color + ';stroke-dasharray:' + dashOf(w.pat) + '}#planSvg .pw .pl{stroke-width:' + lwPx(w.projW).toFixed(2) + 'px}#planSvg .pw.cut .pl{stroke-width:' + lwPx(w.cutW).toFixed(2) + 'px}');
-      for (const c of ['Doors', 'Windows']) { const q = os[c]; css.push('#planSvg .opn.' + (c === 'Doors' ? 'door' : 'window') + ' path{stroke:' + q.color + ';stroke-width:' + lwPx(q.projW).toFixed(2) + 'px}'); }
-      const lv = os.Levels; css.push('#planSvg .lv:not(.sel) line{stroke:' + lv.color + ';stroke-width:' + lwPx(lv.projW).toFixed(2) + 'px}');
+      const w = os.Walls; css.push('#planSvg .pw:not(.sel):not(.hv) path.pl{stroke:' + w.color + ';stroke-dasharray:' + dashOf(w.pat) + '}#planSvg .pw .pl{stroke-width:' + lwPx(w.projW) + '}#planSvg .pw.cut .pl{stroke-width:' + lwPx(w.cutW) + '}');
+      for (const c of ['Doors', 'Windows']) { const q = os[c]; css.push('#planSvg .opn.' + (c === 'Doors' ? 'door' : 'window') + ' path{stroke:' + q.color + ';stroke-width:' + lwPx(q.projW) + '}'); }
+      const lv = os.Levels; css.push('#planSvg .lv:not(.sel) line{stroke:' + lv.color + ';stroke-width:' + lwPx(lv.projW) + '}');
     }
-    if (m.phTouched) for (const k of ['dem', 'temp']) { const q = m.phaseOv[k]; if (k === 'dem') css.push('#planSvg g.dem:not(.sel):not(.hv) .pl{stroke:' + q.color + ';stroke-dasharray:' + dashOf(q.pat) + ';stroke-width:' + lwPx(q.w).toFixed(2) + 'px}'); }
+    if (m.phTouched) for (const k of ['dem', 'temp']) { const q = m.phaseOv[k]; if (k === 'dem') css.push('#planSvg g.dem:not(.sel):not(.hv) .pl{stroke:' + q.color + ';stroke-dasharray:' + dashOf(q.pat) + ';stroke-width:' + lwPx(q.w) + '}'); }
     st.textContent = css.join('\n');
   }
   /* ---------- Object Styles ---------- */
@@ -185,11 +185,6 @@
   };
   /* ---------- Additional Settings ---------- */
   CMD.mgAddSettings = () => { const ar = $('[data-cmd=mgAddSettings] .ar'); if (ar) ar.click(); };
-  CMD.mgLineWeights = () => {
-    const W = clone(D().mng.lineWeights); let tab = 'model'; const T = { model: 'Model Line Weights', annot: 'Annotation Line Weights' };
-    const draw = (a) => a.set('<div class="mgtabs">' + Object.keys(T).map((k) => '<button class="btn' + (k === tab ? '' : ' ghost') + '" data-mga="tab:' + k + '">' + T[k] + '</button>').join('') + '</div><table class="mgt"><tr><th>#</th><th>Weight (mm)</th><th>#</th><th>Weight (mm)</th></tr>' + [0, 1, 2, 3, 4, 5, 6, 7].map((i) => '<tr><td>' + (i + 1) + '</td><td><input data-i="' + i + '" type="number" step="0.01" min="0.01" value="' + W[tab][i] + '"></td><td>' + (i + 9) + '</td><td><input data-i="' + (i + 8) + '" type="number" step="0.01" min="0.01" value="' + W[tab][i + 8] + '"></td></tr>').join('') + '</table>');
-    modal('Line Weights', '', { w: 480, id: 'lw', init: draw, change: (e) => { if (e.target.dataset.i !== undefined) W[tab][+e.target.dataset.i] = Math.max(0.01, num(e.target.value, 0.1)); }, on: (a, api) => { if (a.startsWith('tab:')) { tab = a.slice(4); draw(api); return false; } if (a === 'ok') { run(() => { D().mng.lineWeights = W; }); applyCss(); } } });
-  };
   CMD.mgLineStyles = () => {
     const L = clone(D().mng.lineStyles), pats = D().mng.linePatterns.map((p) => [p.id, p.name]);
     const draw = (a) => a.set('<table class="mgt"><tr><th>Line style</th><th>Weight (1–16)</th><th>Color</th><th>Pattern</th><th></th></tr>' + L.map((l, i) => '<tr data-i="' + i + '"><td><input data-f="name" value="' + esc(l.name) + '"></td><td><input data-f="w" type="number" min="1" max="16" value="' + l.w + '"></td><td><input data-f="color" type="color" value="' + l.color + '"></td><td>' + sel(null, pats, l.pat, 'data-f="pat"') + '</td><td><button class="btn ghost" data-mga="del:' + i + '">Delete</button></td></tr>').join('') + '</table>');
@@ -359,4 +354,5 @@
   HK.loaded.push(stateSync); HK.rebuild.push(stateSync); setTimeout(stateSync, 0);
   HK.props.push(propsHook); HK.render.push(doSync); HK.rebuild.push(decalsHook); HK.rebuild.push(applyGlobals);
   HK.loaded.push(() => { const v = D().mng.start; if (v) { try { X.setView(v); } catch (e) { /* view không còn */ } } });
+  X.mg = { modal, sel, chk, inp, run, num, clone, applyCss, dashOf, cats };
 })();

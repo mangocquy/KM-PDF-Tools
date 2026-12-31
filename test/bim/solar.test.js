@@ -1,0 +1,4 @@
+const test = require('node:test'); const assert = require('node:assert/strict'); const S = require('../../src/bim/solar.js');
+test('xích đạo, xuân phân, trưa: Mặt Trời gần thiên đỉnh', () => { const p = S.pos(0, 0, 0, 2023, 3, 20, 12 * 60); assert.ok(p.alt > 85, 'alt ' + p.alt); });
+test('Hà Nội 21/6 trưa: Mặt Trời cao ~ 90° (gần thiên đỉnh), 21/12 thấp hơn', () => { const a = S.pos(21.03, 105.83, 7, 2023, 6, 21, 12 * 60 + 5).alt, b = S.pos(21.03, 105.83, 7, 2023, 12, 21, 12 * 60 + 5).alt; assert.ok(a > 85 && b > 40 && b < 50, a + ' ' + b); });
+test('sáng ở hướng Đông, chiều ở hướng Tây (bán cầu bắc, xuân phân)', () => { const am = S.pos(40, 0, 0, 2023, 3, 20, 8 * 60), pm = S.pos(40, 0, 0, 2023, 3, 20, 16 * 60); assert.ok(am.az > 60 && am.az < 120, 'am ' + am.az); assert.ok(pm.az > 240 && pm.az < 300, 'pm ' + pm.az); assert.ok(S.pos(40, 0, 0, 2023, 3, 20, 0).alt < 0); });
