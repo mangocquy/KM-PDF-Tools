@@ -5215,7 +5215,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const cropOut = (e) => { if (S.view !== 'plan') return false; const cr = doc.crop(S.planLevel); if (!cr.on) return false; const raw = groundAt(e); return !!raw && !doc.inRect(doc.cropRect(S.planLevel), raw); };
   /* Bóng đổ trên mặt bằng: chiếu khối tường theo tia Mặt Trời xuống cao độ của Level đang xem (hull lồi của chân tường + đỉnh tường đã dịch) */
   function planShadows() {
-    if (S.view !== 'plan' || S.wire || !vis('walls')) return ''; const g = gdoG(), st = styleOf(); if (!GD.castOn(g, st)) return '';
+    if (S.view !== 'plan' || S.wire || !vis('walls')) return ''; const g = gdoG(); if (g.shadows !== '1') return ''; /* mặt bằng: chỉ khi người dùng tự bật Cast Shadows */
     const d = gdoD(), lv = doc.level(S.planLevel); if (!lv) return ''; const L0 = lv.elev, az = (g.sunAz + (g.sunRel ? 0 : 0)) * Math.PI / 180, tn = Math.tan(Math.max(1, g.sunAlt) * Math.PI / 180);
     const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
     const hull = (P) => { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const lo = [], up = []; for (const p of P) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of P.slice().reverse()) { while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } lo.pop(); up.pop(); return lo.concat(up); };
