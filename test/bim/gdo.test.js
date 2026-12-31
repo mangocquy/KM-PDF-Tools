@@ -69,7 +69,7 @@ test('derive: Lighting Scheme — "Artificial only" tắt Mặt Trời; Wirefram
   assert.equal(G.derive(G.normalize({ scheme: 'ext-art' }), ctx({ style: 'wire' })).sunOn, true, 'ngoài phạm vi Lighting thì không đổi');
 });
 test('derive: Sun azimuth "relative to view" cộng thêm góc nhìn', () => {
-  assert.equal(G.derive(G.normalize({ sunAz: 100 }), ctx({ camYaw: 30 })).sunAz, 100); assert.equal(G.derive(G.normalize({ sunAz: 100, sunRel: true }), ctx({ camYaw: 30 })).sunAz, 130);
+  assert.equal(G.derive(G.normalize({ sunAz: 100, sunRel: false }), ctx({ camYaw: 30 })).sunAz, 100); assert.equal(G.derive(G.normalize({ sunAz: 100, sunRel: true }), ctx({ camYaw: 30 })).sunAz, 130);
 });
 test('derive: Exposure — Automatic = 1; Manual: 14 = 1, nhỏ hơn thì sáng hơn; chỉ ở Realistic', () => {
   const r = ctx({ style: 'realistic' }); assert.equal(G.derive(G.normalize({}), r).exposure, 1); assert.equal(G.derive(G.normalize({ expMode: 'manual', expVal: 14 }), r).exposure, 1);

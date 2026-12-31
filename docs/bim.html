@@ -1246,7 +1246,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     shadows: 'auto', ambShadow: false, shColor: '#1a2230', shOpacity: 28,
     sketchy: false, sketchJit: 4, sketchExt: 4,
     dcShow: false, dcStart: 0, dcEnd: 100, dcLimit: 0,
-    scheme: 'ext-sun', sunName: 'In-session, Lighting', sunAz: 135, sunAlt: 50, sunRel: false, sunPct: 50, ambPct: 25, shPct: 50,
+    scheme: 'ext-sun', sunName: 'In-session, Lighting', sunAz: -82, sunAlt: 50, sunRel: true /* mặc định: nguồn sáng cố định theo màn hình, quay view thì bóng vẫn đổ cùng một hướng trên màn hình */, sunPct: 50, ambPct: 25, shPct: 50,
     expMode: 'auto', expVal: 14, ccH: 0.25, ccS: 0.2, ccSat: 1, rpc: 'all-billboard',
     bgType: 'none', bgTop: '#6f9ee0', bgHor: '#eef3f8', bgGnd: '#9aa0a8', bgSolid: '#c9ced6', bgImg: '', bgFit: 'cover'
   };
@@ -5216,7 +5216,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* Bóng đổ trên mặt bằng: chiếu khối tường theo tia Mặt Trời xuống cao độ của Level đang xem (hull lồi của chân tường + đỉnh tường đã dịch) */
   function planShadows() {
     if (S.view !== 'plan' || S.wire || !vis('walls')) return ''; const g = gdoG(); if (g.shadows !== '1') return ''; /* mặt bằng: chỉ khi người dùng tự bật Cast Shadows */
-    const d = gdoD(), lv = doc.level(S.planLevel); if (!lv) return ''; const L0 = lv.elev, az = (g.sunAz + (g.sunRel ? 0 : 0)) * Math.PI / 180, tn = Math.tan(Math.max(1, g.sunAlt) * Math.PI / 180);
+    const d = gdoD(), lv = doc.level(S.planLevel); if (!lv) return ''; const L0 = lv.elev, az = (g.sunAz + (g.sunRel ? 180 : 0)) * Math.PI / 180, tn = Math.tan(Math.max(1, g.sunAlt) * Math.PI / 180);
     const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
     const hull = (P) => { P = P.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); const lo = [], up = []; for (const p of P) { while (lo.length > 1 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); } for (const p of P.slice().reverse()) { while (up.length > 1 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); } lo.pop(); up.pop(); return lo.concat(up); };
     let paths = '';
@@ -5483,7 +5483,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     scene.background = bgOf(d.bg);
     const shadows = d.castShadows, amb = d.ambientShadows, anyS = shadows || amb;
     hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : st === 'hidden' ? 0.95 : 0.85) * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : st === 'hidden' ? 14 : 0.85) * d.sunF : 0;
-    if (toonStyle()) { hemi.color.set(0xffffff); hemi.groundColor.set(0xffffff); hemi.intensity = 0.69 * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? 2.45 * d.sunF : 0; } else { hemi.color.set(0xdfe8ff); hemi.groundColor.set(0x3a4252); }
+    if (toonStyle()) { hemi.color.set(0xffffff); hemi.groundColor.set(0xffffff); hemi.intensity = 0.69 * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? 2.45 * d.sunF : 0; } else if (is3 && st === 'hidden') { hemi.color.set(0xffffff); hemi.groundColor.set(0xffffff); } else { hemi.color.set(0xdfe8ff); hemi.groundColor.set(0x3a4252); }
     placeSun(); sun.castShadow = shadows && !headlight; { const l = shadowSun(); l.visible = headlight && shadows; l.castShadow = headlight && shadows; if (l.visible) { const al = g.sunAlt * Math.PI / 180, az = (g.sunAz + (g.sunRel ? camAz() : 0)) * Math.PI / 180, k = r * 3 + 10; l.target.position.copy(c); l.target.updateMatrixWorld(); l.position.set(c.x + Math.cos(al) * Math.sin(az) * k, c.y + Math.sin(al) * k, c.z - Math.cos(al) * Math.cos(az) * k); const q = l.shadow.camera; q.left = q.bottom = -r * 1.6; q.right = q.top = r * 1.6; q.near = 0.1; q.far = r * 8 + 30; q.updateProjectionMatrix(); } } const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.6; sc.right = sc.top = r * 1.6; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
     ambientLights(amb && is3, c, r);
     if (renderer) {

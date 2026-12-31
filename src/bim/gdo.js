@@ -28,7 +28,7 @@
     shadows: 'auto', ambShadow: false, shColor: '#1a2230', shOpacity: 28,
     sketchy: false, sketchJit: 4, sketchExt: 4,
     dcShow: false, dcStart: 0, dcEnd: 100, dcLimit: 0,
-    scheme: 'ext-sun', sunName: 'In-session, Lighting', sunAz: 135, sunAlt: 50, sunRel: false, sunPct: 50, ambPct: 25, shPct: 50,
+    scheme: 'ext-sun', sunName: 'In-session, Lighting', sunAz: -82, sunAlt: 50, sunRel: true /* mặc định: nguồn sáng cố định theo màn hình, quay view thì bóng vẫn đổ cùng một hướng trên màn hình */, sunPct: 50, ambPct: 25, shPct: 50,
     expMode: 'auto', expVal: 14, ccH: 0.25, ccS: 0.2, ccSat: 1, rpc: 'all-billboard',
     bgType: 'none', bgTop: '#6f9ee0', bgHor: '#eef3f8', bgGnd: '#9aa0a8', bgSolid: '#c9ced6', bgImg: '', bgFit: 'cover'
   };
