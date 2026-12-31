@@ -5366,7 +5366,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (!html && S.view === 'plan' && S.curP && !S.tdEdit && (DRAW_TOOLS.has(S.tool) || S.gdMv || (mv && mv.moved))) html = previewDimsHtml(S.gdMv ? S.gripRef : (mv && mv.moved ? mv.base : lineRef()), S.curP);
     if (!html && S.view === 'plan' && !S.tdEdit && S.tool === 'select') { const ok = S.od ? S.od.id : (S.esel && S.esel[0] === 'o' ? +S.esel.slice(1) : null); if (ok) html = openingDimsHtml(doc.opening(ok)); }
     if (!html && !S.tdEdit && S.tool === 'select' && S.esel && (S.esel[0] === 'g' || S.esel[0] === 'h') && !S.sel.length) html = openingGenHtml();
-    if (!html && S.view === '3d' && !S.tdEdit && S.tool === 'select' && S.esel && S.esel[0] === 'o') html = openingDims3Html(doc.opening(+S.esel.slice(1)));
+    if (!html && projView() && !S.tdEdit && S.tool === 'select' && S.esel && S.esel[0] === 'o') html = openingDims3Html(doc.opening(+S.esel.slice(1)));
     if (S.axG && S.gdMv && (S.view === 'plan' || S.view === '3d')) { /* đường tim (trục) hiện tại của tường khi đang kéo dọc trục */
       placeCamera(); const A = S.axG, zz = S.view === '3d' && S.sel.length === 1 && doc.wall(S.sel[0]) ? doc.wallZ(doc.wall(S.sel[0])).z0 : 0, R = S.view === '3d' ? 12000 : 60000, sp = (q) => proj3(q[0], q[1], zz), P0 = sp([A.o[0] - A.d[0] * R, A.o[1] - A.d[1] * R]), P1 = sp([A.o[0] + A.d[0] * R, A.o[1] + A.d[1] * R]), l = (c) => '<line x1="' + P0[0].toFixed(1) + '" y1="' + P0[1].toFixed(1) + '" x2="' + P1[0].toFixed(1) + '" y2="' + P1[1].toFixed(1) + '" class="' + c + '"/>', g = l('aclh') + l('acl');
       html = html ? html.replace('<svg>', '<svg>' + g) : '<svg>' + g + '</svg>';
@@ -5423,6 +5423,21 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (T && key === 'len') { const eL = doc.edges(w).eL; refs = [{ t: 'w', id, e: 3 }, { t: 'w', id, e: 1 }]; p = [(w.a[0] + w.b[0]) / 2 + T.n[0] * (eL + 600), (w.a[1] + w.b[1]) / 2 + T.n[1] * (eL + 600)]; }
       else if (T) { const d = T.perp.find((x) => x.side === +key.slice(3)); if (d && d.tgt.t !== 'pt') { refs = [{ t: 'w', id, e: d.eSel }, d.tgt.t === 'g' ? { t: 'g', id: d.tgt.id } : { t: 'w', id: d.tgt.id, e: d.tgt.e }]; p = [(d.p0[0] + d.p1[0]) / 2 + T.u[0] * 300, (d.p0[1] + d.p1[1]) / 2 + T.u[1] * 300]; } } }
     if (!refs || !p) return toast('Cannot create the dimension.', 'err'); let nd = null; commit(() => { nd = doc.addDim({ kind: 'aligned', refs, p }); }); toast(nd ? 'Permanent dimension created.' : 'Cannot create the dimension here.', nd ? 'ok' : 'err');
+  });
+  /* sửa số trên dim của cửa (mặt bằng / 3D / mặt đứng / mặt cắt): l, r = khoảng cách ngang tới vật cản; sill = cao độ bệ; head = khoảng từ đỉnh cửa tới đỉnh tường; h = chiều cao cửa */
+  $('#tdim').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-o3]'); if (!b || S.tdEdit) return; const o = S.esel && S.esel[0] === 'o' ? doc.opening(+S.esel.slice(1)) : null; if (!o) return; e.stopPropagation(); const key = b.dataset.o3;
+    S.tdEdit = true; b.outerHTML = '<span class="tdv ed" style="left:' + b.style.left + ';top:' + b.style.top + '"><input type="text" value="' + parseFloat(b.textContent) + '"></span>'; const inp = $('#tdim input'); inp.focus(); inp.select();
+    const end = (apply) => { if (!S.tdEdit) return; const v = parseFloat(String(inp.value).replace(',', '.')); S.tdEdit = false; tdLast = null;
+      if (apply && v >= 0 && isFinite(v)) { const w = doc.wall(o.wall), wz = w && doc.wallZ(w); let ok = false;
+        if (w) { const L = doc.length(w), tl = o.t - o.w / 2, tr = o.t + o.w / 2; let lb = 0, rb = L;
+          for (const z of doc.openZones(w.id)) { if (z[1] <= tl + 0.5) lb = Math.max(lb, z[1]); if (z[0] >= tr - 0.5) rb = Math.min(rb, z[0]); }
+          for (const x of doc.openingsOf(w.id)) { if (x.id === o.id) continue; if (x.t + x.w / 2 <= tl + 0.5) lb = Math.max(lb, x.t + x.w / 2); if (x.t - x.w / 2 >= tr - 0.5) rb = Math.min(rb, x.t - x.w / 2); }
+          commit(() => { if (key === 'l') ok = doc.moveOpening(o.id, w.id, lb + v + o.w / 2); else if (key === 'r') ok = doc.moveOpening(o.id, w.id, rb - v - o.w / 2); else if (key === 'sill') ok = doc.setOpening(o.id, { sill: v }); else if (key === 'head') ok = doc.setOpening(o.id, { sill: wz.z1 - v - o.h - wz.z0 }); else if (key === 'h') ok = doc.setOpening(o.id, { h: v }); }); }
+        if (!ok) toast('Cannot set this value (collision or out of the wall).', 'err'); rebuild(); renderProps(); }
+      redraw(); updateTemp(); };
+    inp.addEventListener('keydown', (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') { ev.preventDefault(); end(true); } else if (ev.key === 'Escape') { ev.preventDefault(); end(false); } });
+    inp.addEventListener('blur', () => end(false));
   });
   $('#tdim').addEventListener('click', (e) => {
     const b = e.target.closest('[data-td]'); if (!b || !S.sel.length) return; const k = b.dataset.td, id = S.sel[0];
@@ -5949,7 +5964,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   /* điểm (X,Y) dưới con trỏ khi kéo cửa: mặt bằng → mặt phẳng sàn; 3D → điểm chạm trên mặt tường (rồi mặt phẳng đứng của tường chủ), không phụ thuộc cao độ nhìn */
   function odPoint(e, o) {
-    if (S.view !== '3d') return groundAt(e);
+    if (!projView()) return groundAt(e);
     placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
     /* ưu tiên mặt phẳng đứng của tường chủ (con trỏ đang ở trên lỗ cửa nên tia xuyên qua tường chủ, không được nhảy sang tường phía sau); chỉ khi ra ngoài đầu tường mới lấy điểm chạm trên tường khác */
     const w = o && doc.wall(o.wall); if (w) { const L = doc.length(w) || 1, nx = -(w.b[1] - w.a[1]) / L, ny = (w.b[0] - w.a[0]) / L, pl = new T.Plane(new T.Vector3(nx, 0, -ny), -(nx * w.a[0] + ny * w.a[1]) * MM), t = new T.Vector3();
@@ -5984,7 +5999,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     let svg = '', btn = ''; const NS = (t) => { const q = wp(t), m = wn(t), c = toScreen(q), d = toScreen([q[0] + m[0] * 100, q[1] + m[1] * 100]); let x = d[0] - c[0], y = d[1] - c[1]; const l = Math.hypot(x, y) || 1; return [x / l, y / l]; }; const seg = (t0, t1, key) => { if (t1 - t0 < 1) return; const A = P(t0), B = P(t1), nA = NS(t0), nB = NS(t1), A2 = [A[0] + nA[0] * off, A[1] + nA[1] * off], B2 = [B[0] + nB[0] * off, B[1] + nB[1] * off], ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>';
       svg += ln(A, [A[0] + nA[0] * (off + 6), A[1] + nA[1] * (off + 6)], 'ext') + ln(B, [B[0] + nB[0] * (off + 6), B[1] + nB[1] * (off + 6)], 'ext'); let m = [(A2[0] + B2[0]) / 2, (A2[1] + B2[1]) / 2];
       if (Fa) { const k = Math.max(2, Math.ceil(Math.abs(Fa.sw) * (t1 - t0) / L / (Math.PI / 36))), pts = []; for (let i = 0; i <= k; i++) { const t = t0 + (t1 - t0) * i / k, c = P(t), q = NS(t); pts.push([c[0] + q[0] * off, c[1] + q[1] * off]); } svg += '<polyline points="' + pts.map((q) => f(q[0]) + ',' + f(q[1])).join(' ') + '" class="dl" fill="none"/>'; m = pts[Math.floor(k / 2)]; } else svg += ln(A2, B2, 'dl');
-      svg += dot(A2) + dot(B2); btn += tdLab(m, Fa && !Fa.ell ? ((t1 - t0) / Fa.r * 180 / Math.PI).toFixed(2) + '°' : Math.round(t1 - t0), '', '', A, B, 'ro') + ((key === 'l' ? lr : rr) ? tdPerm(m, A, B, 'o' + key, t1 - t0) : ''); };
+      svg += dot(A2) + dot(B2); btn += tdLab(m, Fa && !Fa.ell ? ((t1 - t0) / Fa.r * 180 / Math.PI).toFixed(2) + '°' : Math.round(t1 - t0), '', Fa ? '' : 'data-o3="' + key + '"', A, B, Fa ? 'ro' : '') + ((key === 'l' ? lr : rr) ? tdPerm(m, A, B, 'o' + key, t1 - t0) : ''); };
     seg(lb, tl, 'l'); seg(tr, rb, 'r');
     /* nút lật cửa như Revit: ⇆ đổi bản lề (hand), ⇅ đổi chiều mở (facing); đặt ở phía ngoài tường, đối diện đường dim */
     if (o.kind === 'door') { const pxmm = nl / 100, half = doc.group(w.grp).thickMm / 2, p1 = P(o.t + 100), ul = Math.hypot(p1[0] - c0[0], p1[1] - c0[1]) || 1, ux = (p1[0] - c0[0]) / ul, uy = (p1[1] - c0[1]) / ul, d = half * pxmm + 26, bx = c0[0] - nx * d, by = c0[1] - ny * d;
@@ -6055,11 +6070,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     for (const z of doc.openZones(w.id)) { if (z[1] <= tl + 0.5) lb = Math.max(lb, z[1]); if (z[0] >= tr - 0.5) rb = Math.min(rb, z[0]); }
     for (const x of doc.openingsOf(w.id)) { if (x.id === o.id) continue; if (x.t + x.w / 2 <= tl + 0.5) lb = Math.max(lb, x.t + x.w / 2); if (x.t - x.w / 2 >= tr - 0.5) rb = Math.min(rb, x.t - x.w / 2); }
     placeCamera(); const f = (v) => v.toFixed(1), off = g.eL + 80, at = (t, z, d) => proj3(w.a[0] + g.u[0] * t + g.n[0] * (d === undefined ? off : d), w.a[1] + g.u[1] * t + g.n[1] * (d === undefined ? off : d), z);
-    const ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>', lab = (a, b, v) => tdLab([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v, '', '', a, b, 'ro');
-    let svg = '', btn = ''; const dim = (A, B, v) => { if (v < 1) return; svg += ln(A, B, 'dl') + dot(A) + dot(B); btn += lab(A, B, v); };
+    const ln = (a, b, c) => '<line x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '" class="' + c + '"/>', dot = (a) => '<circle cx="' + f(a[0]) + '" cy="' + f(a[1]) + '" r="3"/>', lab = (a, b, v, k) => tdLab([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], v, '', 'data-o3="' + k + '"', a, b, '');
+    let svg = '', btn = ''; const dim = (A, B, v, k) => { if (v < 1) return; svg += ln(A, B, 'dl') + dot(A) + dot(B); btn += lab(A, B, v, k); };
     const zh = g.z1, zs = g.z0; /* ngang: đo ở cao độ đỉnh ô cửa, nằm trên mặt ngoài tường */
-    dim(at(lb, zh), at(tl, zh), tl - lb); dim(at(tr, zh), at(rb, zh), rb - tr);
-    dim(at(tl, zs), at(tl, zh), zh - zs); if (zs - wz.z0 > 1) dim(at(tl, wz.z0), at(tl, zs), zs - wz.z0); dim(at(tl, zh), at(tl, wz.z1), wz.z1 - zh);
+    dim(at(lb, zh), at(tl, zh), tl - lb, 'l'); dim(at(tr, zh), at(rb, zh), rb - tr, 'r');
+    dim(at(tl, zs), at(tl, zh), zh - zs, 'h'); if (zs - wz.z0 > 1) dim(at(tl, wz.z0), at(tl, zs), zs - wz.z0, 'sill'); dim(at(tl, zh), at(tl, wz.z1), wz.z1 - zh, 'head');
     return '<svg>' + svg + '</svg>' + btn;
   }
   function startMove(base, copy, mode) {
@@ -6334,6 +6349,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const ln = new T.Line(g, new T.LineDashedMaterial({ color: 0x2f6fdf, dashSize: 0.1, gapSize: 0.06, depthTest: false })); ln.computeLineDistances(); ln.renderOrder = 43; mvOv.add(ln); redraw();
   }
   function pointAt(ev) { if (S.view === '3d') { placeCamera(); setNdc(ev); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0]; if (hit) return [hit.point.x / MM, -hit.point.z / MM]; } return groundAt(ev); }
+  /* các view chiếu 3D (3D, 4 mặt đứng, mặt cắt) dùng chung cách làm việc với cửa: kéo thả + sửa số trên dim */
+  const projView = () => S.view === '3d' || S.view === 'front' || S.view === 'back' || S.view === 'left' || S.view === 'right' || String(S.view).startsWith('sec:');
   const view2or3 = () => S.view === 'plan' || S.view === '3d';
   function mmPerPx(p) { const [, h] = size(); if (cam === ortho) return (2 * V.half / h) / MM; const d = cam.position.distanceTo(new T.Vector3(p[0] * MM, 0, -p[1] * MM)); return (2 * d * Math.tan((persp.fov * Math.PI / 180) / 2) / h) / MM; }
   function toScreen(p) { placeCamera(); const v = new T.Vector3(p[0] * MM, 0, -p[1] * MM).project(cam), [w, h] = size(); return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
@@ -6690,7 +6707,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       S.curP = sn.p; S.snap = sn; if (S.draft) ghost(S.draft.last, S.curP); redraw(); return;
     }
     placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], hitW = hh && hh.object.userData.id !== undefined ? hh.object.userData.id : (!hh && S.tool === 'select' ? planNearWall(e) : null), hitG = hh ? null : hitGrid(e);
-    const hitO = S.tool === 'select' ? (S.view === 'plan' ? hit2d(e) : S.view === '3d' ? (() => { const pk = pickAt(e); return pk && pk.k && pk.k[0] === 'o' ? pk.k : null; })() : null) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    const hitO = S.tool === 'select' ? (S.view === 'plan' ? hit2d(e) : projView() ? (() => { const pk = pickAt(e); return pk && pk.k && pk.k[0] === 'o' ? pk.k : null; })() : null) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
   });
   /* ---------- quét chọn: trái→phải = chỉ chọn vật nằm trọn trong ô; phải→trái = chọn mọi vật chạm ô ---------- */
   let selBox = null; const sbEl = $('#selBox');
