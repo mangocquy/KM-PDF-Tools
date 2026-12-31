@@ -197,8 +197,9 @@
     else { renderer.shadowMap.enabled = !!(d && d.castShadows); renderer.shadowMap.needsUpdate = true; groundSh.visible = !!(d && (d.castShadows || d.ambientShadows)); }
   }
   function shRestore() { shTimer = 0; if (navMove) { navMove = false; navApply(false); } dirty = true; }
+  try { S.navPause = localStorage.getItem('kmbim.navpause') !== '0'; } catch (e) { S.navPause = true; }
   function shadowPause() {
-    if (!renderer) return; const mk = V.tx + ',' + V.ty + ',' + V.tz + ',' + V.yaw + ',' + V.pitch + ',' + V.dist + ',' + V.half;
+    if (!renderer || S.navPause === false) return; const mk = V.tx + ',' + V.ty + ',' + V.tz + ',' + V.yaw + ',' + V.pitch + ',' + V.dist + ',' + V.half;
     if (mk !== shLastMk) { shLastMk = mk; if (!navMove && shReady && S.view === '3d') { navMove = true; navApply(true); } if (navMove) { if (shTimer) clearTimeout(shTimer); shTimer = setTimeout(shRestore, 220); } }
     else if (!navMove) shReady = true;
   }
@@ -3828,7 +3829,7 @@
   function openGDO() {
     const old = document.getElementById('gdoModal'); if (old) old.remove();
     const raw = doc.viewProp(vkey()), g0 = GD.normalize(raw), is3 = S.view === '3d', st0 = S.wire ? 'wire' : styleOf(), cast0 = GD.castOn(g0, st0);
-    const f = Object.assign({}, g0, { style: st0, edges: st0 === 'realistic' ? !!raw.edges : !!S.showEdges, cast: cast0, bw: !!S.bw }); let init = JSON.stringify(f);
+    const f = Object.assign({}, g0, { style: st0, edges: st0 === 'realistic' ? !!raw.edges : !!S.showEdges, cast: cast0, bw: !!S.bw, navPause: S.navPause !== false }); let init = JSON.stringify(f);
     const opt = (list, cur) => list.map((o) => '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('');
     const sel = (k, list) => '<select data-g="' + k + '">' + opt(list, f[k]) + '</select>';
     const ck = (k, label) => '<label class="gck"><input type="checkbox" data-g="' + k + '"> ' + label + '</label>';
@@ -3836,7 +3837,7 @@
     const sec = (id, title, body) => '<div class="gsec" data-sec="' + id + '"><div class="gsh" data-tog="' + id + '"><span class="car">▾</span> ' + title + '</div><div class="gsb">' + body + '</div></div>';
     const col = (k, label, fors) => '<div class="gdrow" data-bgfor="' + fors + '"><label>' + label + '</label><input type="color" data-g="' + k + '"></div>';
     const html = '<div class="dlg gdo"><div class="dh">Graphic Display Options<button class="x" data-gx="cancel">✕</button></div><div class="db gdob">'
-      + sec('md', 'Model Display', '<div class="gdrow"><label>Style:</label>' + sel('style', VSTYLES) + '</div>' + ck('edges', 'Show Edges') + ck('smooth', 'Smooth lines with anti-aliasing') + sl('transp', 'Transparency:', 0, 100) + '<div class="gdrow"><label>Silhouettes:</label>' + sel('sil', GD.SILHOUETTES) + '</div><div class="gdrow"><label>Color mode (KM):</label><select data-g="bw"><option value="1">Black &amp; white</option><option value="0">Color</option></select></div>')
+      + sec('md', 'Model Display', '<div class="gdrow"><label>Style:</label>' + sel('style', VSTYLES) + '</div>' + ck('edges', 'Show Edges') + ck('smooth', 'Smooth lines with anti-aliasing') + sl('transp', 'Transparency:', 0, 100) + '<div class="gdrow"><label>Silhouettes:</label>' + sel('sil', GD.SILHOUETTES) + '</div><div class="gdrow"><label>Color mode (KM):</label><select data-g="bw"><option value="1">Black &amp; white</option><option value="0">Color</option></select></div>' + ck('navPause', 'Pause edges / shadows / ambient while zooming, panning, orbiting (KM)'))
       + sec('sh', 'Shadows', ck('cast', 'Cast Shadows') + ck('ambShadow', 'Show Ambient Shadows') + '<div class="gdrow"><label>Shadow color:</label><input type="color" data-g="shColor"></div>' + sl('shOpacity', 'Shadow opacity (%):', 0, 90))
       + sec('sk', 'Sketchy Lines', ck('sketchy', 'Enable Sketchy Lines') + sl('sketchJit', 'Jitter:', 0, 10) + sl('sketchExt', 'Extension:', 0, 10))
       + sec('dc', 'Depth Cueing', ck('dcShow', 'Show Depth') + '<div class="gcap">Fade Start/End Location:</div><div class="gdual"><input type="number" class="gnum" data-g="dcStart" min="0" max="100"><div class="gdr"><div class="gdt"></div><input type="range" data-g="dcStart" min="0" max="100"><input type="range" data-g="dcEnd" min="0" max="100"></div><input type="number" class="gnum" data-g="dcEnd" min="0" max="100"></div><div class="gnf"><span>Near</span><span>Far</span></div>' + sl('dcLimit', 'Fade Limit (%):', 0, 100) + '<div class="gnf"><span>Light</span><span>Dark</span></div>')
@@ -3868,6 +3869,7 @@
     const doApply = () => {
       const p = GD.patchFrom(f); p.shadows = f.cast === cast0 ? g0.shadows : (f.cast ? '1' : '0'); p.edges = f.edges;
       for (const k of Object.keys(p)) if (raw[k] === undefined && JSON.stringify(p[k]) === JSON.stringify(GD.DEFAULTS[k])) delete p[k]; /* giữ nguyên khoá chưa từng đặt (ví dụ hướng Mặt Trời mặc định) */
+      S.navPause = f.navPause !== false; try { localStorage.setItem('kmbim.navpause', S.navPause ? '1' : '0'); } catch (e) { /* không lưu được */ }
       S.bw = !!f.bw; S.wire = f.style === 'wire'; if (f.style !== 'wire') p.style = f.style; if (f.style !== 'realistic') S.showEdges = !!f.edges;
       commit(() => doc.setViewProp(vkey(), p)); rebuild(); syncTools(); redraw(); renderProps(); init = JSON.stringify(f); sync();
     };
