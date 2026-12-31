@@ -732,3 +732,9 @@ test('addDim: lưu view (vw) để dim chỉ hiện ở view tạo ra nó', () =
   const x = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 0 }, { t: 'w', id: b.id, e: 0 }], p: [2000, 1500], vw: '2c' }); assert.equal(x.vw, '2c');
   const y = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 0 }, { t: 'w', id: b.id, e: 0 }], p: [2000, 1200] }); assert.equal(y.vw, undefined);
 });
+test('dim trong mặt cắt: thêm/xóa, chỉ thuộc section đó', () => {
+  const d = new M.BimDoc(), s1 = d.addSection([0, 0], [4000, 0]), s2 = d.addSection([0, 500], [4000, 500]);
+  const x = d.addSectionDim(s1.id, { k: 'v', a: [100, 0], b: [100, 3000], p: -300 }); assert.ok(x); assert.equal((s2.dims || []).length, 0);
+  assert.equal(d.addSectionDim(s1.id, { k: 'v', a: [100, 0], b: [100, 0.2], p: 0 }), null);
+  assert.ok(d.removeSectionDim(s1.id, x.id)); assert.equal(s1.dims.length, 0);
+});

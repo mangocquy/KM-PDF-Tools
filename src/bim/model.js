@@ -932,6 +932,9 @@
       if (p.flip !== undefined) s.flip = p.flip === true || String(p.flip) === '1' || String(p.flip) === 'true';
       if (p.a) s.a = p.a.slice(); if (p.b) s.b = p.b.slice(); return true;
     },
+    /* dim trong mặt cắt: {id,k:'v'|'h',a:[u,z],b:[u,z],p} — chỉ thuộc section này */
+    addSectionDim(sid, o) { const s = this.section(sid); if (!s || !o || !o.a || !o.b || !Number.isFinite(o.p) || (o.k !== 'v' && o.k !== 'h')) return null; s.dims = s.dims || []; const d = { id: (s.dimSeq = (s.dimSeq || 0) + 1), k: o.k, a: o.a.slice(), b: o.b.slice(), p: o.p }; if (Math.abs(o.k === 'v' ? d.a[1] - d.b[1] : d.a[0] - d.b[0]) < 1) { s.dimSeq--; return null; } s.dims.push(d); return d; },
+    removeSectionDim(sid, did) { const s = this.section(sid); if (!s || !s.dims) return false; const n = s.dims.length; s.dims = s.dims.filter((d) => d.id !== did); return s.dims.length !== n; },
     removeSection(id) { const i = this.sections.findIndex((s) => s.id === id); if (i < 0) return false; this.sections.splice(i, 1); for (const sh of this.sheets) sh.views = sh.views.filter((v) => v.view !== 'sec:' + id); delete this.viewProps['sec:' + id]; return true; }
   });
   /* thông số chung kiểu Revit: kiểm tra giá trị theo kiểu khai báo, trả về false nếu sai */

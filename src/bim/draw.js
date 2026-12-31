@@ -154,6 +154,20 @@
     return items;
   }
 
+  /* dim trong mặt cắt (đứng 'v' đo chênh cao, ngang 'h' đo chênh u), kích thước chữ theo tỉ lệ N */
+  function secDims(items, dims, N) {
+    for (const d of dims || []) {
+      const v = d.k === 'v', A = v ? d.a[1] : d.a[0], B = v ? d.b[1] : d.b[0], pu = (z, u) => (v ? [u, z] : [z, u]), val = Math.abs(B - A), mid = (A + B) / 2, gap = 1.5 * N, ov = 1.5 * N, tk = 1.2 * N, sd = d.id;
+      const side = Math.sign(d.p - (v ? (d.a[0] + d.b[0]) / 2 : (d.a[1] + d.b[1]) / 2)) || 1;
+      const e1 = v ? [d.a[0], d.a[1]] : [d.a[0], d.a[1]], e2 = [d.b[0], d.b[1]];
+      const q1 = v ? [d.p, d.a[1]] : [d.a[0], d.p], q2 = v ? [d.p, d.b[1]] : [d.b[0], d.p];
+      const ext = (e, q) => { const dir = v ? [Math.sign(q[0] - e[0]) || 1, 0] : [0, Math.sign(q[1] - e[1]) || 1]; items.push({ k: 'line', a: [e[0] + dir[0] * gap, e[1] + dir[1] * gap], b: [q[0] + dir[0] * ov, q[1] + dir[1] * ov], lw: 'thin' }); };
+      ext(e1, q1); ext(e2, q2);
+      items.push({ k: 'line', a: q1, b: q2, lw: 'thin', sd });
+      for (const q of [q1, q2]) items.push({ k: 'line', a: [q[0] - tk, q[1] - tk], b: [q[0] + tk, q[1] + tk], lw: 'cut' });
+      items.push({ k: 'text', p: v ? [d.p - 0.8 * N * side, mid] : [mid, d.p + 0.8 * N * side], s: String(Math.round(val)), anchor: 'middle', rot: v ? -90 : 0, sd });
+    }
+  }
   function bounds(items) {
     let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
     const ex = (p) => { if (p[0] < minU) minU = p[0]; if (p[0] > maxU) maxU = p[0]; if (p[1] < minV) minV = p[1]; if (p[1] > maxV) maxV = p[1]; };
@@ -168,6 +182,7 @@
     let b = bounds(items) || { minU: 0, maxU: 1000, minV: 0, maxV: 1000 };
     if (view.kind === 'plan' && vis('grids')) { b = { minU: b.minU - 1500, maxU: b.maxU + 1500, minV: b.minV - 1500, maxV: b.maxV + 1500 }; }
     for (const it of items) if (it.k === 'text') { b.maxU = Math.max(b.maxU, it.p[0] + 5500); }
+    if (view.kind === 'section' && view.section && view.section.dims && view.section.dims.length) { secDims(items, view.section.dims, opts.scale || 100); b = bounds(items) || b; for (const it of items) if (it.k === 'text') b.maxU = Math.max(b.maxU, it.p[0] + 5500); }
     return { kind: view.kind, items, bounds: b };
   }
 
@@ -184,8 +199,8 @@
       if (it.k === 'poly') {
         const lw = it.lw ? LW[it.lw] * (it.mul || 1) : 0, d = 'M' + it.pts.map(P).join('L') + (it.open ? '' : 'Z');
         g += '<path d="' + d + '" fill="' + fillOf(it.fill) + '"' + (lw ? ' stroke="#000" stroke-width="' + f2(lw) + '" stroke-linejoin="miter"' : ' stroke="none"') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
-      } else if (it.k === 'line') g += '<line x1="' + f2(X(it.a[0])) + '" y1="' + f2(Y(it.a[1])) + '" x2="' + f2(X(it.b[0])) + '" y2="' + f2(Y(it.b[1])) + '" stroke="#000" stroke-width="' + LW[it.lw] + '"' + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
-      else if (it.k === 'text') g += '<text' + (it.rot ? ' transform="rotate(' + f2(it.rot) + ' ' + f2(X(it.p[0])) + ' ' + f2(Y(it.p[1])) + ')"' : '') + ' x="' + f2(X(it.p[0])) + '" y="' + f2(Y(it.p[1]) + 1) + '" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="' + (it.anchor || 'start') + '">' + esc(it.s) + '</text>';
+      } else if (it.k === 'line') g += '<line x1="' + f2(X(it.a[0])) + '" y1="' + f2(Y(it.a[1])) + '" x2="' + f2(X(it.b[0])) + '" y2="' + f2(Y(it.b[1])) + '" stroke="#000" stroke-width="' + LW[it.lw] + '"' + (it.sd ? ' data-sdim="' + it.sd + '" style="cursor:pointer"' : '') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
+      else if (it.k === 'text') g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + (it.rot ? ' transform="rotate(' + f2(it.rot) + ' ' + f2(X(it.p[0])) + ' ' + f2(Y(it.p[1])) + ')"' : '') + ' x="' + f2(X(it.p[0])) + '" y="' + f2(Y(it.p[1]) + 1) + '" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="' + (it.anchor || 'start') + '">' + esc(it.s) + '</text>';
       else if (it.k === 'bubble') {
         const x = X(it.p[0]), y = Y(it.p[1]), dx = X(it.dir[0]) - x, dy = Y(it.dir[1]) - y, L = Math.hypot(dx, dy) || 1, cx = x + dx / L * 3, cy = y + dy / L * 3;
         g += '<circle cx="' + f2(cx) + '" cy="' + f2(cy) + '" r="3" fill="white" stroke="#000" stroke-width="' + LW.grid + '"/><text x="' + f2(cx) + '" y="' + f2(cy + 0.9) + '" font-size="2.6" font-family="Arial,Helvetica,sans-serif" text-anchor="middle">' + esc(it.s) + '</text>';
