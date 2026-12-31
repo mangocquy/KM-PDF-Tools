@@ -236,11 +236,22 @@
   };
   CMD.mgCoordReset = () => { if (!window.confirm('Reset shared coordinates to the internal origin?')) return; run(() => { D().mng.coord = { survey: [0, 0, 0], base: [0, 0, 0], angle: 0, named: 'Internal' }; }); toast('Shared coordinates reset.', 'ok'); };
   const angDlg = (title, key, note) => () => { const v = D().mng[key]; modal(title, '<p class="mut">' + note + '</p><p>Angle (°, positive = counter-clockwise) ' + inp('a', v, 'number', 'step="0.1"') + '</p>', { w: 460, id: 'ang', on: (a, api) => { if (a === 'ok') run(() => { D().mng[key] = num(api.$('[data-k=a]').value, 0); }); } }); };
+  CMD.mgCoordReport = () => { const d = D(), c = d.mng.coord, w = S.sel.length ? d.wall(S.sel[0]) : null, p = w ? w.a : [0, 0], ang = (d.mng.trueNorth || 0) * Math.PI / 180, e = c.survey[0] + p[0], nn = c.survey[1] + p[1];
+    modal('Report Shared Coordinates', '<p class="mut">' + (w ? 'Start point of the selected wall w' + w.id : 'Model origin (select a wall to report its start point)') + '</p><table class="mgt"><tr><td>Model point (mm)</td><td>' + Math.round(p[0]) + ' , ' + Math.round(p[1]) + '</td></tr><tr><td>East / West</td><td>' + e.toFixed(1) + '</td></tr><tr><td>North / South</td><td>' + nn.toFixed(1) + '</td></tr><tr><td>Elevation</td><td>' + c.survey[2].toFixed(1) + '</td></tr><tr><td>Angle to True North</td><td>' + (d.mng.trueNorth || 0) + '°</td></tr><tr><td>Coordinate system</td><td>' + esc(c.named || 'Internal') + '</td></tr></table>', { w: 460, id: 'cr', btns: [['Close', 'x']] }); void ang; };
+  CMD.mgMirror = () => modal('Mirror Project', '<p class="mut">Mirrors all walls (with their doors and windows) about an axis through the model origin.</p><p><label><input type="radio" name="ax" value="h" checked> About the X axis (flip Y)</label><br><label><input type="radio" name="ax" value="v"> About the Y axis (flip X)</label></p>', { w: 460, id: 'mp', on: (a, api) => { if (a !== 'ok') return; const ax = (api.$('[name=ax]:checked') || {}).value || 'h'; let n = 0; run(() => { const ids = D().walls.map((w) => w.id); if (ids.length && D().mirrorWalls(ids, ax, [0, 0])) n = ids.length; }); toast(n ? 'Mirrored ' + n + ' wall(s).' : 'No walls to mirror.', n ? 'ok' : 'err'); } });
   CMD.mgRotTrue = angDlg('Rotate True North', 'trueNorth', 'Angle between Project North and True North (used for the site orientation and sun).');
   CMD.mgRotProject = angDlg('Rotate Project North', 'north', 'Angle of Project North relative to the model Y axis.');
   CMD.mgRelocate = () => modal('Relocate Project', '<p class="mut">Moves the Project Base Point in shared coordinates.</p><table class="mgt"><tr><td>Base point E/W (mm)</td><td>' + inp('x', D().mng.coord.base[0], 'number') + '</td></tr><tr><td>N/S (mm)</td><td>' + inp('y', D().mng.coord.base[1], 'number') + '</td></tr><tr><td>Elevation (mm)</td><td>' + inp('z', D().mng.coord.base[2], 'number') + '</td></tr></table>', { w: 440, id: 'rl', on: (a, api) => { if (a === 'ok') run(() => { D().mng.coord.base = ['x', 'y', 'z'].map((k) => num(api.$('[data-k=' + k + ']').value, 0)); }); } });
   /* ---------- Design Options ---------- */
+  /* enabled/disabled theo điều kiện: có chọn / có tập chọn đã lưu / có option set */
+  function stateSync() {
+    try { const d = D(), D0 = d.mng.dopts, has = curKeys().length > 0, saved = (d.mng.selSets || []).length > 0, canAdd = has && D0.sets.length > 0 && !D0.mainOnly, canPick = D0.sets.length > 0 && !D0.mainOnly;
+      const set = (cmd, on, why) => { const b = $('[data-cmd=' + cmd + ']'); if (!b) return; b.disabled = !on; b.classList.toggle('dis', !on); b.style.opacity = on ? '' : '0.45'; if (!b.dataset.t0) b.dataset.t0 = b.title || ''; b.title = on ? b.dataset.t0 : b.dataset.t0 + ' — unavailable: ' + why; };
+      set('mgDoAdd', canAdd, D0.sets.length ? (D0.mainOnly ? 'choose an option in the box' : 'select elements first') : 'create an option set first'); set('mgDoEdit', canPick, D0.sets.length ? 'choose an option in the box' : 'create an option set first');
+      set('mgSelSave', has, 'select elements first'); set('mgSelLoad', saved, 'no saved selection'); set('mgSelEdit', saved, 'no saved selection'); set('mgIds', has, 'select elements first'); } catch (e) { /* ribbon chưa dựng */ }
+  }
   function doSync() {
+    stateSync();
     const s = $('#mgDoSel'); if (!s) return; const d = D(), D0 = d.mng.dopts; const opts = [['main', 'Main Model']]; for (const st of D0.sets) for (const o of st.options) opts.push([st.id + '|' + o.id, st.name + ': ' + o.name + (o.primary ? ' (primary)' : '')]);
     const cur = D0.mainOnly ? 'main' : (D0.sets.length ? D0.sets[0].id + '|' + d.doptActive(D0.sets[0].id) : 'main'); const key = s.dataset.sig, sig = JSON.stringify(opts) + cur; if (key !== sig) { s.innerHTML = opts.map(([v, l]) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>').join(''); s.dataset.sig = sig; }
   }
@@ -264,6 +275,7 @@
   /* ---------- Generative Design ---------- */
   const genMsg = (t) => () => modal('Generative Design — ' + t, '<p>Generative Design (Autodesk Generative Design / Refinery) runs cloud solvers with Dynamo graphs and an Autodesk account. It is not available in this browser tool.</p><p>For comparing alternatives inside this project, use <b>Design Options</b>.</p>', { w: 460, id: 'gd', btns: [['Design Options', 'do'], ['Close', 'x']], on: (a) => { if (a === 'do') { CMD.mgDesignOptions(); } } });
   CMD.mgGenStudy = genMsg('Create Study'); CMD.mgGenExplore = genMsg('Explore Outcomes');
+  X.mgModal = modal; X.mgRun = run; /* dùng lại hộp thoại + undo cho bim-gen.js */
   /* ---------- Manage Links (PDF / hình / CAD underlay) ---------- */
   CMD.mgLinks = () => {
     let tab = 'img'; const T = { rvt: 'Revit', ifc: 'IFC', cad: 'CAD Formats', img: 'PDF / Image', pc: 'Point Clouds' };
@@ -344,6 +356,7 @@
   };
   /* ---------- đăng ký móc vào bim-app ---------- */
   if (typeof applyCss === 'function') { HK.render.push(applyCss); HK.loaded.push(applyCss); }
+  HK.loaded.push(stateSync); HK.rebuild.push(stateSync); setTimeout(stateSync, 0);
   HK.props.push(propsHook); HK.render.push(doSync); HK.rebuild.push(decalsHook); HK.rebuild.push(applyGlobals);
   HK.loaded.push(() => { const v = D().mng.start; if (v) { try { X.setView(v); } catch (e) { /* view không còn */ } } });
 })();
