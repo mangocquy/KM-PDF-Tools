@@ -580,5 +580,6 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #haloSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 #haloSvg path.halo,#planSvg .halo{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;stroke-width:4.5px;stroke-dasharray:none}
 #haloSvg .halo.hv,#planSvg .halo.hv{stroke:rgba(34,150,255,.38)}
+#haloSvg path.halo.hv{stroke-width:7.5px}
 #haloSvg .halo.sel,#planSvg .halo.sel{stroke:rgba(47,111,223,.45)}
 #planSvg .pw.sel .pl,#planSvg .pw.sel path.pl,body.bw #planSvg .pw.sel .pl,body.bw #planSvg .pw.sel path.pl{stroke:#1f5fe0!important}

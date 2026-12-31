@@ -592,6 +592,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #haloSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
 #haloSvg path.halo,#planSvg .halo{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;stroke-width:4.5px;stroke-dasharray:none}
 #haloSvg .halo.hv,#planSvg .halo.hv{stroke:rgba(34,150,255,.38)}
+#haloSvg path.halo.hv{stroke-width:7.5px}
 #haloSvg .halo.sel,#planSvg .halo.sel{stroke:rgba(47,111,223,.45)}
 #planSvg .pw.sel .pl,#planSvg .pw.sel path.pl,body.bw #planSvg .pw.sel .pl,body.bw #planSvg .pw.sel path.pl{stroke:#1f5fe0!important}
 
@@ -4418,7 +4419,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (g.closest('.lhd') || g.classList.contains('pw') && g.classList.contains('sel') && !g.classList.contains('hv')) continue; /* tường đã chọn: nét chuyển xanh như Revit, không halo */ const lvl = g.classList.contains('hv') ? 'hv' : 'sel';
       for (const e of g.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse')) {
         if (e.matches(SK) || e.closest('.lhd,.sga') || e.classList.contains('halo')) continue; const cs = getComputedStyle(e); if (!cs.stroke || cs.stroke === 'none' || cs.strokeOpacity === '0') continue;
-        const hl = e.cloneNode(false); hl.setAttribute('class', 'halo ' + lvl); hl.removeAttribute('id'); hl.removeAttribute('style'); hl.style.cssText = 'fill:none;stroke-dasharray:none;stroke-width:' + Math.max(3, (parseFloat(cs.strokeWidth) || 1) * 3) + 'px'; e.after(hl);
+        const hl = e.cloneNode(false); hl.setAttribute('class', 'halo ' + lvl); hl.removeAttribute('id'); hl.removeAttribute('style'); hl.style.cssText = 'fill:none;stroke-dasharray:none;stroke-width:' + (lvl === 'hv' ? Math.max(5, (parseFloat(cs.strokeWidth) || 1) * 5) : Math.max(3, (parseFloat(cs.strokeWidth) || 1) * 3)) + 'px'; e.after(hl);
       }
     }
   }
