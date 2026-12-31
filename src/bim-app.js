@@ -80,7 +80,7 @@
     m.tabIndex = -1; m.focus();
   }
   function commit(fn) {
-    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn(); if (doc.locks && doc.locks.length) doc.enforceLocks();
+    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn(); if (doc.locks && doc.locks.length) doc.enforceLocks(); if (doc.dims.some((d) => d.lock)) doc.enforceDimLocks();
     if (pins) { const bad = doc.pinViolations(pins); if (bad.length) { restore(pre); S.undo.pop(); changed(); toast('The object is pinned and cannot be edited/deleted/moved. Unpin it first (Modify ▸ Unpin).', 'err'); return; } }
     changed(); guardOpenings(b0);
   }
@@ -691,6 +691,8 @@
     const sg = g.segs; sg.forEach((x, i) => { const a = sp2(x.a), b = sp2(x.b), lx = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let uu = [(b[0] - a[0]) / lx, (b[1] - a[1]) / lx]; if (uu[0] < -1e-6 || (Math.abs(uu[0]) <= 1e-6 && uu[1] > 0)) uu = [-uu[0], -uu[1]]; const nn = [-uu[1], uu[0]]; let ang = Math.atan2(uu[1], uu[0]) * 180 / Math.PI; const alt = lx < 30 * K ? (i % 2 ? 1 : -1) * 8 * K : 0, mx = (a[0] + b[0]) / 2 + nn[0] * -9 * K + uu[0] * alt, my = (a[1] + b[1]) / 2 + nn[1] * -9 * K + uu[1] * alt; h += '<text transform="translate(' + f(mx) + ' ' + f(my) + ') rotate(' + f(ang) + ')" text-anchor="middle">' + esc(doc.dimLabel(d, x.value, sg.length)) + '</text>'; });
     if (/sel/.test(cls || '') && d.id && P.length > 2) P.forEach((p, i) => { const ri = g.pts[i].ri; if (ri === undefined) return; const o = i === 0 ? -1 : 1, bx = p.q[0] + n[0] * 0 + u[0] * 0, by = p.q[1]; const ox = p.q[0] - (p.e[0] - p.q[0]) * 0, dxv = p.q[0] - p.e[0], dyv = p.q[1] - p.e[1], dl = Math.hypot(dxv, dyv) || 1, cx = p.q[0] + dxv / dl * 12 * K, cy = p.q[1] + dyv / dl * 12 * K; void o; void bx; void by; void ox;
       h += '<g class="dxdel" data-dx="' + ri + '" style="pointer-events:all;cursor:pointer"><title>Delete this reference from the dimension</title><circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + f(5.5 * K) + '" fill="#fff" stroke="#c0392b" stroke-width="1"/><path d="M' + f(cx - 2.6 * K) + ' ' + f(cy - 2.6 * K) + 'L' + f(cx + 2.6 * K) + ' ' + f(cy + 2.6 * K) + 'M' + f(cx + 2.6 * K) + ' ' + f(cy - 2.6 * K) + 'L' + f(cx - 2.6 * K) + ' ' + f(cy + 2.6 * K) + '" stroke="#c0392b" stroke-width="1.3" fill="none"/></g>'; });
+    if (/sel/.test(cls || '') && d.id && d.kind !== 'angular') { const lx = s2[0] + u[0] * 16 * K, ly = s2[1] + u[1] * 16 * K, c = d.lock ? '#c0392b' : '#2457d6', k2 = 4.5 * K;
+      h += '<g class="dxlock" data-dlock="' + d.id + '" style="pointer-events:all;cursor:pointer"><title>' + (d.lock ? 'Locked: click to unlock' : 'Click to lock this dimension') + '</title><rect x="' + f(lx - 6 * K) + '" y="' + f(ly - 6 * K) + '" width="' + f(12 * K) + '" height="' + f(12 * K) + '" fill="#fff" stroke="none"/><rect x="' + f(lx - k2) + '" y="' + f(ly - 0.5 * K) + '" width="' + f(2 * k2) + '" height="' + f(5 * K) + '" rx="' + f(K) + '" fill="' + (d.lock ? c : '#fff') + '" stroke="' + c + '" stroke-width="1.2"/><path d="M' + f(lx - 3 * K) + ' ' + f(ly - 0.5 * K) + 'v' + f(-2 * K) + 'a' + f(3 * K) + ' ' + f(3 * K) + ' 0 0 1 ' + f(6 * K) + ' 0' + (d.lock ? 'v' + f(2 * K) : '') + '" fill="none" stroke="' + c + '" stroke-width="1.2"/></g>'; }
     return h + '</g>';
   }
   /* ---------- bản vẽ 2D: mặt bằng vẽ bằng nét trắng theo View Range (nét đậm ở chỗ bị cắt), mặt đứng có ẩn nét khuất + đường mức ---------- */
@@ -1191,6 +1193,7 @@
     if (S.view === 'plan') { const cr = doc.crop(S.planLevel); if (cr.on && cr.annot && h) h = '<defs>' + clipEl('crpD', doc.annotRect(S.planLevel)) + '</defs><g clip-path="url(#crpD)">' + h + '</g>'; }
     if (h !== dimHtmlLast) { dimHtmlLast = h; el.innerHTML = h; }
   }
+  $('#dimSvg').addEventListener('pointerdown', (e) => { const x = e.target.closest('[data-dlock]'); if (!x || e.button !== 0) return; e.stopPropagation(); e.preventDefault(); const d = doc.dim(+x.dataset.dlock); if (!d) return; let ok = false; commit(() => { ok = doc.dimLockSet(d.id, !d.lock); }); if (!ok) toast('This dimension cannot be locked.', 'err'); else toast(d.lock ? 'Dimension locked: the first reference stays fixed, the others keep their distance.' : 'Dimension unlocked.', 'ok'); redraw(); renderProps(); }, true);
   /* Revit: bấm dấu × trên đường gióng của dim đang chọn để bỏ bớt một nhánh đo */
   $('#dimSvg').addEventListener('pointerdown', (e) => { const x = e.target.closest('[data-dx]'); if (!x || e.button !== 0) return; e.stopPropagation(); e.preventDefault(); const d = doc.dim(S.dsel); if (!d || d.refs.length <= 2) return; const ri = +x.dataset.dx; let ok = false; commit(() => { const keep = d.refs.slice(); keep.splice(ri, 1); const old = d.refs; d.refs = keep; if (!doc.dimGeom(d)) d.refs = old; else ok = true; }); if (!ok) toast('Cannot remove this reference.', 'err'); redraw(); renderProps(); }, true);
   /* Tab khi đang đặt dim: đổi ưu tiên tham chiếu giữa mặt tường và tim tường (như Revit) */

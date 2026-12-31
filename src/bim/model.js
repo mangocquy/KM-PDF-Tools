@@ -1396,6 +1396,25 @@
     /* đường cần dời của khóa l (null nếu phần tử đã bị xóa) */
     lockLines(l) { const c = this.alignCands(l.lv, l.z, l.pref), f = (x) => c.find((q) => this.lkKey(q) === this.lkKey(x)); const r = f(l.ref), t = f(l.tgt); return r && t ? { ref: r, tgt: t } : null; },
     /* áp lại mọi khóa: đường bị khóa quay về trùng đường tham chiếu (lặp vài lượt cho chuỗi khóa); khóa mà phần tử đã bị xóa thì bỏ */
+    /* Dim khóa (🔒): tham chiếu đầu tiên là gốc cố định; các tham chiếu còn lại giữ nguyên khoảng cách tới gốc — kéo/sửa chúng thì bị đưa về chỗ cũ; dời gốc thì cả nhóm đi theo */
+    dimLockSet(id, on) {
+      const d = this.dim(id); if (!d || d.kind === 'angular' || d.kind === 'radial' || d.kind === 'diameter') return false;
+      if (!on) { delete d.lock; return true; } const g = this.dimGeom(d); if (!g) return false; const s = {}; for (const p of g.pts) s[p.ri] = p.s; if (s[0] === undefined) return false;
+      const off = {}; for (const k of Object.keys(s)) off[k] = s[k] - s[0]; d.lock = { off }; return true;
+    },
+    enforceDimLocks() {
+      let moved = 0;
+      for (let pass = 0; pass < 3; pass++) { let any = false;
+        for (const d of this.dims) { if (!d.lock) continue; const g = this.dimGeom(d); if (!g) continue; const s = {}; for (const p of g.pts) s[p.ri] = p.s; if (s[0] === undefined) continue;
+          for (const k of Object.keys(d.lock.off)) { const ri = +k; if (ri === 0 || s[ri] === undefined) continue; const dev = s[0] + d.lock.off[k] - s[ri]; if (Math.abs(dev) < 0.05) continue;
+            const r = d.refs[ri], r0 = d.refs[0]; if (!r || (r.t === r0.t && r.id === r0.id)) continue; const v = [g.n[0] * dev, g.n[1] * dev]; let ok = false;
+            if (r.t === 'w') ok = this.shiftWall(r.id, v);
+            else if (r.t === 'g') { const gr = this.grid(r.id); if (gr) { gr.a = [gr.a[0] + v[0], gr.a[1] + v[1]]; gr.b = [gr.b[0] + v[0], gr.b[1] + v[1]]; if (gr.c) gr.c = [gr.c[0] + v[0], gr.c[1] + v[1]]; ok = true; } }
+            else if (r.t === 'o') { const o = this.opening(r.id), w = o && this.wall(o.wall); if (w) { const L = this.length(w) || 1, u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L]; ok = this.moveOpening(o.id, w.id, o.t + v[0] * u[0] + v[1] * u[1]); } }
+            if (ok) { any = true; moved++; } } }
+        if (!any) break; }
+      return moved;
+    },
     enforceLocks() {
       if (!this.locks || !this.locks.length) return 0; let moved = 0;
       for (let pass = 0; pass < 4; pass++) { let any = false;

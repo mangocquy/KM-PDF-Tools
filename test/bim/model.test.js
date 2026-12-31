@@ -655,3 +655,13 @@ test('dim cố định từ dim tạm tường chéo: kiểu linear theo trục,
   for (const a of T.axes) { const nd = d.addDim({ kind: 'linear', ax: a.axis === 'x' ? 0 : 1, refs: [{ t: 'w', id: w.id, e: a.eSel }, { t: 'pt', p: a.pt }], p: a.pt.slice() }); assert.ok(nd, a.axis); const G = d.dimGeom(nd); assert.ok(Math.abs(G.value - a.value) < 0.01, `${a.axis}: ${G.value} vs ${a.value}`); }
   const x = T.axes.find((a) => a.axis === 'x'), dm = d.dims[0]; d.setWallAxisGap(w.id, 'x', x.value - 1000, lv, z); assert.ok(Math.abs(d.dimGeom(dm).value - (x.value - 1000)) < 0.01, 'dim cố định đổi theo khi tường dời');
 });
+
+test('dim khóa: tham chiếu đầu là gốc; sửa tham chiếu khác bị đưa về, dời gốc thì cả nhóm đi theo', () => {
+  const d = new M.BimDoc(), g = d.groups[0].id; let w1, w2, dm;
+  w1 = d.addWall([0, 0], [6000, 0], g); w2 = d.addWall([0, 4000], [6000, 4000], g);
+  dm = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: w1.id, e: 4 }, { t: 'w', id: w2.id, e: 4 }], p: [3000, 2000] }); assert.ok(dm);
+  assert.equal(d.dimLockSet(dm.id, true), true);
+  d.shiftWall(w2.id, [0, 500]); d.enforceDimLocks(); assert.ok(Math.abs(w2.a[1] - 4000) < 0.1, 'follower trả về chỗ cũ: ' + w2.a[1]);
+  d.shiftWall(w1.id, [0, 300]); d.enforceDimLocks(); assert.ok(Math.abs(w2.a[1] - 4300) < 0.1, 'follower đi theo gốc: ' + w2.a[1]);
+  d.dimLockSet(dm.id, false); d.shiftWall(w2.id, [0, 500]); d.enforceDimLocks(); assert.ok(Math.abs(w2.a[1] - 4800) < 0.1, 'mở khóa thì tự do');
+});
