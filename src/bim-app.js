@@ -1048,7 +1048,7 @@
   function updateTemp() {
     const el = $('#tdim'); if (!el || S.tdEdit) return; let html = '';
     if (S.view === 'plan' && S.tool === 'select' && S.sel.length === 1 && !S.draft && !mv && !S.gdMv) {
-      const w = doc.wall(S.sel[0]), z = doc.vrZ(S.planLevel), T = w && !w.bulge && doc.planClass(w, S.planLevel, z) ? doc.tempDimsWall(w.id, S.planLevel, z) : null;
+      const w = doc.wall(S.sel[0]), z = doc.vrZ(S.planLevel), T = w && !w.bulge && doc.planClass(w, S.planLevel, z) ? doc.tempDimsWall(w.id, S.planLevel, z, mmPerPx([(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]) * 40) : null;
       if (T) {
         placeCamera(); const sp = (q) => proj3(q[0], q[1], 0), mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2], px = mmPerPx(mid), th = doc.group(w.grp).thickMm, e = doc.edges(w), ln = (a, b, c) => '<line x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" class="' + (c || '') + '"/>', lab = (p, v, k, extra) => '<button class="tdv" data-td="' + k + '" ' + (extra || '') + ' style="left:' + p[0].toFixed(0) + 'px;top:' + p[1].toFixed(0) + 'px">' + tdFmt(v) + '</button>';
         let svg = '', btn = ''; const off = (T.n[0] * (e.eL + px * 34)), offy = (T.n[1] * (e.eL + px * 34)); // đường kích thước chiều dài nằm phía mặt ngoài (+pháp tuyến)
