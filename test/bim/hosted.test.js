@@ -83,3 +83,17 @@ test('seam elip kín: cửa vắt qua seam → seam xoay thật, mọi vật gi�
   const cw1 = wc(c); assert.ok(Math.hypot(cw1[0] - cw0[0], cw1[1] - cw0[1]) < 2, 'wcut giữ vị trí thật');
   for (const x of d.openings) { const L = d.length(d.wall(x.wall)); assert.ok(x.t - x.w / 2 >= -0.6 && x.t + x.w / 2 <= L + 0.6); }
 });
+
+test('xóa tường/cửa/wcut: cascade dim và tag tham chiếu', () => {
+  const { d, w, c } = base(), o = d.openings[0];
+  const dm = d.addDim({ kind: 'aligned', refs: [{ t: 'o', id: o.id, e: 1 }, { t: 'o', id: d.openings[1].id, e: 1 }], p: [3000, 600] }); assert.ok(dm);
+  d.addNote('tag', { base: d.levels[0].id, target: 'o' + d.openings[1].id, p: [0, 0] }); d.addNote('tag', { base: d.levels[0].id, target: 'w' + w.id, p: [0, 0] });
+  d.removeOpening(o.id); assert.equal(d.dims.length, 0); assert.equal(d.notes.filter((n) => n.kind === 'tag').length, 2 - 0);
+  d.removeWalls([w.id]); assert.equal(d.notes.filter((n) => n.kind === 'tag').length, 0);
+});
+test('constrain.onExceed: shift đẩy vật vào trong, delete xóa, clamp chặn', () => {
+  const { d, w } = base(); d.openings[0].constrain = { onExceed: 'shift' }; d.openings[1].constrain = { onExceed: 'delete' };
+  d.removeWallCut(d.wcuts[0].id); const cl = d.clampEndpoint(w.id, 'b', [300, 0]); assert.ok(cl.clamped && Math.abs(cl.p[0] - 900) < 1e-6, 'shift: chặn ở độ rộng cửa; delete: không chặn');
+  assert.ok(d.moveEndpoint(w.id, 'b', [1500, 0])); const n = d.enforceHosted(w.id);
+  assert.equal(n, 1); assert.equal(d.openings.length, 1); const o = d.openings[0]; assert.ok(o.t >= 450 - 0.5 && o.t <= 1500 - 450 + 0.5);
+});

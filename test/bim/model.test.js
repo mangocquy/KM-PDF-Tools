@@ -84,8 +84,8 @@ test('kích thước: thẳng hàng giữa hai mặt tường, tuyến tính gi�
   const x = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 0 }, { t: 'w', id: b.id, e: 2 }], p: [1000, 1500] }); near(d.dimGeom(x).value, 2780, 1e-6);
   const y = d.addDim({ kind: 'linear', refs: [{ t: 'w', id: a.id, e: 1 }, { t: 'w', id: a.id, e: 3 }], p: [0, -500] }); near(d.dimGeom(y).value, 4000, 1e-6);
   a.b = [5000, 0]; near(d.dimGeom(y).value, 5000, 1e-6); // dời đầu tường thì số đo cập nhật theo
-  d.removeWalls([b.id]); assert.equal(d.dimGeom(x), null);
-  assert.equal(M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))).dims.length, 2);
+  d.removeWalls([b.id]); assert.equal(d.dimGeom(x), null); assert.equal(d.dim(x.id), null); /* xóa cascade: dim tham chiếu tường đã xóa bị xóa theo */
+  assert.equal(M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))).dims.length, 1);
   assert.equal(d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 0 }, { t: 'w', id: a.id, e: 0 }], p: [0, 0] }), null);
 });
 

@@ -2232,7 +2232,7 @@
         if (!okA) { w.a = H.last.a.slice(); w.b = H.last.b.slice(); w.bulge = H.last.bulge; put(H.last.dL); toast('Wall cannot be shorter than the door/window/opening on it.', 'err'); rebuild(); renderProps(); redraw(); return; } H.last = { a: w.a.slice(), b: w.b.slice(), bulge: w.bulge, dL }; } /* tường cong: cửa bám theo chiều dài cung, chặn khi chạm cửa */ /* cửa/cửa sổ giữ nguyên vị trí thật khi kéo đầu a */ S.snap = sn; rebuild(); renderProps(); redraw();
       const lb = $('#dimLbl'), c = proj3(sn.p[0], sn.p[1], gd.isG ? 0 : doc.wallZ(gd.list[0][0]).z0); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = fmtM(MD.dist(other, sn.p)); $('#stPos').textContent = 'X: ' + f2(sn.p[0] / 1000) + '  Y: ' + f2(sn.p[1] / 1000);
     });
-    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; S.axG = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(g.b0); } };
+    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; S.axG = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); (() => { if (!g.isG) { const n = doc.enforceHosted(g.id); if (n) toast('Deleted ' + n + ' door/window/opening that no longer fit.'); } })(), guardOpenings(g.b0); } };
     el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done);
   }
   /* ---------- kéo mũi tên lên/xuống để đổi cao độ đỉnh (▲) hoặc chân (▼) của tường ---------- */
@@ -4103,7 +4103,7 @@
     if (['sx', 'sy', 'ex', 'ey'].includes(k)) {
       const w = doc.wall(ids[0]), v = parseFloat(String(t.value).replace(',', '.')); if (!Number.isFinite(v)) return renderProps();
       const end = k[0] === 's' ? 'a' : 'b'; let p = w[end].slice(); p[k[1] === 'x' ? 0 : 1] = v;
-      let ok = true; const b0 = badIdSet(); { const cl = doc.clampEndpoint(w.id, end, p); if (cl.clamped) { p = cl.p; toast('Wall cannot be shorter than the door/window/opening on it.', 'err'); } } pushUndo(); ok = doc.moveEndpoint(w.id, end, p); if (!ok) { S.undo.pop(); toast('Wall is too short (under 1 mm).', 'err'); return renderProps(); } changed(); guardOpenings(b0); return;
+      let ok = true; const b0 = badIdSet(); { const cl = doc.clampEndpoint(w.id, end, p); if (cl.clamped) { p = cl.p; toast('Wall cannot be shorter than the door/window/opening on it.', 'err'); } } pushUndo(); ok = doc.moveEndpoint(w.id, end, p); if (!ok) { S.undo.pop(); toast('Wall is too short (under 1 mm).', 'err'); return renderProps(); } changed(); doc.enforceHosted(w.id), guardOpenings(b0); return;
     }
     let v;
     if (t.type === 'checkbox') v = t.checked; else if (t.type === 'number') { v = parseFloat(String(t.value).replace(',', '.')); if (!Number.isFinite(v) || (k === 'h' && !(v > 0))) return renderProps(); } else v = t.value;

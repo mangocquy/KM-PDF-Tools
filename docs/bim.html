@@ -1059,7 +1059,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const g = this.group(grp) || this.groups[0], w = Object.assign({ id: this.nextId++, a: [a[0], a[1]], b: [b[0], b[1]], grp: g.id }, WALL_DEF(), { base: this.levels[0].id }); this.walls.push(w); return w;
     }
     wall(id) { return this.walls.find((w) => w.id === id) || null; }
-    removeWalls(ids) { const s = new Set(ids); const n = this.walls.length; this.walls = this.walls.filter((w) => !s.has(w.id)); this.openings = this.openings.filter((o) => !s.has(o.wall)); this.wcuts = (this.wcuts || []).filter((c) => !s.has(c.wall)); return n - this.walls.length; }
+    removeWalls(ids) { const s = new Set(ids); const n = this.walls.length; this._dropHostedRefs(s, new Set(this.openings.filter((o) => s.has(o.wall)).map((o) => o.id)), new Set((this.wcuts || []).filter((c) => s.has(c.wall)).map((c) => c.id))); this.walls = this.walls.filter((w) => !s.has(w.id)); this.openings = this.openings.filter((o) => !s.has(o.wall)); this.wcuts = (this.wcuts || []).filter((c) => !s.has(c.wall)); return n - this.walls.length; }
     /* sửa thông số thể hiện của các tường (patch: base, baseOff, top, topOff, h, loc, room, struct, comments, mark, phase, phaseDem) */
     setWallProps(ids, patch) {
       const set = new Set(ids), P = {}; const num = (v) => (Number.isFinite(+v) ? +v : 0);
@@ -1516,7 +1516,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     /* lỗ mở tường không được lấn vào vùng nối góc (phần tường vuông góc chiếm chỗ): giới hạn [lo, hi] theo t */
     cutLimits(w) { const L = this.length(w); let lo = 0, hi = L; for (const z of this.openZones(w.id)) { if (z[0] <= 1 && z[1] > lo) lo = z[1]; if (z[1] >= L - 1 && z[0] < hi) hi = z[0]; } return hi - lo > 20 ? [lo, hi] : [0, L]; },
     cutPts(c) { const w = this.wall(c.wall); if (!w) return c.pts; const [lo, hi] = this.cutLimits(w); return c.pts.map((p) => [Math.max(lo, Math.min(hi, p[0])), p[1]]); },
-    removeWallCut(id) { const n = (this.wcuts || []).length; this.wcuts = (this.wcuts || []).filter((c) => c.id !== id); return n !== this.wcuts.length; },
+    removeWallCut(id) { const n = (this.wcuts || []).length; this._dropHostedRefs(new Set(), new Set(), new Set([id])); this.wcuts = (this.wcuts || []).filter((c) => c.id !== id); return n !== this.wcuts.length; },
     /* trừ các lỗ vẽ tự do khỏi các mảnh tường: cắt theo dải t, mỗi dải còn phần dưới + phần trên (đáy/đỉnh xiên tuyến tính) */
     _cutWallCuts(w, pieces) {
       const cuts = (this.wcuts || []).filter((c) => c.wall === w.id); if (!cuts.length) return pieces; const L = this.length(w); if (L < 1) return pieces; if (w.bulge) return this._cutArcCuts(w, pieces, cuts);
@@ -1622,7 +1622,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (p.color) n.color = String(p.color); if (!applyExtra(n, p, ['comments', 'fire', 'frame', 'phase', 'phaseDem', 'glaze'])) return false;
       if (!this._openFits(n, n.t, id)) return false; Object.assign(o, n); return true;
     },
-    removeOpening(id) { const n = this.openings.length; this.openings = this.openings.filter((o) => o.id !== id); return n !== this.openings.length; },
+    removeOpening(id) { const n = this.openings.length; this._dropHostedRefs(new Set(), new Set([id]), new Set()); this.openings = this.openings.filter((o) => o.id !== id); return n !== this.openings.length; },
     /* các khối thật của tường sau khi khoét cửa: tường nguyên khối nếu không có cửa */
     /* ----- Edit Profile: hình dạng tường trong mặt đứng. w.prof = {top:[[f,z]..], bot:[[f,z]..]}; f = vị trí dọc tường 0..1, z = cao độ (mm) tính từ chân tường ----- */
     /* độ cao MẶT DƯỚI mái so với mặt dưới mép mái (mm) tại (x,y): rise − dày×(√(1+t²)−1); chưa trừ ngoài chu vi → 0 */
@@ -2436,7 +2436,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     /* chặn đầu tường tại mép gần nhất của cửa/lỗ mở: tường không được ngắn hơn thân cửa (chỉ tường thẳng) */
     clampEndpoint(id, end, p) {
       const w = this.wall(id); if (!w || w.bulge || w.sme) return { p, clamped: false }; const L = this.length(w); if (L < 1) return { p, clamped: false };
-      const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], xs = []; for (const o of this.openingsOf(id)) xs.push([o.t - o.w / 2, o.t + o.w / 2]); for (const c of this.wcuts || []) if (c.wall === id) { const x = c.pts.map((q) => q[0]); xs.push([Math.min(...x), Math.max(...x)]); } if (!xs.length) return { p, clamped: false };
+      const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], xs = []; let minLen = 0; for (const o of this.openingsOf(id)) { const m = (o.constrain && o.constrain.onExceed) || 'clamp'; if (m === 'clamp') xs.push([o.t - o.w / 2, o.t + o.w / 2]); else if (m === 'shift') minLen = Math.max(minLen, o.w); } for (const c of this.wcuts || []) if (c.wall === id) { const x = c.pts.map((q) => q[0]); xs.push([Math.min(...x), Math.max(...x)]); } if (!xs.length) xs.push(end === 'b' ? [0, minLen] : [L - minLen, L]); else if (minLen) xs.push(end === 'b' ? [0, minLen] : [L - minLen, L]);
       const s = (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1];
       if (end === 'b') { const mx = Math.max(...xs.map((x) => x[1])); if (s < mx) return { p: [p[0] + u[0] * (mx - s), p[1] + u[1] * (mx - s)], clamped: true }; }
       else { const mn = Math.min(...xs.map((x) => x[0])); if (s > mn) return { p: [p[0] - u[0] * (s - mn), p[1] - u[1] * (s - mn)], clamped: true }; }
@@ -2444,6 +2444,18 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     },
     /* Host–Hosted: vị trí/góc thế giới của vật gắn tường suy diễn từ tường chủ (không lưu x,y tĩnh) */
     hostedTransform(item) { const w = this.wall(item.wall !== undefined ? item.wall : item.hostWallId); return w ? HOST.getHostedWorldTransform(w, item, this) : null; },
+    /* xóa cascade dim và tag tham chiếu tới tường / cửa / wcut vừa bị xóa */
+    _dropHostedRefs(wset, oset, cset) {
+      const bad = (r) => (r.t === 'w' && wset.has(r.id)) || (r.t === 'o' && oset.has(r.id)) || (r.t === 'h' && cset.has(r.id)); const tg = (k) => (k[0] === 'w' && wset.has(+k.slice(1))) || (k[0] === 'o' && oset.has(+k.slice(1))) || (k[0] === 'h' && cset.has(+k.slice(1)));
+      if (this.dims) this.dims = this.dims.filter((d) => !(d.refs || []).some(bad)); if (this.notes) this.notes = this.notes.filter((n) => !(n.kind === 'tag' && typeof n.target === 'string' && tg(n.target)));
+    },
+    /* sau khi tường đổi dài: áp constrain.onExceed của từng vật — 'shift' đẩy t vào [w/2, L-w/2] nếu đủ chỗ; 'delete' xóa vật lòi ra ngoài; 'clamp' (mặc định) không đổi. Trả về số vật đã xóa */
+    enforceHosted(id) {
+      const w = this.wall(id); if (!w) return 0; const L = this.length(w); let del = 0;
+      for (const o of this.openingsOf(id)) { const m = (o.constrain && o.constrain.onExceed) || 'clamp', mg = (o.constrain && o.constrain.minEndMargin) || 0, lo = o.w / 2 + mg, hi = L - o.w / 2 - mg; if (o.t >= lo - 0.5 && o.t <= hi + 0.5) continue;
+        if (m === 'shift' && hi >= lo) o.t = Math.max(lo, Math.min(hi, o.t)); else if (m === 'delete') { this.removeOpening(o.id); del++; } }
+      return del;
+    },
     flipWall(id) {
       const w = this.wall(id); if (!w) return false; const L = this.length(w); [w.a, w.b] = [w.b, w.a]; if (w.bulge) w.bulge = -w.bulge; const ja = w.jA, jb = w.jB; delete w.jA; delete w.jB; if (jb) w.jA = jb; if (ja) w.jB = ja;
       for (const o of this.openingsOf(id)) { o.t = L - o.t; o.hand = -(o.hand || 1); o.swing = -(o.swing || 1); } for (const c of this.wcuts || []) if (c.wall === id) for (const pt of c.pts) pt[0] = L - pt[0]; return true;
@@ -6054,7 +6066,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         if (!okA) { w.a = H.last.a.slice(); w.b = H.last.b.slice(); w.bulge = H.last.bulge; put(H.last.dL); toast('Wall cannot be shorter than the door/window/opening on it.', 'err'); rebuild(); renderProps(); redraw(); return; } H.last = { a: w.a.slice(), b: w.b.slice(), bulge: w.bulge, dL }; } /* tường cong: cửa bám theo chiều dài cung, chặn khi chạm cửa */ /* cửa/cửa sổ giữ nguyên vị trí thật khi kéo đầu a */ S.snap = sn; rebuild(); renderProps(); redraw();
       const lb = $('#dimLbl'), c = proj3(sn.p[0], sn.p[1], gd.isG ? 0 : doc.wallZ(gd.list[0][0]).z0); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = fmtM(MD.dist(other, sn.p)); $('#stPos').textContent = 'X: ' + f2(sn.p[0] / 1000) + '  Y: ' + f2(sn.p[1] / 1000);
     });
-    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; S.axG = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(g.b0); } };
+    const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; S.axG = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); (() => { if (!g.isG) { const n = doc.enforceHosted(g.id); if (n) toast('Deleted ' + n + ' door/window/opening that no longer fit.'); } })(), guardOpenings(g.b0); } };
     el.addEventListener('pointerup', done); el.addEventListener('pointercancel', done);
   }
   /* ---------- kéo mũi tên lên/xuống để đổi cao độ đỉnh (▲) hoặc chân (▼) của tường ---------- */
@@ -7925,7 +7937,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (['sx', 'sy', 'ex', 'ey'].includes(k)) {
       const w = doc.wall(ids[0]), v = parseFloat(String(t.value).replace(',', '.')); if (!Number.isFinite(v)) return renderProps();
       const end = k[0] === 's' ? 'a' : 'b'; let p = w[end].slice(); p[k[1] === 'x' ? 0 : 1] = v;
-      let ok = true; const b0 = badIdSet(); { const cl = doc.clampEndpoint(w.id, end, p); if (cl.clamped) { p = cl.p; toast('Wall cannot be shorter than the door/window/opening on it.', 'err'); } } pushUndo(); ok = doc.moveEndpoint(w.id, end, p); if (!ok) { S.undo.pop(); toast('Wall is too short (under 1 mm).', 'err'); return renderProps(); } changed(); guardOpenings(b0); return;
+      let ok = true; const b0 = badIdSet(); { const cl = doc.clampEndpoint(w.id, end, p); if (cl.clamped) { p = cl.p; toast('Wall cannot be shorter than the door/window/opening on it.', 'err'); } } pushUndo(); ok = doc.moveEndpoint(w.id, end, p); if (!ok) { S.undo.pop(); toast('Wall is too short (under 1 mm).', 'err'); return renderProps(); } changed(); doc.enforceHosted(w.id), guardOpenings(b0); return;
     }
     let v;
     if (t.type === 'checkbox') v = t.checked; else if (t.type === 'number') { v = parseFloat(String(t.value).replace(',', '.')); if (!Number.isFinite(v) || (k === 'h' && !(v > 0))) return renderProps(); } else v = t.value;
