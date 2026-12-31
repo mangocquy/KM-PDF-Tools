@@ -702,3 +702,10 @@ test('thể tích tường trừ đúng cửa, cửa sổ và lỗ mở đa giá
   const c = d.addWallCut(w.id, [[3500, 500], [4500, 500], [4500, 1500], [3500, 1500]]); assert.ok(c); near(d.wallNet(w).area, 5000 * H - 900 * 2100 - 1500 * 1200 - 1000 * 1000, 'lỗ mở đa giác');
   near(d.stats([w.id]).volM3 * 1e9, d.wallNet(w).vol, 'stats khớp');
 });
+
+test('dim đi theo khi mọi tham chiếu cùng dời', () => {
+  const d = new M.BimDoc(), g = d.groups[0].id, a = d.addWall([0, 0], [5000, 0], g), b = d.addWall([0, 4000], [5000, 4000], g);
+  const dm = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 4 }, { t: 'w', id: b.id, e: 4 }], p: [2500, 2000] }), sg = d.dimSigs();
+  d.shiftWall(a.id, [700, 300]); d.shiftWall(b.id, [700, 300]); d.followDims(sg); assert.deepEqual(dm.p.map(Math.round), [3200, 2300]);
+  const sg2 = d.dimSigs(); d.shiftWall(a.id, [0, 500]); d.followDims(sg2); assert.deepEqual(dm.p.map(Math.round), [3200, 2300], 'chỉ một tham chiếu dời thì dim đứng yên');
+});

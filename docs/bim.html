@@ -1590,6 +1590,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     wallJoinType(id, end) { const w = this.wall(id); return (w && w[end === 'a' ? 'jA' : 'jB']) || 'mitre'; }
     isJoined(w, end) { return !!this._join(w, end); }
     /* ---- kích thước (annotate): tham chiếu là cạnh tường (0 mặt trái, 1 đầu b, 2 mặt phải, 3 đầu a) hoặc lưới trục; số đo tự cập nhật khi tường dời ---- */
+    /* dim đi theo vật thể: chụp vị trí các tham chiếu trước khi dời, sau khi dời nếu MỌI tham chiếu cùng tịnh tiến một vectơ thì đường dim (d.p) dời theo */
+    dimSigs() { const m = new Map(); for (const d of this.dims || []) { if (!d.refs) continue; const ls = d.refs.map((r) => this.refLine(r)); if (ls.every(Boolean)) m.set(d.id, { ls, p: d.p ? d.p.slice() : null }); } return m; }
+    followDims(sigs) {
+      let n = 0; if (!sigs) return 0;
+      for (const d of this.dims || []) { const sg = sigs.get(d.id); if (!sg || !d.p || !sg.p) continue; d.p = sg.p.slice(); let v = null, ok = true, any = false;
+        d.refs.forEach((r, i) => { if (!ok || r.t === 'pt') return; const q = this.refLine(r), o = sg.ls[i]; if (!q) { ok = false; return; } const va = [q.a[0] - o.a[0], q.a[1] - o.a[1]], vb = [q.b[0] - o.b[0], q.b[1] - o.b[1]]; if (Math.hypot(va[0] - vb[0], va[1] - vb[1]) > 0.5) { ok = false; return; } if (v && Math.hypot(va[0] - v[0], va[1] - v[1]) > 0.5) { ok = false; return; } v = va; any = true; });
+        if (!ok || !any || !v || Math.hypot(v[0], v[1]) < 0.01) continue; d.p = [sg.p[0] + v[0], sg.p[1] + v[1]]; for (const r of d.refs) if (r.t === 'pt') r.p = [r.p[0] + v[0], r.p[1] + v[1]]; n++; }
+      return n;
+    }
     refLine(r) {
       if (!r) return null;
       if (r.t === 'g') { const g = this.grid(r.id); return g ? { a: g.a, b: g.b } : null; }
@@ -6185,7 +6194,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (!copy) pushUndo();
     const arc0 = new Map(); for (const [o] of ends) if (o.bulge) arc0.set(o, { a: o.a.slice(), b: o.b.slice(), bulge: o.bulge });
     const hosts = new Map(); if (!copy) for (const [o, e] of ends) if (!selW.has(o.id) && !o.bulge && !o.sme && !hosts.has(o)) { const L0 = MD.dist(o.a, o.b); if (L0 < 1) continue; hosts.set(o, { a: o.a.slice(), u: [(o.b[0] - o.a[0]) / L0, (o.b[1] - o.a[1]) / L0], items: doc.openings.filter((q) => q.wall === o.id).map((q) => [q, q.t]), cuts: (doc.wcuts || []).filter((c) => c.wall === o.id).map((c) => [c, c.pts.map((q) => q.slice())]) }); }
-    mv = { hosts, b0: badIdSet(), arc0, mode, copy, base, ends, gends, orig: ends.concat(gends).map(([o, e]) => o[e].slice()), pts, targets, n, c0, cands, delta: [0, 0], moved: false, selW: S.sel.slice(), selG: S.gsel };
+    mv = { sigs: doc.dimSigs(), dp0: new Map((doc.dims || []).map((x) => [x.id, [x.p && x.p.slice(), x.refs.map((r) => r.t === 'pt' ? r.p.slice() : null)]])), hosts, b0: badIdSet(), arc0, mode, copy, base, ends, gends, orig: ends.concat(gends).map(([o, e]) => o[e].slice()), pts, targets, n, c0, cands, delta: [0, 0], moved: false, selW: S.sel.slice(), selG: S.gsel };
     return mv;
   }
   function moveConstrain(d, e, raw) {
@@ -6213,6 +6222,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     } else list.forEach(([o, e], i) => { o[e] = [m.orig[i][0] + d[0], m.orig[i][1] + d[1]]; });
     for (const [o, h] of m.hosts) { const dd = (o.a[0] - h.a[0]) * h.u[0] + (o.a[1] - h.a[1]) * h.u[1]; for (const [q, t0] of h.items) q.t = t0 - dd; for (const [c, p0] of h.cuts) c.pts = p0.map((q) => [q[0] - dd, q[1]]); } /* tường nối bị kéo đầu a: cửa / lỗ mở giữ nguyên vị trí thực */
     if (m.ends.some(([o]) => MD.dist(o.a, o.b) < 1)) { list.forEach(([o, e], i) => { o[e] = old[i]; }); [...m.arc0.keys()].forEach((o, i) => { o.bulge = oldB[i]; }); return false; } // không cho tường co dưới 1 mm
+    for (const x of doc.dims || []) { const o = m.dp0.get(x.id); if (o) { x.p = o[0]; x.refs.forEach((r, i) => { if (o[1][i]) r.p = o[1][i].slice(); }); } } doc.followDims(m.sigs);
     rebuild(); renderProps(); redraw(); return true;
   }
   function previewCopy(d, srcWalls, srcGrids) { ghostSegs(srcWalls.map((w) => [[w.a[0] + d[0], w.a[1] + d[1]], [w.b[0] + d[0], w.b[1] + d[1]], w.grp]), srcGrids.map((g) => doc.gridPoints(g).map((q) => [q[0] + d[0], q[1] + d[1]]))); }
@@ -6268,7 +6278,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function moveElemUI(key, d, copy) {
     const run = elemMoveRun(key, d, copy);
     const snap = snapshot(), ok = run(); restore(snap); if (!ok) { toast('Cannot do this (the door must be on a wall with enough room).', 'err'); S.emv = null; redraw(); return; }
-    commit(run); S.esel = null; S.emv = null; renderAll();
+    const sg = copy ? null : doc.dimSigs(); commit(() => { const r = run(); if (sg) doc.followDims(sg); return r; }); S.esel = null; S.emv = null; renderAll();
   }
   /* ---------- Clipboard đa đối tượng (kiểu Revit): Copy / Cut + Paste, Aligned to Selected Levels / Same Place / Picked Level ---------- */
   const lvSorted = () => doc.levels.slice().sort((a, b) => a.elev - b.elev);
@@ -6838,13 +6848,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     sd = null; if (e.button !== 0 || e.shiftKey || e.ctrlKey || e.metaKey || S.tool !== 'select' || (S.view !== 'plan' && S.view !== '3d')) return;
     const r = sdKey(e); if (!r) return; let n = [0, 0, 1];
     if (r.key[0] === 'g') { const sh = doc.shaft(+r.key.slice(1)), host = sh && sh.floor ? doc.floor(sh.floor) : null, eff = host ? doc.holeObjs(host).find((o) => o.id === sh.id) : null; if (eff && eff.fn) n = eff.fn; }
-    sd = { key: r.key, keys: esMulti() || [r.key], snap0: snapshot(), n, pt: r.pt || null, x0: e.clientX, y0: e.clientY, moved: false, p0: null, d: [0, 0] };
+    sd = { sigs: doc.dimSigs(), key: r.key, keys: esMulti() || [r.key], snap0: snapshot(), n, pt: r.pt || null, x0: e.clientX, y0: e.clientY, moved: false, p0: null, d: [0, 0] };
     if (S.view === '3d' && !sd.pt) sd = null;
   }, true);
   canvas.addEventListener('pointermove', (e) => {
     if (!sd) return; if (!sd.moved) { if (Math.hypot(e.clientX - sd.x0, e.clientY - sd.y0) < 5) return; sd.moved = true; sd.p0 = sdPoint(e); selBox = null; sbEl.hidden = true; }
     e.stopImmediatePropagation(); const q = sdPoint(e); if (!q || !sd.p0) return; const d = [q[0] - sd.p0[0], q[1] - sd.p0[1]]; sd.d = d;
-    restore(sd.snap0); let ok = true; for (const k of sd.keys) ok = elemMoveRun(k, d, false)() && ok; sd.ok = ok; rebuild(); renderAll(); redraw();
+    restore(sd.snap0); let ok = true; for (const k of sd.keys) ok = elemMoveRun(k, d, false)() && ok; doc.followDims(sd.sigs); sd.ok = ok; rebuild(); renderAll(); redraw();
     const lb = $('#dimLbl'); if (lb) { const r = canvas.getBoundingClientRect(); lb.hidden = false; lb.style.left = (e.clientX - r.left + 14) + 'px'; lb.style.top = (e.clientY - r.top - 10) + 'px'; lb.textContent = fmtM(Math.hypot(d[0], d[1])); }
   }, true);
   const sdEnd = (e) => {
@@ -9818,7 +9828,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   dkReg('mline', { cls: 'mln', radius: true, add: (a, b) => doc.addMLine(a, b, mlProps()), find: (id) => doc.mline(id), list: () => doc.mlines.filter(ph) });
   dkReg('sep', { cls: 'sepl', radius: true, add: (a, b) => doc.addSep(a, b, S.planLevel), find: (id) => doc.seps.find((x) => x.id === id), list: () => doc.seps.filter(ph) });
   dkReg('ref', { cls: 'refl', shapes: ['line', 'pick'], chain: false, add: (a, b) => doc.addRef(a, b) });
-  window.__bimCtx = { pickAt, toScreen: (p) => { placeCamera(); return toScreen(p); }, proj3: (x, y, z) => { placeCamera(); return proj3(x, y, z); }, gdoDbg: () => ({ gs: { sa: renderer.shadowMap.autoUpdate, frozen: navMove, v: groundSh.visible, p: groundSh.position.toArray(), sc: groundSh.scale.toArray(), op: groundSh.material.opacity, sm: renderer.shadowMap.enabled, sunc: sun.castShadow, sunI: sun.intensity, sunP: sun.position.toArray() }, d: gdoLast && { fog: gdoLast.fog, sil: gdoLast.silPx, sk: gdoLast.sketch }, fog: scene.fog && { n: scene.fog.near, f: scene.fog.far }, dist: V.dist, R: sceneR, ortho: !!cam.isOrthographicCamera, camd: cam.position.distanceTo(new T.Vector3(V.tx, V.ty, V.tz)) }), doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
+  window.__bimCtx = { wallsGroup, pickAt, toScreen: (p) => { placeCamera(); return toScreen(p); }, proj3: (x, y, z) => { placeCamera(); return proj3(x, y, z); }, gdoDbg: () => ({ gs: { sa: renderer.shadowMap.autoUpdate, frozen: navMove, v: groundSh.visible, p: groundSh.position.toArray(), sc: groundSh.scale.toArray(), op: groundSh.material.opacity, sm: renderer.shadowMap.enabled, sunc: sun.castShadow, sunI: sun.intensity, sunP: sun.position.toArray() }, d: gdoLast && { fog: gdoLast.fog, sil: gdoLast.silPx, sk: gdoLast.sketch }, fog: scene.fog && { n: scene.fog.near, f: scene.fog.far }, dist: V.dist, R: sceneR, ortho: !!cam.isOrthographicCamera, camd: cam.position.distanceTo(new T.Vector3(V.tx, V.ty, V.tz)) }), doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
   window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam, V };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();

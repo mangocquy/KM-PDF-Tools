@@ -228,6 +228,15 @@
     wallJoinType(id, end) { const w = this.wall(id); return (w && w[end === 'a' ? 'jA' : 'jB']) || 'mitre'; }
     isJoined(w, end) { return !!this._join(w, end); }
     /* ---- kích thước (annotate): tham chiếu là cạnh tường (0 mặt trái, 1 đầu b, 2 mặt phải, 3 đầu a) hoặc lưới trục; số đo tự cập nhật khi tường dời ---- */
+    /* dim đi theo vật thể: chụp vị trí các tham chiếu trước khi dời, sau khi dời nếu MỌI tham chiếu cùng tịnh tiến một vectơ thì đường dim (d.p) dời theo */
+    dimSigs() { const m = new Map(); for (const d of this.dims || []) { if (!d.refs) continue; const ls = d.refs.map((r) => this.refLine(r)); if (ls.every(Boolean)) m.set(d.id, { ls, p: d.p ? d.p.slice() : null }); } return m; }
+    followDims(sigs) {
+      let n = 0; if (!sigs) return 0;
+      for (const d of this.dims || []) { const sg = sigs.get(d.id); if (!sg || !d.p || !sg.p) continue; d.p = sg.p.slice(); let v = null, ok = true, any = false;
+        d.refs.forEach((r, i) => { if (!ok || r.t === 'pt') return; const q = this.refLine(r), o = sg.ls[i]; if (!q) { ok = false; return; } const va = [q.a[0] - o.a[0], q.a[1] - o.a[1]], vb = [q.b[0] - o.b[0], q.b[1] - o.b[1]]; if (Math.hypot(va[0] - vb[0], va[1] - vb[1]) > 0.5) { ok = false; return; } if (v && Math.hypot(va[0] - v[0], va[1] - v[1]) > 0.5) { ok = false; return; } v = va; any = true; });
+        if (!ok || !any || !v || Math.hypot(v[0], v[1]) < 0.01) continue; d.p = [sg.p[0] + v[0], sg.p[1] + v[1]]; for (const r of d.refs) if (r.t === 'pt') r.p = [r.p[0] + v[0], r.p[1] + v[1]]; n++; }
+      return n;
+    }
     refLine(r) {
       if (!r) return null;
       if (r.t === 'g') { const g = this.grid(r.id); return g ? { a: g.a, b: g.b } : null; }
