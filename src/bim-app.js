@@ -186,12 +186,21 @@
     canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
   /* Khi đang zoom / xoay / pan: tạm dừng vẽ lại bản đồ bóng (bước nặng nhất của đổ bóng, vẽ cả cảnh thêm 1–6 lần mỗi khung hình) — dùng lại bản đồ bóng của khung hình trước; dừng thao tác ~0,2 s thì bật lại và vẽ bóng mới đầy đủ */
-  let shLastMk = '', shFrozen = false, shReady = false, shTimer = 0;
-  function shRestore() { shTimer = 0; if (shFrozen && renderer) { shFrozen = false; renderer.shadowMap.autoUpdate = true; renderer.shadowMap.needsUpdate = true; } dirty = true; }
+  /* Đang zoom / pan / xoay: tạm tắt nét dày + nét phác + viền silhouette + halo, bóng đổ (cast) và Ambient Shadows để máy nhẹ; ~0,2 s sau khi dừng thì bật lại */
+  let shLastMk = '', navMove = false, shReady = false, shTimer = 0;
+  function navApply(on) {
+    if (!renderer) return;
+    wallsGroup.traverse((o) => { if (o.userData && o.userData.sil) o.visible = !on; else if (on && o.userData && o.userData.clone) o.visible = false; });
+    if (haloEl) haloEl.style.display = on ? 'none' : '';
+    const d = gdoLast;
+    if (on) { renderer.shadowMap.enabled = false; groundSh.visible = false; }
+    else { renderer.shadowMap.enabled = !!(d && d.castShadows); renderer.shadowMap.needsUpdate = true; groundSh.visible = !!(d && (d.castShadows || d.ambientShadows)); }
+  }
+  function shRestore() { shTimer = 0; if (navMove) { navMove = false; navApply(false); } dirty = true; }
   function shadowPause() {
     if (!renderer) return; const mk = V.tx + ',' + V.ty + ',' + V.tz + ',' + V.yaw + ',' + V.pitch + ',' + V.dist + ',' + V.half;
-    if (mk !== shLastMk) { shLastMk = mk; if (!shFrozen && shReady && renderer.shadowMap.enabled) { shFrozen = true; renderer.shadowMap.autoUpdate = false; } if (shFrozen) { if (shTimer) clearTimeout(shTimer); shTimer = setTimeout(shRestore, 220); } }
-    else if (!shFrozen && renderer.shadowMap.enabled) shReady = true;
+    if (mk !== shLastMk) { shLastMk = mk; if (!navMove && shReady && S.view === '3d') { navMove = true; navApply(true); } if (navMove) { if (shTimer) clearTimeout(shTimer); shTimer = setTimeout(shRestore, 220); } }
+    else if (!navMove) shReady = true;
   }
   function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; gdoMemo = null; shadowPause(); smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); else if (gdoLast && gdoLast.sunRelActive) placeSun(); silUniforms(); applyCropClip(); thickEdges3d(); updateHalo(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
     if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
@@ -412,6 +421,7 @@
   let haloLast = '';
   /* 3D: nút Line Weights bật (S.thin = false) → nét cạnh dày ~2 px (vẽ thêm 2 bản dịch ≤1 px theo màn hình; Thin Lines → 1 px như cũ) */
   function thickEdges3d() {
+    if (navMove) return;
     const d = gdoD(), thick = S.view === '3d' && !S.thin, sk = d.sketch.on, on = thick || sk, [, h] = size(); if (!on && !wallsGroup.userData.thk) { applyFog(d); return; } wallsGroup.userData.thk = on;
     const wpp = 2 * V.dist * Math.tan((persp.fov * Math.PI / 180) / 2) / Math.max(1, h), b = camBasis(), amt = d.sketch.jitterPx * wpp, ext = d.sketch.extPx * wpp; let n = 0;
     for (const c of wallsGroup.children.slice()) {
@@ -468,6 +478,7 @@
   }
   function silUniforms() { if (!silMat) return; const [w, h] = size(); silMat.uniforms.uVp.value.set(w, h); silMat.uniforms.uPx.value = gdoLast ? gdoLast.silPx : 0; }
   function updateHalo() {
+    if (navMove) return;
     const [w, h] = size(); let d = ''; const A = new T.Vector3(), B = new T.Vector3(), pr = (v) => { v.project(cam); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
     /* 3D: halo chỉ vẽ phần cạnh nhìn thấy (cạnh nằm sau mặt tường / khối khác bị che thì không vẽ): bắn tia từ camera tới 6 điểm giữa của mỗi đoạn */
     const rc = new T.Raycaster(), dir = new T.Vector3(), O = new T.Vector3(), M = new T.Vector3(), C0 = new T.Vector3(), C1 = new T.Vector3(); let occ = null, budget = 500;
@@ -1277,7 +1288,7 @@
     return aoR;
   }
   function aoRender() {
-    if (!renderer || S.view !== '3d' || S.wire || !gdoLast || !gdoLast.ambientShadows) return;
+    if (!renderer || navMove || S.view !== '3d' || S.wire || !gdoLast || !gdoLast.ambientShadows) return;
     const R = aoInit(), d = gdoLast, db = renderer.getDrawingBufferSize(R.v2), W = Math.max(2, db.x | 0), H = Math.max(2, db.y | 0);
     if (R.depthRT.width !== W || R.depthRT.height !== H) { R.depthRT.setSize(W, H); R.aoRT.setSize(W, H); }
     const hid = []; scene.traverse((o) => { if (o.visible && (o.isLine || o.isLineSegments || o.isPoints || o.isSprite || (o.isMesh && o !== groundSh && ((o.userData && o.userData.sil) || (o.material && o.material.transparent && !(o.material.opacity >= 1)))))) { hid.push(o); o.visible = false; } });
@@ -5388,7 +5399,7 @@
   dkReg('mline', { cls: 'mln', radius: true, add: (a, b) => doc.addMLine(a, b, mlProps()), find: (id) => doc.mline(id), list: () => doc.mlines.filter(ph) });
   dkReg('sep', { cls: 'sepl', radius: true, add: (a, b) => doc.addSep(a, b, S.planLevel), find: (id) => doc.seps.find((x) => x.id === id), list: () => doc.seps.filter(ph) });
   dkReg('ref', { cls: 'refl', shapes: ['line', 'pick'], chain: false, add: (a, b) => doc.addRef(a, b) });
-  window.__bimCtx = { gdoDbg: () => ({ gs: { sa: renderer.shadowMap.autoUpdate, frozen: shFrozen, v: groundSh.visible, p: groundSh.position.toArray(), sc: groundSh.scale.toArray(), op: groundSh.material.opacity, sm: renderer.shadowMap.enabled, sunc: sun.castShadow, sunI: sun.intensity, sunP: sun.position.toArray() }, d: gdoLast && { fog: gdoLast.fog, sil: gdoLast.silPx, sk: gdoLast.sketch }, fog: scene.fog && { n: scene.fog.near, f: scene.fog.far }, dist: V.dist, R: sceneR, ortho: !!cam.isOrthographicCamera, camd: cam.position.distanceTo(new T.Vector3(V.tx, V.ty, V.tz)) }), doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
+  window.__bimCtx = { gdoDbg: () => ({ gs: { sa: renderer.shadowMap.autoUpdate, frozen: navMove, v: groundSh.visible, p: groundSh.position.toArray(), sc: groundSh.scale.toArray(), op: groundSh.material.opacity, sm: renderer.shadowMap.enabled, sunc: sun.castShadow, sunI: sun.intensity, sunP: sun.position.toArray() }, d: gdoLast && { fog: gdoLast.fog, sil: gdoLast.silPx, sk: gdoLast.sketch }, fog: scene.fog && { n: scene.fog.near, f: scene.fog.far }, dist: V.dist, R: sceneR, ortho: !!cam.isOrthographicCamera, camd: cam.position.distanceTo(new T.Vector3(V.tx, V.ty, V.tz)) }), doc: () => doc, S, esc, toast, commit, changed, renderAll, renderProps, rebuild, redraw, setSel, setView, setTool, fit, CMD, HK, T, wallsGroup, proj3, groundAt, download, openMaterialBrowser, injectIcons, MM, vkey: () => vkey(), VIEWS, lvSorted: () => lvSorted(), snapPlan, setE: (k) => setE(k), canvas, camera: () => cam, placeCamera };
   window.__bim = { CMD, boxElems, famPlace, openFamilyEditor, loadFamilyUI, famLibDialog, FE, cropGripAt, scRect, proj3, dimCands, doc: () => doc, S, setTool, setView, fit, snapPlan, renderAll, rebuild, scene, gridGroup, crop3Px, apply3d, wallsGroup, renderer, camera: () => cam, V };
   buildRibbon(); renderAll(); resize(); setView('plan'); fit(); rebuild(); loop();
 })();
