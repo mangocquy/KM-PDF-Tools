@@ -6036,21 +6036,23 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   /* Tường dạng B-rep (kiểu Revit): mỗi mặt tường là MỘT đa giác (vòng ngoài + vòng trong cho cửa/lỗ), tam giác hoá một lần với đỉnh dùng chung;
      nét vẽ lấy từ cạnh của vòng biên, không từ lưới tam giác → không có đường nối mảnh, không có khe hở T-junction. Trả về null nếu tường không hợp (tường cong, nối góc đổi theo cao độ…) → dùng cách chia mảnh cũ. */
   function addWallFaces(w, pcs, color, on) {
-    const WF = window.KMBim.wallface; if (!WF || w.bulge || w.sm || pcs.length < 2) return null; const slabs = doc.wallSlabs(w); if (slabs.length !== 1) return null;
-    const P = slabs[0].poly, L = doc.length(w) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, pr = (p) => (p[0] - w.a[0]) * ux + (p[1] - w.a[1]) * uy, zw = doc.wallZ(w), rf = doc.wallRoofFn(w), z0 = zw.z0;
+    const WF = window.KMBim.wallface; if (!WF || w.bulge || w.sm || pcs.length < 2) return null; const slabs = doc.wallSlabs(w); if (!slabs.length) return null;
+    const L = doc.length(w) || 1, ux = (w.b[0] - w.a[0]) / L, uy = (w.b[1] - w.a[1]) / L, pr = (p) => (p[0] - w.a[0]) * ux + (p[1] - w.a[1]) * uy, zw = doc.wallZ(w), rf = doc.wallRoofFn(w), z0 = zw.z0;
     const at = (p0, p1, t) => { const t0 = pr(p0), t1 = pr(p1); t = Math.max(Math.min(t0, t1), Math.min(Math.max(t0, t1), t)); const f = (t - t0) / ((t1 - t0) || 1); return [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f]; };
-    const FA = (t) => at(P[0], P[1], t), FB = (t) => at(P[3], P[2], t), dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), items = [];
+    const dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), groups = slabs.map(() => []);
     for (const q of pcs) {
+      const zm = (q.z0 + q.z1) / 2; let si = slabs.findIndex((s) => zm >= s.z0 - 0.5 && zm <= s.z1 + 0.5); if (si < 0) return null; const P = slabs[si].poly, FA = (t) => at(P[0], P[1], t), FB = (t) => at(P[3], P[2], t);
       const ta = q.ta !== undefined ? q.ta : Math.min(pr(q.poly[0]), pr(q.poly[3])), tb = q.tb !== undefined ? q.tb : Math.max(pr(q.poly[1]), pr(q.poly[2]));
       if (dd(FA(ta), q.poly[0]) > 1 || dd(FA(tb), q.poly[1]) > 1 || dd(FB(tb), q.poly[2]) > 1 || dd(FB(ta), q.poly[3]) > 1) return null;
-      items.push({ ta, tb, zb: q.zb ? q.zb.slice() : [q.z0, q.z0], zt: q.zt ? q.zt.slice() : [q.z1, q.z1], roof: !!(q.zt && rf) });
+      groups[si].push({ ta, tb, zb: q.zb ? q.zb.slice() : [q.z0, q.z0], zt: q.zt ? q.zt.slice() : [q.z1, q.z1], roof: !!(q.zt && rf) });
     }
-    const comps = WF.loops(items); if (!comps.length) return null;
-    const e0 = [P[1][0] - P[0][0], P[1][1] - P[0][1]], el = Math.hypot(e0[0], e0[1]) || 1; let nA = [e0[1] / el, -e0[0] / el]; if (nA[0] * (P[0][0] - P[3][0]) + nA[1] * (P[0][1] - P[3][1]) < 0) nA = [-nA[0], -nA[1]]; const nF = [nA[0], 0, -nA[1]];
     const pos = [], nor = [], uvs = [];
     const V3 = (p, z) => [p[0] * MM, (z - z0) * MM, -p[1] * MM], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     const tri = (a, b, c, ex, ua, ub, uc) => { let n = crs(sub(b, a), sub(c, a)); const l = Math.hypot(n[0], n[1], n[2]); if (l < 1e-12) return; if (n[0] * ex[0] + n[1] * ex[1] + n[2] * ex[2] < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; n = [-n[0], -n[1], -n[2]]; } n = [n[0] / l, n[1] / l, n[2] / l]; for (const [v, u] of [[a, ua], [b, ub], [c, uc]]) { pos.push(v[0], v[1], v[2]); nor.push(n[0], n[1], n[2]); uvs.push(u[0], u[1]); } };
     const lines = [], seg = (a, b) => { if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) > 1e-9) lines.push(a[0], a[1], a[2], b[0], b[1], b[2]); };
+    for (let si = 0; si < slabs.length; si++) {
+      const P = slabs[si].poly, FA = (t) => at(P[0], P[1], t), FB = (t) => at(P[3], P[2], t), items = groups[si]; if (!items.length) continue; const comps = WF.loops(items); if (!comps.length) continue;
+    const e0 = [P[1][0] - P[0][0], P[1][1] - P[0][1]], el = Math.hypot(e0[0], e0[1]) || 1; let nA = [e0[1] / el, -e0[0] / el]; if (nA[0] * (P[0][0] - P[3][0]) + nA[1] * (P[0][1] - P[3][1]) < 0) nA = [-nA[0], -nA[1]]; const nF = [nA[0], 0, -nA[1]];
     for (const c of comps) {
       const loopsAll = [c.outer, ...c.holes], FF = [], BB = [];
       for (const lp of loopsAll) { FF.push([]); BB.push([]); const k = FF.length - 1; for (const v of lp) { const fp = FA(v.t), bp = FB(v.t); let zf = v.z, zb = v.z; if (v.roof && rf) { const a = z0 + rf(fp[0], fp[1]), b = z0 + rf(bp[0], bp[1]); if (isFinite(a)) zf = a; if (isFinite(b)) zb = b; } FF[k].push(V3(fp, zf)); BB[k].push(V3(bp, zb)); } }
@@ -6067,11 +6069,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         }
       });
     }
+    }
+    if (!pos.length) return null;
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
     const mesh = new T.Mesh(geo, solidMat(color)); mesh.position.y = z0 * MM; Object.assign(mesh.userData, { id: w.id }, { on });
     if (on) { const mm = mesh.material; if (mm.color) mm.color.set(SEL_BLUE); if (mm.emissive) mm.emissive.set(0x1c3f8a); mm.transparent = true; mm.opacity = 0.82; } wallsGroup.add(mesh);
     const em = new T.LineBasicMaterial({ color: on ? 0x6aa6ff : edgeBase() }); if (styleOf() === 'wire' && S.view !== '3d') em.depthTest = false;
-    let eg0 = new T.BufferGeometry(); eg0.setAttribute('position', new T.Float32BufferAttribute(lines, 3)); const zt1 = Math.max(...pcs.map((q) => q.z1)); eg0 = joinEdges(eg0, 'w' + w.id, z0, { poly: P, z0, z1: zt1 });
+    let eg0 = new T.BufferGeometry(); eg0.setAttribute('position', new T.Float32BufferAttribute(lines, 3)); const zt1 = Math.max(...pcs.map((q) => q.z1)); eg0 = joinEdges(eg0, 'w' + w.id, z0, { poly: slabs[0].poly, z0, z1: zt1 });
     const ed = new T.LineSegments(eg0, em); ed.visible = edgesOn() || !!on; Object.assign(ed.userData, { wid: w.id }); ed.position.y = z0 * MM + 0.003; wallsGroup.add(ed);
     return mesh;
   }
