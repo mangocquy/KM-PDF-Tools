@@ -1671,10 +1671,12 @@
   /* điểm (X,Y) dưới con trỏ khi kéo cửa: mặt bằng → mặt phẳng sàn; 3D → điểm chạm trên mặt tường (rồi mặt phẳng đứng của tường chủ), không phụ thuộc cao độ nhìn */
   function odPoint(e, o) {
     if (S.view !== '3d') return groundAt(e);
-    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh && c.userData.id !== undefined), false)[0];
-    if (hh) return [hh.point.x / MM, -hh.point.z / MM];
-    const w = o && doc.wall(o.wall); if (!w) return null; const L = doc.length(w) || 1, nx = -(w.b[1] - w.a[1]) / L, ny = (w.b[0] - w.a[0]) / L, pl = new T.Plane(new T.Vector3(nx, 0, -ny), -(nx * w.a[0] + ny * w.a[1]) * MM), t = new T.Vector3();
-    return raycaster.ray.intersectPlane(pl, t) ? [t.x / MM, -t.z / MM] : null;
+    placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam);
+    /* ưu tiên mặt phẳng đứng của tường chủ (con trỏ đang ở trên lỗ cửa nên tia xuyên qua tường chủ, không được nhảy sang tường phía sau); chỉ khi ra ngoài đầu tường mới lấy điểm chạm trên tường khác */
+    const w = o && doc.wall(o.wall); if (w) { const L = doc.length(w) || 1, nx = -(w.b[1] - w.a[1]) / L, ny = (w.b[0] - w.a[0]) / L, pl = new T.Plane(new T.Vector3(nx, 0, -ny), -(nx * w.a[0] + ny * w.a[1]) * MM), t = new T.Vector3();
+      if (raycaster.ray.intersectPlane(pl, t)) { const q = [t.x / MM, -t.z / MM], s2 = doc.tOnWall(w, q); if (s2 > 0 && s2 < L) return q; } }
+    const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh && c.userData.id !== undefined), false)[0];
+    return hh ? [hh.point.x / MM, -hh.point.z / MM] : null;
   }
   function startOd(id, e) {
     const o = doc.opening(id); if (!o) return; const raw = odPoint(e, o), hit = raw ? wallAtPoint(raw) : null; pushUndo();
@@ -2409,7 +2411,7 @@
       S.curP = sn.p; S.snap = sn; if (S.draft) ghost(S.draft.last, S.curP); redraw(); return;
     }
     placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0], hitW = hh && hh.object.userData.id !== undefined ? hh.object.userData.id : (!hh && S.tool === 'select' ? planNearWall(e) : null), hitG = hh ? null : hitGrid(e);
-    const hitO = S.tool === 'select' ? (S.view === 'plan' ? hit2d(e) : S.view === '3d' && hh && hh.object.userData.key && hh.object.userData.key[0] === 'o' ? hh.object.userData.key : null) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
+    const hitO = S.tool === 'select' ? (S.view === 'plan' ? hit2d(e) : S.view === '3d' ? (() => { const pk = pickAt(e); return pk && pk.k && pk.k[0] === 'o' ? pk.k : null; })() : null) : null; selBox = { x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, moved: false, ev: e, hitW, hitG, hitO: hitO && hitO[0] === 'o' ? hitO : null }; try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ }
   });
   /* ---------- quét chọn: trái→phải = chỉ chọn vật nằm trọn trong ô; phải→trái = chọn mọi vật chạm ô ---------- */
   let selBox = null; const sbEl = $('#selBox');
