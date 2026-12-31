@@ -635,3 +635,4 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #tdim .tdperm svg *{stroke:#1a3fb8}
 #tdim .tdw{display:inline-block;transform:scaleX(.8);margin:0 -.33em}
 #tdim line.tkm{stroke:#9db4ee;stroke-width:1.4}
+#dimSvg line.daln{stroke:#2296ff;stroke-width:1;stroke-dasharray:6 4;opacity:.9}#dimSvg .dxaln rect{pointer-events:all}

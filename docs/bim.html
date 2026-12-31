@@ -647,6 +647,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #tdim .tdperm svg *{stroke:#1a3fb8}
 #tdim .tdw{display:inline-block;transform:scaleX(.8);margin:0 -.33em}
 #tdim line.tkm{stroke:#9db4ee;stroke-width:1.4}
+#dimSvg line.daln{stroke:#2296ff;stroke-width:1;stroke-dasharray:6 4;opacity:.9}#dimSvg .dxaln rect{pointer-events:all}
 
 </style>
 </head>
@@ -1591,6 +1592,19 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     isJoined(w, end) { return !!this._join(w, end); }
     /* ---- kích thước (annotate): tham chiếu là cạnh tường (0 mặt trái, 1 đầu b, 2 mặt phải, 3 đầu a) hoặc lưới trục; số đo tự cập nhật khi tường dời ---- */
     /* dim đi theo vật thể: chụp vị trí các tham chiếu trước khi dời, sau khi dời nếu MỌI tham chiếu cùng tịnh tiến một vectơ thì đường dim (d.p) dời theo */
+    /* ---- căn thẳng hàng đường dim: các dim song song có đường dim cùng một vị trí (ứng viên snap + khóa) ---- */
+    dimLine(d) { if (!d || !d.p || d.kind === 'angular' || d.kind === 'radial' || d.kind === 'diameter') return null; const g = this.dimGeom(d); if (!g || !g.u) return null; const ns = g.pts.map((q) => q.q[0] * g.n[0] + q.q[1] * g.n[1]); return { u: g.u, n: g.n, c: d.p[0] * g.u[0] + d.p[1] * g.u[1], lo: Math.min(...ns), hi: Math.max(...ns) }; }
+    dimAlignCand(d, tol, only) {
+      const L = this.dimLine(d); if (!L) return null; let best = null;
+      for (const o of this.dims || []) { if (o === d || o.id === d.id || (only && o.id !== only)) continue; const M = this.dimLine(o); if (!M || Math.abs(M.u[0] * L.u[0] + M.u[1] * L.u[1]) < 0.9995) continue; const co = o.p[0] * L.u[0] + o.p[1] * L.u[1], diff = co - L.c; if (Math.abs(diff) > tol) continue; if (!best || Math.abs(diff) < Math.abs(best.diff)) best = { o, diff, u: L.u, n: L.n, lo: Math.min(L.lo, M.lo * (M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1), M.hi * (M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1)), hi: Math.max(L.hi, M.lo * (M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1), M.hi * (M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1)), c: co }; }
+      return best;
+    }
+    /* khóa căn hàng: d.aln = id dim mà d phải luôn cùng vị trí đường dim */
+    dimAlignLock(id, otherId, on) { const d = this.dim(id), o = this.dim(otherId); if (!d || !o) return false; if (on) { const a = this.dimLine(d), b = this.dimLine(o); if (!a || !b || Math.abs(a.u[0] * b.u[0] + a.u[1] * b.u[1]) < 0.9995) return false; d.aln = otherId; this.enforceDimAlign(); } else { if (d.aln === otherId) delete d.aln; if (o.aln === id) delete o.aln; } return true; }
+    dimAlignLinked(id) { const seen = new Set([id]), q = [id]; while (q.length) { const x = q.pop(); for (const d of this.dims || []) { if (seen.has(d.id)) continue; const dd = this.dim(x); if (d.aln === x || (dd && dd.aln === d.id)) { seen.add(d.id); q.push(d.id); } } } return [...seen]; }
+    /* đưa các dim cùng nhóm khóa về đúng vị trí đường dim của dim `srcId` (hoặc của dim gốc d.aln) */
+    syncDimAlign(srcId) { const src = this.dim(srcId), L = src && this.dimLine(src); if (!L) return 0; let n = 0; for (const id of this.dimAlignLinked(srcId)) { if (id === srcId) continue; const x = this.dim(id), M = x && this.dimLine(x); if (!M) continue; const diff = L.c - (x.p[0] * L.u[0] + x.p[1] * L.u[1]); if (Math.abs(diff) > 0.05) { x.p = [x.p[0] + L.u[0] * diff, x.p[1] + L.u[1] * diff]; n++; } } return n; }
+    enforceDimAlign() { let n = 0; for (let pass = 0; pass < 3; pass++) { let any = false; for (const d of this.dims || []) { if (!d.aln) continue; const o = this.dim(d.aln); if (!o) { delete d.aln; continue; } const L = this.dimLine(d), M = this.dimLine(o); if (!L || !M) continue; const diff = o.p[0] * L.u[0] + o.p[1] * L.u[1] - L.c; if (Math.abs(diff) > 0.05) { d.p = [d.p[0] + L.u[0] * diff, d.p[1] + L.u[1] * diff]; any = true; n++; } } if (!any) break; } return n; }
     dimSigs() { const m = new Map(); for (const d of this.dims || []) { if (!d.refs) continue; const ls = d.refs.map((r) => this.refLine(r)); if (ls.every(Boolean)) m.set(d.id, { ls, p: d.p ? d.p.slice() : null }); } return m; }
     followDims(sigs) {
       let n = 0; if (!sigs) return 0;
@@ -4414,7 +4428,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     m.tabIndex = -1; m.focus();
   }
   function commit(fn) {
-    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn(); if (doc.locks && doc.locks.length) doc.enforceLocks(); if (doc.dims.some((d) => d.lock)) doc.enforceDimLocks();
+    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn(); if (doc.locks && doc.locks.length) doc.enforceLocks(); if (doc.dims.some((d) => d.lock)) doc.enforceDimLocks(); if (doc.dims && doc.dims.some((x) => x.aln)) doc.enforceDimAlign();
     if (pins) { const bad = doc.pinViolations(pins); if (bad.length) { restore(pre); S.undo.pop(); changed(); toast('The object is pinned and cannot be edited/deleted/moved. Unpin it first (Modify ▸ Unpin).', 'err'); return; } }
     changed(); guardOpenings(b0);
   }
@@ -4968,6 +4982,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   canvas.addEventListener('pointerleave', () => { if (S.hoverW !== null || S.hoverG !== null || S.hoverE || S.hoverS) { S.hoverW = null; S.hoverG = null; S.hoverE = null; S.hoverS = 0; S.hoverC = ''; applyHover(); } });
   $('#bubbles').addEventListener('pointerover', (e) => { const b = e.target.closest('.bub'); if (b && S.tool === 'select') { S.hoverW = null; S.hoverG = +b.dataset.gid; applyHover(); } });
   $('#bubbles').addEventListener('pointerout', (e) => { if (e.target.closest('.bub') && S.hoverG !== null) { S.hoverG = null; applyHover(); } });
+  /* snap đường dim vào đường dim song song gần đó (Revit: đường gióng nét đứt + khóa căn hàng) */
+  function dimAlignSnap(dd, raw) {
+    const c = doc.dimAlignCand(dd, 10 * mmPerPx(raw)); if (!c) { S.dal = null; return raw; }
+    const p = [raw[0] + c.u[0] * c.diff, raw[1] + c.u[1] * c.diff], e0 = 600; S.dal = { a: [c.u[0] * c.c + c.n[0] * (c.lo - e0), c.u[1] * c.c + c.n[1] * (c.lo - e0)], b: [c.u[0] * c.c + c.n[0] * (c.hi + e0), c.u[1] * c.c + c.n[1] * (c.hi + e0)] }; return p;
+  }
   /* chọn nhiều đối tượng gồm cả dim: S.dsx chỉ còn hiệu lực khi phần chọn chưa đổi kể từ lúc đặt (selSig) */
   const selSig = () => JSON.stringify([S.sel, S.es, S.esel, S.gsel, S.dsel, S.lsel, S.mgs]);
   const dimMulti = () => (S.dsx && S.dsx.length && S.dsxSig === selSig() ? S.dsx.filter((id) => doc.dim(id)) : []);
@@ -5007,6 +5026,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     let a = { fs: 12, lwc: 1, lwp: 1.1, lwd: 1, lwt: 1.6, bub: 22 };
     if (S.view !== '3d') { placeCamera(); const ppm = doc.viewProp(vkey()).scale / mmPerPx([0, 0]); a = { fs: clampN(ppm * 3, 7, 72), lwc: S.thin ? 1 : clampN(ppm * 0.5, 1.2, 10), lwp: S.thin ? 1 : clampN(ppm * 0.18, 0.7, 4), lwd: S.thin ? 1 : clampN(ppm * 0.13, 0.7, 2), lwt: S.thin ? 1 : clampN(ppm * 0.3, 1.2, 4), bub: clampN(ppm * 6, 16, 110) }; }
     const r = document.documentElement.style, o = S.ann || {}; for (const k of Object.keys(a)) if (o[k] !== a[k]) r.setProperty('--' + k, a[k].toFixed(2) + (k === 'fs' || k === 'bub' ? 'px' : '')); S.ann = a; return a;
+  }
+  /* nét đứt báo hai đường dim thẳng hàng + ổ khóa căn hàng (bấm để khóa / mở khóa) */
+  function dimAlignSvg() {
+    const K = S.ann.fs / 12, f = (v) => v.toFixed(1); let h = '';
+    if (S.dal) { const a = sp2(S.dal.a), b = sp2(S.dal.b); h += '<line class="daln" x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '"/>'; }
+    const sd = S.dsel && S.tool === 'select' ? doc.dim(S.dsel) : null, L = sd && doc.dimLine(sd); if (!L) return h;
+    for (const o of doc.dims) { if (o === sd) continue; const M = doc.dimLine(o); if (!M || Math.abs(M.u[0] * L.u[0] + M.u[1] * L.u[1]) < 0.9995) continue; if (Math.abs(o.p[0] * L.u[0] + o.p[1] * L.u[1] - L.c) > 0.5) continue;
+      const sg = M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1, ms = [M.lo * sg, M.hi * sg], lo = Math.min(L.lo, ms[0], ms[1]), hi = Math.max(L.hi, ms[0], ms[1]), P = (t) => sp2([L.u[0] * L.c + L.n[0] * t, L.u[1] * L.c + L.n[1] * t]), a = P(lo - 300), b = P(hi + 300), q = P(hi + 300), locked = sd.aln === o.id || o.aln === sd.id, c = locked ? '#c0392b' : '#2457d6', k2 = 4.5 * K, lx = q[0], ly = q[1];
+      h += '<line class="daln" x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '"/><g class="dxaln" data-daln="' + o.id + '" style="pointer-events:all;cursor:pointer"><title>' + (locked ? 'Alignment locked: click to unlock' : 'Click to lock the alignment of these dimensions') + '</title><rect x="' + f(lx - 7 * K) + '" y="' + f(ly - 7 * K) + '" width="' + f(14 * K) + '" height="' + f(14 * K) + '" fill="#fff" stroke="none"/><rect x="' + f(lx - k2) + '" y="' + f(ly - 0.5 * K) + '" width="' + f(2 * k2) + '" height="' + f(5 * K) + '" rx="' + f(K) + '" fill="' + (locked ? c : '#fff') + '" stroke="' + c + '" stroke-width="1.2"/><path d="M' + f(lx - 3 * K) + ' ' + f(ly - 0.5 * K) + 'v' + f(-2 * K) + 'a' + f(3 * K) + ' ' + f(3 * K) + ' 0 0 1 ' + f(6 * K) + ' 0' + (locked ? 'v' + f(2 * K) : '') + '" fill="none" stroke="' + c + '" stroke-width="1.2"/></g>'; }
+    return h;
   }
   function dimSvg(d, cls) {
     const g = doc.dimGeom(d); if (!g) return ''; const K = S.ann.fs / 12, f = (v) => v.toFixed(1), ln = (a, b, c) => '<line' + (c ? ' class="' + c + '"' : '') + ' x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '"/>', head = '<g class="dim ' + (cls || '') + '"' + (d.id ? ' data-did="' + d.id + '"' : '') + '>';
@@ -5528,7 +5557,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function updateDims() {
     annot(); const el = $('#dimSvg'); let h = '';
     if (S.view === 'plan') {
-      placeCamera(); const dm0 = dimMulti(); if (vis('dims')) for (const d of doc.dims) h += dimSvg(d, S.dsel === d.id || dm0.includes(d.id) ? 'sel' : '');
+      placeCamera(); const dm0 = dimMulti(); if (vis('dims')) for (const d of doc.dims) h += dimSvg(d, S.dsel === d.id || dm0.includes(d.id) ? 'sel' : ''); if (vis('dims')) h += dimAlignSvg();
       if (S.tool === 'dim') {
         const cands = dimCands(), seg = (ref, c) => cands.filter((x) => sameRef(x.ref, ref)).map((k) => { const a = sp2(k.a), b = sp2(k.b); return '<line class="' + c + '" x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '"/>'; }).join('');
         const refs = S.dr ? S.dr.refs : []; for (const r of refs) h += seg(r, 'pk'); const wallHv = S.dpick === 'wall' && S.dkind !== 'angular' && S.dhover && S.dhover.t === 'w' && !(S.dr && S.dr.entire);
@@ -5539,6 +5568,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (S.view === 'plan') { const cr = doc.crop(S.planLevel); if (cr.on && cr.annot && h) h = '<defs>' + clipEl('crpD', doc.annotRect(S.planLevel)) + '</defs><g clip-path="url(#crpD)">' + h + '</g>'; }
     if (h !== dimHtmlLast) { dimHtmlLast = h; el.innerHTML = h; }
   }
+  $('#dimSvg').addEventListener('pointerdown', (e) => { const x = e.target.closest('[data-daln]'); if (!x || e.button !== 0) return; e.stopPropagation(); e.preventDefault(); const d = doc.dim(S.dsel), oid = +x.dataset.daln; if (!d) return; const locked = d.aln === oid || (doc.dim(oid) && doc.dim(oid).aln === d.id); let ok = false; commit(() => { ok = doc.dimAlignLock(d.id, oid, !locked); }); toast(!ok ? 'Cannot lock the alignment.' : locked ? 'Dimension alignment unlocked.' : 'Dimension alignment locked: the dimension lines now move together.', ok ? 'ok' : 'err'); redraw(); }, true);
   $('#dimSvg').addEventListener('pointerdown', (e) => { const x = e.target.closest('[data-dlock]'); if (!x || e.button !== 0) return; e.stopPropagation(); e.preventDefault(); const d = doc.dim(+x.dataset.dlock); if (!d) return; let ok = false; commit(() => { ok = doc.dimLockSet(d.id, !d.lock); }); if (!ok) toast('This dimension cannot be locked.', 'err'); else toast(d.lock ? 'Dimension locked: the first reference stays fixed, the others keep their distance.' : 'Dimension unlocked.', 'ok'); redraw(); renderProps(); }, true);
   $('#dimSvg').addEventListener('pointerdown', (e) => { const x = e.target.closest('[data-deq]'); if (!x || e.button !== 0) return; e.stopPropagation(); e.preventDefault(); const d = doc.dim(+x.dataset.deq); if (!d) return; commit(() => { if (d.eq) delete d.eq; else d.eq = true; }); redraw(); renderProps(); }, true);
   /* kéo chấm xanh ở đầu đường gióng sang cạnh khác để đổi tham chiếu */
@@ -5562,8 +5592,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const up3 = () => { window.removeEventListener('pointermove', mv3); window.removeEventListener('pointerup', up3); if (mvd) { S.undo.push(snap0); if (S.undo.length > 80) S.undo.shift(); S.redo = []; changed(); renderAll(); } };
       window.addEventListener('pointermove', mv3); window.addEventListener('pointerup', up3); return; }
     selectDim(id); const d = doc.dim(id); let moved = false;
-    const mv2 = (ev) => { const raw = groundAt(ev); if (!raw || !d) return; if (!moved) { pushUndo(); moved = true; } d.p = [raw[0], raw[1]]; redraw(); };
-    const up = () => { window.removeEventListener('pointermove', mv2); window.removeEventListener('pointerup', up); if (moved) { changed(); } };
+    const mv2 = (ev) => { const raw = groundAt(ev); if (!raw || !d) return; if (!moved) { pushUndo(); moved = true; } d.p = dimAlignSnap(Object.assign({}, d, { p: [raw[0], raw[1]] }), [raw[0], raw[1]]); doc.syncDimAlign(d.id); redraw(); };
+    const up = () => { window.removeEventListener('pointermove', mv2); window.removeEventListener('pointerup', up); S.dal = null; if (moved) { changed(); } redraw(); };
     window.addEventListener('pointermove', mv2); window.addEventListener('pointerup', up); });
   function selectGrid(id) { S.esel = null; S.lsel = null; S.sel = []; S.dsel = null; S.gsel = id; rebuild(); renderAll(); }
   /* ---------- Visual Style (kiểu hiển thị) giống Revit: Wireframe · Hidden Line · Shaded · Consistent Colors · Textures · Realistic ---------- */
@@ -6801,7 +6831,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         if (S.dpick === 'wall' && !ang && !rad && h.t === 'w') { const rr = doc.wallDimRefs(h.id, { openings: S.dopen || 'centers', walls: S.dwalls !== false }); const w0 = doc.wall(h.id), L0 = doc.length(w0) || 1; S.dr = { refs: rr, entire: true, n: [(w0.b[0] - w0.a[0]) / L0, (w0.b[1] - w0.a[1]) / L0] }; } else S.dr = { refs: refs.concat([h]) };
         syncTools(); redraw(); return;
       }
-      const raw = groundAt(e); if (!raw) return; pushUndo(); const d = doc.addDim(dimOpts(refs, raw));
+      let raw = groundAt(e); if (!raw) return; if (refs.length >= 2 && !ang && !rad) raw = dimAlignSnap(dimOpts(refs, raw), raw); S.dal = null; pushUndo(); const d = doc.addDim(dimOpts(refs, raw));
       S.dr = null; S.dhover = null; if (!d) { S.undo.pop(); toast(rad ? 'Cannot measure: pick a curved wall.' : ang ? 'Cannot measure the angle: the two edges are parallel.' : 'Cannot measure: the edges coincide or the distance is 0.', 'err'); renderAll(); redraw(); return; } changed(); redraw(); return;
     }
     if (S.tool === 'grid') {
@@ -7084,7 +7114,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       else { placeCamera(); const b = camBasis(), s = 2 * V.half / h; V.tx += -b.r.x * dx * s + b.u.x * dy * s; V.ty += -b.r.y * dx * s + b.u.y * dy * s; V.tz += -b.r.z * dx * s + b.u.z * dy * s; if (S.view === 'plan') V.ty = 0; }
       redraw(); return;
     }
-    if (S.tool === 'dim') { updateDimHover(e); if (S.dr && (S.dr.refs.length >= 2 || ((S.dkind === 'radial' || S.dkind === 'diameter') && S.dr.refs.length >= 1))) { S.curRaw = groundAt(e); redraw(); } }
+    if (S.tool === 'dim') { updateDimHover(e); if (S.dr && (S.dr.refs.length >= 2 || ((S.dkind === 'radial' || S.dkind === 'diameter') && S.dr.refs.length >= 1))) { { const raw0 = groundAt(e); const rr = S.dr.refs; S.curRaw = raw0 && rr.length >= 2 && S.dkind !== 'angular' ? dimAlignSnap(dimOpts(rr, raw0), raw0) : (S.dal = null, raw0); } redraw(); } }
     if (S.tool === 'wallcut' && S.wc && S.wc.step === 'draw') { S.wc.cur = S.view === 'plan' ? wcPlanT(e) : wcPoint(e); redraw(); } updateHover(e); if ((S.tool === 'trim' && S.mp) || S.tool === 'split' || S.tool === 'splitg') { S.pvP = pointAt(e); redraw(); knife3d(); }
     if (S.tool === 'level' && S.view !== 'plan' && S.view !== '3d') { S.lghost = levelZ(e); redraw(); }
     if (S.tool === 'door' || S.tool === 'window') { S.og = wallUnder(e); const r = S.og; $('#stSnap').innerHTML = r ? '<b>Wall ' + r.w.id + '</b>' : ''; ghostOpening(); redraw(); }

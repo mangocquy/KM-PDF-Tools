@@ -229,6 +229,19 @@
     isJoined(w, end) { return !!this._join(w, end); }
     /* ---- kích thước (annotate): tham chiếu là cạnh tường (0 mặt trái, 1 đầu b, 2 mặt phải, 3 đầu a) hoặc lưới trục; số đo tự cập nhật khi tường dời ---- */
     /* dim đi theo vật thể: chụp vị trí các tham chiếu trước khi dời, sau khi dời nếu MỌI tham chiếu cùng tịnh tiến một vectơ thì đường dim (d.p) dời theo */
+    /* ---- căn thẳng hàng đường dim: các dim song song có đường dim cùng một vị trí (ứng viên snap + khóa) ---- */
+    dimLine(d) { if (!d || !d.p || d.kind === 'angular' || d.kind === 'radial' || d.kind === 'diameter') return null; const g = this.dimGeom(d); if (!g || !g.u) return null; const ns = g.pts.map((q) => q.q[0] * g.n[0] + q.q[1] * g.n[1]); return { u: g.u, n: g.n, c: d.p[0] * g.u[0] + d.p[1] * g.u[1], lo: Math.min(...ns), hi: Math.max(...ns) }; }
+    dimAlignCand(d, tol, only) {
+      const L = this.dimLine(d); if (!L) return null; let best = null;
+      for (const o of this.dims || []) { if (o === d || o.id === d.id || (only && o.id !== only)) continue; const M = this.dimLine(o); if (!M || Math.abs(M.u[0] * L.u[0] + M.u[1] * L.u[1]) < 0.9995) continue; const co = o.p[0] * L.u[0] + o.p[1] * L.u[1], diff = co - L.c; if (Math.abs(diff) > tol) continue; if (!best || Math.abs(diff) < Math.abs(best.diff)) best = { o, diff, u: L.u, n: L.n, lo: Math.min(L.lo, M.lo * (M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1), M.hi * (M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1)), hi: Math.max(L.hi, M.lo * (M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1), M.hi * (M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1)), c: co }; }
+      return best;
+    }
+    /* khóa căn hàng: d.aln = id dim mà d phải luôn cùng vị trí đường dim */
+    dimAlignLock(id, otherId, on) { const d = this.dim(id), o = this.dim(otherId); if (!d || !o) return false; if (on) { const a = this.dimLine(d), b = this.dimLine(o); if (!a || !b || Math.abs(a.u[0] * b.u[0] + a.u[1] * b.u[1]) < 0.9995) return false; d.aln = otherId; this.enforceDimAlign(); } else { if (d.aln === otherId) delete d.aln; if (o.aln === id) delete o.aln; } return true; }
+    dimAlignLinked(id) { const seen = new Set([id]), q = [id]; while (q.length) { const x = q.pop(); for (const d of this.dims || []) { if (seen.has(d.id)) continue; const dd = this.dim(x); if (d.aln === x || (dd && dd.aln === d.id)) { seen.add(d.id); q.push(d.id); } } } return [...seen]; }
+    /* đưa các dim cùng nhóm khóa về đúng vị trí đường dim của dim `srcId` (hoặc của dim gốc d.aln) */
+    syncDimAlign(srcId) { const src = this.dim(srcId), L = src && this.dimLine(src); if (!L) return 0; let n = 0; for (const id of this.dimAlignLinked(srcId)) { if (id === srcId) continue; const x = this.dim(id), M = x && this.dimLine(x); if (!M) continue; const diff = L.c - (x.p[0] * L.u[0] + x.p[1] * L.u[1]); if (Math.abs(diff) > 0.05) { x.p = [x.p[0] + L.u[0] * diff, x.p[1] + L.u[1] * diff]; n++; } } return n; }
+    enforceDimAlign() { let n = 0; for (let pass = 0; pass < 3; pass++) { let any = false; for (const d of this.dims || []) { if (!d.aln) continue; const o = this.dim(d.aln); if (!o) { delete d.aln; continue; } const L = this.dimLine(d), M = this.dimLine(o); if (!L || !M) continue; const diff = o.p[0] * L.u[0] + o.p[1] * L.u[1] - L.c; if (Math.abs(diff) > 0.05) { d.p = [d.p[0] + L.u[0] * diff, d.p[1] + L.u[1] * diff]; any = true; n++; } } if (!any) break; } return n; }
     dimSigs() { const m = new Map(); for (const d of this.dims || []) { if (!d.refs) continue; const ls = d.refs.map((r) => this.refLine(r)); if (ls.every(Boolean)) m.set(d.id, { ls, p: d.p ? d.p.slice() : null }); } return m; }
     followDims(sigs) {
       let n = 0; if (!sigs) return 0;

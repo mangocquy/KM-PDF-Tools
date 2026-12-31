@@ -709,3 +709,11 @@ test('dim đi theo khi mọi tham chiếu cùng dời', () => {
   d.shiftWall(a.id, [700, 300]); d.shiftWall(b.id, [700, 300]); d.followDims(sg); assert.deepEqual(dm.p.map(Math.round), [3200, 2300]);
   const sg2 = d.dimSigs(); d.shiftWall(a.id, [0, 500]); d.followDims(sg2); assert.deepEqual(dm.p.map(Math.round), [3200, 2300], 'chỉ một tham chiếu dời thì dim đứng yên');
 });
+
+test('căn hàng đường dim: snap, khóa và đi cùng nhau', () => {
+  const d = new M.BimDoc(), g = d.groups[0].id, a = d.addWall([0, 0], [6000, 0], g), b = d.addWall([0, 4000], [6000, 4000], g), c = d.addWall([0, 8000], [6000, 8000], g);
+  const d1 = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 4 }, { t: 'w', id: b.id, e: 4 }], p: [7000, 2000] }), d2 = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: b.id, e: 4 }, { t: 'w', id: c.id, e: 4 }], p: [7080, 6000] });
+  const cand = d.dimAlignCand(d2, 150); assert.ok(cand && cand.o.id === d1.id, 'thấy dim 1'); assert.ok(Math.abs(cand.diff + 80) < 0.5, 'lệch -80: ' + cand.diff); assert.equal(d.dimAlignCand(d2, 50), null, 'ngoài ngưỡng thì không snap');
+  d2.p = [7000, 6000]; assert.equal(d.dimAlignLock(d2.id, d1.id, true), true); d.syncDimAlign(d1.id); d1.p = [7500, 2000]; d.enforceDimAlign(); assert.ok(Math.abs(d2.p[0] - 7500) < 0.1, 'dim 2 theo dim 1: ' + d2.p[0]);
+  d.dimAlignLock(d2.id, d1.id, false); d1.p = [8000, 2000]; d.enforceDimAlign(); assert.ok(Math.abs(d2.p[0] - 7500) < 0.1, 'mở khóa thì không theo');
+});
