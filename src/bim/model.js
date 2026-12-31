@@ -1398,14 +1398,20 @@
     /* áp lại mọi khóa: đường bị khóa quay về trùng đường tham chiếu (lặp vài lượt cho chuỗi khóa); khóa mà phần tử đã bị xóa thì bỏ */
     /* Dim khóa (🔒): tham chiếu đầu tiên là gốc cố định; các tham chiếu còn lại giữ nguyên khoảng cách tới gốc — kéo/sửa chúng thì bị đưa về chỗ cũ; dời gốc thì cả nhóm đi theo */
     dimLockSet(id, on, master) {
-      const d = this.dim(id); if (!d || d.kind === 'angular' || d.kind === 'radial' || d.kind === 'diameter') return false;
-      if (!on) { delete d.lock; return true; } const g = this.dimGeom(d); if (!g) return false; const m = master !== undefined ? +master : (d.lock && d.lock.m) || 0, s = {}; for (const p of g.pts) s[p.ri] = p.s; if (s[m] === undefined) return false;
+      const d = this.dim(id); if (!d) return false;
+      if (!on) { delete d.lock; return true; } const g = this.dimGeom(d); if (!g) return false; if (d.kind === 'angular' || d.kind === 'radial' || d.kind === 'diameter') { d.lock = { v: g.value }; return true; } const m = master !== undefined ? +master : (d.lock && d.lock.m) || 0, s = {}; for (const p of g.pts) s[p.ri] = p.s; if (s[m] === undefined) return false;
       const off = {}; for (const k of Object.keys(s)) off[k] = s[k] - s[m]; d.lock = { m, off }; return true;
     },
     enforceDimLocks() {
       let moved = 0;
       for (let pass = 0; pass < 3; pass++) { let any = false;
-        for (const d of this.dims) { if (!d.lock) continue; const g = this.dimGeom(d); if (!g) continue; const m = d.lock.m || 0, s = {}; for (const p of g.pts) s[p.ri] = p.s; if (s[m] === undefined) continue;
+        for (const d of this.dims) { if (!d.lock) continue; const g = this.dimGeom(d); if (!g) continue;
+          if (d.lock.v !== undefined) { /* góc / bán kính / đường kính khóa: đưa giá trị về lại */
+            if (d.kind === 'radial' || d.kind === 'diameter') { const r0 = d.refs[0], w = r0 && r0.t === 'w' ? this.wall(r0.id) : null, A = w && this.arcInfo(w), q = this.arcRefR(r0), R = d.kind === 'diameter' ? d.lock.v / 2 : d.lock.v; if (A && q && Math.abs(q.r - R) > 0.05 && this.setArcRadius(w.id, A.r + (R - q.r))) { any = true; moved++; } }
+            else if (d.kind === 'angular') { const err = g.value - d.lock.v; const r1 = d.refs[1], w = r1 && r1.t === 'w' ? this.wall(r1.id) : null; if (w && Math.abs(err) > 0.01) { const rot = (sg) => { const c = Math.cos(sg * err * Math.PI / 180), n = Math.sin(sg * err * Math.PI / 180), R = (q) => [g.O[0] + (q[0] - g.O[0]) * c - (q[1] - g.O[1]) * n, g.O[1] + (q[0] - g.O[0]) * n + (q[1] - g.O[1]) * c]; const a0 = w.a.slice(), b0 = w.b.slice(); this.moveEndpoint(w.id, 'a', R(a0)); this.moveEndpoint(w.id, 'b', R(b0)); };
+              const snap = JSON.stringify(this.walls.map((x) => [x.id, x.a, x.b])), back = () => { for (const [i, a, b] of JSON.parse(snap)) { const x = this.wall(i); if (x) { x.a = a; x.b = b; } } };
+              rot(1); const g2 = this.dimGeom(d); if (!g2 || Math.abs(g2.value - d.lock.v) > Math.abs(err)) { back(); rot(-1); } const g3 = this.dimGeom(d); if (g3 && Math.abs(g3.value - d.lock.v) < Math.abs(err)) { any = true; moved++; } else back(); } }
+            continue; } const m = d.lock.m || 0, s = {}; for (const p of g.pts) s[p.ri] = p.s; if (s[m] === undefined) continue;
           for (const k of Object.keys(d.lock.off)) { const ri = +k; if (ri === m || s[ri] === undefined) continue; const dev = s[m] + d.lock.off[k] - s[ri]; if (Math.abs(dev) < 0.05) continue;
             const r = d.refs[ri], r0 = d.refs[m]; if (!r || (r.t === r0.t && r.id === r0.id)) continue; const v = [g.n[0] * dev, g.n[1] * dev]; let ok = false;
             if (r.t === 'w') ok = this.shiftWall(r.id, v);

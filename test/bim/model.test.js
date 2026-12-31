@@ -679,3 +679,17 @@ test('dim tạm: chế độ tim tường đo giữa hai tim, đổi số dời 
   assert.ok(Math.abs(C.value - 4000) < 0.5, 'tim–tim 4000: ' + C.value); assert.ok(F.value < C.value, 'mặt–mặt nhỏ hơn: ' + F.value); assert.equal(C.tgt.e, 4); assert.equal(C.eSel, 4);
   assert.equal(d.setWallGap(w1.id, C.side, 3000, d.levels[0].id, 0, 'center'), true); assert.ok(Math.abs(Math.abs(w2.a[1] - w1.a[1]) - 3000) < 0.5);
 });
+
+test('dim khóa góc: sửa tường thì góc quay về giá trị khóa', () => {
+  const d = new M.BimDoc(), g = d.groups[0].id; const w1 = d.addWall([0, 0], [5000, 0], g), w2 = d.addWall([0, 0], [0, 5000], g);
+  const dm = d.addDim({ kind: 'angular', refs: [{ t: 'w', id: w1.id, e: 4 }, { t: 'w', id: w2.id, e: 4 }], p: [800, 800] }); assert.ok(dm, 'tạo dim góc'); const a0 = d.dimGeom(dm).value;
+  assert.equal(d.dimLockSet(dm.id, true), true); d.moveEndpoint(w2.id, 'b', [1500, 4800]); assert.ok(Math.abs(d.dimGeom(dm).value - a0) > 5); d.enforceDimLocks();
+  assert.ok(Math.abs(d.dimGeom(dm).value - a0) < 0.1, 'góc về ' + a0 + ' còn ' + d.dimGeom(dm).value);
+});
+
+test('dim khóa bán kính: đổi bán kính tường cong thì về giá trị khóa', () => {
+  const d = new M.BimDoc(), g = d.groups[0].id; const w = d.addArcWall([0, 0], [6000, 0], [3000, 1500], g); assert.ok(w, 'tường cong');
+  const dm = d.addDim({ kind: 'radial', refs: [{ t: 'w', id: w.id, e: 21 }], p: [3000, -2000] }); assert.ok(dm, 'dim R'); const R0 = d.dimGeom(dm).value;
+  assert.equal(d.dimLockSet(dm.id, true), true); assert.equal(d.setArcRadius(w.id, d.arcInfo(w).r + 700), true); assert.ok(Math.abs(d.dimGeom(dm).value - R0) > 100); d.enforceDimLocks();
+  assert.ok(Math.abs(d.dimGeom(dm).value - R0) < 0.2, 'R về ' + R0 + ' còn ' + d.dimGeom(dm).value);
+});
