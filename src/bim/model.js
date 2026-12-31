@@ -292,8 +292,8 @@
         let dx = Ls[0].b[0] - Ls[0].a[0], dy = Ls[0].b[1] - Ls[0].a[1]; if (d.n) { dx = d.n[1]; dy = -d.n[0]; } const Ln = Math.hypot(dx, dy) || 1; u = [dx / Ln, dy / Ln]; n = [-u[1], u[0]]; /* d.n: hướng đo cố định (dim cả bức tường) */ const P1 = M[0], t = (d.p[0] - P1[0]) * u[0] + (d.p[1] - P1[1]) * u[1];
         items = Ls.map((L, i) => { const v = (M[i][0] - P1[0]) * n[0] + (M[i][1] - P1[1]) * n[1]; return { s: v, q: [P1[0] + u[0] * t + n[0] * v, P1[1] + u[1] * t + n[1] * v], L }; });
       }
-      items.sort((x, y) => x.s - y.s); const keep = []; for (const it of items) { const last = keep[keep.length - 1]; if (!last || it.s - last.s >= 1) keep.push(it); }
-      if (keep.length < 2) return null; const pts = keep.map((it) => ({ q: it.q, e: nearestOnSeg(it.q, it.L.a, it.L.b), s: it.s })), segs = []; for (let i = 0; i + 1 < pts.length; i++) segs.push({ a: pts[i].q, b: pts[i + 1].q, value: pts[i + 1].s - pts[i].s });
+      items.forEach((it, i) => { it.ri = i; }); items.sort((x, y) => x.s - y.s); const keep = []; for (const it of items) { const last = keep[keep.length - 1]; if (!last || it.s - last.s >= 1) keep.push(it); }
+      if (keep.length < 2) return null; const pts = keep.map((it) => ({ q: it.q, e: nearestOnSeg(it.q, it.L.a, it.L.b), s: it.s, ri: it.ri })), segs = []; for (let i = 0; i + 1 < pts.length; i++) segs.push({ a: pts[i].q, b: pts[i + 1].q, value: pts[i + 1].s - pts[i].s });
       const f = pts[0], l = pts[pts.length - 1]; return { pts, segs, u, n, q1: f.q, q2: l.q, e1: f.e, e2: l.e, value: l.s - f.s };
     }
     /* dời đầu mút 'a'|'b' của tường tới p; các tường khác đang nối ở đúng điểm đó dời theo. Trả về false nếu tường sẽ co lại dưới 1 mm */

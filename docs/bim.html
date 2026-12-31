@@ -1638,8 +1638,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         let dx = Ls[0].b[0] - Ls[0].a[0], dy = Ls[0].b[1] - Ls[0].a[1]; if (d.n) { dx = d.n[1]; dy = -d.n[0]; } const Ln = Math.hypot(dx, dy) || 1; u = [dx / Ln, dy / Ln]; n = [-u[1], u[0]]; /* d.n: hướng đo cố định (dim cả bức tường) */ const P1 = M[0], t = (d.p[0] - P1[0]) * u[0] + (d.p[1] - P1[1]) * u[1];
         items = Ls.map((L, i) => { const v = (M[i][0] - P1[0]) * n[0] + (M[i][1] - P1[1]) * n[1]; return { s: v, q: [P1[0] + u[0] * t + n[0] * v, P1[1] + u[1] * t + n[1] * v], L }; });
       }
-      items.sort((x, y) => x.s - y.s); const keep = []; for (const it of items) { const last = keep[keep.length - 1]; if (!last || it.s - last.s >= 1) keep.push(it); }
-      if (keep.length < 2) return null; const pts = keep.map((it) => ({ q: it.q, e: nearestOnSeg(it.q, it.L.a, it.L.b), s: it.s })), segs = []; for (let i = 0; i + 1 < pts.length; i++) segs.push({ a: pts[i].q, b: pts[i + 1].q, value: pts[i + 1].s - pts[i].s });
+      items.forEach((it, i) => { it.ri = i; }); items.sort((x, y) => x.s - y.s); const keep = []; for (const it of items) { const last = keep[keep.length - 1]; if (!last || it.s - last.s >= 1) keep.push(it); }
+      if (keep.length < 2) return null; const pts = keep.map((it) => ({ q: it.q, e: nearestOnSeg(it.q, it.L.a, it.L.b), s: it.s, ri: it.ri })), segs = []; for (let i = 0; i + 1 < pts.length; i++) segs.push({ a: pts[i].q, b: pts[i + 1].q, value: pts[i + 1].s - pts[i].s });
       const f = pts[0], l = pts[pts.length - 1]; return { pts, segs, u, n, q1: f.q, q2: l.q, e1: f.e, e2: l.e, value: l.s - f.s };
     }
     /* dời đầu mút 'a'|'b' của tường tới p; các tường khác đang nối ở đúng điểm đó dời theo. Trả về false nếu tường sẽ co lại dưới 1 mm */
@@ -4968,6 +4968,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     let h = head + ln(s1, s2, 'hit'); for (const p of P) h += ext(p.e, p.q); h += ln(s1, s2, 'dl'); P.forEach((p, i) => { h += tick(p.q, u, n); if (d.tk === 'arrow') h += arrow(p.q, u, n, i === 0 ? 1 : i === P.length - 1 ? -1 : 0) || ''; });
     if (d.tk === 'arrow') for (let i = 1; i < P.length - 1; i++) h += arrow(P[i].q, u, n, -1);
     const sg = g.segs; sg.forEach((x, i) => { const a = sp2(x.a), b = sp2(x.b), lx = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let uu = [(b[0] - a[0]) / lx, (b[1] - a[1]) / lx]; if (uu[0] < -1e-6 || (Math.abs(uu[0]) <= 1e-6 && uu[1] > 0)) uu = [-uu[0], -uu[1]]; const nn = [-uu[1], uu[0]]; let ang = Math.atan2(uu[1], uu[0]) * 180 / Math.PI; const alt = lx < 30 * K ? (i % 2 ? 1 : -1) * 8 * K : 0, mx = (a[0] + b[0]) / 2 + nn[0] * -9 * K + uu[0] * alt, my = (a[1] + b[1]) / 2 + nn[1] * -9 * K + uu[1] * alt; h += '<text transform="translate(' + f(mx) + ' ' + f(my) + ') rotate(' + f(ang) + ')" text-anchor="middle">' + esc(doc.dimLabel(d, x.value, sg.length)) + '</text>'; });
+    if (/sel/.test(cls || '') && d.id && P.length > 2) P.forEach((p, i) => { const ri = g.pts[i].ri; if (ri === undefined) return; const o = i === 0 ? -1 : 1, bx = p.q[0] + n[0] * 0 + u[0] * 0, by = p.q[1]; const ox = p.q[0] - (p.e[0] - p.q[0]) * 0, dxv = p.q[0] - p.e[0], dyv = p.q[1] - p.e[1], dl = Math.hypot(dxv, dyv) || 1, cx = p.q[0] + dxv / dl * 12 * K, cy = p.q[1] + dyv / dl * 12 * K; void o; void bx; void by; void ox;
+      h += '<g class="dxdel" data-dx="' + ri + '" style="pointer-events:all;cursor:pointer"><title>Delete this reference from the dimension</title><circle cx="' + f(cx) + '" cy="' + f(cy) + '" r="' + f(5.5 * K) + '" fill="#fff" stroke="#c0392b" stroke-width="1"/><path d="M' + f(cx - 2.6 * K) + ' ' + f(cy - 2.6 * K) + 'L' + f(cx + 2.6 * K) + ' ' + f(cy + 2.6 * K) + 'M' + f(cx + 2.6 * K) + ' ' + f(cy - 2.6 * K) + 'L' + f(cx - 2.6 * K) + ' ' + f(cy + 2.6 * K) + '" stroke="#c0392b" stroke-width="1.3" fill="none"/></g>'; });
     return h + '</g>';
   }
   /* ---------- bản vẽ 2D: mặt bằng vẽ bằng nét trắng theo View Range (nét đậm ở chỗ bị cắt), mặt đứng có ẩn nét khuất + đường mức ---------- */
@@ -5468,6 +5470,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (S.view === 'plan') { const cr = doc.crop(S.planLevel); if (cr.on && cr.annot && h) h = '<defs>' + clipEl('crpD', doc.annotRect(S.planLevel)) + '</defs><g clip-path="url(#crpD)">' + h + '</g>'; }
     if (h !== dimHtmlLast) { dimHtmlLast = h; el.innerHTML = h; }
   }
+  /* Revit: bấm dấu × trên đường gióng của dim đang chọn để bỏ bớt một nhánh đo */
+  $('#dimSvg').addEventListener('pointerdown', (e) => { const x = e.target.closest('[data-dx]'); if (!x || e.button !== 0) return; e.stopPropagation(); e.preventDefault(); const d = doc.dim(S.dsel); if (!d || d.refs.length <= 2) return; const ri = +x.dataset.dx; let ok = false; commit(() => { const keep = d.refs.slice(); keep.splice(ri, 1); const old = d.refs; d.refs = keep; if (!doc.dimGeom(d)) d.refs = old; else ok = true; }); if (!ok) toast('Cannot remove this reference.', 'err'); redraw(); renderProps(); }, true);
+  /* Tab khi đang đặt dim: đổi ưu tiên tham chiếu giữa mặt tường và tim tường (như Revit) */
+  document.addEventListener('keydown', (e) => { if (e.key !== 'Tab' || S.tool !== 'dim' || e.target.closest('input,textarea,select')) return; e.preventDefault(); S.dprefer = (S.dprefer || 'face') === 'face' ? 'center' : 'face'; toast('Dimension reference: ' + (S.dprefer === 'face' ? 'wall faces' : 'wall centerlines') + ' (Tab to switch)', 'ok'); const sel = $('#optDpref'); if (sel) sel.value = S.dprefer; S.dhover = null; redraw(); });
   $('#dimSvg').addEventListener('pointerdown', (e) => { const g = e.target.closest('[data-did]'); if (!g || e.button !== 0 || S.tool !== 'select') return; e.stopPropagation(); e.preventDefault(); const id = +g.dataset.did; selectDim(id); const d = doc.dim(id); let moved = false;
     const mv2 = (ev) => { const raw = groundAt(ev); if (!raw || !d) return; if (!moved) { pushUndo(); moved = true; } d.p = [raw[0], raw[1]]; redraw(); };
     const up = () => { window.removeEventListener('pointermove', mv2); window.removeEventListener('pointerup', up); if (moved) { changed(); } };
