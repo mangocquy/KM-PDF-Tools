@@ -825,7 +825,13 @@
     addFloor(pts, props) {
       if (!pts || pts.length < 3 || Math.abs(shoelace(pts)) < 1) return null; const f = Object.assign({ id: ++this.eseq.floor, pts: pts.map((p) => [p[0], p[1]]), base: this.levels[0].id, off: 0, thick: 150, color: '#8f9db3', mark: '' }, props || {}); f.id = this.eseq.floor; this.floors.push(f); return f;
     },
-    setFloor(id, p) { const f = this.floor(id); if (!f) return false; if (p.thick !== undefined) { if (!(+p.thick > 0)) return false; f.thick = +p.thick; } if (p.off !== undefined) f.off = +p.off || 0; if (p.base !== undefined) f.base = this.level(+p.base).id; if (p.color) f.color = p.color; if (p.mark !== undefined) f.mark = String(p.mark); if (p.form !== undefined) f.form = p.form; if (p.slope !== undefined) f.slope = Math.max(0, +p.slope || 0); if (p.dir !== undefined) f.dir = +p.dir || 0; return applyExtra(f, p, ['comments', 'phase', 'phaseDem', 'room', 'struct', 'fn', 'mat']); },
+    /* đường lưới trần (kiểu Compound): quét đa giác theo các đường x = x0 + k·gx và y = y0 + k·gy; trả mảng đoạn [[x1,y1],[x2,y2]] */
+    ceilGridLines(f) {
+      const T = CEIL_TYPES.find((t) => t.id === f.cty); if (!T || !T.grid || !f.pts || f.pts.length < 3) return []; const P = f.pts, out = [], xs = P.map((q) => q[0]), ys = P.map((q) => q[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+      for (const ax of [0, 1]) { const g = T.grid[ax], lo = ax ? y0 : x0, hi = Math.max(...(ax ? ys : xs)), o = 1 - ax; for (let c = lo + g; c < hi - 1e-6 && out.length < 20000; c += g) { const hit = []; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; if ((a[ax] <= c) !== (b[ax] <= c)) hit.push(a[o] + (b[o] - a[o]) * (c - a[ax]) / (b[ax] - a[ax])); } hit.sort((u, v) => u - v); for (let k = 0; k + 1 < hit.length; k += 2) out.push(ax ? [[hit[k], c], [hit[k + 1], c]] : [[c, hit[k]], [c, hit[k + 1]]]); } }
+      return out;
+    },
+    setFloor(id, p) { const f = this.floor(id); if (!f) return false; if (p.cty !== undefined) { const T = CEIL_TYPES.find((t) => t.id === p.cty); if (!T) return false; f.cty = T.id; f.thick = T.thick; f.color = T.color; } if (p.thick !== undefined) { if (!(+p.thick > 0)) return false; f.thick = +p.thick; } if (p.off !== undefined) f.off = +p.off || 0; if (p.base !== undefined) f.base = this.level(+p.base).id; if (p.color) f.color = p.color; if (p.mark !== undefined) f.mark = String(p.mark); if (p.form !== undefined) f.form = p.form; if (p.slope !== undefined) f.slope = Math.max(0, +p.slope || 0); if (p.dir !== undefined) f.dir = +p.dir || 0; return applyExtra(f, p, ['comments', 'phase', 'phaseDem', 'room', 'struct', 'fn', 'mat']); },
     removeFloor(id) { const n = this.floors.length; this.floors = this.floors.filter((f) => f.id !== id); return n !== this.floors.length; },
     /* chu vi khép kín theo các tường đã chọn (nối đầu-cuối): trả về mảng điểm hoặc null */
     loopFromWalls(ids) {
@@ -876,6 +882,7 @@
   }
   /* ---- Type (kiểu) kiểu Revit: thông số Type dùng chung cho mọi instance cùng kiểu ---- */
   const TYPE_KEYS = { door: ['w', 'h', 'color', 'frame', 'fire'], window: ['w', 'h', 'color', 'frame', 'glaze'], column: ['shape', 'w', 'd', 'mat'], floor: ['thick', 'mat', 'fn'] };
+  const CEIL_TYPES = [{ id: 'plain', name: 'Basic Ceiling: Plain gypsum 20 mm', thick: 20, grid: null, color: '#e9e6df' }, { id: 'g600', name: 'Compound Ceiling: 600 x 600 acoustic tile grid', thick: 15, grid: [600, 600], color: '#f1efe9' }, { id: 'g1200', name: 'Compound Ceiling: 1200 x 600 acoustic tile grid', thick: 15, grid: [1200, 600], color: '#f1efe9' }];
   const TYPE_LABEL = { door: 'Door', window: 'Window', column: 'Column', floor: 'Floor' };
   function defaultTypes() {
     const T = (id, name, p) => ({ id, name, p });
@@ -1088,7 +1095,7 @@
         const A = w.bulge ? this.arcInfo(w) : null;
         if (!A) { segs.push({ a: w.a, b: w.b, w }); continue; }
         /* tường cong / elip: chia đường tim thành các đoạn nhỏ để dùng chung thuật toán tìm vùng kín; mỗi đoạn nhớ hướng tiếp tuyến để đo bề dày về đúng phía */
-        const n = A.ell ? 64 : Math.max(8, Math.ceil(Math.abs(A.sw) / (Math.PI / 48))); let prev = this.arcPt(A, A.ell ? 0 : A.r, 0);
+        const Rm = A.ell ? Math.max(A.ell.ra, A.ell.rb) : A.r, n = A.ell ? Math.min(512, Math.max(64, Math.ceil(Math.PI / Math.sqrt(16 / Rm)))) : Math.min(512, Math.max(8, Math.ceil(Math.abs(A.sw) / Math.sqrt(16 / Rm)))); /* độ võng dây cung ≤ ~2 mm */ let prev = this.arcPt(A, A.ell ? 0 : A.r, 0);
         for (let i = 1; i <= n; i++) { const q = i === n ? w.b : this.arcPt(A, A.ell ? 0 : A.r, i / n), dir = [q[0] - prev[0], q[1] - prev[1]]; if (Math.hypot(dir[0], dir[1]) > 1e-6) segs.push({ a: prev, b: q, w, dir }); prev = q; }
       }
  for (const s of this.seps) if (s.base === levelId) segs.push({ a: s.a, b: s.b, w: null });
@@ -2340,6 +2347,6 @@
   BimDoc.flatFilterSegs = flatFilterSegs;
   BimDoc.outsideSegs3 = outsideSegs3; BimDoc.intersectSegs = intersectSegs;
   const SCHED_NAME = { rooms: 'Room schedule', areas: 'Area schedule', doors: 'Door schedule', windows: 'Window schedule', walls: 'Wall schedule', parts: 'Part schedule', floors: 'Floor/ceiling/roof schedule', columns: 'Column schedule', stairs: 'Stair schedule' };
-  const api = { IFC_CLASSES, IFC_NODES, ifcResolve, IFC_GUID_RE, guidFrom, PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
+  const api = { IFC_CLASSES, IFC_NODES, ifcResolve, IFC_GUID_RE, guidFrom, PATTERNS, MAT_CLASS, WALL_PRESETS, HATCH, hatchLines, WMATS, LAYER_FN, WALL_FN, flatFilterSegs, outsideSegs3, intersectSegs, polysOverlap, parseDxf, COMP_LIB, SCHED_NAME, TYPE_KEYS, TYPE_LABEL, CEIL_TYPES, MAT, SHEET_SIZES, OPEN_DEF, shoelace, BimDoc, LOC, arcPoints, bulgeFrom, VERSION, PALETTE, nearestOnSeg, rayHitSeg, dist };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).model = api;
 })(typeof self !== 'undefined' ? self : globalThis);
