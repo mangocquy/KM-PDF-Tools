@@ -693,3 +693,12 @@ test('dim khóa bán kính: đổi bán kính tường cong thì về giá trị
   assert.equal(d.dimLockSet(dm.id, true), true); assert.equal(d.setArcRadius(w.id, d.arcInfo(w).r + 700), true); assert.ok(Math.abs(d.dimGeom(dm).value - R0) > 100); d.enforceDimLocks();
   assert.ok(Math.abs(d.dimGeom(dm).value - R0) < 0.2, 'R về ' + R0 + ' còn ' + d.dimGeom(dm).value);
 });
+
+test('thể tích tường trừ đúng cửa, cửa sổ và lỗ mở đa giác', () => {
+  const d = new M.BimDoc(), g = d.groups[0].id, w = d.addWall([0, 0], [5000, 0], g), T = d.group(w.grp).thickMm, H = d.wallH(w);
+  const near = (a, b, m) => assert.ok(Math.abs(a - b) < 1, m + ': ' + a + ' vs ' + b);
+  near(d.wallNet(w).area, 5000 * H, 'gross'); d.addOpening('door', w.id, 800, { w: 900, h: 2100 }); near(d.wallNet(w).area, 5000 * H - 900 * 2100, 'cửa');
+  d.addOpening('window', w.id, 2500, { w: 1500, h: 1200, sill: 900 }); const n = d.wallNet(w); near(n.area, 5000 * H - 900 * 2100 - 1500 * 1200, 'cửa sổ'); near(n.vol, n.area * T, 'thể tích = diện tích × dày');
+  const c = d.addWallCut(w.id, [[3500, 500], [4500, 500], [4500, 1500], [3500, 1500]]); assert.ok(c); near(d.wallNet(w).area, 5000 * H - 900 * 2100 - 1500 * 1200 - 1000 * 1000, 'lỗ mở đa giác');
+  near(d.stats([w.id]).volM3 * 1e9, d.wallNet(w).vol, 'stats khớp');
+});
