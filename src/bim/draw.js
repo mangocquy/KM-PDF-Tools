@@ -165,7 +165,7 @@
       ext(e1, q1); ext(e2, q2);
       items.push({ k: 'line', a: q1, b: q2, lw: 'thin', sd });
       for (const q of [q1, q2]) items.push({ k: 'line', a: [q[0] - tk, q[1] - tk], b: [q[0] + tk, q[1] + tk], lw: 'cut' });
-      items.push({ k: 'text', p: v ? [d.p - 0.8 * N * side, mid] : [mid, d.p + 0.8 * N * side], s: String(Math.round(val)), anchor: 'middle', rot: v ? -90 : 0, sd });
+      items.push({ k: 'text', p: v ? [d.p - 0.8 * N * side, mid] : [mid, d.p + 0.8 * N * side], s: d.txt ? d.txt : String(Math.round(val)), anchor: 'middle', rot: v ? -90 : 0, sd });
     }
   }
   function bounds(items) {
@@ -242,6 +242,6 @@
   }
   function sheetToSvg(doc, sh) { const r = sheetSvg(doc, sh, { clean: true }); return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + r.W + ' ' + r.H + '" width="' + r.W + 'mm" height="' + r.H + 'mm"><defs>' + r.defs + '</defs><rect width="' + r.W + '" height="' + r.H + '" fill="white"/>' + r.g + '</svg>'; }
 
-  const api = { render, toSvgGroup, toSvg, clip, LW, ELEV, sceneForView, sheetSvg, sheetToSvg };
+  const api = { secDims, render, toSvgGroup, toSvg, clip, LW, ELEV, sceneForView, sheetSvg, sheetToSvg };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else (root.KMBim = root.KMBim || {}).draw = api;
 })(typeof self !== 'undefined' ? self : globalThis);

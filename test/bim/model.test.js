@@ -738,3 +738,8 @@ test('dim trong mặt cắt: thêm/xóa, chỉ thuộc section đó', () => {
   assert.equal(d.addSectionDim(s1.id, { k: 'v', a: [100, 0], b: [100, 0.2], p: 0 }), null);
   assert.ok(d.removeSectionDim(s1.id, x.id)); assert.equal(s1.dims.length, 0);
 });
+test('dim mặt đứng + dời/sửa chữ cho dim mặt cắt/mặt đứng, lưu qua JSON', () => {
+  const d = new M.BimDoc(); const x = d.addElevDim('front', { k: 'h', a: [0, 0], b: [4000, 0], p: -300 }); assert.ok(x); assert.equal(d.addElevDim('top', { k: 'h', a: [0, 0], b: [1, 0], p: 0 }), null);
+  assert.ok(d.setViewDim('elev', 'front', x.id, { p: -900, txt: 'A' })); const e = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON())));
+  assert.equal(e.edims.front[0].p, -900); assert.equal(e.edims.front[0].txt, 'A'); assert.ok(e.removeElevDim('front', x.id)); assert.equal(e.edims.front.length, 0);
+});
