@@ -662,7 +662,7 @@
     if (S.dr && S.dr.refs && S.dr.refs.length >= 1 && !S.dr.entire && S.dkind !== 'angular') { const q0 = doc.refLine(S.dr.refs[0]); if (q0) { const dx = q0.b[0] - q0.a[0], dy = q0.b[1] - q0.a[1], l0 = Math.hypot(dx, dy); if (l0 > 1) return out.filter((c) => { const ex = c.b[0] - c.a[0], ey = c.b[1] - c.a[1], l1 = Math.hypot(ex, ey); return l1 < 1 || Math.abs(dx * ey - dy * ex) / (l0 * l1) < 0.02; }); } }
     return out;
   }
-  const dimOpts = (refs, p) => ({ kind: ['angular', 'linear', 'radial', 'diameter'].includes(S.dkind) ? S.dkind : 'aligned', refs, p, tk: S.dtk, eq: S.deq, n: S.dr && S.dr.n });
+  const dimHere = (d) => d.lv == null || d.lv === S.planLevel, dimOpts = (refs, p) => ({ lv: S.planLevel, kind: ['angular', 'linear', 'radial', 'diameter'].includes(S.dkind) ? S.dkind : 'aligned', refs, p, tk: S.dtk, eq: S.deq, n: S.dr && S.dr.n });
   function updateDimHover(e) {
     placeCamera(); const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 9;
     for (const c of dimCands()) { if (S.dpick === 'wall' && c.ref.t !== 'w') continue; const a = proj3(c.a[0], c.a[1], 0), b = proj3(c.b[0], c.b[1], 0), dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, u = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / L2)); let d = Math.hypot(x - (a[0] + dx * u), y - (a[1] + dy * u)); const pref = S.dprefer === 'center' ? (c.ref.t === 'w' && c.ref.e === 4) : S.dprefer === 'core' ? (c.ref.t === 'w' && c.ref.e >= 10 && c.ref.e < 20) : (c.ref.t === 'w' && (c.ref.e === 0 || c.ref.e === 2)); if (pref) d -= 3; if (c.ref.t === 'o' && c.ref.e !== 0) d += 2; if (d < bd) { bd = d; best = c.ref; } }
@@ -687,7 +687,7 @@
     const K = S.ann.fs / 12, f = (v) => v.toFixed(1); let h = '';
     if (S.dal) { const a = sp2(S.dal.a), b = sp2(S.dal.b); h += '<line class="daln" x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '"/>'; }
     const sd = S.dsel && S.tool === 'select' ? doc.dim(S.dsel) : null, L = sd && doc.dimLine(sd); if (!L) return h;
-    for (const o of doc.dims) { if (o === sd) continue; const M = doc.dimLine(o); if (!M || Math.abs(M.u[0] * L.u[0] + M.u[1] * L.u[1]) < 0.9995) continue; if (Math.abs(o.p[0] * L.u[0] + o.p[1] * L.u[1] - L.c) > 0.5) continue;
+    for (const o of doc.dims) { if (o === sd || !dimHere(o)) continue; const M = doc.dimLine(o); if (!M || Math.abs(M.u[0] * L.u[0] + M.u[1] * L.u[1]) < 0.9995) continue; if (Math.abs(o.p[0] * L.u[0] + o.p[1] * L.u[1] - L.c) > 0.5) continue;
       const sg = M.n[0] * L.n[0] + M.n[1] * L.n[1] >= 0 ? 1 : -1, ms = [M.lo * sg, M.hi * sg], lo = Math.min(L.lo, ms[0], ms[1]), hi = Math.max(L.hi, ms[0], ms[1]), P = (t) => sp2([L.u[0] * L.c + L.n[0] * t, L.u[1] * L.c + L.n[1] * t]), a = P(lo - 300), b = P(hi + 300), q = P(hi + 300), locked = sd.aln === o.id || o.aln === sd.id, c = locked ? '#c0392b' : '#2457d6', k2 = 4.5 * K, lx = q[0], ly = q[1];
       h += '<line class="daln" x1="' + f(a[0]) + '" y1="' + f(a[1]) + '" x2="' + f(b[0]) + '" y2="' + f(b[1]) + '"/><g class="dxaln" data-daln="' + o.id + '" style="pointer-events:all;cursor:pointer"><title>' + (locked ? 'Alignment locked: click to unlock' : 'Click to lock the alignment of these dimensions') + '</title><rect x="' + f(lx - 7 * K) + '" y="' + f(ly - 7 * K) + '" width="' + f(14 * K) + '" height="' + f(14 * K) + '" fill="#fff" stroke="none"/><rect x="' + f(lx - k2) + '" y="' + f(ly - 0.5 * K) + '" width="' + f(2 * k2) + '" height="' + f(5 * K) + '" rx="' + f(K) + '" fill="' + (locked ? c : '#fff') + '" stroke="' + c + '" stroke-width="1.2"/><path d="M' + f(lx - 3 * K) + ' ' + f(ly - 0.5 * K) + 'v' + f(-2 * K) + 'a' + f(3 * K) + ' ' + f(3 * K) + ' 0 0 1 ' + f(6 * K) + ' 0' + (locked ? 'v' + f(2 * K) : '') + '" fill="none" stroke="' + c + '" stroke-width="1.2"/></g>'; }
     return h;
@@ -1182,7 +1182,7 @@
       else
       if (T && key === 'len') { const eL = doc.edges(w).eL; refs = [{ t: 'w', id, e: 3 }, { t: 'w', id, e: 1 }]; p = [(w.a[0] + w.b[0]) / 2 + T.n[0] * (eL + 600), (w.a[1] + w.b[1]) / 2 + T.n[1] * (eL + 600)]; }
       else if (T) { const d = T.perp.find((x) => x.side === +key.slice(3)); if (d && d.tgt.t !== 'pt') { refs = [{ t: 'w', id, e: d.eSel }, d.tgt.t === 'g' ? { t: 'g', id: d.tgt.id } : { t: 'w', id: d.tgt.id, e: d.tgt.e }]; p = [(d.p0[0] + d.p1[0]) / 2 + T.u[0] * 300, (d.p0[1] + d.p1[1]) / 2 + T.u[1] * 300]; } } }
-    if (!refs || !p) return toast('Cannot create the dimension.', 'err'); let nd = null; commit(() => { nd = doc.addDim({ kind: 'aligned', refs, p }); }); toast(nd ? 'Permanent dimension created.' : 'Cannot create the dimension here.', nd ? 'ok' : 'err');
+    if (!refs || !p) return toast('Cannot create the dimension.', 'err'); let nd = null; commit(() => { nd = doc.addDim({ kind: 'aligned', refs, p, lv: S.planLevel }); }); toast(nd ? 'Permanent dimension created.' : 'Cannot create the dimension here.', nd ? 'ok' : 'err');
   });
   /* sửa số trên dim của cửa (mặt bằng / 3D / mặt đứng / mặt cắt): l, r = khoảng cách ngang tới vật cản; sill = cao độ bệ; head = khoảng từ đỉnh cửa tới đỉnh tường; h = chiều cao cửa */
   $('#tdim').addEventListener('click', (e) => {
@@ -1214,7 +1214,7 @@
   function updateDims() {
     annot(); const el = $('#dimSvg'); let h = '';
     if (S.view === 'plan') {
-      placeCamera(); const dm0 = dimMulti(); if (vis('dims')) for (const d of doc.dims) h += dimSvg(d, S.dsel === d.id || dm0.includes(d.id) ? 'sel' : ''); if (vis('dims')) h += dimAlignSvg();
+      placeCamera(); const dm0 = dimMulti(); if (vis('dims')) for (const d of doc.dims) if (dimHere(d)) h += dimSvg(d, S.dsel === d.id || dm0.includes(d.id) ? 'sel' : ''); if (vis('dims')) h += dimAlignSvg();
       if (S.tool === 'dim') {
         const cands = dimCands(), seg = (ref, c) => cands.filter((x) => sameRef(x.ref, ref)).map((k) => { const a = sp2(k.a), b = sp2(k.b); return '<line class="' + c + '" x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '"/>'; }).join('');
         const refs = S.dr ? S.dr.refs : []; for (const r of refs) h += seg(r, 'pk'); const wallHv = S.dpick === 'wall' && S.dkind !== 'angular' && S.dhover && S.dhover.t === 'w' && !(S.dr && S.dr.entire);
@@ -2763,7 +2763,7 @@
     const ids = boxSelect([x0, y0, x1, y1], b.x1 >= b.x0), add = e.ctrlKey || e.metaKey || e.shiftKey;
     const keys = boxElems([x0, y0, x1, y1], b.x1 >= b.x0), prevE = add ? (S.esel && S.es.includes(S.esel) ? S.es.slice() : (S.esel ? [S.esel] : [])) : [];
     const lids = boxLevels([x0, y0, x1, y1], b.x1 >= b.x0), prevL = add ? (lvMulti() || (S.lsel ? [S.lsel] : [])) : [];
-    const prevD = add ? dimMulti().concat(S.dsel ? [S.dsel] : []) : [], boxD = S.view === 'plan' && vis('dims') ? doc.dims.filter((d) => { const g = doc.dimGeom(d); if (!g || !g.pts || !g.pts.length) return false; const P = g.pts.map((q) => sp2(q.q)), xs = P.map((q) => q[0]), ys = P.map((q) => q[1]), bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys); return b.x1 >= b.x0 ? bx0 >= x0 && bx1 <= x1 && by0 >= y0 && by1 <= y1 : bx1 >= x0 && bx0 <= x1 && by1 >= y0 && by0 <= y1; }).map((d) => d.id) : [];
+    const prevD = add ? dimMulti().concat(S.dsel ? [S.dsel] : []) : [], boxD = S.view === 'plan' && vis('dims') ? doc.dims.filter((d) => dimHere(d)).filter((d) => { const g = doc.dimGeom(d); if (!g || !g.pts || !g.pts.length) return false; const P = g.pts.map((q) => sp2(q.q)), xs = P.map((q) => q[0]), ys = P.map((q) => q[1]), bx0 = Math.min(...xs), bx1 = Math.max(...xs), by0 = Math.min(...ys), by1 = Math.max(...ys); return b.x1 >= b.x0 ? bx0 >= x0 && bx1 <= x1 && by0 >= y0 && by1 <= y1 : bx1 >= x0 && bx0 <= x1 && by1 >= y0 && by0 <= y1; }).map((d) => d.id) : [];
     setSel(add ? Array.from(new Set(S.sel.concat(ids))) : ids);
     if (lids.length || prevL.length) { S.lsx = Array.from(new Set(prevL.concat(lids))); S.lsel = S.lsx.length ? S.lsx[S.lsx.length - 1] : null; S.scsel = null; rebuild(); renderAll(); }
     if (keys.length || prevE.length) { S.es = Array.from(new Set(prevE.concat(keys))); S.esel = S.es.length ? S.es[S.es.length - 1] : null; rebuild(); renderAll(); }
