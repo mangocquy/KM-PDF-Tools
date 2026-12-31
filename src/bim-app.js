@@ -278,13 +278,27 @@
     const N = doc.viewProp(vkey()).scale || 100, sc = DR.render(doc, { kind: 'section', section: S.sdPrev ? Object.assign({}, sec, { dims: (sec.dims || []).concat([S.sdPrev]) }) : sec, flip: sec.flip }, { viewProp: doc.viewProp(vkey()), scale: N }), o = DR.toSvgGroup(sc, N);
     { const sn = []; for (const it of sc.items) { if (it.k === 'poly') for (const q of it.pts) sn.push(q); else if (it.k === 'line' && it.lw !== 'level' && it.lw !== 'grid' && !it.sd) { sn.push(it.a, it.b); } } S.secMap = { minU: sc.bounds.minU, maxV: sc.bounds.maxV, N, ed: edgesOfItems(sc.items) }; }
     if (fitIt || !S.vv || S.vv.id !== S.view) S.vv = { id: S.view, x: -12, y: -12, w: o.w + 24, h: o.h + 24 };
-    S.vecSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + S.vv.x.toFixed(2) + ' ' + S.vv.y.toFixed(2) + ' ' + S.vv.w.toFixed(2) + ' ' + S.vv.h.toFixed(2) + '" preserveAspectRatio="xMidYMid meet"><defs>' + o.defs + '</defs><g>' + o.g + '</g><text x="0" y="' + (o.h + 8).toFixed(1) + '" font-size="4" font-family="Arial,sans-serif" font-weight="bold">' + esc(sec.name) + '</text><text x="0" y="' + (o.h + 12.5).toFixed(1) + '" font-size="2.6" font-family="Arial,sans-serif">Scale 1 : ' + N + '</text></svg>';
-    box.innerHTML = S.vecSvg;
+    S.vecSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + S.vv.x.toFixed(2) + ' ' + S.vv.y.toFixed(2) + ' ' + S.vv.w.toFixed(2) + ' ' + S.vv.h.toFixed(2) + '" preserveAspectRatio="xMidYMid meet"><defs>' + o.defs + '</defs><g>' + o.g + '</g>' + secCropFrame(o) + '<text x="0" y="' + (o.h + 8).toFixed(1) + '" font-size="4" font-family="Arial,sans-serif" font-weight="bold">' + esc(sec.name) + '</text><text x="0" y="' + (o.h + 12.5).toFixed(1) + '" font-size="2.6" font-family="Arial,sans-serif">Scale 1 : ' + N + '</text></svg>';
+    box.innerHTML = S.vecSvg; secMarkSel(box);
     if (S.secMap && S.tool === 'dim') { const svg = box.querySelector('svg'), M = S.secMap, X = (u) => ((u - M.minU) / M.N).toFixed(2), Y = (z) => ((M.maxV - z) / M.N).toFixed(2), hl = (g, c) => '<line x1="' + X(g.a[0]) + '" y1="' + Y(g.a[1]) + '" x2="' + X(g.b[0]) + '" y2="' + Y(g.b[1]) + '" stroke="' + c + '" stroke-opacity=".55" stroke-width="1.4" pointer-events="none"/>'; let h = ''; if (S.sdHov) h += hl(S.sdHov, '#2f6bff'); if (S.sdr && S.sdr.sid === S.view) for (const q of S.sdr.pts) h += hl(q.g, '#2f6bff'); if (svg && h) svg.insertAdjacentHTML('beforeend', h); }
   }
   function vecSync() {
     const on = isVec(), box = $('#vec'); box.hidden = !on; for (const id of ['#gl', '#planSvg', '#bubbles', '#dimSvg']) $(id).style.visibility = on ? 'hidden' : '';
     if (on) { S.esel = null; S.sel = []; if (!isSheet()) S.vpSel = null; vecRender(false); } else $('#vec').style.overflow = 'hidden';
+  }
+
+  /* ===== Section: chọn đối tượng, Crop Region ===== */
+  const secSelKeys = () => { const k = new Set(); for (const id of S.sel || []) k.add('w' + id); if (S.esel) k.add(S.esel); for (const q of S.es || []) k.add(q); return k; };
+  function secMarkSel(box) { const ks = secSelKeys(); if (!ks.size) return; for (const el of box.querySelectorAll('[data-src]')) if (ks.has(el.dataset.src)) el.classList.add('esel'); }
+  function secCropFrame(o) {
+    const vp = doc.viewProp(vkey()); if (vp.cropOn === false || vp.cropShow === false) return ''; const w = o.w, h = o.h, hs = 2.2, f = (n) => n.toFixed(2);
+    const hd = (k, x, y, cur) => '<rect data-crop="' + k + '" x="' + f(x - hs / 2) + '" y="' + f(y - hs / 2) + '" width="' + hs + '" height="' + hs + '" style="cursor:' + cur + '" fill="#fff" stroke="#3f66c8" stroke-width=".3"/>';
+    return '<g class="crop-g"><rect x="0" y="0" width="' + f(w) + '" height="' + f(h) + '" fill="none" stroke="#000" stroke-width=".12" stroke-dasharray="none" pointer-events="none"/>' + hd('l', 0, h / 2, 'ew-resize') + hd('r', w, h / 2, 'ew-resize') + hd('t', w / 2, 0, 'ns-resize') + hd('b', w / 2, h, 'ns-resize') + '</g>';
+  }
+  function secPickEl(key, add) {
+    if (!key) return; if (key[0] === 'w') { const id = +key.slice(1); if (!doc.wall(id)) return; setSel(add ? (S.sel.includes(id) ? S.sel.filter((q) => q !== id) : S.sel.concat([id])) : [id]); }
+    else { if (!elemOf(key)) return; setE(key); }
+    vecRender(false);
   }
   (function vecEvents() {
     const box = $('#vec'); let pan = null;
@@ -297,6 +311,10 @@
     box.addEventListener('pointerdown', (e) => {
       if (!S.vv || e.button !== 0 && e.button !== 1) return;
       if (isSec() && S.secMap && e.button === 0) {
+        const ch = e.target.closest('[data-crop]'); if (ch) { const k = ch.dataset.crop, vp0 = doc.viewProp(vkey()), ci = Object.assign({ l: 0, r: 0, t: 0, b: 0 }, vp0.cropIns), p0 = toDoc(e), N = vp0.scale || 100; let pushed = false; box.setPointerCapture(e.pointerId); e.preventDefault();
+          const mv = (ev) => { const p = toDoc(ev), dx = p.x - p0.x, dy = p.y - p0.y, n = Object.assign({}, ci); if (k === 'l') n.l = ci.l + dx * N; else if (k === 'r') n.r = ci.r - dx * N; else if (k === 't') n.t = ci.t + dy * N; else n.b = ci.b - dy * N; const bb = S.secMap; if (!pushed) { if (Math.hypot(dx, dy) < 0.2) return; pushed = true; S.undo.push(snapshot()); S.redo = []; } doc.setViewProp(vkey(), { cropIns: n, cropOn: true }); const w0 = S.vv.x, h0 = S.vv.y; vecRender(false); if (k === 'l') S.vv.x = w0 + (n.l - (S.cropLast ? S.cropLast.l : ci.l)) / N; if (k === 't') S.vv.y = h0 + (n.t - (S.cropLast ? S.cropLast.t : ci.t)) / N; S.cropLast = n; apply(); void bb; };
+          const up = () => { box.removeEventListener('pointermove', mv); box.removeEventListener('pointerup', up); S.cropLast = null; if (pushed) { changed(); renderProps(); } }; S.cropLast = null; box.addEventListener('pointermove', mv); box.addEventListener('pointerup', up); return; }
+        if (S.tool === 'select') { const el = e.target.closest('[data-src]'); if (el && !e.target.closest('[data-sdim]')) { secPickEl(el.dataset.src, e.shiftKey || e.ctrlKey); return; } if (!e.target.closest('[data-sdim]') && (S.sel.length || S.esel || (S.es || []).length || S.sdsel)) { S.sel = []; S.esel = null; S.es = []; S.sdsel = null; renderAll(); vecRender(false); } }
         const sd = e.target.closest('[data-sdim]'); if (sd && S.tool !== 'dim') { S.sdsel = +sd.dataset.sdim; const dd = (curSec().dims || []).find((q) => q.id === S.sdsel); if (dd) { sdrag = { id: dd.id, p0: dd.p, moved: false }; box.setPointerCapture(e.pointerId); } vecRender(false); return; }
         if (S.tool === 'dim') {
           e.preventDefault(); const q = secUZ(e), M = S.secMap, r = S.sdr = S.sdr && S.sdr.sid === S.view ? S.sdr : { sid: S.view, pts: [] };
@@ -2464,6 +2482,7 @@
     return '  ∠ ' + h + '° to horizontal · ' + v + '° to vertical';
   }
   function updateOverlay() {
+    if (isVec()) { for (const el of document.querySelectorAll('.grip,.zgrip,#scgrips,#rfgrips')) el.hidden = true; return; } /* mặt cắt / sheet: không hiện tay nắm của mô hình 3D */
     updateScopeGrips(); updateRoofGrips();
     updatePlanSvg(); updateDims(); updateTemp(); const mk = $('#snapMark'), lb = $('#dimLbl');
     const one = S.tool === 'select' && S.sel.length === 1 ? doc.wall(S.sel[0]) : null;
@@ -4220,7 +4239,7 @@
     const key = plan ? 'plan:' + S.planLevel : S.view, sh = doc.sheets.find((s) => s.views.some((v) => v.view === key));
     const cr = doc.crop(S.planLevel), exc = (k, v, dis) => '<input type="checkbox" data-ex="' + k + '"' + (v ? ' checked' : '') + (dis ? ' disabled' : '') + '>', dcN = { none: 'No clip', line: 'Clip, with line', noline: 'Clip, no line' };
     const ulB = +up.ulBase, ulUp = ulB && doc.level(ulB) ? doc.levels.filter((l) => l.elev > doc.level(ulB).elev).sort((x, y) => x.elev - y.elev)[0] : null;
-    let h = '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS[plan ? 'plan' : 'elev'] + '</svg></div><div class="psel"><div class="pk">' + (plan ? 'Floor Plan' : 'Elevation') + '</div><b>' + (plan ? 'Architectural Plan' : 'Building Elevation') + '</b></div></div><div class="pcount">' + (plan ? 'Floor Plan: ' : 'Elevation: ') + esc(nm) + '</div>';
+    let h = '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS[plan ? 'plan' : 'elev'] + '</svg></div><div class="psel"><div class="pk">' + (plan ? 'Floor Plan' : isSec() ? 'Section' : 'Elevation') + '</div><b>' + (plan ? 'Architectural Plan' : isSec() ? 'Building Section' : 'Building Elevation') + '</b></div></div><div class="pcount">' + (plan ? 'Floor Plan: ' : isSec() ? 'Section: ' : 'Elevation: ') + esc(nm) + '</div>';
     h += psec('Graphics', prow('View Scale', sc('scale', window.KMBim.lineweight.options(vp.scale), vp.scale)) + prow('Scale Value  1:', vp.scale, 'ro dis')
       + prow('Display Model', sc('displayModel', [['normal', 'Normal'], ['none', 'Do not display'], ['half', 'Halftone']], vp.displayModel)) + prow('Detail Level', sc('detail', [['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp.detail || 'coarse'))
       + prow('Parts Visibility', sc('partsVis', [['orig', 'Show Original'], ['parts', 'Show Parts'], ['both', 'Show Both']], vp.partsVis)) + prow('Detail Number', '<input type="text" data-vp="detailNum" value="' + esc(vp.detailNum) + '">')
@@ -4235,6 +4254,7 @@
       + prow('View Range', btn('exVR')) + prow('Associated Level', esc(lvN), 'ro dis')
       + prow('Scope Box', '<select data-ex="scope"><option value="0">None</option>' + doc.scopes.map((x) => '<option value="' + x.id + '"' + (x.id === cr.scope ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>')
       + prow('Depth Clipping', '<button class="pbtn" id="exDC">' + dcN[cr.dc] + (cr.dc !== 'none' ? ' · ' + cr.dcOff + ' mm' : '') + '</button>'));
+    else if (isSec()) h += psec('Extents', prow('Crop View', ck('secCrop', vp.cropOn !== false)) + prow('Crop Region Visible', ck('secCropShow', vp.cropShow !== false, vp.cropOn === false)) + prow('Annotation Crop', ck('annot', false, true)) + prow('Scope Box', 'Whole model', 'ro dis') + prow('Far Clip Active', ck('farOn', false, true)));
     else h += psec('Extents', prow('Crop View', ck('crop', false, true)) + prow('Crop Region Visible', ck('cropShow', false, true)) + prow('Annotation Crop', ck('annot', false, true)) + prow('Scope Box', 'Whole model', 'ro dis') + prow('Far Clip Active', ck('farOn', false, true)));
     h += psec('Identity Data', prow('View Template', '&lt;None&gt;', 'ro') + prow('View Name', plan ? '<input type="text" data-vp="name" value="' + esc(lvN) + '">' : esc(nm), plan ? '' : 'ro') + prow('Dependency', 'Independent', 'ro dis') + prow('Title on Sheet', '<input type="text" data-vp="titleOnSheet" value="' + esc(vp.titleOnSheet) + '">')
       + prow('Sheet Collection', '&lt;None&gt;', 'ro dis') + prow('Sheet Number', sh ? esc(sh.number) : '---', 'ro dis') + prow('Sheet Name', sh ? esc(sh.name) : '---', 'ro dis') + prow('View notes', '<input type="text" data-vp="comments" value="' + esc(vp.comments) + '">'));
@@ -4356,6 +4376,7 @@
     if (k === 'name') { const nm = t.value.trim(); if (!nm || doc.levels.some((l) => l.id !== S.planLevel && l.name === nm)) { toast('Empty or duplicate view name.', 'err'); return renderProps(); } commit(() => doc.renameLevel(S.planLevel, nm)); return; }
     if (k === 'ulBase' || k === 'ulDir') { commit(() => doc.setViewProp('plan' + S.planLevel, { [k]: k === 'ulBase' ? +t.value : t.value })); redraw(); renderProps(); return; }
     if (k === 'sun') { commit(() => doc.setViewProp(vkey(), { sun: t.checked })); return; }
+    if (k === 'secCrop' || k === 'secCropShow') { commit(() => doc.setViewProp(vkey(), k === 'secCrop' ? { cropOn: t.checked } : { cropShow: t.checked })); vecRender(false); renderProps(); return; }
     if (k === 'scale' && t.value === 'custom') { askForm('Custom Scale', [{ k: 'n', label: 'Scale  1 :', value: doc.viewProp(vkey()).scale, step: 1 }], (v) => { if (!(v.n >= 1 && v.n <= 100000)) { toast('Scale must be between 1 and 100000.', 'err'); vcbLast = ''; renderVcb(); renderProps(); return; } commit(() => doc.setViewProp(vkey(), { scale: Math.round(v.n * 1000) / 1000 })); redraw(); renderProps(); vcbLast = ''; renderVcb(); }); vcbLast = ''; renderVcb(); return; }
     commit(() => { const pv = { [k]: k === 'scale' ? +t.value : t.value }; if (k === 'scale' && window.__bimDetailFor) pv.detail = window.__bimDetailFor(+t.value); doc.setViewProp(vkey(), pv); }); if (k === 'displayModel' || k === 'scale') redraw();
   }

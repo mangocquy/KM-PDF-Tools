@@ -63,3 +63,14 @@ test('mặt cắt: tường nối với sàn gộp nét (không còn viền gi�
   const sec = d.addSection([3000, -500], [3000, 4500], {}), count = () => D.render(d, { kind: 'section', section: d.section(sec.id) }).items.filter((i) => i.k === 'line' && i.lw === 'cut').length;
   assert.equal(count(), 0); d.addJoin('w1', 'f' + f.id); d.addJoin('w3', 'f' + f.id); assert.ok(count() > 0, 'nét ngoài chỗ nối được vẽ riêng');
 });
+
+test('section: items carry src ids; crop insets shrink bounds and add a clip', () => {
+  const M2 = require('../../src/bim/model.js'), D2 = require('../../src/bim/draw.js'), d = new M2.BimDoc();
+  d.addWall([0, 0], [6000, 0], d.groups[0].id); const s = d.addSection([3000, -3000], [3000, 3000]);
+  const sc = D2.render(d, { kind: 'section', section: s }, { viewProp: d.viewProp('sec:1'), scale: 100 });
+  assert.ok(sc.items.some((it) => it.k === 'poly' && /^w\d+$/.test(it.src || '')));
+  const sc2 = D2.render(d, { kind: 'section', section: s }, { viewProp: Object.assign(d.viewProp('sec:1'), { cropIns: { l: 500, r: 700, t: 100, b: 200 } }), scale: 100 });
+  assert.equal(sc2.crop, true); assert.ok(Math.abs((sc.bounds.maxU - sc.bounds.minU) - (sc2.bounds.maxU - sc2.bounds.minU) - 1200) < 1e-6);
+  assert.match(D2.toSvgGroup(sc2, 100).g, /clip-path/); assert.match(D2.toSvgGroup(sc, 100).g, /data-src="w\d+"/);
+  const sc3 = D2.render(d, { kind: 'section', section: s }, { viewProp: Object.assign(d.viewProp('sec:1'), { cropIns: { l: 500 }, cropOn: false }), scale: 100 }); assert.equal(sc3.crop, false);
+});

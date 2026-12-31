@@ -639,3 +639,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #lwModal .lwt th{background:#e3e6ec;border:1px solid #9aa3b5;padding:2px 8px;font-weight:600;position:sticky;top:0}
 #lwModal .lwt td{border:1px dotted #8a93a6;background:#fff;min-width:96px}
 #lwModal [data-lwt].on{background:#fff;border-bottom-color:#fff;font-weight:600}
+
+#vec path[data-src]:hover{stroke:#3f66c8;stroke-width:.5;cursor:pointer}#vec path[data-src].esel{fill:#9bb6ee;stroke:#3f66c8;stroke-width:.5}

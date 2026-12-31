@@ -44,15 +44,15 @@
       for (const h of (doc.holesFor ? doc.holesFor(f) : [])) { const nx = []; for (const P of ps) for (const Q of cutHole(P, h)) nx.push(Q); ps = nx; }
       for (const P of ps) out.push({ poly: P, z0: z.z0, z1: z.z1, cls: 'floor', rise, key: 'f' + f.id });
     }
-    if (vis('curtains')) for (const t of (doc.curtains || []).filter(ph)) { const cb = doc.curtainBoxes(t), n = [-cb.u[1], cb.u[0]], P = (s, d) => [t.a[0] + cb.u[0] * s + n[0] * d, t.a[1] + cb.u[1] * s + n[1] * d]; for (const b of cb.boxes) out.push({ poly: [P(b.s0, -b.d / 2), P(b.s1, -b.d / 2), P(b.s1, b.d / 2), P(b.s0, b.d / 2)], z0: b.z0, z1: b.z1, cls: b.glass ? 'window' : 'col' }); }
-    if (vis('comps')) for (const c of (doc.comps || []).filter(ph)) for (const q of doc.compParts(c)) out.push({ poly: q.poly, z0: q.z0, z1: q.z1, cls: 'comp' });
-    if (vis('stairs')) for (const s of (doc.stairs || []).filter(ph)) for (const st of doc.stairGeom(s).steps) out.push({ poly: st.poly, z0: st.z0, z1: st.z1, cls: 'stair', rise: st.rise });
-    if (vis('railings')) for (const r of (doc.railings || []).filter(ph)) { const z = doc.railZ(r); out.push({ poly: doc.railPoly(r), z0: z.z0, z1: z.z1, cls: 'rail' }); }
+    if (vis('curtains')) for (const t of (doc.curtains || []).filter(ph)) { const cb = doc.curtainBoxes(t), n = [-cb.u[1], cb.u[0]], P = (s, d) => [t.a[0] + cb.u[0] * s + n[0] * d, t.a[1] + cb.u[1] * s + n[1] * d]; for (const b of cb.boxes) out.push({ key: 'v' + t.id, poly: [P(b.s0, -b.d / 2), P(b.s1, -b.d / 2), P(b.s1, b.d / 2), P(b.s0, b.d / 2)], z0: b.z0, z1: b.z1, cls: b.glass ? 'window' : 'col' }); }
+    if (vis('comps')) for (const c of (doc.comps || []).filter(ph)) for (const q of doc.compParts(c)) out.push({ poly: q.poly, z0: q.z0, z1: q.z1, cls: 'comp', key: 'k' + c.id });
+    if (vis('stairs')) for (const s of (doc.stairs || []).filter(ph)) for (const st of doc.stairGeom(s).steps) out.push({ poly: st.poly, z0: st.z0, z1: st.z1, cls: 'stair', rise: st.rise, key: 't' + s.id });
+    if (vis('railings')) for (const r of (doc.railings || []).filter(ph)) { const z = doc.railZ(r); out.push({ poly: doc.railPoly(r), z0: z.z0, z1: z.z1, cls: 'rail', key: 'r' + r.id }); }
     if (vis('columns')) for (const c of doc.columns.filter(ph)) { const z = doc.columnZ(c); out.push({ poly: doc.columnPolygon(c), z0: z.z0, z1: z.z1, cls: 'col', key: 'c' + c.id }); }
     for (const o of doc.openings.filter(ph)) {
       if (!vis(o.kind === 'door' ? 'doors' : 'windows')) continue; const g = doc.openingGeom(o); if (!g) continue; const hw = o.kind === 'door' ? 22 : 12;
       const P = (a, s) => [a[0] + g.n[0] * s, a[1] + g.n[1] * s];
-      out.push({ poly: [P(g.p0, hw), P(g.p1, hw), P(g.p1, -hw), P(g.p0, -hw)], z0: g.z0, z1: g.z1, cls: o.kind });
+      out.push({ poly: [P(g.p0, hw), P(g.p1, hw), P(g.p1, -hw), P(g.p0, -hw)], z0: g.z0, z1: g.z1, cls: o.kind, key: 'o' + o.id });
     }
     return out;
   }
@@ -129,7 +129,7 @@
         if (n[0] * f[0] + n[1] * f[1] >= -1e-4) continue; // mặt quay lưng
         if (Math.abs(u2 - u1) < 0.5) continue;
         if (s.rise) { const N = 8, top = [], bot = []; for (let k = 0; k <= N; k++) { const t = k / N, x = p[0] + dx * t, y = p[1] + dy * t, rr = s.rise(x, y) || 0, uu = u1 + (u2 - u1) * t; top.push([uu, s.z1 + rr]); bot.push([uu, s.z0 + rr]); } faces.push({ pts: bot.concat(top.reverse()), depth: (d1 + d2) / 2, cls: s.cls }); }
-        else faces.push({ pts: [[u1, s.z0], [u2, s.z0], [u2, s.z1], [u1, s.z1]], depth: (d1 + d2) / 2, cls: s.cls });
+        else faces.push({ pts: [[u1, s.z0], [u2, s.z0], [u2, s.z1], [u1, s.z1]], depth: (d1 + d2) / 2, cls: s.cls, key: s.key });
       }
     }
     /* gộp các mặt cắt liền kề cùng vật thể (do chia mảnh quanh lỗ) để không có vạch dọc giả */
@@ -137,15 +137,15 @@
       caps.length = 0; for (const c of rest) caps.push(c); for (const k in g) { const A = g[k].sort((x, y) => x.u1 - y.u1); let cur = null; for (const c of A) { if (cur && c.u1 <= cur.u2 + 0.5) cur.u2 = Math.max(cur.u2, c.u2); else { cur = Object.assign({}, c); caps.push(cur); } } } }
     faces.sort((x, y) => y.depth - x.depth);
     const fillOf = (c) => (c === 'window' ? '#cfe6f5' : 'white');
-    for (const q of faces) items.push({ k: 'poly', pts: q.pts, fill: fillOf(q.cls), lw: q.cls === 'window' || q.cls === 'door' ? 'thin' : 'proj' });
-    for (const c of caps) if (c.rise) { const N = 16, top = [], bot = []; for (let k = 0; k <= N; k++) { const uu = c.u1 + (c.u2 - c.u1) * k / N, x = a[0] + r[0] * uu, y = a[1] + r[1] * uu, rr = c.rise(x, y) || 0; top.push([uu, c.z1 + rr]); bot.push([uu, c.z0 + rr]); } items.push({ k: 'poly', pts: bot.concat(top.reverse()), fill: 'hatch', lw: 'cut' }); }
+    for (const q of faces) items.push({ k: 'poly', pts: q.pts, fill: fillOf(q.cls), lw: q.cls === 'window' || q.cls === 'door' ? 'thin' : 'proj', src: q.key });
+    for (const c of caps) if (c.rise) { const N = 16, top = [], bot = []; for (let k = 0; k <= N; k++) { const uu = c.u1 + (c.u2 - c.u1) * k / N, x = a[0] + r[0] * uu, y = a[1] + r[1] * uu, rr = c.rise(x, y) || 0; top.push([uu, c.z1 + rr]); bot.push([uu, c.z0 + rr]); } items.push({ k: 'poly', pts: bot.concat(top.reverse()), fill: 'hatch', lw: 'cut', src: c.key }); }
     const OSG = doc.constructor && doc.constructor.outsideSegs3, rectOf = (c) => [[c.u1, c.z0], [c.u2, c.z0], [c.u2, c.z1], [c.u1, c.z1]];
     for (const c of caps) if (!c.rise && OSG && c.key && doc.joins && doc.joins.length) {
       const partners = caps.filter((o) => o !== c && o.key && !o.rise && o.key !== c.key && doc.joinOf(c.key, o.key)); if (!partners.length) continue; c.merged = true;
-      const R = rectOf(c); items.push({ k: 'poly', pts: R, fill: 'hatch', lw: null });
+      const R = rectOf(c); items.push({ k: 'poly', pts: R, fill: 'hatch', lw: null, src: c.key });
       for (const [A, B] of OSG(R.map((q, i) => [[q[0], q[1], 0], [R[(i + 1) % 4][0], R[(i + 1) % 4][1], 0]]), partners.map((o) => ({ poly: rectOf(o), z0: -1e9, z1: 1e9 })))) items.push({ k: 'line', a: [A[0], A[1]], b: [B[0], B[1]], lw: 'cut' });
     }
-    for (const c of caps) if (!c.rise && !c.merged) items.push({ k: 'poly', pts: [[c.u1, c.z0], [c.u2, c.z0], [c.u2, c.z1], [c.u1, c.z1]], fill: c.cls === 'window' || c.cls === 'door' ? '#cfe6f5' : 'hatch', lw: 'cut' });
+    for (const c of caps) if (!c.rise && !c.merged) items.push({ k: 'poly', pts: [[c.u1, c.z0], [c.u2, c.z0], [c.u2, c.z1], [c.u1, c.z1]], fill: c.cls === 'window' || c.cls === 'door' ? '#cfe6f5' : 'hatch', lw: 'cut', src: c.key });
     // bounds + đường cao độ
     let b = bounds(items); if (!b) b = { minU: 0, maxU: 1000, minV: 0, maxV: 1000 };
     if (vis('levels')) {
@@ -189,7 +189,8 @@
     if (view.kind === 'plan' && vis('grids')) { b = { minU: b.minU - 1500, maxU: b.maxU + 1500, minV: b.minV - 1500, maxV: b.maxV + 1500 }; }
     for (const it of items) if (it.k === 'text') { b.maxU = Math.max(b.maxU, it.p[0] + 5500); }
     if (view.kind === 'section' && view.section && view.section.dims && view.section.dims.length) { secDims(items, view.section.dims, opts.scale || 100); b = bounds(items) || b; for (const it of items) if (it.k === 'text') b.maxU = Math.max(b.maxU, it.p[0] + 5500); }
-    return { kind: view.kind, items, bounds: b };
+    let crop = false; if (view.kind === 'section' && opts.viewProp && opts.viewProp.cropOn !== false) { const ci = opts.viewProp.cropIns; if (ci) { b = { minU: b.minU + (ci.l || 0), maxU: b.maxU - (ci.r || 0), minV: b.minV + (ci.b || 0), maxV: b.maxV - (ci.t || 0) }; crop = true; } }
+    return { kind: view.kind, items, bounds: b, crop };
   }
 
   /* ---------------- SVG ---------------- */
@@ -197,6 +198,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const DEFS = '<pattern id="kmhatch" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="1.6" fill="#f2f2f2"/><line x1="0" y1="0" x2="0" y2="1.6" stroke="#666" stroke-width=".12"/></pattern>';
 
+  let cropSeq = 0;
   function toSvgGroup(scene, N, opt) {
     opt = opt || {}; const b = scene.bounds, X = (u) => (u - b.minU) / N, Y = (v) => (b.maxV - v) / N, P = (p) => f2(X(p[0])) + ',' + f2(Y(p[1]));
     let g = '';
@@ -204,7 +206,7 @@
     for (const it of scene.items) {
       if (it.k === 'poly') {
         const lw = it.lw ? LW[it.lw] * (it.mul || 1) : 0, d = 'M' + it.pts.map(P).join('L') + (it.open ? '' : 'Z');
-        g += '<path d="' + d + '" fill="' + fillOf(it.fill) + '"' + (lw ? ' stroke="#000" stroke-width="' + f2(lw) + '" stroke-linejoin="miter"' : ' stroke="none"') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
+        g += '<path' + (it.src ? ' data-src="' + it.src + '"' : '') + ' d="' + d + '" fill="' + fillOf(it.fill) + '"' + (lw ? ' stroke="#000" stroke-width="' + f2(lw) + '" stroke-linejoin="miter"' : ' stroke="none"') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
       } else if (it.k === 'line') g += '<line x1="' + f2(X(it.a[0])) + '" y1="' + f2(Y(it.a[1])) + '" x2="' + f2(X(it.b[0])) + '" y2="' + f2(Y(it.b[1])) + '" stroke="#000" stroke-width="' + LW[it.lw] + '"' + (it.sd ? ' data-sdim="' + it.sd + '" style="cursor:pointer"' : '') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
       else if (it.k === 'text' && it.dimTxt) { const x = X(it.p[0]), y = Y(it.p[1]), v = it.dimTxt === 'v', tx = v ? x - DIM_TG * 2.5 : x, ty = v ? y : y - DIM_TG * 2.5; g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + ' transform="translate(' + f2(tx) + ' ' + f2(ty) + ') rotate(' + (v ? -90 : 0) + ') scale(0.8 1)" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="middle">' + esc(it.s) + '</text>'; }
       else if (it.k === 'text') g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + (it.rot ? ' transform="rotate(' + f2(it.rot) + ' ' + f2(X(it.p[0])) + ' ' + f2(Y(it.p[1])) + ')"' : '') + ' x="' + f2(X(it.p[0])) + '" y="' + f2(Y(it.p[1]) + 1) + '" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="' + (it.anchor || 'start') + '">' + esc(it.s) + '</text>';
@@ -213,8 +215,9 @@
         g += '<circle cx="' + f2(cx) + '" cy="' + f2(cy) + '" r="3" fill="white" stroke="#000" stroke-width="' + LW.grid + '"/><text x="' + f2(cx) + '" y="' + f2(cy + 0.9) + '" font-size="2.6" font-family="Arial,Helvetica,sans-serif" text-anchor="middle">' + esc(it.s) + '</text>';
       }
     }
-    const w = (b.maxU - b.minU) / N, h = (b.maxV - b.minV) / N;
-    return { defs: DEFS, g, w, h };
+    const w = (b.maxU - b.minU) / N, h = (b.maxV - b.minV) / N; let defs = DEFS;
+    if (scene.crop) { const id = 'kmcrp' + (++cropSeq); defs += '<clipPath id="' + id + '"><rect x="0" y="0" width="' + f2(w) + '" height="' + f2(h) + '"/></clipPath>'; g = '<g clip-path="url(#' + id + ')">' + g + '</g>'; }
+    return { defs, g, w, h };
   }
 
   function toSvg(scene, N, opt) { const r = toSvgGroup(scene, N, opt), pad = 5; return { w: r.w + pad * 2, h: r.h + pad * 2, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + f2(r.w + pad * 2) + ' ' + f2(r.h + pad * 2) + '" width="' + f2(r.w + pad * 2) + 'mm" height="' + f2(r.h + pad * 2) + 'mm"><defs>' + r.defs + '</defs><rect width="100%" height="100%" fill="white"/><g transform="translate(' + pad + ',' + pad + ')">' + r.g + '</g></svg>' }; }
