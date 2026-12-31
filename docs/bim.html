@@ -4140,7 +4140,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   function cutHole(P, H) {
     let H2 = H.slice(); if (area(H2) < 0) H2.reverse(); const n = H2.length; let convex = n >= 3;
     for (let i = 0; i < n && convex; i++) { const p = H2[i], q = H2[(i + 1) % n], r = H2[(i + 2) % n]; if ((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]) < -1e-6) convex = false; }
-    if (!convex) { const x0 = Math.min(...H.map((q) => q[0])), x1 = Math.max(...H.map((q) => q[0])), y0 = Math.min(...H.map((q) => q[1])), y1 = Math.max(...H.map((q) => q[1])), out = []; const sl = [clip(P, (q) => -q[0], -x0), clip(P, (q) => q[0], x1)], mid = clip(clip(P, (q) => q[0], x0), (q) => -q[0], -x1); sl.push(clip(mid, (q) => -q[1], -y0), clip(mid, (q) => q[1], y1)); for (const Q of sl) if (Q.length >= 3) out.push(Q); return out; }
+    if (!convex) { /* lỗ lõm: tách thành các tam giác (ear clipping) rồi trừ lần lượt từng tam giác lồi */
+      const V = H2.slice(), tris = []; let guard = 0; const cr = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), inT = (p, a2, b2, c2) => cr(a2, b2, p) >= -1e-9 && cr(b2, c2, p) >= -1e-9 && cr(c2, a2, p) >= -1e-9;
+      while (V.length > 3 && guard++ < 500) { let cut = false; for (let i = 0; i < V.length; i++) { const p = V[(i + V.length - 1) % V.length], q = V[i], r = V[(i + 1) % V.length]; if (cr(p, q, r) <= 1e-9) continue; if (V.some((t) => t !== p && t !== q && t !== r && inT(t, p, q, r))) continue; tris.push([p, q, r]); V.splice(i, 1); cut = true; break; } if (!cut) break; }
+      if (V.length === 3) tris.push(V.slice()); let ps = [P]; for (const T of tris) { const nx = []; for (const Q of ps) for (const R of cutHole(Q, T)) nx.push(R); ps = nx; } return ps;
+    }
     const out = [], nm = (i) => { const p = H2[i], q = H2[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1; return [(q[1] - p[1]) / l, -(q[0] - p[0]) / l, p]; };
     for (let i = 0; i < n; i++) { const [ax, ay, p] = nm(i), c = ax * p[0] + ay * p[1]; let Q = clip(P, (q) => ax * q[0] + ay * q[1], c); for (let j = 0; j < i && Q.length; j++) { const [bx, by, pj] = nm(j); Q = clip(Q, (q) => -(bx * q[0] + by * q[1]), -(bx * pj[0] + by * pj[1])); } if (Q.length >= 3) out.push(Q); }
     return out;
