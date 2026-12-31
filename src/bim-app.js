@@ -563,7 +563,7 @@
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   function annot() {
     let a = { fs: 12, lwc: 1, lwp: 1.1, lwd: 1, lwt: 1.6, bub: 22 };
-    if (S.view !== '3d') { placeCamera(); const ppm = doc.viewProp(vkey()).scale / mmPerPx([0, 0]); a = { fs: clampN(ppm * 3, 7, 72), lwc: S.thin ? 1 : clampN(ppm * 0.5, 1.2, 10), lwp: clampN(ppm * 0.18, 0.7, 4), lwd: clampN(ppm * 0.13, 0.7, 2), lwt: clampN(ppm * 0.3, 1.2, 4), bub: clampN(ppm * 6, 16, 110) }; }
+    if (S.view !== '3d') { placeCamera(); const ppm = doc.viewProp(vkey()).scale / mmPerPx([0, 0]); a = { fs: clampN(ppm * 3, 7, 72), lwc: S.thin ? 1 : clampN(ppm * 0.5, 1.2, 10), lwp: S.thin ? 1 : clampN(ppm * 0.18, 0.7, 4), lwd: S.thin ? 1 : clampN(ppm * 0.13, 0.7, 2), lwt: S.thin ? 1 : clampN(ppm * 0.3, 1.2, 4), bub: clampN(ppm * 6, 16, 110) }; }
     const r = document.documentElement.style, o = S.ann || {}; for (const k of Object.keys(a)) if (o[k] !== a[k]) r.setProperty('--' + k, a[k].toFixed(2) + (k === 'fs' || k === 'bub' ? 'px' : '')); S.ann = a; return a;
   }
   function dimSvg(d, cls) {
