@@ -62,7 +62,20 @@
     const xs = [...new Set(R.flatMap((q) => [q.a, q.b]))].sort((x, y) => x - y), seg = [];
     for (let i = 0; i + 1 < xs.length; i++) { const m = (xs[i] + xs[i + 1]) / 2; let top = null, z0 = null; for (const q of R) if (q.a <= m && q.b >= m) { top = top === null ? q.z1 : Math.max(top, q.z1); z0 = z0 === null ? q.z0 : Math.min(z0, q.z0); } if (top !== null && xs[i + 1] - xs[i] > 1e-6) seg.push({ a: xs[i], b: xs[i + 1], z0, z1: top }); }
     const runs = []; let cur = null; for (const g of seg) { if (cur && g.a <= cur[cur.length - 1].b + 0.5) { const l = cur[cur.length - 1]; if (Math.abs(l.z1 - g.z1) < 0.5 && Math.abs(l.z0 - g.z0) < 0.5) l.b = g.b; else cur.push(Object.assign({}, g)); } else { cur = [Object.assign({}, g)]; runs.push(cur); } }
-    return runs.map((run) => { const bot = [], top = []; for (const g of run) { bot.push([g.a, g.z0], [g.b, g.z0]); top.push([g.a, g.z1], [g.b, g.z1]); } const pts = bot.concat(top.reverse()); return { pts, a: run[0].a, b: run[run.length - 1].b, z0: Math.min(...run.map((g) => g.z0)), z1: Math.max(...run.map((g) => g.z1)) }; });
+    /* dải hẹp (≤150) = mẫu của mặt dốc → nối trung điểm thành đường xiên mượt; đoạn rộng = phẳng; chênh cao lớn = bậc thật */
+    return runs.map((run) => {
+      const W = (g) => g.b - g.a, strip = (g) => W(g) <= 150, top = [], bot = [];
+      for (const g of run) { bot.push([g.a, g.z0], [g.b, g.z0]); }
+      run.forEach((g, i) => {
+        const pv = run[i - 1], nx = run[i + 1], m = (g.a + g.b) / 2;
+        if (!strip(g)) { top.push([g.a, g.z1], [g.b, g.z1]); return; }
+        const smoothL = pv && strip(pv) && Math.abs(pv.z1 - g.z1) <= 2 * Math.max(W(pv), W(g)), smoothR = nx && strip(nx) && Math.abs(nx.z1 - g.z1) <= 2 * Math.max(W(nx), W(g));
+        if (!pv || !smoothL) { const sl = smoothR ? (nx.z1 - g.z1) / (((nx.a + nx.b) / 2) - m) : 0; top.push([g.a, g.z1 - sl * (m - g.a)]); }
+        top.push([m, g.z1]);
+        if (!nx || !smoothR) { const sl = smoothL ? (g.z1 - pv.z1) / (m - ((pv.a + pv.b) / 2)) : 0; top.push([g.b, g.z1 + sl * (g.b - m)]); }
+      });
+      const pts = bot.concat(top.reverse()); return { pts, a: run[0].a, b: run[run.length - 1].b, z0: Math.min(...run.map((g) => g.z0)), z1: Math.max(...run.map((g) => g.z1)) };
+    });
   }
   /* mặt cắt qua mái nhiều mặt phẳng: lấy mẫu dày rồi thay đoạn chứa điểm gãy bằng giao điểm hai đường kề → góc nhọn đúng, không bị vát */
   function sharpen(P) {
