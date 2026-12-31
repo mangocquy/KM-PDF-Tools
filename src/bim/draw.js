@@ -169,7 +169,7 @@
       ext(e1, q1); ext(e2, q2);
       items.push({ k: 'line', a: q1, b: q2, lw: 'thin', sd });
       for (const q of [q1, q2]) items.push({ k: 'line', a: [q[0] - tk, q[1] - tk], b: [q[0] + tk, q[1] + tk], lw: 'cut' });
-      items.push({ k: 'text', p: v ? [d.p - 0.8 * N * side, mid] : [mid, d.p + 0.8 * N * side], s: d.txt ? d.txt : String(Math.round(val)), anchor: 'middle', rot: v ? -90 : 0, sd });
+      items.push({ k: 'text', p: v ? [d.p, mid] : [mid, d.p], s: d.txt ? d.txt : String(Math.round(val)), dimTxt: d.k, sd });
     }
   }
   function bounds(items) {
@@ -204,6 +204,7 @@
         const lw = it.lw ? LW[it.lw] * (it.mul || 1) : 0, d = 'M' + it.pts.map(P).join('L') + (it.open ? '' : 'Z');
         g += '<path d="' + d + '" fill="' + fillOf(it.fill) + '"' + (lw ? ' stroke="#000" stroke-width="' + f2(lw) + '" stroke-linejoin="miter"' : ' stroke="none"') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
       } else if (it.k === 'line') g += '<line x1="' + f2(X(it.a[0])) + '" y1="' + f2(Y(it.a[1])) + '" x2="' + f2(X(it.b[0])) + '" y2="' + f2(Y(it.b[1])) + '" stroke="#000" stroke-width="' + LW[it.lw] + '"' + (it.sd ? ' data-sdim="' + it.sd + '" style="cursor:pointer"' : '') + (it.dash ? ' stroke-dasharray="' + it.dash + '"' : '') + '/>';
+      else if (it.k === 'text' && it.dimTxt) { const x = X(it.p[0]), y = Y(it.p[1]), v = it.dimTxt === 'v', tx = v ? x - 1.9 : x, ty = v ? y : y - 1.9; g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + ' transform="translate(' + f2(tx) + ' ' + f2(ty) + ') rotate(' + (v ? -90 : 0) + ') scale(0.8 1)" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="middle">' + esc(it.s) + '</text>'; }
       else if (it.k === 'text') g += '<text' + (it.sd ? ' data-sdim="' + it.sd + '"' : '') + (it.rot ? ' transform="rotate(' + f2(it.rot) + ' ' + f2(X(it.p[0])) + ' ' + f2(Y(it.p[1])) + ')"' : '') + ' x="' + f2(X(it.p[0])) + '" y="' + f2(Y(it.p[1]) + 1) + '" font-size="2.5" font-family="Arial,Helvetica,sans-serif" text-anchor="' + (it.anchor || 'start') + '">' + esc(it.s) + '</text>';
       else if (it.k === 'bubble') {
         const x = X(it.p[0]), y = Y(it.p[1]), dx = X(it.dir[0]) - x, dy = Y(it.dir[1]) - y, L = Math.hypot(dx, dy) || 1, cx = x + dx / L * 3, cy = y + dy / L * 3;

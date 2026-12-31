@@ -747,7 +747,7 @@
     for (const it of items) {
       const sel = it.sd && it.sd === S.edsel ? ' style="stroke:#2f6bff;fill:#2f6bff"' : '';
       if (it.k === 'line') { const a = ePt(it.a[0], it.a[1]), b = ePt(it.b[0], it.b[1]); h += '<line' + (it.sd ? ' data-edim="' + it.sd + '" style="pointer-events:stroke;cursor:pointer;stroke-width:var(--lwd,1)' + (it.sd === S.edsel ? ';stroke:#2f6bff' : '') + '"' : '') + ' x1="' + f1(a[0]) + '" y1="' + f1(a[1]) + '" x2="' + f1(b[0]) + '" y2="' + f1(b[1]) + '"/>'; }
-      else if (it.k === 'text') { const q = ePt(it.p[0], it.p[1]); h += '<text' + (it.sd ? ' data-edim="' + it.sd + '"' : '') + ' x="' + f1(q[0]) + '" y="' + f1(q[1]) + '" font-size="11" font-family="Arial,sans-serif" text-anchor="middle" dominant-baseline="middle" style="font-size:11px;fill:' + (it.sd && it.sd === S.edsel ? '#2f6bff' : '#171c26') + ';stroke:none;pointer-events:' + (it.sd ? 'all' : 'none') + ';cursor:pointer"' + (it.rot ? ' transform="rotate(' + it.rot + ' ' + f1(q[0]) + ' ' + f1(q[1]) + ')"' : '') + '>' + esc(it.s) + '</text>'; }
+      else if (it.k === 'text') { const q = ePt(it.p[0], it.p[1]), fs = S.ann.fs, v = it.dimTxt === 'v', tx = v ? q[0] - 0.75 * fs : q[0], ty = v ? q[1] : q[1] - 0.75 * fs; h += '<text' + (it.sd ? ' data-edim="' + it.sd + '"' : '') + ' transform="translate(' + f1(tx) + ' ' + f1(ty) + ') rotate(' + (v ? -90 : 0) + ') scale(0.8 1)" text-anchor="middle" style="font-size:' + fs + 'px;fill:' + (it.sd && it.sd === S.edsel ? '#2f6bff' : '#171c26') + ';pointer-events:' + (it.sd ? 'all' : 'none') + ';cursor:pointer">' + esc(it.s) + '</text>'; }
     }
     return hlt + h;
   }
