@@ -300,7 +300,7 @@
       const arcs = list.filter(([o]) => o.bulge); if (arcs.length) { /* điểm nối có tường cong: mọi đầu mút trượt trên đường tròn của tường cong đó */
         const ref = arcs[0][0], res = new Map(); for (const [o, e] of list) { const sn = o.bulge ? { a: o.a, b: o.b, bulge: o.bulge } : { a: ref.a, b: ref.b, bulge: ref.bulge }; const r = o.bulge ? this.arcRetarget(sn, e, p) : (() => { const q = this.arcRetarget(sn, 'a', p); return q ? { pt: q.pt } : null; })(); if (!r) return false; res.set(o, r); }
         for (const [o, e] of list) { const r = res.get(o); o[e] = r.pt; if (o.bulge) o.bulge = r.bulge; } return true; }
-      for (const [o, e] of list) o[e] = [p[0], p[1]]; return true;
+      for (const [o, e] of list) { if (e === 'a' && !o.bulge && !o.sme) { const L0 = dist(o.a, o.b) || 1, ux = (o.b[0] - o.a[0]) / L0, uy = (o.b[1] - o.a[1]) / L0, dd = (p[0] - o.a[0]) * ux + (p[1] - o.a[1]) * uy; for (const q of this.openingsOf(o.id)) q.t -= dd; } o[e] = [p[0], p[1]]; } return true; /* đầu a dời thì cửa giữ nguyên vị trí thật */
     }
     setWallsGroup(ids, grp) { if (!this.group(grp)) return; for (const w of this.walls) if (ids.includes(w.id)) w.grp = grp; }
     /* ---- tường cong: lưu a, b và bulge = tan(góc quét / 4) (dấu + : ngược chiều kim đồng hồ). Tâm / bán kính / góc quét suy ra từ đó nên dời, xoay, copy tường vẫn đúng cung ---- */
@@ -1413,9 +1413,9 @@
     },
     /* đổi chiều dài tường: đầu a đứng yên, đầu b dời; các tường nối ở b đi theo. false nếu cửa không còn đủ chỗ */
     setWallLength(id, len) {
-      const w = this.wall(id); if (!w || !(len >= 1)) return false; const L = this.length(w), jA = this.isJoined(w, 'a'), jB = this.isJoined(w, 'b'); if (jA && jB) return false; const end = jB ? 'a' : 'b', fix = end === 'b' ? w.a : w.b, u = end === 'b' ? [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L] : [(w.a[0] - w.b[0]) / L, (w.a[1] - w.b[1]) / L], p = [fix[0] + u[0] * len, fix[1] + u[1] * len], snap = this.walls.map((o) => [o, o.a.slice(), o.b.slice()]);
+      const w = this.wall(id); if (!w || !(len >= 1)) return false; const L = this.length(w), jA = this.isJoined(w, 'a'), jB = this.isJoined(w, 'b'); if (jA && jB) return false; const end = jB ? 'a' : 'b', fix = end === 'b' ? w.a : w.b, u = end === 'b' ? [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L] : [(w.a[0] - w.b[0]) / L, (w.a[1] - w.b[1]) / L], p = [fix[0] + u[0] * len, fix[1] + u[1] * len], snap = this.walls.map((o) => [o, o.a.slice(), o.b.slice()]), ot = this.openings.map((q) => [q, q.t]);
       if (!this.moveEndpoint(id, end, p)) return false; const fits = (x) => this.length(x) > 1 && this.openingsOf(x.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(x) + 0.5);
-      if (!this.walls.every(fits)) { for (const [o, a, b] of snap) { o.a = a; o.b = b; } return false; } return true;
+      if (!this.walls.every(fits)) { for (const [o, a, b] of snap) { o.a = a; o.b = b; } for (const [q, t] of ot) q.t = t; return false; } return true;
     },
     /* tịnh tiến tường theo vec; tường nối ở hai đầu mút đi theo (giữ nguyên nối góc) */
     shiftWall(id, vec) {
@@ -1461,8 +1461,8 @@
     trimToWall(bndId, tgtId, pT) {
       const B = this.wall(bndId), T = this.wall(tgtId); if (!B || !T || B === T) return false; const r = [T.b[0] - T.a[0], T.b[1] - T.a[1]], s = [B.b[0] - B.a[0], B.b[1] - B.a[1]], rxs = r[0] * s[1] - r[1] * s[0]; if (Math.abs(rxs) < 1e-6 * Math.hypot(...r) * Math.hypot(...s)) return false;
       const qp = [B.a[0] - T.a[0], B.a[1] - T.a[1]], tI = (qp[0] * s[1] - qp[1] * s[0]) / rxs, I = [T.a[0] + r[0] * tI, T.a[1] + r[1] * tI], tc = this.tOnWall(T, pT) / (this.length(T) || 1), end = tc < tI ? 'b' : 'a';
-      const bak = [T.a.slice(), T.b.slice()]; if (!this.moveEndpoint(tgtId, end, I)) return false; const fits = (x) => this.length(x) > 1 && this.openingsOf(x.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(x) + 0.5);
-      if (!this.walls.every(fits)) { T.a = bak[0]; T.b = bak[1]; return false; } return true;
+      const bak = [T.a.slice(), T.b.slice()], bot = this.openingsOf(tgtId).map((q) => [q, q.t]); if (!this.moveEndpoint(tgtId, end, I)) return false; const fits = (x) => this.length(x) > 1 && this.openingsOf(x.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(x) + 0.5);
+      if (!this.walls.every(fits)) { T.a = bak[0]; T.b = bak[1]; for (const [q, t] of bot) q.t = t; return false; } return true;
     },
     /* gắn đỉnh/đáy tường vào sàn/trần/mái (mặt phẳng ngang): kind 'top' | 'base' ; fid = null để bỏ gắn */
     attachWalls(ids, kind, fid) { let n = 0; if (fid != null && !this.floor(fid)) return 0; for (const id of ids) { const w = this.wall(id); if (!w) continue; const k = kind === 'top' ? 'attTop' : 'attBase'; if (fid == null) { if (w[k]) { delete w[k]; n++; } } else { w[k] = fid; n++; } } return n; },

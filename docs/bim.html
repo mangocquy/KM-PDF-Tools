@@ -1187,7 +1187,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       const arcs = list.filter(([o]) => o.bulge); if (arcs.length) { /* điểm nối có tường cong: mọi đầu mút trượt trên đường tròn của tường cong đó */
         const ref = arcs[0][0], res = new Map(); for (const [o, e] of list) { const sn = o.bulge ? { a: o.a, b: o.b, bulge: o.bulge } : { a: ref.a, b: ref.b, bulge: ref.bulge }; const r = o.bulge ? this.arcRetarget(sn, e, p) : (() => { const q = this.arcRetarget(sn, 'a', p); return q ? { pt: q.pt } : null; })(); if (!r) return false; res.set(o, r); }
         for (const [o, e] of list) { const r = res.get(o); o[e] = r.pt; if (o.bulge) o.bulge = r.bulge; } return true; }
-      for (const [o, e] of list) o[e] = [p[0], p[1]]; return true;
+      for (const [o, e] of list) { if (e === 'a' && !o.bulge && !o.sme) { const L0 = dist(o.a, o.b) || 1, ux = (o.b[0] - o.a[0]) / L0, uy = (o.b[1] - o.a[1]) / L0, dd = (p[0] - o.a[0]) * ux + (p[1] - o.a[1]) * uy; for (const q of this.openingsOf(o.id)) q.t -= dd; } o[e] = [p[0], p[1]]; } return true; /* đầu a dời thì cửa giữ nguyên vị trí thật */
     }
     setWallsGroup(ids, grp) { if (!this.group(grp)) return; for (const w of this.walls) if (ids.includes(w.id)) w.grp = grp; }
     /* ---- tường cong: lưu a, b và bulge = tan(góc quét / 4) (dấu + : ngược chiều kim đồng hồ). Tâm / bán kính / góc quét suy ra từ đó nên dời, xoay, copy tường vẫn đúng cung ---- */
@@ -2300,9 +2300,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     },
     /* đổi chiều dài tường: đầu a đứng yên, đầu b dời; các tường nối ở b đi theo. false nếu cửa không còn đủ chỗ */
     setWallLength(id, len) {
-      const w = this.wall(id); if (!w || !(len >= 1)) return false; const L = this.length(w), jA = this.isJoined(w, 'a'), jB = this.isJoined(w, 'b'); if (jA && jB) return false; const end = jB ? 'a' : 'b', fix = end === 'b' ? w.a : w.b, u = end === 'b' ? [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L] : [(w.a[0] - w.b[0]) / L, (w.a[1] - w.b[1]) / L], p = [fix[0] + u[0] * len, fix[1] + u[1] * len], snap = this.walls.map((o) => [o, o.a.slice(), o.b.slice()]);
+      const w = this.wall(id); if (!w || !(len >= 1)) return false; const L = this.length(w), jA = this.isJoined(w, 'a'), jB = this.isJoined(w, 'b'); if (jA && jB) return false; const end = jB ? 'a' : 'b', fix = end === 'b' ? w.a : w.b, u = end === 'b' ? [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L] : [(w.a[0] - w.b[0]) / L, (w.a[1] - w.b[1]) / L], p = [fix[0] + u[0] * len, fix[1] + u[1] * len], snap = this.walls.map((o) => [o, o.a.slice(), o.b.slice()]), ot = this.openings.map((q) => [q, q.t]);
       if (!this.moveEndpoint(id, end, p)) return false; const fits = (x) => this.length(x) > 1 && this.openingsOf(x.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(x) + 0.5);
-      if (!this.walls.every(fits)) { for (const [o, a, b] of snap) { o.a = a; o.b = b; } return false; } return true;
+      if (!this.walls.every(fits)) { for (const [o, a, b] of snap) { o.a = a; o.b = b; } for (const [q, t] of ot) q.t = t; return false; } return true;
     },
     /* tịnh tiến tường theo vec; tường nối ở hai đầu mút đi theo (giữ nguyên nối góc) */
     shiftWall(id, vec) {
@@ -2348,8 +2348,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     trimToWall(bndId, tgtId, pT) {
       const B = this.wall(bndId), T = this.wall(tgtId); if (!B || !T || B === T) return false; const r = [T.b[0] - T.a[0], T.b[1] - T.a[1]], s = [B.b[0] - B.a[0], B.b[1] - B.a[1]], rxs = r[0] * s[1] - r[1] * s[0]; if (Math.abs(rxs) < 1e-6 * Math.hypot(...r) * Math.hypot(...s)) return false;
       const qp = [B.a[0] - T.a[0], B.a[1] - T.a[1]], tI = (qp[0] * s[1] - qp[1] * s[0]) / rxs, I = [T.a[0] + r[0] * tI, T.a[1] + r[1] * tI], tc = this.tOnWall(T, pT) / (this.length(T) || 1), end = tc < tI ? 'b' : 'a';
-      const bak = [T.a.slice(), T.b.slice()]; if (!this.moveEndpoint(tgtId, end, I)) return false; const fits = (x) => this.length(x) > 1 && this.openingsOf(x.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(x) + 0.5);
-      if (!this.walls.every(fits)) { T.a = bak[0]; T.b = bak[1]; return false; } return true;
+      const bak = [T.a.slice(), T.b.slice()], bot = this.openingsOf(tgtId).map((q) => [q, q.t]); if (!this.moveEndpoint(tgtId, end, I)) return false; const fits = (x) => this.length(x) > 1 && this.openingsOf(x.id).every((q) => q.t - q.w / 2 >= -0.5 && q.t + q.w / 2 <= this.length(x) + 0.5);
+      if (!this.walls.every(fits)) { T.a = bak[0]; T.b = bak[1]; for (const [q, t] of bot) q.t = t; return false; } return true;
     },
     /* gắn đỉnh/đáy tường vào sàn/trần/mái (mặt phẳng ngang): kind 'top' | 'base' ; fid = null để bỏ gắn */
     attachWalls(ids, kind, fid) { let n = 0; if (fid != null && !this.floor(fid)) return 0; for (const id of ids) { const w = this.wall(id); if (!w) continue; const k = kind === 'top' ? 'attTop' : 'attBase'; if (fid == null) { if (w[k]) { delete w[k]; n++; } } else { w[k] = fid; n++; } } return n; },
@@ -5958,7 +5958,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   for (const [el, end] of [[gripA, 'a'], [gripB, 'b']]) {
     el.addEventListener('pointerdown', (e) => {
       const isG = !!S.gsel; if (e.button !== 0 || (!isG && S.sel.length !== 1)) return; e.stopPropagation(); e.preventDefault(); el.setPointerCapture(e.pointerId);
-      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG, b0: badIdSet(), ax: (() => { const o = w[end === 'a' ? 'b' : 'a'], L = MD.dist(o, w[end]); if (!(L > 1) || w.bulge) return null; const d = [(w[end][0] - o[0]) / L, (w[end][1] - o[1]) / L]; return Math.abs(d[0]) < 0.0087 || Math.abs(d[1]) < 0.0087 ? null : { o: o.slice(), d }; })(), snap: w.bulge ? { a: w.a.slice(), b: w.b.slice(), bulge: w.bulge } : null }; S.exclude = isG ? [] : list.map((x) => x[0].id); S.gripRef = w[end === 'a' ? 'b' : 'a'].slice(); pushUndo();
+      const list = isG ? [[doc.grid(S.gsel), end]] : [[doc.wall(S.sel[0]), end]] /* như Revit: chỉ kéo đầu của tường đang chọn, tường nối cùng tâm giữ nguyên (mối nối tự ngắt) */, w = list[0][0]; gd = { end, id: w.id, moved: false, list, isG, b0: badIdSet(), ax: (() => { const o = w[end === 'a' ? 'b' : 'a'], L = MD.dist(o, w[end]); if (!(L > 1) || w.bulge) return null; const d = [(w[end][0] - o[0]) / L, (w[end][1] - o[1]) / L]; return Math.abs(d[0]) < 0.0087 || Math.abs(d[1]) < 0.0087 ? null : { o: o.slice(), d }; })(), snap: w.bulge ? { a: w.a.slice(), b: w.b.slice(), bulge: w.bulge } : null, ot: (!isG && !w.bulge && !w.sme && end === 'a') ? { a0: w.a.slice(), u0: (() => { const L0 = MD.dist(w.a, w.b) || 1; return [(w.b[0] - w.a[0]) / L0, (w.b[1] - w.a[1]) / L0]; })(), ops: doc.openingsOf(w.id).map((o) => [o, o.t]) } : null }; S.exclude = isG ? [] : list.map((x) => x[0].id); S.gripRef = w[end === 'a' ? 'b' : 'a'].slice(); pushUndo();
     });
     el.addEventListener('pointermove', (e) => {
       if (!gd || gd.end !== end) return; const raw = groundAt(e); if (!raw) return; let sn = snapPlan(e, raw); const other = gd.list[0][0][end === 'a' ? 'b' : 'a'];
@@ -5966,7 +5966,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         const A = gd.ax, rx = raw[0] - A.o[0], ry = raw[1] - A.o[1], t = rx * A.d[0] + ry * A.d[1], dp = Math.abs(rx * -A.d[1] + ry * A.d[0]), tolA = 16 * mmPerPx(raw);
         if (dp <= tolA) { let q = [A.o[0] + A.d[0] * t, A.o[1] + A.d[1] * t], kind = 'line', bd = tolA; for (const o2 of doc.walls) { if (gd.list.some((x) => x[0] === o2)) continue; for (const pe of [o2.a, o2.b]) { const tt = (pe[0] - A.o[0]) * A.d[0] + (pe[1] - A.o[1]) * A.d[1], pp = Math.abs((pe[0] - A.o[0]) * -A.d[1] + (pe[1] - A.o[1]) * A.d[0]); if (pp <= tolA && Math.abs(tt - t) <= bd) { bd = Math.abs(tt - t); q = [A.o[0] + A.d[0] * tt, A.o[1] + A.d[1] * tt]; kind = 'end'; } } if (kind === 'line') { const h = MD.rayHitSeg(A.o, A.d, o2.a, o2.b); if (h && h.t > 1 && Math.abs(h.t - t) <= bd) { bd = Math.abs(h.t - t); q = h.p; } } } sn = { p: q, kind }; S.axG = A; } else S.axG = null;
       } else S.axG = null;
-      if (MD.dist(other, sn.p) < 1) return; let ap = sn.p; if (gd.snap) { const r = doc.arcRetarget(gd.snap, end, sn.p); if (!r) return; ap = r.pt; gd.list[0][0].bulge = r.bulge; } /* tường cong: giữ tâm + bán kính, chỉ đổi độ dài cung */ gd.moved = true; S.gdMv = true; S.curP = ap; for (const [o, en] of gd.list) o[en] = ap.slice(); S.snap = sn; rebuild(); renderProps(); redraw();
+      if (MD.dist(other, sn.p) < 1) return; let ap = sn.p; if (gd.snap) { const r = doc.arcRetarget(gd.snap, end, sn.p); if (!r) return; ap = r.pt; gd.list[0][0].bulge = r.bulge; } /* tường cong: giữ tâm + bán kính, chỉ đổi độ dài cung */ gd.moved = true; S.gdMv = true; S.curP = ap; for (const [o, en] of gd.list) o[en] = ap.slice(); if (gd.ot) { const dd = (ap[0] - gd.ot.a0[0]) * gd.ot.u0[0] + (ap[1] - gd.ot.a0[1]) * gd.ot.u0[1]; for (const [o, t0] of gd.ot.ops) o.t = t0 - dd; } /* cửa/cửa sổ giữ nguyên vị trí thật khi kéo đầu a */ S.snap = sn; rebuild(); renderProps(); redraw();
       const lb = $('#dimLbl'), c = proj3(sn.p[0], sn.p[1], gd.isG ? 0 : doc.wallZ(gd.list[0][0]).z0); lb.hidden = false; lb.style.left = c[0] + 'px'; lb.style.top = (c[1] - 6) + 'px'; lb.textContent = fmtM(MD.dist(other, sn.p)); $('#stPos').textContent = 'X: ' + f2(sn.p[0] / 1000) + '  Y: ' + f2(sn.p[1] / 1000);
     });
     const done = (e) => { if (!gd) return; const g = gd; gd = null; S.exclude = null; S.gripRef = null; S.gdMv = false; S.curP = null; S.axG = null; try { el.releasePointerCapture(e.pointerId); } catch (x) { /* bỏ qua */ } $('#dimLbl').hidden = true; if (!g.moved) S.undo.pop(); else { S.redo = []; changed(); guardOpenings(g.b0); } };
@@ -7840,7 +7840,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     if (['sx', 'sy', 'ex', 'ey'].includes(k)) {
       const w = doc.wall(ids[0]), v = parseFloat(String(t.value).replace(',', '.')); if (!Number.isFinite(v)) return renderProps();
       const end = k[0] === 's' ? 'a' : 'b', p = w[end].slice(); p[k[1] === 'x' ? 0 : 1] = v;
-      let ok = true; pushUndo(); ok = doc.moveEndpoint(w.id, end, p); if (!ok) { S.undo.pop(); toast('Wall is too short (under 1 mm).', 'err'); return renderProps(); } changed(); return;
+      let ok = true; const b0 = badIdSet(); pushUndo(); ok = doc.moveEndpoint(w.id, end, p); if (!ok) { S.undo.pop(); toast('Wall is too short (under 1 mm).', 'err'); return renderProps(); } changed(); guardOpenings(b0); return;
     }
     let v;
     if (t.type === 'checkbox') v = t.checked; else if (t.type === 'number') { v = parseFloat(String(t.value).replace(',', '.')); if (!Number.isFinite(v) || (k === 'h' && !(v > 0))) return renderProps(); } else v = t.value;
