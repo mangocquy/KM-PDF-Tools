@@ -146,9 +146,7 @@ table.pt{width:100%;border-collapse:collapse}
 #planSvg .pw.cut .pl{stroke-width:var(--lwc,2.6)}
 #planSvg .pw.cut .pf{fill:#b3bac7;fill-opacity:1;stroke:none}
 #planSvg .pw.beyond .pl{opacity:.45}
-#planSvg .pw.sel path.pl{stroke:#6aa6ff}
 #planSvg .pw.sel .pf{fill:#6aa6ff;fill-opacity:.25}
-#planSvg .pw.hv path.pl{stroke:#ffc94a}
 #planSvg .lv line{stroke:#7fa6d8;stroke-width:var(--lwd,1);stroke-dasharray:14 4 2 4}
 #planSvg .lv text{fill:#9cc0ee;font-size:var(--fs,12px)}
 .modal{position:fixed;inset:0;background:#000a;display:flex;align-items:center;justify-content:center;z-index:50}
@@ -176,12 +174,12 @@ table.pt{width:100%;border-collapse:collapse}
 .bn .tg{width:14px;height:14px;line-height:12px;text-align:center;border:1px solid #8f9bb5;border-radius:2px;font-size:11px;cursor:pointer;flex:none;color:#293245}.bn .tg.none{border-color:transparent;cursor:default}
 .bn.dim{color:#98a1b3}.bn.dim span{color:inherit}.bnote{color:var(--muted);font-size:12px;padding:3px 0}
 .bn .sw,.bl .sw{display:inline-block;width:10px;height:10px;border-radius:2px;flex:none}
-#planSvg .lv.sel line{stroke:#6aa6ff;stroke-width:2}#planSvg .lv.sel text{fill:#6aa6ff}#planSvg .lv.ghost line{stroke:#ffb04d;stroke-dasharray:6 4}#planSvg .lv.ghost text{fill:#ffb04d}
+#planSvg .lv.ghost line{stroke:#ffb04d;stroke-dasharray:6 4}#planSvg .lv.ghost text{fill:#ffb04d}
 
 #planSvg path.ocov{fill:#d1d7e3;stroke:none}
 #planSvg .opn .arc{stroke-width:calc(var(--lwp,1.1) * .7)}
 #planSvg .ghostok .pl{stroke:#6ee7a0}#planSvg .ghostbad .pl{stroke:#ff6b6b}
-#planSvg .pw.sel .pl{stroke:#6aa6ff}#planSvg .pw.hv .pl{stroke:#ffc94a}
+
 .vvrow{display:block;padding:5px 4px;font-size:13px;cursor:pointer}.vvrow:hover{background:var(--panel2)}
 
 #vec{position:absolute;inset:0;background:#000000;z-index:3;overflow:hidden;touch-action:none}
@@ -190,15 +188,15 @@ table.pt{width:100%;border-collapse:collapse}
 #planSvg g.sec .sl{stroke:#e0a040;stroke-width:1.6;stroke-dasharray:10 3 2 3;fill:none}
 #planSvg g.sec .sa{fill:#e0a040;stroke:none}
 #planSvg g.sec text{fill:#e0a040;font-size:12px;font-family:Arial,sans-serif;text-anchor:middle}
-#planSvg g.sec.sel .sl{stroke:#6ab0ff;stroke-width:2.4}#planSvg g.sec.sel .sa,#planSvg g.sec.sel text{fill:#6ab0ff}
-#planSvg g.sec.hv .sl{stroke:#ffd27a}
+#planSvg g.sec.sel .sl{}#planSvg g.sec.sel .sa,#planSvg g.sec.sel text{fill:#6ab0ff}
+#planSvg g.sec.hv .sl{}
 #planSvg g.sec.ghostok .sl{stroke:#5fd18a}
 
 #planSvg g.dem .pl{stroke-dasharray:7 4}#planSvg g.dem .pf{fill-opacity:.35}
 
 #planSvg .rmf{fill-opacity:.55;stroke:none}#planSvg g.rm.sel .rmf,#planSvg g.rm.hv .rmf{fill-opacity:.85}
 #planSvg .arf{fill:#b48cf2;fill-opacity:.12;stroke:#9b6fe0;stroke-width:1.2;stroke-dasharray:6 3}#planSvg g.ar.sel .arf,#planSvg g.ar.hv .arf{fill-opacity:.3}
-#planSvg .sepl path{fill:none;stroke:#d94fb5;stroke-width:1.6;stroke-dasharray:8 4}#planSvg .sepl.sel path,#planSvg .sepl.hv path{stroke-width:3}
+#planSvg .sepl path{fill:none;stroke:#d94fb5;stroke-width:1.6;stroke-dasharray:8 4}#planSvg .sepl.sel path,#planSvg .sepl.hv path{}
 #planSvg .rmt text{font:11px Arial,sans-serif;fill:#0d1015;pointer-events:none;paint-order:stroke;stroke:rgba(235,238,243,.7);stroke-width:2.5px}#planSvg .rmt text.b{font-weight:700;font-size:12px}
 
 #vec .schw{padding:18px 24px;color:#d0d5e3;font:13px Arial,sans-serif}#vec .schh{display:flex;gap:8px;align-items:center;margin-bottom:12px}#vec .schh b{font-size:16px}#vec .schh .sp{flex:1}
@@ -206,18 +204,18 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
 
 #planSvg .nte .nl{fill:none;stroke:#ffd27a;stroke-width:1.1}#planSvg .nte .nl.dash{stroke-dasharray:5 3;opacity:.7}#planSvg .nte .nd{fill:#ffd27a}
 #planSvg .nte text.nt{fill:#f4e5c2;font-family:Arial,sans-serif;paint-order:stroke;stroke:rgba(235,238,243,.75);stroke-width:2.5px}
-#planSvg .nte.sel .nl,#planSvg .nte.hv .nl{stroke:#6aa6ff;stroke-width:2}#planSvg .nte.sel text.nt,#planSvg .nte.hv text.nt{fill:#c2d7f4}#planSvg .nte.ghostn{opacity:.6}
+#planSvg .nte.sel .nl,#planSvg .nte.hv .nl{}#planSvg .nte.sel text.nt,#planSvg .nte.hv text.nt{fill:#c2d7f4}#planSvg .nte.ghostn{opacity:.6}
 
-#planSvg .cmp .pl{stroke:#1e2533;stroke-width:1;fill:none}#planSvg .cmp.sel .pl,#planSvg .cmp.hv .pl{stroke:#6aa6ff;stroke-width:1.8}
-#planSvg .mln path{fill:none;stroke-width:2;stroke-dasharray:10 3 2 3}#planSvg .mln.sel path,#planSvg .mln.hv path{stroke-width:3.4}
-#planSvg .refl path{fill:none;stroke:#46c37b;stroke-width:1.1;stroke-dasharray:14 4}#planSvg .refl text{fill:#46c37b;font:10px Arial,sans-serif}#planSvg .refl.sel path,#planSvg .refl.hv path{stroke-width:2.4}
-#planSvg .t3d path{fill:rgba(23,28,38,.08);stroke:#1e2533;stroke-width:.8;stroke-dasharray:3 3}#planSvg .t3d text{fill:#171c26;font-family:Arial,sans-serif;font-weight:700;pointer-events:none}#planSvg .t3d.sel path,#planSvg .t3d.hv path{stroke:#6aa6ff;stroke-width:1.6}
+#planSvg .cmp .pl{stroke:#1e2533;stroke-width:1;fill:none}#planSvg .cmp.sel .pl,#planSvg .cmp.hv .pl{}
+#planSvg .mln path{fill:none;stroke-width:2;stroke-dasharray:10 3 2 3}#planSvg .mln.sel path,#planSvg .mln.hv path{}
+#planSvg .refl path{fill:none;stroke:#46c37b;stroke-width:1.1;stroke-dasharray:14 4}#planSvg .refl text{fill:#46c37b;font:10px Arial,sans-serif}#planSvg .refl.sel path,#planSvg .refl.hv path{}
+#planSvg .t3d path{fill:rgba(23,28,38,.08);stroke:#1e2533;stroke-width:.8;stroke-dasharray:3 3}#planSvg .t3d text{fill:#171c26;font-family:Arial,sans-serif;font-weight:700;pointer-events:none}#planSvg .t3d.sel path,#planSvg .t3d.hv path{}
 
-#planSvg .shf path{fill:rgba(106,166,255,.08);stroke:#6aa6ff;stroke-width:1;stroke-dasharray:6 3}#planSvg .shf.sel path,#planSvg .shf.hv path{stroke-width:2.2}
-#planSvg .cur path{fill:none;stroke:#8fd0f0;stroke-width:1.1}#planSvg .cur.sel path,#planSvg .cur.hv path{stroke:#6aa6ff;stroke-width:2.2}
+#planSvg .shf path{fill:rgba(106,166,255,.08);stroke:#6aa6ff;stroke-width:1;stroke-dasharray:6 3}#planSvg .shf.sel path,#planSvg .shf.hv path{}
+#planSvg .cur path{fill:none;stroke:#8fd0f0;stroke-width:1.1}#planSvg .cur.sel path,#planSvg .cur.hv path{}
 
 #planSvg .und .ufr{fill:none;stroke:none}#planSvg .und.sel .ufr,#planSvg .und.hv .ufr{stroke:#6aa6ff;stroke-width:1.6;stroke-dasharray:6 3}
-#planSvg .und.cad path{fill:none;stroke:#525d72;stroke-width:.7}#planSvg .und.cad.sel path,#planSvg .und.cad.hv path{stroke:#6aa6ff}
+#planSvg .und.cad path{fill:none;stroke:#525d72;stroke-width:.7}#planSvg .und.cad.sel path,#planSvg .und.cad.hv path{}
 #planSvg .gpl path{fill:none;stroke:#ffb454;stroke-width:3;opacity:.85}#planSvg .gpl circle{fill:rgba(255,180,84,.25);stroke:#ffb454;stroke-width:1.5}
 
 .ctxm{position:fixed;z-index:500;min-width:210px;background:#cbd3e0;border:1px solid #a4b1c9;border-radius:6px;padding:4px 0;box-shadow:0 8px 24px rgba(255,255,255,.5);font-size:12px;color:#171c26}
@@ -290,15 +288,13 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
 .tdv:hover{background:#bdc7d8}.tdv.ed{padding:0;border:0;background:none}.tdv input{width:84px;background:#e2e5ed;color:#000000;border:1px solid #6aa6ff;border-radius:3px;font:12px Arial,sans-serif;padding:2px 4px;text-align:center}
 .tdf{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;width:24px;height:24px;display:flex;align-items:center;justify-content:center;background:#d6dce7;border:1px solid #3f6fb5;border-radius:50%;cursor:pointer;padding:0}.tdf:hover{background:#bdc7d8}
 
-#planSvg .pw.ov:not(.sel):not(.hv) path.pl{stroke:var(--ovc)!important}#planSvg .pw.ov.ovw path.pl{stroke-width:var(--ovw)!important}#planSvg .pw.ov.cut .pf{fill:var(--ovc)!important;fill-opacity:.4!important}
+#planSvg .pw.ov:not(.sel):not(.hv) path.pl{}#planSvg .pw.ov.ovw path.pl{stroke-width:var(--ovw)!important}#planSvg .pw.ov.cut .pf{fill:var(--ovc)!important;fill-opacity:.4!important}
 #planSvg text.pin{font-size:calc(var(--fs,12px) * 1.1);opacity:.85;pointer-events:none}
 #planSvg g.msr path{stroke:#6ee7a0;stroke-width:1.4;stroke-dasharray:6 3;fill:none}#planSvg g.msr circle{fill:#6ee7a0;stroke:none}#planSvg g.msr text{fill:#6ee7a0;font-size:var(--fs,12px);font-weight:700;paint-order:stroke;stroke:rgba(235,238,243,.8);stroke-width:3px}
 
 /* rê chuột lên vật thể (mọi công cụ): báo màu xanh dương sáng, khác màu đang chọn */
-#planSvg .pw.hv path.pl,#planSvg .pw.hv .pl{stroke:#22c7ff!important;stroke-width:calc(var(--lwp,1.1) * 1.8)!important}#planSvg .pw.cut.hv .pl{stroke-width:calc(var(--lwc,1) * 1.8)!important}
 #planSvg .pw.hv .pf{fill:#22c7ff!important;fill-opacity:.28!important}
-#planSvg .cmp.hv .pl,#planSvg .cur.hv path,#planSvg .und.hv .ufr,#planSvg .und.cad.hv path,#planSvg .nte.hv .nl{stroke:#22c7ff!important}#planSvg .nte.hv text.nt{fill:#7fdcff}
-#planSvg g.sec.hv .sl,#planSvg .sepl.hv path,#planSvg .mln.hv path,#planSvg .refl.hv path,#planSvg .t3d.hv path,#planSvg .shf.hv path{stroke:#22c7ff!important}
+#planSvg .nte.hv text.nt{fill:#7fdcff}
 #planSvg g.rm.hv .rmf,#planSvg g.ar.hv .arf{stroke:#22c7ff;stroke-width:2;fill-opacity:.6}
 #dimSvg line.hv{stroke:#22c7ff}.bub.hv{border-color:#22c7ff;color:#8fe3ff}
 #planSvg .trpv path{fill:rgba(80,220,140,.28);stroke:#46d68a;stroke-width:1.6;stroke-dasharray:5 3}#planSvg .trpv.bad path{fill:rgba(255,107,107,.2);stroke:#ff6b6b}
@@ -315,8 +311,8 @@ table.sch{border-collapse:collapse;width:100%;background:#000000}table.sch th,ta
 .pbtn{width:100%;box-sizing:border-box;background:#ccd3e0;color:inherit;border:1px solid #a7b4ca;border-radius:3px;padding:2px 6px;font-size:12px;cursor:pointer;text-align:left}.pbtn:hover{border-color:#6aa6ff}
 .svt th,.svt td{border:1px solid #a7b4ca;padding:3px 6px;font-size:12px;text-align:left}.svt th{background:#ccd3e0}
 #scModal input,#svModal select{color:#eeeeee;background:#000000}
-#planSvg g.scp.sel .scb{stroke:#4da3ff;stroke-width:2;fill:rgba(77,163,255,.08)}
-#planSvg g.scp.hv .scb{stroke:#22c7ff!important;stroke-width:2.6;fill:rgba(34,199,255,.1)}#planSvg g.crp.hv .crb,#planSvg g.crp.hv .acb{stroke:#22c7ff;stroke-width:2.2}
+#planSvg g.scp.sel .scb{fill:rgba(77,163,255,.08)}
+#planSvg g.scp.hv .scb{fill:rgba(34,199,255,.1)}#planSvg g.crp.hv .crb,#planSvg g.crp.hv .acb{stroke:#22c7ff;stroke-width:2.2}
 #scgrips{position:absolute;inset:0;pointer-events:none;z-index:6}
 .scg{position:absolute;width:30px;height:16px;margin:-8px 0 0 -15px;background:transparent;border:0;line-height:0;cursor:grab;pointer-events:auto;user-select:none}.scg svg{display:block;pointer-events:none}
 .scg:hover svg path{fill:#22c7ff !important}
@@ -407,7 +403,7 @@ body.bw #dimSvg .dim:not(:hover) line:not(.hit),body.bw #dimSvg .dim:not(:hover)
 #tdim line.aref{stroke:#8a8f99;stroke-width:1;stroke-dasharray:5 3}#tdim path.aarc{fill:none;stroke:#2f6fdf;stroke-width:1.2}#tdim text.atxt{fill:#1b4fd8;font:600 12px Arial,sans-serif;stroke:#fff;stroke-width:3px;paint-order:stroke}
 #tdim line.acl{stroke:#19c3f0;stroke-width:1.2;stroke-dasharray:9 5}
 /* đối tượng đang chọn: tô khối xanh (kể cả khi chế độ đen trắng); điểm đầu/cuối vẫn nằm ở tâm tường */
-body.bw #planSvg .pw.sel .pf,body.bw #planSvg .pw.cut.sel .pf{fill:#8aa4e0;fill-opacity:1;stroke:none}
+body.bw #planSvg .pw.sel .pf,body.bw #planSvg .pw.cut.sel .pf{fill:#8aa4e0;fill-opacity:1;}
 body.bw #planSvg .pw.sel .pl,body.bw #planSvg .pw.sel path.pl{stroke:#1f4fd0;stroke-width:calc(var(--lwc,1.5) * 1)}
 #tdim line.aclh{stroke:#fff;stroke-width:4;stroke-opacity:.85}#tdim line.acl{stroke:#00b8f0;stroke-width:1.8;stroke-dasharray:10 5}
 
@@ -421,10 +417,10 @@ body.bw #planSvg .pw.sel .pl,body.bw #planSvg .pw.sel path.pl{stroke:#1f4fd0;str
 .stk .bb svg{width:18px;height:18px}
 #planSvg .nte .nrg{fill:#fff;fill-opacity:.0;stroke:#ffd27a;stroke-width:1.1}#planSvg .nte .nrh{stroke-width:.8}#planSvg .nte .nsolid{fill:#ffd27a}
 body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte .nsolid{fill:#000}body.bw #planSvg .nte rect.nl{stroke:#000}
-#planSvg .nte.sel .nrg,#planSvg .nte.hv .nrg{stroke:#6aa6ff;stroke-width:2}#planSvg .nte .ncl{stroke-width:1.4}
+#planSvg .nte.sel .nrg,#planSvg .nte.hv .nrg{}#planSvg .nte .ncl{stroke-width:1.4}
 .rp[data-pl] .stk{display:contents}
 
-#planSvg .acm{stroke:#e0623a;stroke-width:1.4;fill:none}#planSvg .pw.sel .acm,#planSvg .pw.hv .acm{stroke:#6aa6ff}
+#planSvg .acm{stroke:#e0623a;stroke-width:1.4;fill:none}#planSvg .pw.sel .acm,#planSvg .pw.hv .acm{}
 
 /* Modify kiểu Revit: panel chỉ biểu tượng, lưới 3 hàng */
 .rp.ico .rb{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);gap:1px 2px;align-content:start;padding-top:3px}
@@ -512,7 +508,7 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .vctl::before{--vcr:86px;background:none;border:2px solid rgba(47,111,223,.45);box-shadow:0 0 0 3px transparent,0 0 0 5px rgba(47,111,223,.45)}
 .vctl::before{box-shadow:none;outline:2px solid rgba(47,111,223,.45);outline-offset:3px}
 
-#planSvg .lv3 line{stroke:#2a2a2a;stroke-dasharray:14 5 2 5}#planSvg .lv3 .lhd path{fill:#2f6fdf;stroke:none}#planSvg .lv3 .lhd line.lh{stroke:#2f6fdf;stroke-width:1.5}#planSvg .lv3 text{fill:#2a2a2a;font-size:11px}#planSvg .lv3.sel line{stroke:#6aa6ff}body.bw #planSvg .lv3 text{fill:#000}
+#planSvg .lv3 line{stroke:#2a2a2a;stroke-dasharray:14 5 2 5}#planSvg .lv3 .lhd path{fill:#2f6fdf;stroke:none}#planSvg .lv3 .lhd line.lh{stroke:#2f6fdf;stroke-width:1.5}#planSvg .lv3 text{fill:#2a2a2a;font-size:11px}body.bw #planSvg .lv3 text{fill:#000}
 
 .zgrip svg{display:block;pointer-events:none}
 
@@ -584,8 +580,8 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 #tdim .tdperm:hover{background:rgba(255,255,255,.9);outline:1px solid #6aa6ff}
 #tdim .tdperm svg{position:static;inset:auto;width:18px;height:10px}
 /* cửa / cửa sổ đang chọn: xanh đậm, nét dày hơn như Revit */
-#planSvg .pw.opn.sel path.pl,#planSvg .pw.opn.sel .arc{stroke:#1f55e0;stroke-width:calc(var(--lwp,1.1) * 1.9)}
-#planSvg .pw.opn.sel .arc{stroke-width:calc(var(--lwp,1.1) * 1.3)}
+#planSvg .pw.opn.sel path.pl,#planSvg .pw.opn.sel .arc{}
+#planSvg .pw.opn.sel .arc{}
 .rtab[data-rtab="view"] .rp.wide:not([data-pl]) .bb{max-width:100px}
 #tdim .tdflip{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);background:#fff;border:1px solid #6aa6ff;padding:1px;cursor:pointer;line-height:0;border-radius:2px}
 #tdim .tdflip:hover{background:#e6efff}
@@ -594,6 +590,12 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 .rp.gal .stk{height:auto!important;justify-content:flex-start!important;gap:1px!important}
 .rp.gal .stk .bb{flex:0 0 22px!important;height:22px!important;width:26px!important;padding:0!important;display:flex!important;align-items:center;justify-content:center}
 .rp.gal .stk .bb svg,.rp.gal .stk .bb svg.cic{width:20px!important;height:20px!important}
+
+/* halo thống nhất: nét xanh trong suốt dày gấp 3 phủ lên nét đang rê/chọn */
+#haloSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+#haloSvg path.halo,#planSvg .halo{fill:none;stroke-linecap:round;stroke-linejoin:round;pointer-events:none;stroke-width:4.5px;stroke-dasharray:none}
+#haloSvg .halo.hv,#planSvg .halo.hv{stroke:rgba(34,150,255,.38)}
+#haloSvg .halo.sel,#planSvg .halo.sel{stroke:rgba(47,111,223,.45)}
 
 </style>
 </head>
@@ -3887,7 +3889,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); };
     canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
-  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
+  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); updateHalo(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
     if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
     silUpdate(); renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
   new ResizeObserver(resize).observe(vp);
@@ -4068,9 +4070,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
       const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: 0x003bbd, dashSize: 0.12, gapSize: 0.22, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
       /* chỉ CẠNH được rê/chọn mới sáng (như Revit) — không tô cả hộp */
-      const edL = (k, col) => { if (k < 0 || k > 11) return; const [a, b] = ed[k], hl = new T.LineSegments(new T.BufferGeometry().setFromPoints([new T.Vector3(...c[a]), new T.Vector3(...c[b])]), new T.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); hl.renderOrder = 9; scopeGroup.add(hl); };
-      if (S.scsel === sb.id && S.scse >= 0) edL(S.scse, 0x2f6fdf);
-      if (S.hoverS === sb.id && S.hoverSE >= 0 && S.hoverSE !== (S.scsel === sb.id ? S.scse : -2)) edL(S.hoverSE, 0x22c7ff);
+      const edL = (k, lvl) => { if (k < 0 || k > 11) return; const [a, b] = ed[k], hl = new T.LineSegments(new T.BufferGeometry().setFromPoints([new T.Vector3(...c[a]), new T.Vector3(...c[b])]), new T.LineBasicMaterial({ visible: false })); hl.userData.hl = lvl; scopeGroup.add(hl); };
+      if (S.scsel === sb.id && S.scse >= 0) edL(S.scse, 1);
+      if (S.hoverS === sb.id && S.hoverSE >= 0 && S.hoverSE !== (S.scsel === sb.id ? S.scse : -2)) edL(S.hoverSE, 2);
     }
   }
   function rebuildGrids() {
@@ -4097,19 +4099,38 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   /* ---------- rê chuột vào vật thể: sáng các cạnh để báo đang trỏ vào vật thể đó ---------- */
   const HOVER_EDGE = 0x5b86f0, HOVER_GRID = 0x22c7ff;
+
+  /* ===== HALO: cách tô sáng thống nhất cho mọi đường (rê chuột / chọn) =====
+     nét gốc giữ nguyên màu; thêm một nét xanh trong suốt, dày gấp 3, vẽ đè lên; hết rê/chọn thì mất */
+  const haloEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); haloEl.id = 'haloSvg'; $('#planSvg').after(haloEl);
+  let haloLast = '';
+  function updateHalo() {
+    const [w, h] = size(); let d = ''; const A = new T.Vector3(), B = new T.Vector3(), pr = (v) => { v.project(cam); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+    const run = (c, lvl) => { if (!c.geometry || !c.geometry.attributes.position) return; c.updateMatrixWorld(true); const pos = c.geometry.attributes.position, step = c.isLineSegments ? 2 : 1, n = pos.count; for (let i = 0; i + 1 < n; i += step) { A.fromBufferAttribute(pos, i).applyMatrix4(c.matrixWorld); B.fromBufferAttribute(pos, i + 1).applyMatrix4(c.matrixWorld); const p = pr(A), q = pr(B); if (p && q) d += 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + 'L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1); } };
+    let hv = '', on = '';
+    if (!isVec()) for (const [g, skip] of [[wallsGroup, S.view === 'plan'], [gridsGroup, false], [scopeGroup, false]]) { if (skip) continue; for (const c of g.children) { if (!c.userData.hl) continue; d = ''; run(c); if (c.userData.hl === 2) hv += d; else on += d; } }
+    const key = hv + '|' + on; if (key === haloLast) return; haloLast = key;
+    haloEl.innerHTML = (on ? '<path class="halo sel" d="' + on + '"/>' : '') + (hv ? '<path class="halo hv" d="' + hv + '"/>' : '');
+  }
+  /* SVG (mặt bằng, mặt đứng, Level…): nhân đôi các nét của phần tử .hv/.sel thành halo dày gấp 3 */
+  function haloSvgPost(root) {
+    const SK = 'text,.hit,.pf,.lh,.lhd,.sga,.sgb,.rmf,.arf';
+    for (const g of root.querySelectorAll('.hv,.sel')) {
+      if (g.closest('.lhd')) continue; const lvl = g.classList.contains('hv') ? 'hv' : 'sel';
+      for (const e of g.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse')) {
+        if (e.matches(SK) || e.closest('.lhd,.sga') || e.classList.contains('halo')) continue; const cs = getComputedStyle(e); if (!cs.stroke || cs.stroke === 'none' || cs.strokeOpacity === '0') continue;
+        const hl = e.cloneNode(false); hl.setAttribute('class', 'halo ' + lvl); hl.removeAttribute('id'); hl.removeAttribute('style'); hl.style.cssText = 'fill:none;stroke-dasharray:none;stroke-width:' + Math.max(3, (parseFloat(cs.strokeWidth) || 1) * 3) + 'px'; e.after(hl);
+      }
+    }
+  }
   function applyHover() {
     for (const c of wallsGroup.children) {
       if (c.isMesh) { const hv = c.userData.key ? S.hoverE === c.userData.key : S.hoverW !== null && c.userData.id === S.hoverW; if (!c.userData.on && c.material.emissive) c.material.emissive.setHex(hv ? 0x0a3a55 : 0x000000); continue; }
       let hv, on; if (c.userData.ekey) { hv = S.hoverE === c.userData.ekey; on = esOn(c.userData.ekey); } else if (c.userData.wid !== undefined) { hv = S.hoverW === c.userData.wid; on = S.sel.includes(c.userData.wid); } else continue;
-      c.material.color.setHex(hv ? HOVER_EDGE : on ? 0x6aa6ff : edgeBase()); c.visible = edgesOn() || hv || on;
-      /* ở 3D: vật thể đang trỏ/chọn hiện TOÀN BỘ nét, kể cả phần khuất (không bị che bởi khối khác) */
-      if (c.userData.dt0 === undefined) c.userData.dt0 = c.material.depthTest; const hi = S.view === '3d' && (hv || on); c.material.depthTest = hi ? false : c.userData.dt0; c.renderOrder = hi ? 20 : 0;
-      /* nét khuất: xanh nhạt; nét nhìn thấy: xanh đậm (bản sao có kiểm tra độ sâu vẽ đè lên) */
-      if (hi) c.material.color.setHex(0x9fb4ee);
-      if (hi && !c.userData.twin) { const tw = new T.LineSegments(c.geometry, new T.LineBasicMaterial({ color: 0x1d4ed8 })); tw.position.copy(c.position); tw.renderOrder = 21; tw.userData.isTwin = true; wallsGroup.add(tw); c.userData.twin = tw; }
-      if (c.userData.twin) { c.userData.twin.visible = hi; c.userData.twin.position.copy(c.position); }
+      c.material.color.setHex(edgeBase()); c.visible = edgesOn() || hv || on; c.userData.hl = hv ? 2 : on ? 1 : 0; /* nét gốc giữ nguyên màu; halo xanh trong suốt vẽ đè (updateHalo) */
+      if (c.userData.twin) c.userData.twin.visible = false;
     }
-    for (const c of gridsGroup.children) { const hv = S.hoverG !== null && c.userData.gid === S.hoverG; c.material.color.setHex(hv ? HOVER_GRID : c.userData.on ? 0x6aa6ff : 0xe0566e); }
+    for (const c of gridsGroup.children) { const hv = S.hoverG !== null && c.userData.gid === S.hoverG; c.material.color.setHex(0xe0566e); c.userData.hl = hv ? 2 : c.userData.on ? 1 : 0; }
     for (const b of bubs) b.el.classList.toggle('hv', S.hoverG === b.g.id);
     redraw();
   }
@@ -4597,7 +4618,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       if (vis('levels') && S.view !== 'bottom') for (const l of doc.levels) { const y = proj3(0, 0, l.elev)[1], rr = doc.levelRect(l.id), xs = [[rr[0], rr[1]], [rr[2], rr[1]], [rr[2], rr[3]], [rr[0], rr[3]]].map((q) => proj3(q[0], q[1], l.elev)[0]), xa = Math.min(...xs), xb = Math.max(...xs); /* Level chỉ chạy trong phạm vi hộp Grids and Levels */ h += '<g class="lv' + (S.lsel === l.id ? ' sel' : '') + '"><line x1="' + xa.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + xb.toFixed(1) + '" y2="' + y.toFixed(1) + '"/><text x="' + (Math.min(w, xb) - 8).toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + esc(l.name) + '  ' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + '</text></g>'; }
     }
     if (S.tool === 'level' && S.lghost != null && S.view !== 'plan' && S.view !== '3d') { const [w] = size(), y = proj3(0, 0, S.lghost)[1]; h += '<g class="lv ghost"><line x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/><text x="' + (w - 8) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + (S.lghost >= 0 ? '+' : '-') + (Math.abs(S.lghost) / 1000).toFixed(3) + '</text></g>'; }
-    if (h !== planHtmlLast) { planHtmlLast = h; el.innerHTML = h; }
+    if (h !== planHtmlLast) { planHtmlLast = h; el.innerHTML = h; haloSvgPost(el); }
   }
   /* kích thước tạm (Temporary Dimensions): chọn 1 tường → hiện chiều dài + khoảng cách tới tường/lưới song song; bấm số để sửa, tường tự đổi theo; mũi tên đôi đảo mặt trong/ngoài */
   let tdLast = '';

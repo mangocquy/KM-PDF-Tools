@@ -177,7 +177,7 @@
     const up = () => { canvas.removeEventListener('pointermove', mv); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); if (pushed) changed(); };
     canvas.addEventListener('pointermove', mv); canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   }
-  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
+  function loop() { requestAnimationFrame(loop); if (!renderer || !dirty) return; dirty = false; smTune(); placeCamera(); if (headlight) sun.position.copy(cam.position); applyCropClip(); updateHalo(); if (S.view === '3d') { const ee = document.getElementById('camEye'), tt = document.getElementById('camTgt'); if (ee && document.activeElement !== ee) ee.value = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM); if (tt && document.activeElement !== tt) tt.value = Math.round(V.ty / MM); } const c3 = S.view === '3d' && doc.viewProp('3d').cropOn ? crop3Px() : null;
     if (c3) { const [, H] = size(), x0 = Math.min(c3[0], c3[2]), x1 = Math.max(c3[0], c3[2]), y0 = Math.min(c3[1], c3[3]), y1 = Math.max(c3[1], c3[3]); renderer.setScissorTest(false); renderer.setClearColor(scene.background && scene.background.isColor ? scene.background : 0xffffff, 1); renderer.clear(); renderer.setScissor(x0, H - y1, Math.max(1, x1 - x0), Math.max(1, y1 - y0)); renderer.setScissorTest(true); }
     silUpdate(); renderer.render(scene, cam); if (S.view === '3d' && scopeGroup.children.length) { const ac = renderer.autoClear; renderer.clippingPlanes = []; renderer.autoClear = false; renderer.render(scopeScene, cam); renderer.autoClear = ac; } if (c3) renderer.setScissorTest(false); updateOverlay(); updateCrop3(); }
   new ResizeObserver(resize).observe(vp);
@@ -358,9 +358,9 @@
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
       const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: 0x003bbd, dashSize: 0.12, gapSize: 0.22, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
       /* chỉ CẠNH được rê/chọn mới sáng (như Revit) — không tô cả hộp */
-      const edL = (k, col) => { if (k < 0 || k > 11) return; const [a, b] = ed[k], hl = new T.LineSegments(new T.BufferGeometry().setFromPoints([new T.Vector3(...c[a]), new T.Vector3(...c[b])]), new T.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); hl.renderOrder = 9; scopeGroup.add(hl); };
-      if (S.scsel === sb.id && S.scse >= 0) edL(S.scse, 0x2f6fdf);
-      if (S.hoverS === sb.id && S.hoverSE >= 0 && S.hoverSE !== (S.scsel === sb.id ? S.scse : -2)) edL(S.hoverSE, 0x22c7ff);
+      const edL = (k, lvl) => { if (k < 0 || k > 11) return; const [a, b] = ed[k], hl = new T.LineSegments(new T.BufferGeometry().setFromPoints([new T.Vector3(...c[a]), new T.Vector3(...c[b])]), new T.LineBasicMaterial({ visible: false })); hl.userData.hl = lvl; scopeGroup.add(hl); };
+      if (S.scsel === sb.id && S.scse >= 0) edL(S.scse, 1);
+      if (S.hoverS === sb.id && S.hoverSE >= 0 && S.hoverSE !== (S.scsel === sb.id ? S.scse : -2)) edL(S.hoverSE, 2);
     }
   }
   function rebuildGrids() {
@@ -387,19 +387,38 @@
   }
   /* ---------- rê chuột vào vật thể: sáng các cạnh để báo đang trỏ vào vật thể đó ---------- */
   const HOVER_EDGE = 0x5b86f0, HOVER_GRID = 0x22c7ff;
+
+  /* ===== HALO: cách tô sáng thống nhất cho mọi đường (rê chuột / chọn) =====
+     nét gốc giữ nguyên màu; thêm một nét xanh trong suốt, dày gấp 3, vẽ đè lên; hết rê/chọn thì mất */
+  const haloEl = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); haloEl.id = 'haloSvg'; $('#planSvg').after(haloEl);
+  let haloLast = '';
+  function updateHalo() {
+    const [w, h] = size(); let d = ''; const A = new T.Vector3(), B = new T.Vector3(), pr = (v) => { v.project(cam); return v.z > 1 || v.z < -1 ? null : [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; };
+    const run = (c, lvl) => { if (!c.geometry || !c.geometry.attributes.position) return; c.updateMatrixWorld(true); const pos = c.geometry.attributes.position, step = c.isLineSegments ? 2 : 1, n = pos.count; for (let i = 0; i + 1 < n; i += step) { A.fromBufferAttribute(pos, i).applyMatrix4(c.matrixWorld); B.fromBufferAttribute(pos, i + 1).applyMatrix4(c.matrixWorld); const p = pr(A), q = pr(B); if (p && q) d += 'M' + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + 'L' + q[0].toFixed(1) + ' ' + q[1].toFixed(1); } };
+    let hv = '', on = '';
+    if (!isVec()) for (const [g, skip] of [[wallsGroup, S.view === 'plan'], [gridsGroup, false], [scopeGroup, false]]) { if (skip) continue; for (const c of g.children) { if (!c.userData.hl) continue; d = ''; run(c); if (c.userData.hl === 2) hv += d; else on += d; } }
+    const key = hv + '|' + on; if (key === haloLast) return; haloLast = key;
+    haloEl.innerHTML = (on ? '<path class="halo sel" d="' + on + '"/>' : '') + (hv ? '<path class="halo hv" d="' + hv + '"/>' : '');
+  }
+  /* SVG (mặt bằng, mặt đứng, Level…): nhân đôi các nét của phần tử .hv/.sel thành halo dày gấp 3 */
+  function haloSvgPost(root) {
+    const SK = 'text,.hit,.pf,.lh,.lhd,.sga,.sgb,.rmf,.arf';
+    for (const g of root.querySelectorAll('.hv,.sel')) {
+      if (g.closest('.lhd')) continue; const lvl = g.classList.contains('hv') ? 'hv' : 'sel';
+      for (const e of g.querySelectorAll('path,line,polyline,polygon,rect,circle,ellipse')) {
+        if (e.matches(SK) || e.closest('.lhd,.sga') || e.classList.contains('halo')) continue; const cs = getComputedStyle(e); if (!cs.stroke || cs.stroke === 'none' || cs.strokeOpacity === '0') continue;
+        const hl = e.cloneNode(false); hl.setAttribute('class', 'halo ' + lvl); hl.removeAttribute('id'); hl.removeAttribute('style'); hl.style.cssText = 'fill:none;stroke-dasharray:none;stroke-width:' + Math.max(3, (parseFloat(cs.strokeWidth) || 1) * 3) + 'px'; e.after(hl);
+      }
+    }
+  }
   function applyHover() {
     for (const c of wallsGroup.children) {
       if (c.isMesh) { const hv = c.userData.key ? S.hoverE === c.userData.key : S.hoverW !== null && c.userData.id === S.hoverW; if (!c.userData.on && c.material.emissive) c.material.emissive.setHex(hv ? 0x0a3a55 : 0x000000); continue; }
       let hv, on; if (c.userData.ekey) { hv = S.hoverE === c.userData.ekey; on = esOn(c.userData.ekey); } else if (c.userData.wid !== undefined) { hv = S.hoverW === c.userData.wid; on = S.sel.includes(c.userData.wid); } else continue;
-      c.material.color.setHex(hv ? HOVER_EDGE : on ? 0x6aa6ff : edgeBase()); c.visible = edgesOn() || hv || on;
-      /* ở 3D: vật thể đang trỏ/chọn hiện TOÀN BỘ nét, kể cả phần khuất (không bị che bởi khối khác) */
-      if (c.userData.dt0 === undefined) c.userData.dt0 = c.material.depthTest; const hi = S.view === '3d' && (hv || on); c.material.depthTest = hi ? false : c.userData.dt0; c.renderOrder = hi ? 20 : 0;
-      /* nét khuất: xanh nhạt; nét nhìn thấy: xanh đậm (bản sao có kiểm tra độ sâu vẽ đè lên) */
-      if (hi) c.material.color.setHex(0x9fb4ee);
-      if (hi && !c.userData.twin) { const tw = new T.LineSegments(c.geometry, new T.LineBasicMaterial({ color: 0x1d4ed8 })); tw.position.copy(c.position); tw.renderOrder = 21; tw.userData.isTwin = true; wallsGroup.add(tw); c.userData.twin = tw; }
-      if (c.userData.twin) { c.userData.twin.visible = hi; c.userData.twin.position.copy(c.position); }
+      c.material.color.setHex(edgeBase()); c.visible = edgesOn() || hv || on; c.userData.hl = hv ? 2 : on ? 1 : 0; /* nét gốc giữ nguyên màu; halo xanh trong suốt vẽ đè (updateHalo) */
+      if (c.userData.twin) c.userData.twin.visible = false;
     }
-    for (const c of gridsGroup.children) { const hv = S.hoverG !== null && c.userData.gid === S.hoverG; c.material.color.setHex(hv ? HOVER_GRID : c.userData.on ? 0x6aa6ff : 0xe0566e); }
+    for (const c of gridsGroup.children) { const hv = S.hoverG !== null && c.userData.gid === S.hoverG; c.material.color.setHex(0xe0566e); c.userData.hl = hv ? 2 : c.userData.on ? 1 : 0; }
     for (const b of bubs) b.el.classList.toggle('hv', S.hoverG === b.g.id);
     redraw();
   }
@@ -887,7 +906,7 @@
       if (vis('levels') && S.view !== 'bottom') for (const l of doc.levels) { const y = proj3(0, 0, l.elev)[1], rr = doc.levelRect(l.id), xs = [[rr[0], rr[1]], [rr[2], rr[1]], [rr[2], rr[3]], [rr[0], rr[3]]].map((q) => proj3(q[0], q[1], l.elev)[0]), xa = Math.min(...xs), xb = Math.max(...xs); /* Level chỉ chạy trong phạm vi hộp Grids and Levels */ h += '<g class="lv' + (S.lsel === l.id ? ' sel' : '') + '"><line x1="' + xa.toFixed(1) + '" y1="' + y.toFixed(1) + '" x2="' + xb.toFixed(1) + '" y2="' + y.toFixed(1) + '"/><text x="' + (Math.min(w, xb) - 8).toFixed(1) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + esc(l.name) + '  ' + (l.elev >= 0 ? '+' : '-') + (Math.abs(l.elev) / 1000).toFixed(3) + '</text></g>'; }
     }
     if (S.tool === 'level' && S.lghost != null && S.view !== 'plan' && S.view !== '3d') { const [w] = size(), y = proj3(0, 0, S.lghost)[1]; h += '<g class="lv ghost"><line x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/><text x="' + (w - 8) + '" y="' + (y - 4).toFixed(1) + '" text-anchor="end">' + (S.lghost >= 0 ? '+' : '-') + (Math.abs(S.lghost) / 1000).toFixed(3) + '</text></g>'; }
-    if (h !== planHtmlLast) { planHtmlLast = h; el.innerHTML = h; }
+    if (h !== planHtmlLast) { planHtmlLast = h; el.innerHTML = h; haloSvgPost(el); }
   }
   /* kích thước tạm (Temporary Dimensions): chọn 1 tường → hiện chiều dài + khoảng cách tới tường/lưới song song; bấm số để sửa, tường tự đổi theo; mũi tên đôi đảo mặt trong/ngoài */
   let tdLast = '';
