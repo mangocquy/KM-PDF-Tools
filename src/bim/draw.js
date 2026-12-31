@@ -57,6 +57,16 @@
     return out;
   }
 
+  /* mặt cắt qua mái nhiều mặt phẳng: lấy mẫu dày rồi thay đoạn chứa điểm gãy bằng giao điểm hai đường kề → góc nhọn đúng, không bị vát */
+  function sharpen(P) {
+    if (P.length < 5) return P; const out = [P[0]], sl = (a, b) => (b[1] - a[1]) / ((b[0] - a[0]) || 1e-9);
+    for (let i = 1; i < P.length - 1; i++) {
+      const a = P[i - 1], b = P[i], c = P[i + 1], s1 = sl(a, b), s2 = sl(b, c);
+      if (Math.abs(s1 - s2) > 1e-3 && i >= 2 && i + 2 < P.length) { const d = P[i + 2], s0 = sl(P[i - 2], a), s3 = sl(c, d); if (Math.abs(s0 - s1) < 1e-3 && Math.abs(s2 - s3) < 1e-3) { /* kink nằm trong đoạn (b,c) */ const A = [b[0], b[1]], den = s1 - s2; if (Math.abs(den) > 1e-9) { const u = (c[1] - b[1] + s1 * b[0] - s2 * c[0]) / den; if (u >= b[0] - 1e-6 && u <= c[0] + 1e-6) { out.pop(); out.push(A); out.push([u, b[1] + s1 * (u - b[0])]); i++; continue; } } } }
+      out.push(b);
+    }
+    out.push(P[P.length - 1]); return out;
+  }
   function arcPts(H, E, O, n) { // cung quanh H từ E đến O (đi cung ngắn)
     const a0 = Math.atan2(E[1] - H[1], E[0] - H[0]); let a1 = Math.atan2(O[1] - H[1], O[0] - H[0]), d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
     const r = Math.hypot(E[0] - H[0], E[1] - H[1]), pts = []; for (let i = 0; i <= n; i++) { const a = a0 + d * i / n; pts.push([H[0] + r * Math.cos(a), H[1] + r * Math.sin(a)]); } return pts;
@@ -138,7 +148,7 @@
     faces.sort((x, y) => y.depth - x.depth);
     const fillOf = (c) => (c === 'window' ? '#cfe6f5' : 'white');
     for (const q of faces) items.push({ k: 'poly', pts: q.pts, fill: fillOf(q.cls), lw: q.cls === 'window' || q.cls === 'door' ? 'thin' : 'proj', src: q.key });
-    for (const c of caps) if (c.rise) { const N = 16, top = [], bot = []; for (let k = 0; k <= N; k++) { const uu = c.u1 + (c.u2 - c.u1) * k / N, x = a[0] + r[0] * uu, y = a[1] + r[1] * uu, rr = c.rise(x, y) || 0; top.push([uu, c.z1 + rr]); bot.push([uu, c.z0 + rr]); } items.push({ k: 'poly', pts: bot.concat(top.reverse()), fill: 'hatch', lw: 'cut', src: c.key }); }
+    for (const c of caps) if (c.rise) { const N = 64, top = [], bot = []; for (let k = 0; k <= N; k++) { const uu = c.u1 + (c.u2 - c.u1) * k / N, x = a[0] + r[0] * uu, y = a[1] + r[1] * uu, rr = c.rise(x, y) || 0; top.push([uu, c.z1 + rr]); bot.push([uu, c.z0 + rr]); } items.push({ k: 'poly', pts: sharpen(bot).concat(sharpen(top).reverse()), fill: 'hatch', lw: 'cut', src: c.key }); }
     const OSG = doc.constructor && doc.constructor.outsideSegs3, rectOf = (c) => [[c.u1, c.z0], [c.u2, c.z0], [c.u2, c.z1], [c.u1, c.z1]];
     for (const c of caps) if (!c.rise && OSG && c.key && doc.joins && doc.joins.length) {
       const partners = caps.filter((o) => o !== c && o.key && !o.rise && o.key !== c.key && doc.joinOf(c.key, o.key)); if (!partners.length) continue; c.merged = true;
