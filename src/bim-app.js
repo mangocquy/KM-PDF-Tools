@@ -339,17 +339,17 @@
     return best;
   }
   function pickLevel3d(e) { if (S.view !== '3d') return 0; placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const h = raycaster.intersectObjects(levelGroup.children, false)[0]; return h ? h.object.userData.lvl : 0; }
-  function selectLevel3d(id) { const sc = doc.levelScope(id, true); S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.mgs = null; S.lsel = id; S.scsel = sc ? sc.id : null; rebuild(); renderAll(); }
+  function selectLevel3d(id) { const sc = doc.levelScope(id, true); S.esel = null; S.sel = []; S.gsel = null; S.dsel = null; S.mgs = null; S.lsel = id; S.scse = -1; S.scsel = sc ? sc.id : null; rebuild(); renderAll(); }
   function rebuildScopes() { /* hộp phạm vi hiện trong 3D bằng khung nét đứt xanh lá */
     disposeGroup(scopeGroup);
     for (const sb of doc.scopes) {
       if (!doc.scopeVisible(sb.id, '3d') && S.scsel !== sb.id) continue; const x0 = sb.x0 * MM, x1 = sb.x1 * MM, z0 = -sb.y1 * MM, z1 = -sb.y0 * MM, yb = (sb.z0 || 0) * MM, y1 = ((sb.z0 || 0) + sb.h) * MM, c = [[x0, yb, z0], [x1, yb, z0], [x1, yb, z1], [x0, yb, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ed = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]], pts = [];
       for (const [a, b] of ed) pts.push(new T.Vector3(...c[a]), new T.Vector3(...c[b]));
-      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: S.hoverS === sb.id ? 0x22c7ff : S.scsel === sb.id ? 0x4da3ff : 0x003bbd, dashSize: 0.12, gapSize: 0.22, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
-      if (S.hoverS === sb.id) { /* rê chuột: sáng lên như các phần tử khác — nét liền sáng + mặt hộp phủ mờ */
-        const hl = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0x22c7ff, depthTest: false, transparent: true })); hl.renderOrder = 9; scopeGroup.add(hl);
-        const bx = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - yb, z1 - z0), new T.MeshBasicMaterial({ color: 0x22c7ff, transparent: true, opacity: 0.045, side: T.DoubleSide, depthWrite: false })); bx.position.set((x0 + x1) / 2, (yb + y1) / 2, (z0 + z1) / 2); bx.renderOrder = 8; bx.raycast = () => {}; scopeGroup.add(bx);
-      }
+      const ln = new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), new T.LineDashedMaterial({ color: 0x003bbd, dashSize: 0.12, gapSize: 0.22, clippingPlanes: [] })); ln.computeLineDistances(); scopeGroup.add(ln);
+      /* chỉ CẠNH được rê/chọn mới sáng (như Revit) — không tô cả hộp */
+      const edL = (k, col) => { if (k < 0 || k > 11) return; const [a, b] = ed[k], hl = new T.LineSegments(new T.BufferGeometry().setFromPoints([new T.Vector3(...c[a]), new T.Vector3(...c[b])]), new T.LineBasicMaterial({ color: col, depthTest: false, transparent: true })); hl.renderOrder = 9; scopeGroup.add(hl); };
+      if (S.scsel === sb.id && S.scse >= 0) edL(S.scse, 0x2f6fdf);
+      if (S.hoverS === sb.id && S.hoverSE >= 0 && S.hoverSE !== (S.scsel === sb.id ? S.scse : -2)) edL(S.hoverSE, 0x22c7ff);
     }
   }
   function rebuildGrids() {
@@ -485,16 +485,16 @@
     return best;
   }
   function updateHover(e) {
-    let w = null, g = null, el = null, sc = 0, cr = '';
-    if (e && !nav && !selBox && !zd && !gd && S.tool === 'select') { sc = hitScope(e); const cg = cropGripAt(e); cr = cg ? cg.k + cg.e : ''; }
+    let w = null, g = null, el = null, sc = 0, se = -1, cr = '';
+    if (e && !nav && !selBox && !zd && !gd && S.tool === 'select') { sc = hitScope(e); se = S.view === '3d' ? scEdgeHit : -1; const cg = cropGripAt(e); cr = cg ? cg.k + cg.e : ''; }
     if (e && !nav && !selBox && !zd && !gd && !cropOut(e) && S.tool !== 'dim') {
       placeCamera(); setNdc(e); raycaster.setFromCamera(ndc, cam); const hit = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0];
       if (hit) { if (hit.object.userData.key) el = hit.object.userData.key; else w = hit.object.userData.id; } else { g = hitGrid(e); if (g === null && S.tool === 'select') { const nw = planNearWall(e); if (nw !== null) w = nw; } }
       { const k2 = S.view === 'plan' ? hit2d(e) : null; if (k2) { el = k2; w = null; g = null; } }
     }
-    if (sc && (w !== null || g !== null || el)) sc = 0; if (cr && cr[0] === 's') sc = S.scsel;
-    if (w === S.hoverW && g === S.hoverG && el === S.hoverE && sc === (S.hoverS || 0) && cr === (S.hoverC || '')) { const dc = drawCur(); if (dc && canvas.style.cursor !== dc) canvas.style.cursor = dc; return; }
-    const scChg = sc !== (S.hoverS || 0); S.hoverW = w; S.hoverG = g; S.hoverE = el; S.hoverS = sc; S.hoverC = cr; if (scChg && S.view === '3d') rebuildScopes(); applyHover();
+    if (sc && (w !== null || g !== null || el)) sc = 0; if (!sc) se = -1; if (cr && cr[0] === 's') { sc = S.scsel; se = -1; }
+    if (w === S.hoverW && g === S.hoverG && el === S.hoverE && sc === (S.hoverS || 0) && se === (S.hoverSE === undefined ? -1 : S.hoverSE) && cr === (S.hoverC || '')) { const dc = drawCur(); if (dc && canvas.style.cursor !== dc) canvas.style.cursor = dc; return; }
+    const scChg = sc !== (S.hoverS || 0) || se !== (S.hoverSE === undefined ? -1 : S.hoverSE); S.hoverSE = se; S.hoverW = w; S.hoverG = g; S.hoverE = el; S.hoverS = sc; S.hoverC = cr; if (scChg && S.view === '3d') rebuildScopes(); applyHover();
     canvas.style.cursor = S.tool === 'move' ? 'move' : drawCur() ? drawCur() : toolCursor(S.tool) ? toolCursor(S.tool) : ((S.tool === 'split' || S.tool === 'splitg') && w !== null) ? KNIFE : (w !== null || g !== null || el !== null) ? 'pointer' : (drawCur() || 'default');
   }
   canvas.addEventListener('pointerleave', () => { if (S.hoverW !== null || S.hoverG !== null || S.hoverE || S.hoverS) { S.hoverW = null; S.hoverG = null; S.hoverE = null; S.hoverS = 0; S.hoverC = ''; applyHover(); } });
@@ -795,13 +795,14 @@
   }
   /* cạnh khung cắt gần con trỏ (≤7px): {k:'c'|'a', e:'l'|'r'|'t'|'b'}; 'c' = khung cắt view (không kéo được khi gắn hộp phạm vi), 'a' = khung cắt ghi chú (kéo để đổi lề) */
   /* chọn hộp phạm vi: bấm gần cạnh (≤7px) trong Mặt bằng hoặc 3D */
+  let scEdgeHit = -1; /* cạnh scope box (0–11) mà hitScope vừa trúng, 3D */
   function hitScope(e) {
-    if ((S.view !== 'plan' && S.view !== '3d') || S.tool !== 'select') return 0; placeCamera(); const rc = canvas.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top; let best = 0, bd = 10;
+    if ((S.view !== 'plan' && S.view !== '3d') || S.tool !== 'select') return 0; placeCamera(); const rc = canvas.getBoundingClientRect(), x = e.clientX - rc.left, y = e.clientY - rc.top; let best = 0, bd = 10; scEdgeHit = -1;
     const seg = (a, b) => { const ab = [b[0] - a[0], b[1] - a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * ab[0] + (y - a[1]) * ab[1]) / L2)); return Math.hypot(x - a[0] - ab[0] * t, y - a[1] - ab[1] * t); };
     for (const sb of doc.scopes) {
       if (!doc.scopeVisible(sb.id, S.view === '3d' ? '3d' : 'plan' + S.planLevel)) continue; const zb = sb.z0 || 0, zs = S.view === '3d' ? [zb, zb + sb.h] : [0], C = (z) => [[sb.x0, sb.y0], [sb.x1, sb.y0], [sb.x1, sb.y1], [sb.x0, sb.y1]].map((q) => proj3(q[0], q[1], z));
-      for (const z of zs) { const c = C(z); for (let i = 0; i < 4; i++) { const d = seg(c[i], c[(i + 1) % 4]); if (d < bd) { bd = d; best = sb.id; } } }
-      if (zs.length === 2) { const c0 = C(zb), c1 = C(zb + sb.h); for (let i = 0; i < 4; i++) { const d = seg(c0[i], c1[i]); if (d < bd) { bd = d; best = sb.id; } } }
+      for (const z of zs) { const c = C(z); for (let i = 0; i < 4; i++) { const d = seg(c[i], c[(i + 1) % 4]); if (d < bd) { bd = d; best = sb.id; scEdgeHit = (z === zb ? 0 : 4) + i; } } }
+      if (zs.length === 2) { const c0 = C(zb), c1 = C(zb + sb.h); for (let i = 0; i < 4; i++) { const d = seg(c0[i], c1[i]); if (d < bd) { bd = d; best = sb.id; scEdgeHit = 8 + i; } } }
     }
     if (!best && S.view === 'plan') { /* bấm vào trong hộp (không trúng tường/cấu kiện) → chọn hộp nhỏ nhất chứa điểm; bỏ qua hộp mặc định quá lớn */
       const raw = groundAt(e); if (raw && !hit2d(e)) { setNdc(e); raycaster.setFromCamera(ndc, cam); const wh = raycaster.intersectObjects(wallsGroup.children.filter((c) => c.isMesh), false)[0]; let ba = Infinity;
@@ -1936,7 +1937,7 @@
     { const cg = cropGripAt(e); if (cg) { startCropDrag(cg, e); e.preventDefault(); return; } }
     if (S.tool === 'select' && (S.view === 'plan' || S.view === '3d')) {
       const hs = hitScope(e);
-      if (hs) { S.scsel = hs; S.sel = []; S.esel = null; S.gsel = null; S.dsel = null; S.mgs = null; S.lsel = null; rebuild(); renderAll(); e.preventDefault(); return; }
+      if (hs) { S.scse = S.view === '3d' ? scEdgeHit : -1; S.scsel = hs; S.sel = []; S.esel = null; S.gsel = null; S.dsel = null; S.mgs = null; S.lsel = null; rebuild(); renderAll(); e.preventDefault(); return; }
       if (S.scsel) { S.scsel = null; if (S.view === '3d') S.lsel = null; rebuild(); renderProps(); }
     }
     if (S.tool === 'scope') {
