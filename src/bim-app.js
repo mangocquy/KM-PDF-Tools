@@ -676,7 +676,7 @@
   const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   function annot() {
     let a = { fs: 12, lwc: 1, lwp: 1.1, lwd: 1, lwt: 1.6, bub: 22 };
-    if (S.view !== '3d') { placeCamera(); const ppm = doc.viewProp(vkey()).scale / mmPerPx([0, 0]); a = { fs: clampN(ppm * 3, 7, 72), lwc: S.thin ? 1 : clampN(ppm * 0.5, 1.2, 10), lwp: S.thin ? 1 : clampN(ppm * 0.18, 0.7, 4), lwd: S.thin ? 1 : clampN(ppm * 0.13, 0.7, 2), lwt: S.thin ? 1 : clampN(ppm * 0.3, 1.2, 4), bub: clampN(ppm * 6, 16, 110) }; }
+    if (S.view !== '3d') { placeCamera(); const N = doc.viewProp(vkey()).scale || 100, ppm = N / mmPerPx([0, 0]), LW = window.KMBim.lineweight, P = LW.PENS, w = (pen) => LW.px(pen, N, ppm, S.thin); a = { fs: clampN(ppm * 3, 7, 72), lwc: w(P.cut), lwp: w(P.proj), lwd: w(P.det), lwt: w(P.tick), bub: clampN(ppm * 6, 16, 110) }; }
     const r = document.documentElement.style, o = S.ann || {}; for (const k of Object.keys(a)) if (o[k] !== a[k]) r.setProperty('--' + k, a[k].toFixed(2) + (k === 'fs' || k === 'bub' ? 'px' : '')); S.ann = a; return a;
   }
   /* nét đứt báo hai đường dim thẳng hàng + ổ khóa căn hàng (bấm để khóa / mở khóa) */
@@ -3885,7 +3885,7 @@
     const ck = (k, v, dis) => '<input type="checkbox" data-v3="' + k + '"' + (v ? ' checked' : '') + (dis ? ' disabled' : '') + '>', btn = (id, dis) => '<button class="pbtn" id="' + id + '"' + (dis ? ' disabled' : '') + '>Edit...</button>';
     const cp = Math.cos(V.pitch), eye = Math.round((V.ty + V.dist * Math.sin(V.pitch)) / MM), tgt = Math.round(V.ty / MM), nm = VIEWS['3d'];
     return '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS.cube + '</svg></div><div class="psel"><div class="pk">View type</div><b>3D View</b></div></div><div class="pcount">3D View: ' + esc(nm) + '</div>'
-      + psec('Graphics', prow('View Scale', sc('scale', [[20, '1 : 20'], [50, '1 : 50'], [100, '1 : 100'], [200, '1 : 200'], [500, '1 : 500']], vp3.scale)) + prow('Scale Value  1:', vp3.scale, 'ro dis')
+      + psec('Graphics', prow('View Scale', sc('scale', window.KMBim.lineweight.options(vp3.scale), vp3.scale)) + prow('Scale Value  1:', vp3.scale, 'ro dis')
         + prow('Detail Level', sc('detail', [['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp3.detail)) + prow('Parts Visibility', sc('partsVis', [['orig', 'Show Original'], ['parts', 'Show Parts'], ['both', 'Show Both']], vp3.partsVis))
         + prow('Visibility/Graphics Overrides', '<button class="pbtn" id="vvEdit">Edit...</button>') + prow('Graphic Display Options', btn('gdoEdit'))
         + prow('Discipline', sc('discipline', [['Architecture', 'Architecture'], ['Structure', 'Structure'], ['Coordination', 'Coordination']], vp3.discipline)) + prow('Show Hidden Lines', sc('hiddenLines', [['disc', 'By Discipline'], ['none', 'None'], ['all', 'All']], vp3.hiddenLines))
@@ -3909,7 +3909,7 @@
     const cr = doc.crop(S.planLevel), exc = (k, v, dis) => '<input type="checkbox" data-ex="' + k + '"' + (v ? ' checked' : '') + (dis ? ' disabled' : '') + '>', dcN = { none: 'No clip', line: 'Clip, with line', noline: 'Clip, no line' };
     const ulB = +up.ulBase, ulUp = ulB && doc.level(ulB) ? doc.levels.filter((l) => l.elev > doc.level(ulB).elev).sort((x, y) => x.elev - y.elev)[0] : null;
     let h = '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + ICONS[plan ? 'plan' : 'elev'] + '</svg></div><div class="psel"><div class="pk">' + (plan ? 'Floor Plan' : 'Elevation') + '</div><b>' + (plan ? 'Architectural Plan' : 'Building Elevation') + '</b></div></div><div class="pcount">' + (plan ? 'Floor Plan: ' : 'Elevation: ') + esc(nm) + '</div>';
-    h += psec('Graphics', prow('View Scale', sc('scale', [[20, '1 : 20'], [50, '1 : 50'], [100, '1 : 100'], [200, '1 : 200'], [500, '1 : 500']], vp.scale)) + prow('Scale Value  1:', vp.scale, 'ro dis')
+    h += psec('Graphics', prow('View Scale', sc('scale', window.KMBim.lineweight.options(vp.scale), vp.scale)) + prow('Scale Value  1:', vp.scale, 'ro dis')
       + prow('Display Model', sc('displayModel', [['normal', 'Normal'], ['none', 'Do not display'], ['half', 'Halftone']], vp.displayModel)) + prow('Detail Level', sc('detail', [['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp.detail || 'coarse'))
       + prow('Parts Visibility', sc('partsVis', [['orig', 'Show Original'], ['parts', 'Show Parts'], ['both', 'Show Both']], vp.partsVis)) + prow('Detail Number', '<input type="text" data-vp="detailNum" value="' + esc(vp.detailNum) + '">')
       + prow('Rotation on Sheet', sc('rot', [['none', 'None'], ['cw', '90° Clockwise'], ['ccw', '90° Counterclockwise']], vp.rot))
@@ -4044,7 +4044,8 @@
     if (k === 'name') { const nm = t.value.trim(); if (!nm || doc.levels.some((l) => l.id !== S.planLevel && l.name === nm)) { toast('Empty or duplicate view name.', 'err'); return renderProps(); } commit(() => doc.renameLevel(S.planLevel, nm)); return; }
     if (k === 'ulBase' || k === 'ulDir') { commit(() => doc.setViewProp('plan' + S.planLevel, { [k]: k === 'ulBase' ? +t.value : t.value })); redraw(); renderProps(); return; }
     if (k === 'sun') { commit(() => doc.setViewProp(vkey(), { sun: t.checked })); return; }
-    commit(() => doc.setViewProp(vkey(), { [k]: k === 'scale' ? +t.value : t.value })); if (k === 'displayModel') redraw();
+    if (k === 'scale' && t.value === 'custom') { askForm('Custom Scale', [{ k: 'n', label: 'Scale  1 :', value: doc.viewProp(vkey()).scale, step: 1 }], (v) => { if (!(v.n >= 1 && v.n <= 100000)) { toast('Scale must be between 1 and 100000.', 'err'); vcbLast = ''; renderVcb(); renderProps(); return; } commit(() => doc.setViewProp(vkey(), { scale: Math.round(v.n * 1000) / 1000 })); redraw(); renderProps(); vcbLast = ''; renderVcb(); }); vcbLast = ''; renderVcb(); return; }
+    commit(() => doc.setViewProp(vkey(), { [k]: k === 'scale' ? +t.value : t.value })); if (k === 'displayModel' || k === 'scale') redraw();
   }
   const etype = (name, ico, sub) => '<div class="ptype"><div class="pico"><svg viewBox="0 0 24 24">' + (ICONS[ico] || ICONS.wall) + '</svg></div><div class="psel"><div class="pk">' + name + '</div><b>' + esc(sub || name) + '</b></div></div>';
   function applyElemProp(t) {
@@ -4482,7 +4483,7 @@
   let vcbLast = '';
   function renderVcb() {
     const el = $('#vcb'); if (!el) return; if (isSheet()) { el.hidden = true; return; } el.hidden = false; const vp = doc.viewProp(vkey()), is3 = S.view === '3d', opt = (list, cur) => list.map(([v, l]) => '<option value="' + v + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + l + '</option>').join('');
-    const h = '<label title="View scale (same as Properties tab)">Scale <select data-vc="scale"' + (is3 ? ' disabled' : '') + '>' + (is3 ? '<option>—</option>' : opt([[20, '1 : 20'], [50, '1 : 50'], [100, '1 : 100'], [200, '1 : 200'], [500, '1 : 500']], vp.scale)) + '</select></label>'
+    const h = '<label title="View scale (same as Properties tab)">Scale <select data-vc="scale"' + (is3 ? ' disabled' : '') + '>' + (is3 ? '<option>—</option>' : opt(window.KMBim.lineweight.options(vp.scale), vp.scale)) + '</select></label>'
       + '<label title="Coarse: wall is a single block · Medium: wall layers are visible · Fine: layers and material hatch patterns are visible">Detail level <select data-vc="detail">' + opt([['coarse', 'Coarse'], ['medium', 'Medium'], ['fine', 'Fine']], vp.detail || 'coarse') + '</select></label>'
       + '<button class="vsb' + (vp.reveal ? ' on' : '') + '" data-vcmd="revealhid" title="Reveal Hidden Elements"><span>Reveal Hidden</span></button><button class="vsb" data-vcmd="hidereset" title="Reset Temporary Hide/Isolate"><span>Reset Hide</span></button><button class="vsb' + (S.tvp ? ' on' : '') + '" data-vcmd="tvptoggle" title="Temporary View Properties"><span>Temp Props</span></button>'
       + '<button class="vsb" data-vsbtn="1" title="Visual Style: Wireframe · Hidden Line · Shaded · Consistent Colors · Textures · Realistic">' + vsIco(styleOf()) + '<span>' + vsName() + '</span><i>▾</i></button>';

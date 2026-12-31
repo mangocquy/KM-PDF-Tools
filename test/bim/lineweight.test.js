@@ -1,0 +1,6 @@
+const test = require('node:test'); const assert = require('node:assert/strict'); const L = require('../../src/bim/lineweight.js');
+test('danh sách tỉ lệ đủ 1:1 … 1:5000', () => { assert.deepEqual(L.SCALES, [1, 2, 5, 10, 20, 25, 50, 100, 200, 500, 1000, 2000, 5000]); const o = L.options(100); assert.equal(o[0][1], '1 : 1'); assert.equal(o[o.length - 1][0], 'custom'); });
+test('tỉ lệ tuỳ chọn được thêm vào danh sách', () => { const o = L.options(75); assert.ok(o.some((x) => x[0] === 75)); const i = o.findIndex((x) => x[0] === 75); assert.ok(o[i - 1][0] < 75 && o[i + 1][0] > 75); });
+test('mỗi tỉ lệ có độ dày nét khác nhau; tỉ lệ nhỏ dày hơn', () => { const a = L.mm(6, 20), b = L.mm(6, 100), c = L.mm(6, 1000); assert.ok(a > b && b > c); assert.equal(L.mm(6, 100), 0.5); assert.ok(new Set(L.SCALES.map((n) => L.mm(6, n))).size >= 11); });
+test('nội suy tỉ lệ giữa hai mốc', () => { const m = L.mm(6, 75); assert.ok(m <= L.mm(6, 50) + 1e-9 && m >= L.mm(6, 100) - 1e-9); });
+test('px: tỉ lệ thuận với zoom, tối thiểu 1 px, Thin Lines = 1 px', () => { const p1 = L.px(6, 100, 4, false), p2 = L.px(6, 100, 8, false); assert.ok(Math.abs(p2 / p1 - 2) < 1e-9); assert.equal(L.px(6, 100, 0.1, false), 1); assert.equal(L.px(6, 100, 50, true), 1); });
