@@ -587,3 +587,5 @@ body.bw #planSvg .nte:not(.sel):not(.hv) .nrg{stroke:#000}body.bw #planSvg .nte 
 /* scope box 3D: nét đứt đều, dày, xanh lá (như Revit) */
 #haloSvg path.scopeln{fill:none;stroke:#10a010;stroke-width:1.8px;stroke-dasharray:9 6;stroke-linecap:butt}
 #planSvg g.scp .scb{stroke:#10a010;stroke-width:1.8;stroke-dasharray:9 6}
+
+#vcb .vsb.on{background:#cad6ed;border-color:var(--accent)}
