@@ -638,3 +638,12 @@ test('tempDimsWall: tường chữ L — hai dim trái/phải cùng một đư�
   const vals = T.perp.map((x) => Math.round(x.value)).sort((a, b) => a - b); assert.deepEqual(vals, [3780, 5780], 'đo giữa hai mặt tường quay vào nhau (thông thủy), tường dày 220'); assert.ok(Math.abs(T.perp[0].t - T.perp[1].t) < 1e-6, 'cùng một đường dim'); assert.ok(T.perp[0].t > 7000, 'đặt ngoài đoạn tường, ở chỗ hai tường kề cùng có mặt');
   const left = T.perp.find((x) => Math.round(x.value) === 3780); assert.equal(d.setWallGap(w.id, left.side, 2780, d.levels[0].id, z), true); assert.ok(Math.abs(w.a[0] - 3000) < 1e-6, 'sửa số bên trái: tường chạy sang trái');
 });
+
+test('tempDimsWall: tường chéo — dim theo trục X và Y, sửa số chỉ dời tường ngang / dọc, điểm góc đứng yên', () => {
+  const d = new M.BimDoc(); const g = d.groups[0].id, P = [[0, 10000], [22000, 10000], [22000, -8000], [10000, -8000], [10000, 6000], [4000, 6000]];
+  for (let i = 0; i < 6; i++) d.addWall(P[i], P[(i + 1) % 6], g);
+  const w = d.walls[5], lv = d.levels[0].id, z = d.vrZ(lv), T = d.tempDimsWall(w.id, lv, z); assert.equal(T.perp.length, 0, 'không đo vuông góc'); assert.equal(T.axes.length, 2);
+  const x = T.axes.find((a) => a.axis === 'x'), y = T.axes.find((a) => a.axis === 'y'); assert.ok(Math.abs(x.p0[1] - x.p1[1]) < 1e-6, 'dim X nằm ngang'); assert.ok(Math.abs(y.p0[0] - y.p1[0]) < 1e-6, 'dim Y thẳng đứng');
+  const ay = w.a[1], by = w.b[1]; assert.equal(d.setWallAxisGap(w.id, 'x', x.value - 1000, lv, z), true); assert.ok(Math.abs(w.a[1] - ay) < 1e-6 && Math.abs(w.b[1] - by) < 1e-6, 'sửa X: chỉ dời ngang'); assert.ok(Math.abs(w.a[0] - 5000) < 1e-6 && Math.abs(w.b[0] - 1000) < 1e-6);
+  const ax = w.a[0], bx = w.b[0], T2 = d.tempDimsWall(w.id, lv, z), y2 = T2.axes.find((a) => a.axis === 'y'); assert.equal(d.setWallAxisGap(w.id, 'y', y2.value + 500, lv, z), true); assert.ok(Math.abs(w.a[0] - ax) < 1e-6 && Math.abs(w.b[0] - bx) < 1e-6, 'sửa Y: chỉ dời dọc'); assert.ok(Math.abs(w.a[1] - (6000 - 500)) < 1e-6 || Math.abs(w.a[1] - 6000) > 1, 'có dời dọc');
+});
