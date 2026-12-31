@@ -1405,13 +1405,22 @@
     /* ===== Kích thước tạm của tường (Temporary Dimensions): chiều dài + khoảng cách tới tường/lưới song song gần nhất ở mỗi bên ===== */
     tempDimsWall(id, lv, z) {
       const w = this.wall(id); if (!w) return null; const L = this.length(w); if (L < 1) return null; const u = [(w.b[0] - w.a[0]) / L, (w.b[1] - w.a[1]) / L], n = [-u[1], u[0]], pr = (p) => (p[0] - w.a[0]) * u[0] + (p[1] - w.a[1]) * u[1], pn = (p) => (p[0] - w.a[0]) * n[0] + (p[1] - w.a[1]) * n[1];
-      const best = { 1: null, '-1': null }, take = (sd, d, t, tgt) => { const k = sd > 0 ? 1 : -1, a = Math.abs(d); if (a < 1) return; if (!best[k] || a < best[k].value) best[k] = { side: k, value: a, t, tgt }; };
+      /* ứng viên: tường / lưới song song ở mỗi bên. Ưu tiên cái chồng lên chiều dài tường; bên nào thiếu thì tìm rộng ra (cả đoạn kéo dài của tường) */
+      const eW = this.edges(w), cand = [], add = (sd, d, r0, r1, tgt) => { const a = Math.abs(d); if (a < 1) return; cand.push({ k: sd > 0 ? 1 : -1, a, r0, r1, tgt }); };
       for (const o of this.walls) {
         if (o === w || !this.planClass(o, lv, z)) continue; const Lo = this.length(o); if (Lo < 1) continue; const vo = [(o.b[0] - o.a[0]) / Lo, (o.b[1] - o.a[1]) / Lo]; if (Math.abs(vo[0] * n[0] + vo[1] * n[1]) > 0.02) continue;
-        const t0 = Math.max(0, Math.min(pr(o.a), pr(o.b))), t1 = Math.min(L, Math.max(pr(o.a), pr(o.b))); if (t1 - t0 < 1) continue; take(pn(o.a), pn(o.a), (t0 + t1) / 2, { t: 'w', id: o.id });
+        /* dim bắt vào mặt tường quay vào nhau (khoảng hở thông thủy): mặt của tường kề hướng về tường đang chọn */
+        const Po = this.wallPolygon(o), fm = [0, 2].map((e) => { const m = [(Po[e][0] + Po[(e + 1) % 4][0]) / 2, (Po[e][1] + Po[(e + 1) % 4][1]) / 2]; return { e, v: pn(m) }; }), c0 = pn(o.a), face = c0 > 0 ? (fm[0].v < fm[1].v ? fm[0] : fm[1]) : (fm[0].v > fm[1].v ? fm[0] : fm[1]);
+        add(c0 > 0 ? 1 : -1, face.v - (c0 > 0 ? eW.eL : eW.eR), Math.min(pr(o.a), pr(o.b)), Math.max(pr(o.a), pr(o.b)), { t: 'w', id: o.id, e: face.e });
       }
-      for (const g of this.grids) { if (g.kind === 'arc') continue; const Lg = dist(g.a, g.b), vg = [(g.b[0] - g.a[0]) / Lg, (g.b[1] - g.a[1]) / Lg]; if (Lg < 1 || Math.abs(vg[0] * n[0] + vg[1] * n[1]) > 0.02) continue; take(pn(g.a), pn(g.a), L / 2, { t: 'g', id: g.id }); }
-      return { len: (this.isJoined(w, 'a') && this.isJoined(w, 'b')) ? null : { a: w.a.slice(), b: w.b.slice(), value: L }, perp: [best[1], best[-1]].filter(Boolean).map((d) => ({ side: d.side, value: d.value, t: d.t, p0: [w.a[0] + u[0] * d.t, w.a[1] + u[1] * d.t], p1: [w.a[0] + u[0] * d.t + n[0] * d.side * d.value, w.a[1] + u[1] * d.t + n[1] * d.side * d.value], tgt: d.tgt })), u, n };
+      for (const g of this.grids) { if (g.kind === 'arc') continue; const Lg = dist(g.a, g.b), vg = [(g.b[0] - g.a[0]) / Lg, (g.b[1] - g.a[1]) / Lg]; if (Lg < 1 || Math.abs(vg[0] * n[0] + vg[1] * n[1]) > 0.02) continue; { const c0 = pn(g.a); add(c0 > 0 ? 1 : -1, c0 - (c0 > 0 ? eW.eL : eW.eR), -Infinity, Infinity, { t: 'g', id: g.id }); } }
+      const ov = (c, lo, hi) => Math.min(hi, c.r1) - Math.max(lo, c.r0), pick = (k, lo, hi) => { let b = null; for (const c of cand) if (c.k === k && ov(c, lo, hi) >= 1 && (!b || c.a < b.a)) b = c; return b; };
+      const ch = {}; for (const k of [1, -1]) ch[k] = pick(k, 0, L) || pick(k, -L, 2 * L);
+      const mid = (lo, hi) => (Math.max(lo, -L) + Math.min(hi, 2 * L)) / 2, own = (c) => { const lo = Math.max(0, c.r0), hi = Math.min(L, c.r1); return hi - lo >= 1 ? (lo + hi) / 2 : mid(Math.max(-L, c.r0), Math.min(2 * L, c.r1)); };
+      let tc = null; if (ch[1] && ch[-1]) { /* hai bên cùng nằm trên một đường kích thước: chỗ cả hai tường kề cùng có mặt */ const lo = Math.max(ch[1].r0, ch[-1].r0), hi = Math.min(ch[1].r1, ch[-1].r1), c0 = Math.max(lo, 0), c1 = Math.min(hi, L); if (c1 - c0 >= 1) tc = (c0 + c1) / 2; else if (hi - lo >= 1 && isFinite(lo + hi)) tc = (lo + hi) / 2; }
+      const Pw = this.wallPolygon(w), fs = [0, 2].map((e) => ({ e, v: pn([(Pw[e][0] + Pw[(e + 1) % 4][0]) / 2, (Pw[e][1] + Pw[(e + 1) % 4][1]) / 2]) })), faceOfSel = (side) => (side > 0 ? (fs[0].v > fs[1].v ? fs[0].e : fs[1].e) : (fs[0].v < fs[1].v ? fs[0].e : fs[1].e));
+      const perp = [ch[1], ch[-1]].filter(Boolean).map((c) => ({ side: c.k, value: c.a, t: tc !== null ? tc : own(c), tgt: c.tgt }));
+      return { len: (this.isJoined(w, 'a') && this.isJoined(w, 'b')) ? null : { a: w.a.slice(), b: w.b.slice(), value: L }, perp: perp.map((d) => ({ side: d.side, value: d.value, t: d.t, p0: [w.a[0] + u[0] * d.t + n[0] * (d.side > 0 ? eW.eL : eW.eR), w.a[1] + u[1] * d.t + n[1] * (d.side > 0 ? eW.eL : eW.eR)], p1: [w.a[0] + u[0] * d.t + n[0] * ((d.side > 0 ? eW.eL : eW.eR) + d.side * d.value), w.a[1] + u[1] * d.t + n[1] * ((d.side > 0 ? eW.eL : eW.eR) + d.side * d.value)], eSel: faceOfSel(d.side), tgt: d.tgt, L })), u, n };
     },
     /* đổi chiều dài tường: đầu a đứng yên, đầu b dời; các tường nối ở b đi theo. false nếu cửa không còn đủ chỗ */
     setWallLength(id, len) {

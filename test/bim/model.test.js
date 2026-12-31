@@ -408,10 +408,10 @@ test('mẫu tường gạch đôi 220 trát 2 mặt 10 = 240, dự án cũ (pres
 test('kích thước tạm của tường: dài, khoảng cách tới tường song song, sửa và đảo mặt', () => {
   const d = new M.BimDoc(); d.addWall([0, 3000], [8000, 3000], 1); const w = d.addWall([0, 0], [6000, 0], 1); const w3 = d.addWall([0, 0], [0, 3000], 1);
   const wid = d.walls[1].id, z = d.vrZ(1), td = d.tempDimsWall(wid, 1, z);
-  assert.equal(td.len.value, 6000); const up = td.perp.find((p) => Math.abs(p.value - 3000) < 1); assert.ok(up, JSON.stringify(td.perp));
+  assert.equal(td.len.value, 6000); const up = td.perp.find((p) => Math.abs(p.value - 2780) < 1); assert.ok(up, JSON.stringify(td.perp));
   assert.equal(d.setWallLength(wid, 5000), true); assert.deepEqual(d.walls[1].b, [5000, 0]); assert.deepEqual(d.walls[1].a, [0, 0]);
-  const t2 = d.tempDimsWall(wid, 1, z), p2 = t2.perp.find((p) => Math.abs(p.value - 3000) < 1); assert.ok(p2);
-  assert.equal(d.setWallGap(wid, p2.side, 2000, 1, z), true); assert.deepEqual(d.walls[1].a, [0, 1000]); assert.deepEqual(d.walls[2].a, [0, 1000]);
+  const t2 = d.tempDimsWall(wid, 1, z), p2 = t2.perp.find((p) => Math.abs(p.value - 2780) < 1); assert.ok(p2);
+  assert.equal(d.setWallGap(wid, p2.side, 1780, 1, z), true); assert.deepEqual(d.walls[1].a, [0, 1000]); assert.deepEqual(d.walls[2].a, [0, 1000]);
   assert.equal(d.setWallLength(wid, -5), false);
   d.addOpening('door', wid, 2000); assert.equal(d.setWallLength(wid, 100), false);
   assert.equal(d.flipWall(wid), true); assert.deepEqual(d.walls[1].a, [5000, 1000]); assert.equal(d.openings[0].t, 3000);
@@ -629,4 +629,12 @@ test('Manage: design options, selection sets, ids, warnings, units, shared param
   assert.ok(Array.isArray(d.warnings()));
   const back = M.BimDoc.fromJSON(JSON.parse(JSON.stringify(d.toJSON()))); assert.deepEqual(back.mng.units, d.mng.units);
   const txt = d.sharedToText(); assert.equal(typeof txt, 'string');
+});
+
+test('tempDimsWall: tường chữ L — hai dim trái/phải cùng một đường, đặt ở chỗ cả hai tường kề cùng có mặt; sửa số dời tường đúng phía', () => {
+  const { BimDoc } = require('../../src/bim/model.js'); const d = new BimDoc(); const g = d.groups[0].id, P = [[0, 10000], [10000, 10000], [10000, 0], [4000, 0], [4000, 7000], [0, 7000]];
+  for (let i = 0; i < 6; i++) d.addWall(P[i], P[(i + 1) % 6], g);
+  const w = d.walls[3], z = d.vrZ(d.levels[0].id), T = d.tempDimsWall(w.id, d.levels[0].id, z); assert.equal(T.perp.length, 2);
+  const vals = T.perp.map((x) => Math.round(x.value)).sort((a, b) => a - b); assert.deepEqual(vals, [3780, 5780], 'đo giữa hai mặt tường quay vào nhau (thông thủy), tường dày 220'); assert.ok(Math.abs(T.perp[0].t - T.perp[1].t) < 1e-6, 'cùng một đường dim'); assert.ok(T.perp[0].t > 7000, 'đặt ngoài đoạn tường, ở chỗ hai tường kề cùng có mặt');
+  const left = T.perp.find((x) => Math.round(x.value) === 3780); assert.equal(d.setWallGap(w.id, left.side, 2780, d.levels[0].id, z), true); assert.ok(Math.abs(w.a[0] - 3000) < 1e-6, 'sửa số bên trái: tường chạy sang trái');
 });
