@@ -294,9 +294,11 @@
     }
     addDim(o) {
       if (!o || !o.refs || !o.refs.length || !o.p || (o.refs.length < 2 && o.kind !== 'radial' && o.kind !== 'diameter')) return null; const kind = ['aligned', 'linear', 'angular', 'radial', 'diameter'].includes(o.kind) ? o.kind : 'aligned'; if (kind === 'angular' && o.refs.length !== 2) return null; if ((kind === 'radial' || kind === 'diameter') && o.refs.length !== 1) return null;
-      const d = { id: ++this.dimSeq, kind, refs: o.refs.map((r) => Object.assign({}, r)), p: o.p.slice() }; if (o.n && o.n.length === 2) d.n = o.n.slice(); for (const k of ['tk', 'pre', 'suf', 'txt', 'eq', 'ax']) if (o[k] !== undefined && o[k] !== '') d[k] = o[k]; if (o.lv != null) d.lv = o.lv; /* dim thuộc level nào chỉ hiện ở level đó */
+      const d = { id: ++this.dimSeq, kind, refs: o.refs.map((r) => Object.assign({}, r)), p: o.p.slice() }; if (o.n && o.n.length === 2) d.n = o.n.slice(); for (const k of ['tk', 'pre', 'suf', 'txt', 'eq', 'ax']) if (o[k] !== undefined && o[k] !== '') d[k] = o[k]; if (o.vw) d.vw = o.vw; /* dim thuộc view nào ('<level>p' = Floor Plan, '<level>c' = Ceiling Plan) chỉ hiện ở view đó */
+      
       if (!this.dimGeom(d)) { this.dimSeq--; return null; } this.dims.push(d); return d;
     }
+    brokenDims() { return (this.dims || []).filter((d) => !this.dimGeom(d)); }
     dim(id) { return this.dims.find((d) => d.id === id) || null; }
     removeDim(id) { const n = this.dims.length; this.dims = this.dims.filter((d) => d.id !== id); return n - this.dims.length; }
     /* chuỗi tham chiếu khi chọn "Entire Walls": 2 đầu tường + cửa (tim hoặc 2 mép) + các tường giao vào giữa tường (2 mặt) */

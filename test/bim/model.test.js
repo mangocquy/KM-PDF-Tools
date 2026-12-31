@@ -727,8 +727,8 @@ test('dọn layer theo ưu tiên: tường đâm vào (butt) — nét Structure 
   assert.ok(ys.length > 0 && Number.isFinite(lo));
   assert.ok(d.layerPrio('struct') < d.layerPrio('fin1'));
 });
-test('addDim: lưu level (lv) để dim chỉ hiện ở level tạo ra nó', () => {
+test('addDim: lưu view (vw) để dim chỉ hiện ở view tạo ra nó', () => {
   const d = new M.BimDoc(), g = d.groups[0] || d.addGroup({}), a = d.addWall([0, 0], [4000, 0], g.id), b = d.addWall([0, 3000], [4000, 3000], g.id);
-  const x = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 0 }, { t: 'w', id: b.id, e: 0 }], p: [2000, 1500], lv: 2 }); assert.equal(x.lv, 2);
-  const y = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 0 }, { t: 'w', id: b.id, e: 0 }], p: [2000, 1200] }); assert.equal(y.lv, undefined);
+  const x = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 0 }, { t: 'w', id: b.id, e: 0 }], p: [2000, 1500], vw: '2c' }); assert.equal(x.vw, '2c');
+  const y = d.addDim({ kind: 'aligned', refs: [{ t: 'w', id: a.id, e: 0 }, { t: 'w', id: b.id, e: 0 }], p: [2000, 1200] }); assert.equal(y.vw, undefined);
 });
