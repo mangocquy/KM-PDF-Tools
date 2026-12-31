@@ -1205,7 +1205,7 @@
   Object.assign(BimDoc.prototype, {
     note(id) { return this.notes.find((n) => n.id === id); },
     addNote(kind, props) { const id = (this.eseq.note = (this.eseq.note || 0) + 1), n = Object.assign({ id, kind, base: this.levels[0].id, p: [0, 0], pts: [], text: kind === 'text' ? 'Notes' : '', target: '' }, props || {}); n.id = id; this.notes.push(n); return n; },
-    setNote(id, p) { const n = this.note(id); if (!n) return false; if (p.text !== undefined) n.text = String(p.text); if (p.base !== undefined) n.base = this.level(+p.base).id; return true; },
+    setNote(id, p) { const n = this.note(id); if (!n) return false; if (p.text !== undefined) n.text = String(p.text); if (p.base !== undefined) n.base = this.level(+p.base).id; if (p.ls !== undefined) n.ls = p.ls || undefined; return true; },
     removeNote(id) { const c = this.notes.length; this.notes = this.notes.filter((n) => n.id !== id); return c !== this.notes.length; },
     spotZ(p, base) { const lv = this.level(base); let z = lv.elev; for (const f of this.floors) if (f.base === base && !f.sub && pip(p, f.pts)) z = Math.max(z, lv.elev + (f.off || 0)); return z; },
     spotSlope(p, base) {
