@@ -1084,7 +1084,14 @@
     removeSep(id) { const n = this.seps.length; this.seps = this.seps.filter((s) => s.id !== id); return n !== this.seps.length; },
     /* các mặt (vòng kín) của đồ thị tường + đường phân chia trên một tầng; mỗi mặt: {pts, area, hes:[{a,b,w}]} */
     planFaces(levelId) {
-      const segs = []; for (const w of this.walls) if (w.base === levelId && w.room !== false) segs.push({ a: w.a, b: w.b, w }); for (const s of this.seps) if (s.base === levelId) segs.push({ a: s.a, b: s.b, w: null });
+      const segs = []; for (const w of this.walls) if (w.base === levelId && w.room !== false) {
+        const A = w.bulge ? this.arcInfo(w) : null;
+        if (!A) { segs.push({ a: w.a, b: w.b, w }); continue; }
+        /* tường cong / elip: chia đường tim thành các đoạn nhỏ để dùng chung thuật toán tìm vùng kín; mỗi đoạn nhớ hướng tiếp tuyến để đo bề dày về đúng phía */
+        const n = A.ell ? 64 : Math.max(8, Math.ceil(Math.abs(A.sw) / (Math.PI / 48))); let prev = this.arcPt(A, A.ell ? 0 : A.r, 0);
+        for (let i = 1; i <= n; i++) { const q = i === n ? w.b : this.arcPt(A, A.ell ? 0 : A.r, i / n), dir = [q[0] - prev[0], q[1] - prev[1]]; if (Math.hypot(dir[0], dir[1]) > 1e-6) segs.push({ a: prev, b: q, w, dir }); prev = q; }
+      }
+ for (const s of this.seps) if (s.base === levelId) segs.push({ a: s.a, b: s.b, w: null });
       const ps = segs.map(() => [0, 1]);
       for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
         const A = segs[i], B = segs[j], r = [A.a[0] === undefined ? 0 : A.b[0] - A.a[0], A.b[1] - A.a[1]], s = [B.b[0] - B.a[0], B.b[1] - B.a[1]], rxs = r[0] * s[1] - r[1] * s[0]; if (Math.abs(rxs) < 1e-9) continue;
@@ -1095,7 +1102,7 @@
       const he = [], seen = new Set();
       segs.forEach((sg, i) => {
         const L = Math.hypot(sg.b[0] - sg.a[0], sg.b[1] - sg.a[1]), tt = ps[i].slice().sort((x, y) => x - y), pts = tt.map((t) => [sg.a[0] + (sg.b[0] - sg.a[0]) * t, sg.a[1] + (sg.b[1] - sg.a[1]) * t]);
-        for (let k = 0; k + 1 < pts.length; k++) { if (Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]) < 3) continue; const u = nid(pts[k]), v = nid(pts[k + 1]); if (u === v) continue; const key = Math.min(u, v) + '_' + Math.max(u, v); if (seen.has(key)) continue; seen.add(key); he.push({ u, v, w: sg.w, fwd: true }, { u: v, v: u, w: sg.w, fwd: false }); }
+        for (let k = 0; k + 1 < pts.length; k++) { if (Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]) < 3) continue; const u = nid(pts[k]), v = nid(pts[k + 1]); if (u === v) continue; const key = Math.min(u, v) + '_' + Math.max(u, v); if (seen.has(key)) continue; seen.add(key); he.push({ u, v, w: sg.w, fwd: true, dir: sg.dir }, { u: v, v: u, w: sg.w, fwd: false, dir: sg.dir }); }
       });
       const out = nodes.map(() => []); he.forEach((h, i) => out[h.u].push(i)); const ang = (i) => Math.atan2(nodes[he[i].v][1] - nodes[he[i].u][1], nodes[he[i].v][0] - nodes[he[i].u][0]); out.forEach((l) => l.sort((x, y) => ang(x) - ang(y)));
       const vis = new Array(he.length).fill(false), faces = [];
@@ -1105,14 +1112,14 @@
         if (h !== s) continue;
         const st = []; for (const x of cyc) { if (st.length && st[st.length - 1] === (x ^ 1)) st.pop(); else st.push(x); } while (st.length > 1 && st[0] === (st[st.length - 1] ^ 1)) { st.shift(); st.pop(); }
         if (st.length < 3) continue; const pts = st.map((x) => nodes[he[x].u]), ar = shoelace(pts);
-        if (ar > 1000) faces.push({ pts, area: ar, hes: st.map((x) => ({ a: nodes[he[x].u], b: nodes[he[x].v], w: he[x].w, fwd: he[x].fwd, wa: he[x].w ? he[x].w.a : null })) });
+        if (ar > 1000) faces.push({ pts, area: ar, hes: st.map((x) => ({ a: nodes[he[x].u], b: nodes[he[x].v], w: he[x].w, fwd: he[x].fwd, dir: he[x].dir, wa: he[x].w ? he[x].w.a : null })) });
       }
       return faces;
     },
     /* biên phòng: thụt vào mép tường (inset=true) hoặc theo tim tường */
     faceAt(levelId, p, inset) {
       let best = null; for (const f of this.planFaces(levelId)) if (pip(p, f.pts) && (!best || f.area < best.area)) best = f; if (!best) return null; if (!inset) return best.pts.map((q) => [q[0], q[1]]);
-      const H = best.hes, n = H.length, lines = H.map((h) => { const dx = h.b[0] - h.a[0], dy = h.b[1] - h.a[1], L = Math.hypot(dx, dy) || 1, u = [dx / L, dy / L], nn = [-u[1], u[0]]; let d = 0; if (h.w) { const e = this.edges(h.w), same = (h.w.b[0] - h.w.a[0]) * dx + (h.w.b[1] - h.w.a[1]) * dy > 0; d = same ? e.eL : -e.eR; } return { p: [h.a[0] + nn[0] * d, h.a[1] + nn[1] * d], u, n: nn, d, a: h.a }; });
+      const H = best.hes, n = H.length, lines = H.map((h) => { const dx = h.b[0] - h.a[0], dy = h.b[1] - h.a[1], L = Math.hypot(dx, dy) || 1, u = [dx / L, dy / L], nn = [-u[1], u[0]]; let d = 0; if (h.w) { const e = this.edges(h.w), dr = h.dir || [h.w.b[0] - h.w.a[0], h.w.b[1] - h.w.a[1]], same = dr[0] * dx + dr[1] * dy > 0; d = same ? e.eL : -e.eR; } return { p: [h.a[0] + nn[0] * d, h.a[1] + nn[1] * d], u, n: nn, d, a: h.a }; });
       const res = []; for (let k = 0; k < n; k++) { const A = lines[(k - 1 + n) % n], B = lines[k], cr = A.u[0] * B.u[1] - A.u[1] * B.u[0]; if (Math.abs(cr) < 1e-6) { res.push([B.p[0], B.p[1]]); continue; } const t = ((B.p[0] - A.p[0]) * B.u[1] - (B.p[1] - A.p[1]) * B.u[0]) / cr; res.push([A.p[0] + A.u[0] * t, A.p[1] + A.u[1] * t]); }
       return Math.abs(shoelace(res)) > 100 ? res : best.pts.map((q) => [q[0], q[1]]);
     },
