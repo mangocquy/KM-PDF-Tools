@@ -316,7 +316,7 @@
   function disposeGroup(g) { for (const c of g.children.slice()) { g.remove(c); c.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); } }
   function prism(poly, hMm, color, opts) {
     const sh = new T.Shape(poly.map((p) => new T.Vector2(p[0] * MM, p[1] * MM))), geo = new T.ExtrudeGeometry(sh, { depth: hMm * MM, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);
-    const mat = S.bw && !(S.view === '3d' && styleOf() === 'consistent') ? new T.MeshBasicMaterial(Object.assign({ color: (opts && opts.transparent) ? 0xb8b8b8 : 0xffffff, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {}));
+    const litH = S.view === '3d' && styleOf() === 'hidden' && !S.wire && gdoD().castShadows && !(opts && opts.transparent), mat = litH ? new T.MeshLambertMaterial({ color: 0xffffff }) : S.bw && !(S.view === '3d' && styleOf() === 'consistent') ? new T.MeshBasicMaterial(Object.assign({ color: (opts && opts.transparent) ? 0xb8b8b8 : 0xffffff, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {})) : new T.MeshStandardMaterial(Object.assign({ color: color, roughness: 0.92, metalness: 0, wireframe: false }, S.wire ? { colorWrite: false, depthWrite: false } : {}, opts || {}));
     return { geo, mesh: new T.Mesh(geo, mat) };
   }
   /* ---------- lưới trục: đường nét đứt + bong bóng tên ở hai đầu ---------- */
@@ -1233,7 +1233,7 @@
     const d = gdoD(); d.sunCustom = raw.sunAz !== undefined || raw.sunAlt !== undefined || d.castShadows || g.sunRel || d.ambientShadows; headlight = is3 && st === 'consistent'; d.sunRelActive = !!(g.sunRel && d.sunCustom && !headlight); gdoLast = d;
     scene.background = bgOf(d.bg);
     const shadows = d.castShadows, amb = d.ambientShadows, anyS = shadows || amb;
-    hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : 0.85) * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : 0.85) * d.sunF : 0;
+    hemi.intensity = (headlight ? 0.8 : st === 'realistic' ? 0.7 : st === 'hidden' ? 0.95 : 0.85) * d.ambF * (amb ? 0.75 : 1); sun.intensity = d.sunOn ? (headlight ? 0.55 : st === 'realistic' ? 1.05 : st === 'hidden' ? 1.9 : 0.85) * d.sunF : 0;
     placeSun(); sun.castShadow = shadows && !headlight; { const l = shadowSun(); l.visible = headlight && shadows; l.castShadow = headlight && shadows; if (l.visible) { const al = g.sunAlt * Math.PI / 180, az = (g.sunAz + (g.sunRel ? camAz() : 0)) * Math.PI / 180, k = r * 3 + 10; l.target.position.copy(c); l.target.updateMatrixWorld(); l.position.set(c.x + Math.cos(al) * Math.sin(az) * k, c.y + Math.sin(al) * k, c.z - Math.cos(al) * Math.cos(az) * k); const q = l.shadow.camera; q.left = q.bottom = -r * 1.6; q.right = q.top = r * 1.6; q.near = 0.1; q.far = r * 8 + 30; q.updateProjectionMatrix(); } } const sc = sun.shadow.camera; sc.left = sc.bottom = -r * 1.6; sc.right = sc.top = r * 1.6; sc.near = 0.1; sc.far = r * 8 + 30; sc.updateProjectionMatrix();
     ambientLights(amb && is3, c, r);
     if (renderer) {
@@ -1275,6 +1275,7 @@
       const nm = curMat || matOfColor(color), tt = nm ? matTex(nm, doc.matShade(nm, color)) : null, gl = nm ? doc.matGloss(nm) : 0.3, mt = tt && tt.kind === 'metal' ? 0.55 * gl : 0;
       m = new T.MeshStandardMaterial({ color: tt ? 0xffffff : bwCol(color), map: tt ? tt.tx : null, roughness: st === 'realistic' ? 1 - 0.75 * gl : 0.9, metalness: st === 'realistic' ? mt : 0 });
     } else if (!flat && st === 'consistent') m = new T.MeshStandardMaterial({ color, roughness: 0.92, metalness: 0 }); /* Consistent Colors: luôn màu vật liệu thật (không theo chế độ trắng đen), đổ sáng theo hướng nhìn nên mỗi mặt giữ một sắc độ */
+    else if (!flat && st === 'hidden' && gdoD().castShadows) m = new T.MeshLambertMaterial({ color: 0xffffff }); /* Hidden Line + Cast Shadows: mặt quay lưng Mặt Trời / nằm trong bóng tối hơn mặt được chiếu */
     else m = (st === 'hidden' || S.bw) ? new T.MeshBasicMaterial({ color: 0xffffff }) : new T.MeshStandardMaterial({ color: bwCol(color), roughness: 0.92, metalness: 0 });
     { const op = gdoD().opacity; if (op < 1) { m.transparent = true; m.opacity = op; m.depthWrite = false; } }
     m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1; return m;
