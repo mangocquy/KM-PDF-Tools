@@ -80,9 +80,9 @@
     m.tabIndex = -1; m.focus();
   }
   function commit(fn) {
-    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; pushUndo(); fn(); if (doc.locks && doc.locks.length) doc.enforceLocks(); if (doc.dims.some((d) => d.lock)) doc.enforceDimLocks(); if (doc.dims && doc.dims.some((x) => x.aln)) doc.enforceDimAlign();
+    const b0 = badIdSet(), pins = doc.pinKeys().length ? doc.pinState() : null, pre = pins ? snapshot() : null; const nd0 = doc.dims.length, nw0 = doc.walls.length; pushUndo(); fn(); const ndGone = nw0 > doc.walls.length ? nd0 - doc.dims.length : 0; if (doc.locks && doc.locks.length) doc.enforceLocks(); if (doc.dims.some((d) => d.lock)) doc.enforceDimLocks(); if (doc.dims && doc.dims.some((x) => x.aln)) doc.enforceDimAlign();
     if (pins) { const bad = doc.pinViolations(pins); if (bad.length) { restore(pre); S.undo.pop(); changed(); toast('The object is pinned and cannot be edited/deleted/moved. Unpin it first (Modify ▸ Unpin).', 'err'); return; } }
-    changed(); guardOpenings(b0); { const nb = doc.brokenDims ? doc.brokenDims().length : 0; if (nb > (S.nbDim || 0)) toast('Warning: ' + nb + ' dimension(s) lost their reference (the dimensioned element was deleted).', 'err'); S.nbDim = nb; }
+    changed(); guardOpenings(b0); if (ndGone > 0) toast(ndGone + ' dimension(s) referencing the deleted wall were removed with it.', 'err');
   }
   function changed() { rebuild(); renderAll(); }
   /* tiếng cảnh báo kiểu Windows, tạo bằng WebAudio nên không cần file âm thanh */
