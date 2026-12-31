@@ -1891,12 +1891,14 @@
     for (const [A, B] of segs) {
       const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(d[0], d[1], d[2]); if (L < 1e-6) continue; const dn = [d[0] / L, d[1] / L, d[2] / L]; let axis = null;
       if (Math.abs(dn[2]) > 0.9995) axis = 'z'; else if (Math.abs(dn[2]) < 2e-3) { const hl = Math.hypot(dn[0], dn[1]) || 1, hu = Math.abs(dn[0] * u[0] + dn[1] * u[1]) / hl, hn = Math.abs(dn[0] * n[0] + dn[1] * n[1]) / hl; if (hu > 0.9995) axis = 'u'; else if (hn > 0.9995) axis = 'n'; }
+      if (!axis && Math.abs(dn[0] * n[0] + dn[1] * n[1]) < 2e-3 && Math.abs(dn[2]) < 0.9995 && Math.hypot(dn[0], dn[1]) > 1e-3 && Math.abs(d[0] * u[0] + d[1] * u[1]) > 1e-6) axis = 's'; /* đường chéo nằm trong mặt tường (đường cắt giữa các mảnh tường dốc đỉnh) */
       if (!axis) { out.push([A, B]); continue; }
       const ts = [0, 1];
-      for (const v of vols) { if (axis === 'z') { for (const zz of [v.z0, v.z1]) ts.push((zz - A[2]) / d[2]); } else for (const q of v.poly) ts.push(((q[0] - A[0]) * dn[0] + (q[1] - A[1]) * dn[1]) / L); }
+      for (const v of vols) { if (axis === 's') { const du = d[0] * u[0] + d[1] * u[1]; for (const q of v.poly) ts.push((((q[0] - A[0]) * u[0] + (q[1] - A[1]) * u[1])) / du); } else if (axis === 'z') { for (const zz of [v.z0, v.z1]) ts.push((zz - A[2]) / d[2]); } else for (const q of v.poly) ts.push(((q[0] - A[0]) * dn[0] + (q[1] - A[1]) * dn[1]) / L); }
       const T2 = [...new Set(ts.filter((t) => t >= 0 && t <= 1).map((t) => Math.round(t * 1e7) / 1e7))].sort((x, y) => x - y), at = (t) => [A[0] + d[0] * t, A[1] + d[1] * t, A[2] + d[2] * t]; let cur = null;
       for (let i = 0; i + 1 < T2.length; i++) {
-        const t0 = T2[i], t1 = T2[i + 1]; if (t1 - t0 < 1e-7) continue; const m = at((t0 + t1) / 2), e1 = axis === 'z' ? [u[0], u[1], 0] : axis === 'u' ? [n[0], n[1], 0] : [u[0], u[1], 0], e2 = axis === 'z' ? [n[0], n[1], 0] : [0, 0, 1];
+        const t0 = T2[i], t1 = T2[i + 1]; if (t1 - t0 < 1e-7) continue; const m = at((t0 + t1) / 2), e1 = axis === 's' ? [0, 0, 0] : axis === 'z' ? [u[0], u[1], 0] : axis === 'u' ? [n[0], n[1], 0] : [u[0], u[1], 0], e2 = axis === 'z' ? [n[0], n[1], 0] : axis === 's' ? [0, 0, 0] : [0, 0, 1];
+        if (axis === 's') { const c3 = [n[1] * dn[2] - 0 * dn[1], 0 * dn[0] - n[0] * dn[2], n[0] * dn[1] - n[1] * dn[0]], cl = Math.hypot(c3[0], c3[1], c3[2]) || 1; e1[0] = c3[0] / cl; e1[1] = c3[1] / cl; e1[2] = c3[2] / cl; e2[0] = n[0]; e2[1] = n[1]; e2[2] = 0; }
         const hit = []; for (const s1 of [1, -1]) for (const s2 of [1, -1]) hit.push(inside([m[0] + (e1[0] * s1 + e2[0] * s2) * eps, m[1] + (e1[1] * s1 + e2[1] * s2) * eps, m[2] + (e1[2] * s1 + e2[2] * s2) * eps]));
         const cnt = hit.filter(Boolean).length, diag = hit[0] && hit[3] && !hit[1] && !hit[2] || hit[1] && hit[2] && !hit[0] && !hit[3], flat = cnt === 2 && !diag;
         if (flat) { cur = null; continue; } if (cur && Math.abs(cur.t1 - t0) < 1e-9) { cur.t1 = t1; cur.seg[1] = at(t1); } else { cur = { t1, seg: [at(t0), at(t1)] }; out.push(cur.seg); }
